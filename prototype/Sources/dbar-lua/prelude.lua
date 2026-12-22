@@ -60,6 +60,9 @@ function json.decode(s)
   return out
 end
 
+--- The same for an answer from the internet, which may be nothing or a web page: a table, or nil.
+function json.read(s) local ok, t = pcall(json.decode, s or ""); return ok and type(t) == "table" and t or nil end
+
 local timers, handlers = {}, {}
 dbar = { version = 1, json = json, settings = json.decode(os.getenv("DBAR_SETTINGS") or "{}") }
 

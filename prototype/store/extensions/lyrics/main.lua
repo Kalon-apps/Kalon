@@ -3,9 +3,11 @@ local song, lines, began, timer, known = nil, nil, 0, nil, {}
 
 local function parse(text)
   local out = {}
-  for minute, second, words in (text or ""):gmatch("%[(%d+):([%d%.]+)%][ \t]*([^\n\r]*)") do
-    out[#out + 1] = { at = minute * 60 + second, text = words }
+  for line in (text or ""):gmatch("[^\n\r]+") do                -- a chorus has all its times in front of one line
+    local words = line:gsub("%[[^%]]*%]", ""):match("^%s*(.-)%s*$")
+    for minute, second in line:gmatch("%[(%d+):([%d%.]+)%]") do out[#out + 1] = { at = minute * 60 + second, text = words } end
   end
+  table.sort(out, function(a, b) return a.at < b.at end)
   return out
 end
 
@@ -17,13 +19,13 @@ local function find(s)
   local body = dbar.http(url)
   if not body then                                             -- another edition of the song will do
     body = dbar.http(string.format("https://lrclib.net/api/search?artist_name=%s&track_name=%s", dbar.escape(s.artist), dbar.escape((s.title:gsub("%s*[%(%-%[].*$", "")))))
-    for _, one in ipairs(body and dbar.json.decode(body) or {}) do
+    for _, one in ipairs(dbar.json.read(body) or {}) do
       if one.syncedLyrics and math.abs((one.duration or 0) - s.length) < 4 then body = dbar.json.encode(one); break end
     end
   end
-  local ok, found = pcall(dbar.json.decode, body or "{}")
-  local list = ok and parse(found.syncedLyrics) or {}
-  if body then known[key] = list end                           -- offline is not "no lyrics": ask again next time
+  local found = dbar.json.read(body)
+  local list = parse(found and found.syncedLyrics)
+  if found then known[key] = list end                           -- offline is not "no lyrics": ask again next time
   return list
 end
 

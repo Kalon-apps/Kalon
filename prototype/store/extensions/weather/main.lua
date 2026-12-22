@@ -9,14 +9,13 @@ local function update()
     return
   end
   if not place then
-    local found = dbar.http("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" .. dbar.escape(city))
-    place = found and (dbar.json.decode(found).results or {})[1]
+    local found = dbar.json.read(dbar.http("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" .. dbar.escape(city)))
+    place = found and (found.results or {})[1]
     if not place then dbar.show { icon = "cloud.slash.fill", text = found and "No such city" or "Offline" }; return end
   end
-  local body = dbar.http(string.format("https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5&temperature_unit=%s",
-    place.latitude, place.longitude, dbar.settings.units))
-  if not body then return end                                  -- offline: keep the last weather
-  local w = dbar.json.decode(body)
+  local w = dbar.json.read(dbar.http(string.format("https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5&temperature_unit=%s",
+    place.latitude, place.longitude, dbar.settings.units)))
+  if not w or not w.current then return end                    -- offline: keep the last weather
   local panel = { { type = "text", text = place.name, detail = string.format("%.0f°", w.current.temperature_2m) } }
   for i, day in ipairs(w.daily.time) do
     local y, m, d = day:match("(%d+)-(%d+)-(%d+)")
