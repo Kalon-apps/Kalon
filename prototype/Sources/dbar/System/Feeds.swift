@@ -22,7 +22,9 @@ struct Feed {
     /// Plain text, or JSON: { "text", "icon", "color", "panel": [{ "type": "text | note | button | check | switch | input | slider | progress", ... }] }
     init(_ data: Data, trusted: Bool = false) {
         self.trusted = trusted
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? Table else {
+        let whole = try? JSONSerialization.jsonObject(with: data)
+        if (whole as? [Any])?.isEmpty == true { return }  // how Lua writes a table with nothing in it
+        guard let json = whole as? Table else {
             text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             shorten()
             return

@@ -108,6 +108,24 @@ import Testing
         #expect(ArrangeControl.moved("d", onto: "b", in: list) == ["a", "d", "b", "c"])
         #expect(ArrangeControl.moved("a", onto: "a", in: list) == nil && ArrangeControl.moved("weather", onto: "a", in: list) == nil)
     }
+    @Test func removingAnExtensionTakesItsSettingsAlong() {
+        home.write("name = \"Test\"\n[[setting]]\nkey = \"town\"\ntype = \"text\"\n", to: "extensions/one-to-remove/extension.toml")
+        home.write("", to: "extensions/one-to-remove/main.lua")
+        let model = SettingsModel(file: home.file)
+        model.move("w:one-to-remove", to: .end("left"))
+        model.set(.widget("one-to-remove"), "town", "Paris")
+        #expect(model.problem == nil && home.text()!.contains("Paris"))
+        model.remove(Extension.installed("one-to-remove", home.folder)!)
+        #expect(model.problem == nil && model.config.problems.isEmpty && !home.text()!.contains("one-to-remove"), "\(home.text() ?? "")")
+    }
+    @Test func anUpdatedExtensionCountsAsAChange() throws {
+        home.write("name = \"Test\"", to: "extensions/pal/extension.toml")
+        home.write("-- one", to: "extensions/pal/main.lua")
+        let config = try home.config("[bar]\nleft = [\"pal\"]")
+        let before = config.files.map(\.lastPathComponent)
+        #expect(before.contains("main.lua") && before.contains("extension.toml"))
+        #expect(try !home.config("[bar]\nleft = [\"clock\"]").files.contains { $0.lastPathComponent == "main.lua" })
+    }
     @Test func everyWidgetToPickHasANameAndAPicture() {
         #expect(WidgetKinds.ready.count == 15 && Set(["tray", "privacy", "shelf"]).isSubset(of: WidgetKinds.ready))
         let config = SettingsModel(file: home.file).config

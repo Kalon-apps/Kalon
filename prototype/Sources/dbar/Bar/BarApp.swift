@@ -68,11 +68,11 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
         if problem == nil { problem = next.problems.first }
 
-        let files = [file.url, Theme.file(next), next.lookFile]
-        let state = files.map { (try? Data(contentsOf: $0)) ?? Data() }.reduce(into: Data(problem?.utf8 ?? "".utf8)) { $0 += $1 + [0] }
+        let files = [file.url] + next.files
         watch = FileWatch(files + files.map { $0.deletingLastPathComponent() } + [next.dir.appendingPathComponent("extensions")]) { [weak self] in
             self?.reload()
         }
+        let state = files.map { (try? Data(contentsOf: $0)) ?? Data() }.reduce(into: Data(problem?.utf8 ?? "".utf8)) { $0 += $1 + [0] }
         guard force || restart || state != shown else { return }
         shown = state
         config = next

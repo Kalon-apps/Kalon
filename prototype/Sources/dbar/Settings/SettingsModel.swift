@@ -324,6 +324,7 @@ final class SettingsModel: ObservableObject {
     }
     func remove(_ ext: Extension) {
         if config.widgets.contains(ext.id) { move("w:" + ext.id, to: .out) }
+        edit(["widget", ext.id]) { TomlEdit.remove($0, ["widget", ext.id]) }  // nobody would know them any more
         ext.forgetApproval()
         try? FileManager.default.trashItem(at: dir.appendingPathComponent("extensions/\(ext.id)"), resultingItemURL: nil)
         redraw()

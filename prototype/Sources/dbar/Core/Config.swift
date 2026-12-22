@@ -88,6 +88,12 @@ struct Config {
         return root.get(["widget", w]) != nil || FeedSource.shared.feeds[w] != nil ? "script" : w
     }
 
+    /// Every file that decides what the bar shows, besides the settings themselves.
+    var files: [URL] {
+        let used = Set(widgets).filter { type($0) == "extension" }.sorted().map { dir.appendingPathComponent("extensions/\($0)") }
+        return [Theme.file(self), lookFile] + used.flatMap { [$0.appendingPathComponent("extension.toml"), $0.appendingPathComponent("main.lua")] }
+    }
+
     /// Each entry is a widget, the name of a [group.x], or a list of widgets in brackets (a group without a name).
     func groups(_ side: String) -> [(name: String?, widgets: [String])] {
         (root.get(["bar", side]) as? [Any] ?? []).map {

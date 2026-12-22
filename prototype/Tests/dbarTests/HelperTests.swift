@@ -55,6 +55,15 @@ private func running(_ mark: String) -> Int {
         #expect(await wait { ended.contains("dev.dbar.quiet") })
         withExtendedLifetime(watch) {}
     }
+    @Test func aFileInAFolderThatIsNotThereYetIsHeardOf() async {
+        let home = Home("")
+        var heard = 0
+        let watch = FileWatch([home.folder.appendingPathComponent("a/b/colors.json")], delay: 0.05) { heard += 1 }
+        try? await Task.sleep(for: .milliseconds(100))
+        home.write("{}", to: "a/b/colors.json")
+        #expect(await wait { heard > 0 })
+        withExtendedLifetime(watch) {}
+    }
     @Test func aHangingCommandIsStoppedWithItsChildren() async {
         var done = false
         run("/bin/sh", ["-c", "sleep 61.234 & sleep 61.234"], limit: 0.4) { _ in done = true }
@@ -183,6 +192,10 @@ private func running(_ mark: String) -> Int {
                 until: { Int($0.text) ?? 0 > 4 })?.text.isEmpty == false)
         let always = await show("dbar.every(0.05, function() error('no luck') end)", until: { !$0.panel.isEmpty })
         #expect(always?.color == "error" && always?.panel.contains { ($0["text"] as? String)?.contains("no luck") == true } == true)
+    }
+    @Test func showingNothingShowsNothing() async {
+        #expect(await show("dbar.show {}")?.text == "")
+        #expect(Feed(Data("[]".utf8)).text == "" && Feed(Data("[1] of 2".utf8)).text == "[1] of 2")
     }
     @Test func badValuesDoNoHarm() async {
         let feed = await show(
