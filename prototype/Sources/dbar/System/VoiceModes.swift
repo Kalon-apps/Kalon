@@ -32,7 +32,7 @@ final class VoiceModes: ObservableObject {
             seen = ""
             return
         }
-        if users != seen || apps.isEmpty {
+        if users != seen {
             seen = users
             visit(nil)
         }
@@ -41,7 +41,10 @@ final class VoiceModes: ObservableObject {
 
     private typealias Pick = (app: String, section: String, choice: String)
     private func visit(_ pick: Pick?) {
-        guard !busy, AXIsProcessTrusted() else { return }
+        guard !busy, !Rehearsal.quiet, AXIsProcessTrusted() else {
+            seen = ""  // another time, then
+            return
+        }
         busy = true
         DispatchQueue.global(qos: .userInitiated).async {
             let found = ApplePanel()?.visit(pick) ?? []
