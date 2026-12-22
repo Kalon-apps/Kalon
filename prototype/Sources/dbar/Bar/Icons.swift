@@ -29,9 +29,6 @@ enum Icons {
         }
         return NSImage(cgImage: c.makeImage()!, size: NSSize(width: size, height: size))
     }
-}
-
-extension Icons {
     static func fit(_ i: NSImage, height: CGFloat, width: CGFloat) -> NSImage {
         let k = min(height / i.size.height, width / i.size.width), c = i.copy() as! NSImage
         c.size = NSSize(width: i.size.width * k, height: i.size.height * k); return c
@@ -55,6 +52,25 @@ extension Icons {
                 let b = NSRect(x: body.midX - bolt.size.width / 2, y: r.midY - bolt.size.height / 2, width: bolt.size.width, height: bolt.size.height)
                 g.compositingOperation = .destinationOut; bolt.draw(in: b.insetBy(dx: -1.6, dy: -1.6), from: .zero, operation: .destinationOut, fraction: 1)
                 bolt.draw(in: b, from: .zero, operation: .sourceOver, fraction: 1)
+            }
+            return true
+        }
+    }
+
+    static func rounded(_ image: NSImage, size: Double, radius: Double) -> NSImage {
+        NSImage(size: NSSize(width: size, height: size), flipped: false) { box in
+            NSBezierPath(roundedRect: box, xRadius: min(radius, size / 2), yRadius: min(radius, size / 2)).addClip(); image.draw(in: box); return true
+        }
+    }
+    /// Several icons side by side, or stacked on a vertical bar.
+    static func row(_ icons: [NSImage], gap: CGFloat, vertical: Bool) -> NSImage {
+        let widths = icons.map(\.size.width), heights = icons.map(\.size.height), gaps = gap * CGFloat(max(0, icons.count - 1))
+        let size = vertical ? NSSize(width: widths.max() ?? 0, height: heights.reduce(gaps, +)) : NSSize(width: widths.reduce(gaps, +), height: heights.max() ?? 0)
+        return NSImage(size: size, flipped: false) { box in
+            var at: CGFloat = 0
+            for icon in icons {
+                let origin = vertical ? NSPoint(x: (box.width - icon.size.width) / 2, y: box.height - at - icon.size.height) : NSPoint(x: at, y: (box.height - icon.size.height) / 2)
+                icon.draw(in: NSRect(origin: origin, size: icon.size)); at += (vertical ? icon.size.height : icon.size.width) + gap
             }
             return true
         }

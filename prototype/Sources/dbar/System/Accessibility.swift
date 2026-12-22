@@ -1,27 +1,40 @@
-import AppKit
 import ApplicationServices
+import Foundation
 
-struct MenuEntry: Identifiable {
-    let id = UUID(), title: String, enabled: Bool, checked: Bool, separator: Bool, hasChildren: Bool, element: AXUIElement
-}
-
-enum AX {
-    static func attr(_ e: AXUIElement, _ n: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, n as CFString, &v) == .success ? v : nil }
-    static func children(_ e: AXUIElement) -> [AXUIElement] { attr(e, "AXChildren") as? [AXUIElement] ?? [] }
-    static func x(_ e: AXUIElement) -> CGFloat {
-        var p = CGPoint.zero, s = CGSize.zero
-        if let v = attr(e, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
-        if let v = attr(e, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &s) }
-        return p.x + s.width / 2
+/// Reading other apps' windows and menus the way a screen reader does.
+extension AXUIElement {
+    private func value(_ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(self, name as CFString, &value) == .success ? value : nil
     }
-    /// The entries of a tray item or of a submenu, read without opening it.
-    static func menu(_ e: AXUIElement) -> [MenuEntry] {
-        children(e).flatMap(children).map { i in
-            let raw = attr(i, "AXTitle") as? String ?? attr(i, "AXDescription") as? String ?? ""
-            let title = raw.split(separator: "\n").first.map(String.init) ?? ""
-            return MenuEntry(title: title, enabled: attr(i, "AXEnabled") as? Bool ?? false, checked: !(attr(i, "AXMenuItemMarkChar") as? String ?? "").isEmpty,
-                             separator: title.isEmpty, hasChildren: !children(i).isEmpty, element: i)
+    func text(_ name: String) -> String? { value(name) as? String }
+    func flag(_ name: String) -> Bool { value(name) as? Bool ?? false }
+    func number(_ name: String) -> Int? { value(name) as? Int }
+    func list(_ name: String) -> [AXUIElement] { value(name) as? [AXUIElement] ?? [] }
+    func child(_ name: String) -> AXUIElement? { value(name).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil } }
+    var children: [AXUIElement] { list("AXChildren") }
+
+    /// The middle, measured from the left of the screen.
+    var middle: CGFloat {
+        var at = CGPoint.zero, size = CGSize.zero
+        if let v = value("AXPosition"), CFGetTypeID(v) == AXValueGetTypeID() { AXValueGetValue(v as! AXValue, .cgPoint, &at) }
+        if let v = value("AXSize"), CFGetTypeID(v) == AXValueGetTypeID() { AXValueGetValue(v as! AXValue, .cgSize, &size) }
+        return at.x + size.width / 2
+    }
+    /// Waits for the other app, so never on the main queue.
+    func press() { DispatchQueue.global(qos: .userInitiated).async { AXUIElementPerformAction(self, kAXPressAction as CFString) } }
+
+    /// The entries of a menu bar item or a submenu, read without opening it.
+    var menu: [MenuEntry] {
+        children.flatMap(\.children).map { item in
+            let title = (item.text("AXTitle") ?? item.text("AXDescription") ?? "").split(separator: "\n").first.map(String.init) ?? ""
+            return MenuEntry(title: title, enabled: item.flag("AXEnabled"), checked: item.text("AXMenuItemMarkChar")?.isEmpty == false, opens: !item.children.isEmpty, element: item)
         }
     }
-    static func press(_ e: AXUIElement) { DispatchQueue.global(qos: .userInitiated).async { AXUIElementPerformAction(e, "AXPress" as CFString) } }
+}
+
+struct MenuEntry: Identifiable {
+    let id = UUID()
+    let title: String, enabled: Bool, checked: Bool, opens: Bool, element: AXUIElement
+    var separator: Bool { title.isEmpty }
 }

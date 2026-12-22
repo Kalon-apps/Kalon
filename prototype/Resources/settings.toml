@@ -816,7 +816,7 @@ in = ["widget.script"]
 key = "every"
 name = "Run it every"
 help = "Such as 10s, 5m or 1h."
-type = "text"
+type = "duration"
 [[setting]]
 in = ["widget.script"]
 key = "stream"

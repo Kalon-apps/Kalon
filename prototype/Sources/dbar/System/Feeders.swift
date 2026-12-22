@@ -1,0 +1,119 @@
+import Foundation
+
+/// Runs whatever keeps one custom widget up to date.
+protocol Feeder: AnyObject {
+    /// Two feeders with the same recipe do the same work, so changing how a widget looks need not restart it.
+    var recipe: String { get }
+    func start()
+    func stop()
+    func refresh()
+    func send(_ name: String, _ value: Double?)
+}
+extension Feeder {
+    func refresh() {}
+    func send(_: String, _: Double?) {}
+}
+
+/// All running feeders. Only what changed is restarted.
+final class Feeders {
+    static let shared = Feeders()
+    private var active: [String: Feeder] = [:]
+
+    func use(_ config: Config, restart: Bool = false) {
+        var old = active; active = [:]
+        for widget in Set(config.widgets) {
+            guard let new = Self.feeder(widget, config) else { continue }
+            if !restart, let same = old[widget], same.recipe == new.recipe { active[widget] = same; old[widget] = nil }
+            else { old.removeValue(forKey: widget)?.stop(); active[widget] = new; new.start() }
+        }
+        for (widget, gone) in old { gone.stop(); FeedSource.shared.forget(widget) }
+    }
+    func refresh(_ widget: String) { active[widget]?.refresh() }
+    func send(_ widget: String, _ name: String, _ value: Double?) { active[widget]?.send(name, value) }
+    func stop() { active.values.forEach { $0.stop() }; active = [:] }
+
+    private static func feeder(_ widget: String, _ config: Config) -> Feeder? {
+        switch config.type(widget) {
+        case "script": ScriptFeeder(widget, config)
+        case "extension": Extension.installed(widget, config.dir).map { ExtensionFeeder($0, config) }
+        default: nil
+        }
+    }
+}
+
+/// A person's own command: run once, every so often, or kept running and read line by line.
+final class ScriptFeeder: Feeder {
+    let recipe: String
+    private let widget: String, command: String, every: Double, streaming: Bool, folder: String
+    private var timer: Timer?, stream: LineProcess?, current: Child?
+
+    init(_ widget: String, _ config: Config) {
+        self.widget = widget
+        command = config.own(widget, "run") as? String ?? ""
+        every = Config.seconds(config.own(widget, "every"))
+        streaming = config.own(widget, "stream") as? Bool ?? false
+        folder = config.dir.path
+        recipe = [command, "\(every)", "\(streaming)", folder].joined(separator: "\n")
+    }
+    func start() {
+        guard !command.isEmpty else { return }
+        if streaming {
+            stream = LineProcess(.init(program: "/bin/sh", arguments: ["-c", command], folder: folder)) { [widget] in FeedSource.shared.accept($0, trusted: true, for: widget) }
+            stream?.start(); return
+        }
+        refresh()
+        guard every > 0 else { return }
+        timer = .scheduledTimer(withTimeInterval: max(0.5, every), repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = every / 10
+    }
+    func stop() { timer?.invalidate(); timer = nil; stream?.stop(); stream = nil; current?.stop(); current = nil }
+    func refresh() {
+        guard !streaming, !command.isEmpty, current == nil else { return }          // still busy with the last time
+        current = run("/bin/sh", ["-c", command], folder: folder, limit: max(60, every)) { [weak self, widget] in
+            self?.current = nil; FeedSource.shared.accept(Feed($0, trusted: true), for: widget)
+        }
+    }
+}
+
+/// One extension: its own process, inside a macOS sandbox that allows only what it asked for.
+final class ExtensionFeeder: Feeder {
+    /// The program that runs one extension.
+    static var host = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/dbar-lua")
+    let recipe: String
+    private let ext: Extension, settings: String
+    private lazy var process = makeProcess()
+
+    init(_ ext: Extension, _ config: Config) {
+        self.ext = ext
+        var values = Table()
+        for setting in ext.settings { values[setting.key] = config.own(ext.id, setting.key) ?? setting.fallback }
+        settings = (try? JSONSerialization.data(withJSONObject: values, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        recipe = ([ext.dir.path, ext.version, settings, "\(ext.missing == nil)", ext.stamp] + ext.permissions).joined(separator: "\n")
+    }
+    func start() {
+        if let missing = ext.missing { FeedSource.shared.accept(missing, for: ext.id); return }
+        try? FileManager.default.createDirectory(at: ext.data, withIntermediateDirectories: true)
+        process.start()
+    }
+    func stop() { process.stop() }
+    func send(_ name: String, _ value: Double?) {
+        var message: Table = ["name": name]; message["value"] = value
+        if let line = try? JSONSerialization.data(withJSONObject: message) { process.send(line) }
+    }
+
+    private func makeProcess() -> LineProcess {
+        let host = Self.host.path, id = ext.id
+        // Nothing of the person's own environment, which may hold passwords and keys.
+        let environment = ["PATH": helperEnvironment["PATH"]!, "LANG": "en_US.UTF-8", "HOME": NSHomeDirectory(), "TMPDIR": ext.data.path, "DBAR_DATA": ext.data.path, "DBAR_SETTINGS": settings]
+        let recipe = Child.Recipe(program: "/usr/bin/sandbox-exec", arguments: ["-p", ext.sandbox(host: host), host, ext.folder.appendingPathComponent("main.lua").path], environment: environment)
+        let process = LineProcess(recipe, log: ext.log) { FeedSource.shared.accept($0, trusted: false, for: id) }
+        process.failed = { [ext] in FeedSource.shared.accept(Self.apology(ext), for: id) }
+        return process
+    }
+    /// A broken extension says so in its own place, with the reason and a way to try again.
+    private static func apology(_ ext: Extension) -> Feed {
+        let reason = (try? String(contentsOf: ext.log, encoding: .utf8))?.split(separator: "\n").last.map(String.init) ?? "It stopped without a reason."
+        return Feed(icon: "exclamationmark.triangle", color: "error", panel: [
+            ["type": "text", "text": "\(ext.name) has a problem"], ["type": "note", "text": reason], ["type": "button", "text": "Try again", "action": "bar.reload"]])
+    }
+}

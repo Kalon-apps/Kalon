@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// The panel program. The bar starts it when the pointer arrives and tells it what to open; it ends after a quiet while.
+final class PanelApp: NSObject, NSApplicationDelegate {
+    private static let patience = 45.0
+    private let file: SettingsFile, input = FileHandle.standardInput
+    private var window: PanelWindow?, running: [Source] = [], buffer = Data(), rest: Timer?, clicks: Any?
+
+    init(file: URL) { self.file = SettingsFile(file); super.init(); Bridges.current = self }
+
+    func applicationDidFinishLaunching(_: Notification) {
+        input.readabilityHandler = { [weak self] pipe in
+            let data = pipe.availableData
+            DispatchQueue.main.async {
+                if data.isEmpty { exit(0) }                                                     // the bar is gone
+                self?.receive(data)
+            }
+        }
+        MusicSource.shared.artSize = 240
+        MusicSource.shared.turn(on: true)                                                       // the only source that needs a moment
+        restSoon()
+    }
+    private func receive(_ data: Data) {
+        buffer += data
+        while let end = buffer.firstIndex(of: 10) {
+            let line = Data(buffer[buffer.startIndex..<end]); buffer.removeSubrange(...end)
+            switch Wire.read(PanelOrder.self, line) {
+            case .open(let request): open(request)
+            case .close: close(tell: false)
+            case .feed(_, let panel): FeedModel.shared.load(panel)
+            case nil: break
+            }
+        }
+    }
+
+    // MARK: one panel at a time
+    private func open(_ request: PanelRequest) {
+        close(tell: false)
+        guard let config = try? Config(file: file) else { reply(.closed); return }
+        Skin.use(config)
+        if let feed = request.feed { FeedModel.shared.load(feed) }
+        let kind = PanelKinds.find(request.kind)
+        running = kind?.needs ?? []; running.forEach { $0.turn(on: true) }
+        window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
+        rest?.invalidate()
+        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }                    // the bar decides about its own clicks
+        }
+    }
+    func close(tell: Bool = true) {
+        guard let old = window else { return }
+        window = nil; old.fadeOut()
+        if let clicks { NSEvent.removeMonitor(clicks) }; clicks = nil
+        for source in running where source !== MusicSource.shared { source.turn(on: false) }
+        running = []
+        if tell { reply(.closed) }
+        restSoon()
+    }
+    private func restSoon() {
+        rest?.invalidate(); rest = .scheduledTimer(withTimeInterval: Self.patience, repeats: false) { _ in exit(0) }
+    }
+    fileprivate func reply(_ reply: PanelReply) { try? FileHandle.standardOutput.write(contentsOf: Wire.line(reply) + [10]) }
+}
+
+extension PanelApp: Bridge {
+    func openPanel(_ kind: String, from _: NSView?, widget: String?) { reply(.openPanel(kind, widget: widget)) }
+    func openMenu(of app: String) { reply(.openMenu(app)) }
+    func openSettings(_ page: String) { close(); reply(.openSettings(page)) }
+    func send(_ message: String, _ value: Double?, to widget: String) { reply(.send(message, value: value, widget: widget)) }
+    func change(_ change: BarChange) { reply(.change(change.words)) }
+    func runCommand(_ command: String, for widget: String?) { reply(.command(command, widget: widget)) }
+    func bar(_ order: BarOrder) { reply(.bar(order.rawValue)) }
+}

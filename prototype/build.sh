@@ -2,7 +2,7 @@
 # Builds build/dbar.app and build/dbar Settings.app (needs only Apple's Command Line Tools).
 set -euo pipefail
 cd "$(dirname "$0")"
-( cd Sources/dbar-lua && xxd -i prelude.lua > prelude.h )
+./prelude.sh
 log=$(mktemp); if ! swift build -c release > "$log" 2>&1; then grep error: "$log" | sort -u; rm "$log"; echo "BUILD FAILED, nothing was changed"; exit 1; fi; rm "$log"
 bin=.build/release; v=vendor/mediaremote-adapter
 # Reads what is playing. BSD licence, always this exact version.

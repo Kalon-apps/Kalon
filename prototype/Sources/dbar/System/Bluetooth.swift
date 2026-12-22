@@ -1,55 +1,69 @@
 import Foundation
 import IOBluetooth
 
-/// Bluetooth.
-final class BluetoothSource: NSObject, Source {
+struct BluetoothDevice: Identifiable, Equatable { let id: String, name: String, connected: Bool, battery: Int? }
+
+final class BluetoothSource: Source {
     static let shared = BluetoothSource()
-    private var token: IOBluetoothUserNotification?, watched: [String: IOBluetoothUserNotification] = [:]
-    func start() {
-        guard token == nil else { return }
-        token = IOBluetoothDevice.register(forConnectNotifications: self, selector: #selector(connected(_:device:)))
-        for n in [NSNotification.Name.IOBluetoothHostControllerPoweredOn, .IOBluetoothHostControllerPoweredOff] {
-            NotificationCenter.default.addObserver(self, selector: #selector(power), name: n, object: nil)
-        }
-        read()
-    }
-    func stop() {
-        token?.unregister(); token = nil; watched.values.forEach { $0.unregister() }; watched = [:]
-        NotificationCenter.default.removeObserver(self)
-    }
-    @objc private func power() { read() }
-    @objc private func connected(_: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        if let id = device.addressString, watched[id] == nil {
-            watched[id] = device.register(forDisconnectNotification: self, selector: #selector(disconnected(_:device:)))
-        }
-        read()
-    }
-    @objc private func disconnected(_ n: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        n.unregister(); if let id = device.addressString { watched[id] = nil }; read()
-    }
-    func read() {
-        let s = Store.shared
-        s.btOn = IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON
-        s.btDevices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).map { d in
-            var level: Int?
-            for key in ["batteryPercentSingle", "batteryPercentCombined", "batteryPercentLeft"] where d.responds(to: Selector(key)) {
-                if let v = d.value(forKey: key) as? Int, v > 0 { level = v; break }
-            }
-            return BTDevice(id: d.addressString ?? UUID().uuidString, name: d.name ?? "Unknown", connected: d.isConnected(), battery: level)
-        }.sorted { ($0.connected ? 0 : 1, $0.name) < ($1.connected ? 0 : 1, $1.name) }
-        s.changed(.bluetooth)
-    }
+    @Published private(set) var on = false
+    /// Paired devices, connected ones first.
+    @Published private(set) var devices: [BluetoothDevice] = []
+    private lazy var ear = Ear { [weak self] in self?.read() }
+
+    override func start() { ear.start(); read() }
+    override func stop() { ear.stop() }
+
     func toggle() {
-        typealias F = @convention(c) (Int32) -> Void
-        guard let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "IOBluetoothPreferenceSetControllerPowerState") else { return }
-        unsafeBitCast(p, to: F.self)(Store.shared.btOn ? 0 : 1)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read() }
+        typealias Switch = @convention(c) (Int32) -> Void
+        guard let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "IOBluetoothPreferenceSetControllerPowerState") else { return }
+        unsafeBitCast(found, to: Switch.self)(on ? 0 : 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read() }             // the radio takes a moment and does not report back
     }
     func toggle(device id: String) {
         DispatchQueue.global().async {
-            guard let d = IOBluetoothDevice(addressString: id) else { return }
-            _ = d.isConnected() ? d.closeConnection() : d.openConnection()
+            guard let device = IOBluetoothDevice(addressString: id) else { return }
+            _ = device.isConnected() ? device.closeConnection() : device.openConnection()
             DispatchQueue.main.async { self.read() }
+        }
+    }
+
+    private func read() {
+        let nowOn = IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).map { device in
+            BluetoothDevice(id: device.addressString ?? device.name ?? "", name: device.name ?? "Unknown", connected: device.isConnected(), battery: Self.charge(device))
+        }.sorted { ($0.connected ? 0 : 1, $0.name) < ($1.connected ? 0 : 1, $1.name) }
+        guard (nowOn, paired) != (on, devices) else { return }
+        (on, devices) = (nowOn, paired); changed()
+    }
+    /// Headphones report one level for both ears, or one for each.
+    private static func charge(_ device: IOBluetoothDevice) -> Int? {
+        ["batteryPercentSingle", "batteryPercentCombined", "batteryPercentLeft"].lazy
+            .filter { device.responds(to: Selector($0)) }.compactMap { device.value(forKey: $0) as? Int }.first { $0 > 0 }
+    }
+
+    private final class Ear: NSObject {
+        private let heard: () -> Void
+        private var arrivals: IOBluetoothUserNotification?, departures: [String: IOBluetoothUserNotification] = [:]
+        init(_ heard: @escaping () -> Void) { self.heard = heard }
+        func start() {
+            arrivals = IOBluetoothDevice.register(forConnectNotifications: self, selector: #selector(arrived(_:device:)))
+            for name in [NSNotification.Name.IOBluetoothHostControllerPoweredOn, .IOBluetoothHostControllerPoweredOff] {
+                NotificationCenter.default.addObserver(self, selector: #selector(power), name: name, object: nil)
+            }
+        }
+        func stop() {
+            arrivals?.unregister(); arrivals = nil
+            departures.values.forEach { $0.unregister() }; departures = [:]
+            NotificationCenter.default.removeObserver(self)
+        }
+        @objc private func power() { heard() }
+        @objc private func arrived(_: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+            if let id = device.addressString, departures[id] == nil { departures[id] = device.register(forDisconnectNotification: self, selector: #selector(left(_:device:))) }
+            heard()
+        }
+        @objc private func left(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+            note.unregister(); if let id = device.addressString { departures[id] = nil }
+            heard()
         }
     }
 }

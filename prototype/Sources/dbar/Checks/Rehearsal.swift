@@ -1,0 +1,44 @@
+import AppKit
+
+/// For checking a copy of the bar without touching the running one: `--do "panel.control; wait; click clock 50 left"`.
+/// Steps run two seconds after the start and then every two seconds, in this copy only.
+enum Rehearsal {
+    /// A copy that is being checked stays behind everything, so nobody at the computer is disturbed.
+    static let quiet = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] != nil
+    static func hide(_ window: NSWindow) {
+        guard quiet else { return }
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        window.ignoresMouseEvents = true
+    }
+
+    static func play(_ script: String) {
+        for (index, step) in script.components(separatedBy: ";").map({ $0.trimmingCharacters(in: .whitespaces) }).enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(index) * 2) { perform(step.components(separatedBy: " ")) }
+        }
+    }
+    private static func perform(_ step: [String]) {
+        switch (step[0], step.count) {
+        case ("wait", _), ("none", _): break
+        case ("close", _): BarApp.shared.panels.close()
+        case ("click", 4): BarApp.shared.bars.first?.rehearse(step[1], at: Double(step[2]) ?? 50, step[3])
+        default: Actions.perform(step.joined(separator: " "))
+        }
+    }
+}
+
+private extension Bar {
+    /// Sends a real mouse event through the window, at a percentage along a widget. "enter" and "leave" are the pointer passing.
+    func rehearse(_ name: String, at percent: Double, _ button: String) {
+        let views = subviews.compactMap { $0 as? WidgetGroup }, widgets = views.flatMap(\.widgets).filter { $0.name == name }
+        if button == "enter" || button == "leave" {
+            let event = NSEvent.enterExitEvent(with: button == "enter" ? .mouseEntered : .mouseExited, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+            let hit: [NSView] = (name == "bar" ? [self] : []) + views.filter { $0.name == name } + widgets
+            hit.forEach { button == "enter" ? $0.mouseEntered(with: event) : $0.mouseExited(with: event) }; return
+        }
+        guard let widget = widgets.first else { return }
+        let box = widget.bounds, spot = widget.convert(look.vertical ? NSPoint(x: box.midX, y: box.height * percent / 100) : NSPoint(x: box.width * percent / 100, y: box.midY), to: nil)
+        for kind: NSEvent.EventType in button == "right" ? [.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp] {
+            panel.sendEvent(NSEvent.mouseEvent(with: kind, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+        }
+    }
+}

@@ -15,8 +15,9 @@ struct Setting: Identifiable {
 }
 
 enum SettingsList {
+    static var file = Bundle.main.url(forResource: "settings", withExtension: "toml")
     static let all: [Setting] = {
-        guard let u = Bundle.main.url(forResource: "settings", withExtension: "toml"), let s = try? String(contentsOf: u, encoding: .utf8) else { return [] }
+        guard let u = file, let s = try? String(contentsOf: u, encoding: .utf8) else { return [] }
         do { return (try Toml.parse(s)["setting"] as? [Table] ?? []).map(Setting.init) } catch { NSLog("dbar: settings list: \(error)"); return [] }
     }()
     static func of(_ place: String) -> [Setting] { all.filter { $0.places.contains(place) } }
@@ -32,27 +33,6 @@ enum SettingsList {
 
     static let states = ["focused", "occupied", "empty"]
 
-    /// Names in the user's file that mean nothing, with the closest real name.
-    static func unknown(in user: Table, config: Config) -> [String] {
-        var out: [String] = []
-        func check(_ t: Table, _ known: Set<String>, _ at: String) {
-            for k in t.keys.sorted() where !known.contains(k) {
-                let near = known.min { distance(k, $0) < distance(k, $1) }
-                out.append("“\(k)” in [\(at)] is not a setting" + (near.map { distance(k, $0) <= 3 ? ". Did you mean “\($0)”?" : "" } ?? ""))
-            }
-        }
-        func keys(_ p: String...) -> Set<String> { Set(all.filter { !$0.places.filter(p.contains).isEmpty }.map(\.key)) }
-        for p in ["bar", "style", "panel", "theme", "wallpaper", "launcher"] { if let t = user[p] as? Table { check(t, keys(p), p) } }
-        for (n, g) in user["group"] as? Table ?? [:] { check(g as? Table ?? [:], keys("group"), "group.\(n)") }
-        for (n, w) in user["widget"] as? Table ?? [:] {
-            let type = config.type(n), own = Set((Extension.installed(n, config.dir)?.settings ?? []).map(\.key))
-            check(w as? Table ?? [:], keys("widget", "widget.\(type)").union(own).union(type == "workspaces" ? states : []), "widget.\(n)")
-            if type == "workspaces" { for s in states { if let t = (w as? Table)?[s] as? Table { check(t, keys("state"), "widget.\(n).\(s)") } } }
-        }
-        for g in (user["group"] as? Table ?? [:]).keys.sorted() where Config.builtin.contains(g) || Extension.installed(g, config.dir) != nil { out.append("The group “\(g)” has the same name as a widget. Rename the group") }
-        for k in user.keys where !["bar", "style", "panel", "theme", "wallpaper", "launcher", "group", "widget"].contains(k) { out.append("[\(k)] is not a section") }
-        return out
-    }
     static func distance(_ a: String, _ b: String) -> Int {
         let a = Array(a), b = Array(b); var row = Array(0...b.count)
         for i in 0..<a.count { var last = row[0]; row[0] = i + 1; for j in 0..<b.count { let c = Swift.min(row[j] + 1, row[j + 1] + 1, last + (a[i] == b[j] ? 0 : 1)); last = row[j + 1]; row[j + 1] = c } }
@@ -69,7 +49,7 @@ enum SettingsList {
             out += "\n\(title)\n"
             for s in of(place) where s.name != s.key || place == "bar" {
                 if ["group", "widget", "state"].contains(place), s.places.contains("style") { continue }
-                let sample = s.fallback ?? (s.type == "number" || s.type == "spacing" ? s.min : s.type == "switch" ? false : s.type == "list" || s.type == "layout" ? [Any]() : s.options.first ?? "")
+                let sample: Any = s.fallback ?? (["number", "spacing"].contains(s.type) ? s.min : s.type == "switch" ? false : ["list", "layout"].contains(s.type) ? [Any]() as Any : (s.options.first ?? "") as Any)
                 let line = "\(s.key) = \(TomlEdit.literal(sample))"
                 let notes = [s.name == s.key ? "" : s.name, s.options.isEmpty ? "" : s.options.joined(separator: ", "), s.help].filter { !$0.isEmpty }.joined(separator: ". ")
                 out += line.padding(toLength: Swift.max(34, line.count + 2), withPad: " ", startingAt: 0) + "# \(notes)\n"

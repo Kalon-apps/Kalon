@@ -1,63 +1,164 @@
 import Foundation
 
-/// A long-running helper that reports by printing lines. Restarts if it dies.
-final class LineProcess {
-    private var process: Process?, buffer = Data(), wanted = false
-    let launch: String, args: [String], onLine: (Data) -> Void
-    var extra: [String: String] = [:], errors: URL?, onFail: ((Int) -> Void)?      // extensions only
-    private var input: Pipe?, failures = 0
-    static var environment: [String: String] = {
-        var e = ProcessInfo.processInfo.environment
-        e["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(NSHomeDirectory())/.local/bin:" + (e["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
-        return e
-    }()
-    init(_ launch: String, _ args: [String], onLine: @escaping (Data) -> Void) { self.launch = launch; self.args = args; self.onLine = onLine }
-    func start() {
-        guard process == nil else { return }
-        wanted = true
-        let p = Process(), pipe = Pipe()
-        p.executableURL = URL(fileURLWithPath: launch); p.arguments = args; p.environment = Self.environment.merging(extra) { $1 }
-        p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
-        if let e = errors { FileManager.default.createFile(atPath: e.path, contents: nil); p.standardError = FileHandle(forWritingAtPath: e.path); input = Pipe(); p.standardInput = input }
-        pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
-            let d = h.availableData
-            if d.isEmpty { h.readabilityHandler = nil; return }
-            DispatchQueue.main.async { self?.feed(d) }
-        }
-        p.terminationHandler = { [weak self] ended in
+/// The environment the person's own commands start with. Apps opened from Finder do not know where Homebrew is.
+let helperEnvironment: [String: String] = {
+    var all = ProcessInfo.processInfo.environment
+    all["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(NSHomeDirectory())/.local/bin:" + (all["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
+    return all
+}()
+
+/// One running program and everything it starts. Stopping it stops all of them.
+/// Nothing here waits, so a program that hangs holds up nobody else.
+final class Child {
+    struct Recipe {
+        var program: String, arguments: [String] = []
+        var folder: String? = nil
+        var environment = helperEnvironment
+    }
+    private let process = Process(), output = Pipe(), errors = Pipe(), input = Pipe()
+    private(set) var began = Date()
+    private var over = false, drained = false, status: Int32?, ended: ((Int32) -> Void)?
+
+    /// `heard` and `complained` get what it prints, and `ended` its exit status, all on the main queue. `nil` when it cannot start.
+    init?(_ recipe: Recipe, heard: ((Data) -> Void)?, complained: ((Data) -> Void)? = nil, ended: @escaping (Int32) -> Void) {
+        process.executableURL = URL(fileURLWithPath: recipe.program); process.arguments = recipe.arguments; process.environment = recipe.environment
+        if let folder = recipe.folder, FileManager.default.fileExists(atPath: folder) { process.currentDirectoryURL = URL(fileURLWithPath: folder) }
+        process.standardInput = input
+        process.standardOutput = heard == nil ? FileHandle.nullDevice : output
+        process.standardError = complained == nil ? FileHandle.nullDevice : errors
+        self.ended = ended
+        if let complained { read(errors, complained) {} }
+        if let heard { read(output, heard) { [weak self] in self?.drained = true; self?.finish() } } else { drained = true }
+        process.terminationHandler = { [weak self] process in
             DispatchQueue.main.async {
-                guard let self, self.process === p, self.wanted, self.errors != nil, ended.terminationStatus != 0 else { return }
-                self.failures += 1; self.onFail?(self.failures)
-            }
-            let wait = min(300, 2 * pow(4, Double(max(0, (self?.failures ?? 0)))))          // a broken extension is retried less and less often
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-                guard let self, self.process === p else { return }
-                self.process = nil; if self.wanted { self.start() }
+                self?.status = process.terminationStatus; self?.finish()
+                // A program left behind in the background may keep the output open for ever.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.drained = true; self?.finish() }
             }
         }
-        do { try p.run(); process = p } catch { NSLog("dbar: cannot start \(launch): \(error)") }
+        do { try process.run() } catch { NSLog("dbar: cannot start \(recipe.program): \(error.localizedDescription)"); release(); return nil }
     }
-    private func feed(_ d: Data) {
-        guard wanted else { return }
-        buffer.append(d)
-        while let n = buffer.firstIndex(of: 10) {
-            let line = buffer.subdata(in: buffer.startIndex..<n)
-            buffer.removeSubrange(buffer.startIndex...n)
-            if !line.isEmpty { onLine(line) }
+    deinit { stop() }
+
+    func send(_ line: Data) { try? input.fileHandleForWriting.write(contentsOf: line + [10]) }
+    func closeInput() { try? input.fileHandleForWriting.close() }
+    /// Asks it to end, and insists a moment later.
+    func stop() {
+        guard !over else { return }
+        over = true; ended = nil; release()
+        let id = process.processIdentifier
+        guard id > 0 else { return }
+        Self.signal(id, SIGTERM)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { Self.signal(id, SIGKILL) }
+    }
+    /// macOS gives each of these a group of its own, so the whole family hears it.
+    private static func signal(_ id: pid_t, _ number: Int32) { if getpgid(id) == id || kill(-id, 0) == 0 { kill(-id, number) } else { kill(id, number) } }
+
+    /// Handing over waits for the main queue, so a flood slows its sender down instead of filling the memory.
+    private func read(_ pipe: Pipe, _ heard: @escaping (Data) -> Void, end: @escaping () -> Void) {
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil; DispatchQueue.main.async(execute: end); return }
+            DispatchQueue.main.sync { if let self, !self.over { heard(data) } }
         }
     }
-    func send(_ line: Data) { if process?.isRunning == true { try? input?.fileHandleForWriting.write(contentsOf: line + [10]) } }
-    func stop() { wanted = false; process?.terminate(); process = nil; buffer = Data() }
+    private func finish() {
+        guard let status, drained, !over else { return }
+        over = true; let done = ended; ended = nil; release(); done?(status)
+    }
+    private func release() { for pipe in [output, errors] { pipe.fileHandleForReading.readabilityHandler = nil } }
 }
 
-func run(_ launch: String, _ args: [String], done: ((Data) -> Void)? = nil) {
-    DispatchQueue.global(qos: .userInitiated).async {
-        let p = Process(), pipe = Pipe()
-        p.executableURL = URL(fileURLWithPath: launch); p.arguments = args; p.environment = LineProcess.environment
-        p.standardOutput = done == nil ? FileHandle.nullDevice : pipe; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return }
-        guard let done else { p.waitUntilExit(); return }
-        let d = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-        DispatchQueue.main.async { done(d) }
+/// Programs that run once and are waited for.
+private var once: [ObjectIdentifier: Child] = [:]
+
+/// Runs a program once. `done` gets what it printed, on the main queue, or what there was when its time was up.
+@discardableResult
+func run(_ program: String, _ arguments: [String], folder: String? = nil, limit: Double = 60, done: ((Data) -> Void)? = nil) -> Child? {
+    var output = Data(), child: Child!
+    func finish() { once[ObjectIdentifier(child)] = nil; done?(output) }
+    child = Child(.init(program: program, arguments: arguments, folder: folder), heard: done == nil ? nil : { data in
+        output += data
+        if output.count > 8 << 20 { child.stop(); finish() }                       // nobody shows eight megabytes
+    }) { _ in finish() }
+    guard let child else { done?(Data()); return nil }
+    child.closeInput(); once[ObjectIdentifier(child)] = child
+    // A command nobody waits for may take as long as it likes.
+    if done != nil { DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak child] in if let child, once[ObjectIdentifier(child)] != nil { child.stop(); finish() } } }
+    return child
+}
+
+/// Runs a program only for its verdict. -1 when it cannot run or takes too long.
+func run(status program: String, _ arguments: [String], extra: [String: String] = [:], limit: Double = 5, _ done: @escaping (Int32) -> Void) {
+    var child: Child?
+    func finish(_ status: Int32) { if let old = child { child = nil; once[ObjectIdentifier(old)] = nil; done(status) } }
+    child = Child(.init(program: program, arguments: arguments, environment: helperEnvironment.merging(extra) { $1 }), heard: nil) { finish($0) }
+    guard let child else { done(-1); return }
+    child.closeInput(); once[ObjectIdentifier(child)] = child
+    DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak child] in if let child, once[ObjectIdentifier(child)] != nil { child.stop(); finish(-1) } }
+}
+
+/// A helper that stays running and reports by printing lines. Unless told otherwise it is started again if it dies, less and less often if it keeps failing.
+final class LineProcess {
+    /// Called when the helper ended with an error, once its log is written.
+    var failed: (() -> Void)?
+    /// Called when it ended by itself, for whatever reason.
+    var finished: (() -> Void)?
+
+    private let recipe: Child.Recipe, log: LogFile?, restarts: Bool, heard: (Data) -> Void
+    private var child: Child?, buffer = Data(), failures = 0, wanted = false, flood = (since: Date(), bytes: 0)
+    private static let longestLine = 4 << 20                                     // a cover picture fits
+    private static let mostInTenSeconds = 24 << 20
+
+    init(_ recipe: Child.Recipe, log: URL? = nil, restarts: Bool = true, heard: @escaping (Data) -> Void) {
+        self.recipe = recipe; self.log = log.map(LogFile.init); self.restarts = restarts; self.heard = heard
+    }
+    func start() { wanted = true; if child == nil { launch() } }
+    func stop() { wanted = false; child?.stop(); child = nil; buffer = Data(); failures = 0 }
+    func send(_ line: Data) { child?.send(line) }
+
+    private func launch() {
+        log?.empty(); buffer = Data(); flood = (Date(), 0)
+        child = Child(recipe, heard: { [weak self] in self?.feed($0) }, complained: log.map { log in { log.add($0) } }) { [weak self] in self?.ended($0) }
+        if child == nil { ended(127) }
+    }
+    private func ended(_ status: Int32) {
+        // One that ran well for a while gets a fresh start; one that ends at once does not run in circles.
+        failures = Date().timeIntervalSince(child?.began ?? Date()) > 60 ? 1 : failures + 1
+        child = nil; finished?()
+        guard restarts, wanted else { return }
+        if status != 0 { failed?() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(300, 2 * pow(4, Double(failures - 1)))) { [weak self] in
+            if let self, self.wanted, self.child == nil { self.launch() }
+        }
+    }
+    private func feed(_ data: Data) {
+        if Date().timeIntervalSince(flood.since) > 10 { flood = (Date(), 0) }
+        flood.bytes += data.count
+        if flood.bytes > Self.mostInTenSeconds {
+            log?.add(Data("\nIt printed far too much and was stopped.".utf8)); child?.stop(); failures = max(failures, 3); ended(1); return
+        }
+        buffer.append(data)
+        let mine = child
+        while let end = buffer.firstIndex(of: 10) {
+            let line = Data(buffer[buffer.startIndex..<end]); buffer.removeSubrange(...end)
+            if !line.isEmpty { heard(line) }
+            if child !== mine { return }                                         // stopped by what it said
+        }
+        if buffer.count > Self.longestLine { buffer = Data() }
+    }
+}
+
+/// What a helper complains about. It starts over when it gets long.
+final class LogFile {
+    let url: URL
+    private var size = 0
+    init(_ url: URL) { self.url = url }
+    func empty() { size = 0; try? Data().write(to: url) }
+    func add(_ data: Data) {
+        if size + data.count > 256 << 10 { empty() }
+        guard let file = try? FileHandle(forWritingTo: url) else { return }
+        defer { try? file.close() }
+        _ = try? file.seekToEnd(); try? file.write(contentsOf: data.prefix(256 << 10)); size += data.count
     }
 }

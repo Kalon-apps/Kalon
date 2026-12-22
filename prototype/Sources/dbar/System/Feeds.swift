@@ -1,0 +1,46 @@
+import Foundation
+
+/// What a script, an extension or another program says one widget should show.
+struct Feed {
+    var text = "", icon: String?, color: String?, panel: [Table] = []
+    /// Only a command the person wrote into their own settings may have buttons that run commands.
+    var trusted = false
+
+    init(text: String = "", icon: String? = nil, color: String? = nil, panel: [Table] = []) {
+        self.text = text; self.icon = icon; self.color = color; self.panel = panel
+    }
+    /// Plain text, or JSON: { "text", "icon", "color", "panel": [{ "type": "text | note | button | slider | progress", ... }] }
+    init(_ data: Data, trusted: Bool = false) {
+        self.trusted = trusted
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? Table else {
+            text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines); shorten(); return
+        }
+        text = json["text"] as? String ?? ""; icon = json["icon"] as? String
+        color = (json["color"] as? String).flatMap { Theme.isColor($0) ? $0 : nil }
+        panel = Array((json["panel"] as? [Table] ?? []).prefix(60))
+        shorten()
+    }
+    private mutating func shorten() { if text.count > 300 { text = text.prefix(300) + "…" } }
+}
+
+/// The latest word from every script and extension, by widget name.
+final class FeedSource: Source {
+    static let shared = FeedSource()
+    @Published private(set) var feeds: [String: Feed] = [:]
+    /// Also hears each change by widget name, to pass it on to an open panel.
+    var heard: (String, Feed) -> Void = { _, _ in }
+
+    func accept(_ feed: Feed, for widget: String) { waiting[widget] = nil; feeds[widget] = feed; heard(widget, feed); changed() }
+    func forget(_ widget: String) { waiting[widget] = nil; feeds[widget] = nil }
+
+    /// For helpers that talk all the time: only the newest word counts, twenty times a second at most.
+    func accept(_ line: Data, trusted: Bool, for widget: String) {
+        let quiet = waiting[widget] == nil
+        waiting[widget] = (line, trusted)
+        guard quiet else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            if let self, let (line, trusted) = waiting[widget] { accept(Feed(line, trusted: trusted), for: widget) }
+        }
+    }
+    private var waiting: [String: (Data, Bool)] = [:]
+}

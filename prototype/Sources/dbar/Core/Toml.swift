@@ -2,116 +2,197 @@ import Foundation
 
 typealias Table = [String: Any]
 
-struct TomlError: Error { let line: Int; let message: String }
+struct TomlError: Error { let line: Int, message: String }
 
-/// Small TOML reader: tables, dotted headers, strings, numbers, booleans, nested arrays, inline tables.
+/// Reads TOML 1.0. Every number becomes a Double, and dates stay text.
+/// It also notes where each setting stands in the file, so `TomlEdit` can change one and leave the rest alone.
 struct Toml {
-    private var s: [Character], i = 0, line = 1
-    private init(_ text: String) { s = Array(text.replacingOccurrences(of: "\r\n", with: "\n")) }
+    /// One `key = value`. Ranges count bytes.
+    struct Entry {
+        let path: [String], section: Int
+        let value: Range<Int>, statement: Range<Int>
+        /// Written inside { } of another entry.
+        let inside: Bool
+    }
+    struct Section { let path: [String], line: Range<Int>, repeats: Bool }
 
-    static func parse(_ text: String) throws -> Table {
-        var p = Toml(text); var root = Table(); var path: [String] = [], item: Table?
-        func close() { if let i = item { root.set(path, (root.get(path) as? [Any] ?? []) + [i]) }; item = nil }
+    private(set) var root = Table(), entries: [Entry] = [], sections: [Section] = []
+    private let bytes: [UInt8]
+    private var at = 0, line = 1
+    private var defined: Set<[String]> = [], closed: Set<[String]> = []
+
+    static func parse(_ text: String) throws -> Table { try Toml(text).root }
+
+    init(_ text: String) throws {
+        bytes = Array(text.utf8)
+        var section: [String] = [], item: Table?, start = 0
+        func close() {
+            guard let done = item else { return }
+            root.set(section, (root.get(section) as? [Any] ?? []) + [done]); item = nil
+        }
         while true {
-            p.skip(newlines: true)
-            guard let c = p.peek else { close(); return root }
-            if c == "[" {
-                close(); p.i += 1
-                if p.peek == "[" { p.i += 1; path = try p.keyPath(); try p.expect("]"); try p.expect("]"); item = Table() }     // [[one of many]]
-                else { path = try p.keyPath(); try p.expect("]")
-                root.set(path, root.get(path) as? Table ?? Table()) }
+            skip(lines: true); start = at
+            guard let next = peek else { close(); return }
+            if next == Self.open {
+                close(); at += 1
+                let repeats = peek == Self.open; if repeats { at += 1 }
+                section = try keyPath(); try expect(Self.shut); if repeats { try expect(Self.shut) }
+                sections.append(Section(path: section, line: start..<at, repeats: repeats))
+                if repeats { item = [:] } else {
+                    guard defined.insert(section).inserted, !closed.contains(section) else { throw fail("[\(section.joined(separator: "."))] is there twice") }
+                    guard root.get(section) == nil || root.get(section) is Table else { throw fail("“\(section.joined(separator: "."))” is already a setting") }
+                    if root.get(section) == nil { root.set(section, Table()) }
+                }
             } else {
-                let key = try p.keyPath(); try p.expect("="); p.skip()
-                let v = try p.value()
-                if item != nil { item!.set(key, v) } else { root.set(path + key, v) }
+                let key = try keyPath(); try expect(UInt8(ascii: "=")); skip()
+                let mark = entries.count, from = at, full = section + key
+                let value = try value(at: item == nil ? full : nil)
+                if item != nil {
+                    guard item!.get(key) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
+                    item!.set(key, value)
+                } else {
+                    guard root.get(full) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
+                    for depth in 1..<max(1, full.count) where !(root.get(Array(full.prefix(depth))) is Table?) { throw fail("“\(full.prefix(depth).joined(separator: "."))” is not a section") }
+                    root.set(full, value)
+                    for depth in section.count + 1..<max(section.count + 1, full.count) { closed.insert(Array(full.prefix(depth))) }
+                    entries.insert(Entry(path: full, section: sections.count - 1, value: from..<at, statement: start..<at, inside: false), at: mark)
+                }
             }
-            p.skip()
-            if let c = p.peek, c != "\n" { throw p.fail("unexpected '\(c)'") }
+            skip()
+            if let next = peek, next != Self.newline { throw fail("“\(Character(Unicode.Scalar(next)))” does not belong here") }
         }
     }
 
-    private var peek: Character? { i < s.count ? s[i] : nil }
-    private func fail(_ m: String) -> TomlError { TomlError(line: line, message: m) }
-    private mutating func expect(_ c: Character) throws {
-        skip(); guard peek == c else { throw fail("expected '\(c)'") }; i += 1
+    // MARK: characters
+    private static let newline = UInt8(ascii: "\n"), open = UInt8(ascii: "["), shut = UInt8(ascii: "]"), quote = UInt8(ascii: "\""), tick = UInt8(ascii: "'"), slash = UInt8(ascii: "\\")
+    private var peek: UInt8? { at < bytes.count ? bytes[at] : nil }
+    private func fail(_ message: String) -> TomlError { TomlError(line: line, message: message) }
+    private func starts(_ three: UInt8) -> Bool { at + 2 < bytes.count && bytes[at] == three && bytes[at + 1] == three && bytes[at + 2] == three }
+    private mutating func expect(_ byte: UInt8) throws {
+        skip(); guard peek == byte else { throw fail("“\(Character(Unicode.Scalar(byte)))” is missing") }
+        at += 1
     }
-    private mutating func skip(newlines: Bool = false) {
-        while let c = peek {
-            if c == "#" { while let d = peek, d != "\n" { i += 1 } }
-            else if c == "\n" { guard newlines else { return }; line += 1; i += 1 }
-            else if c == " " || c == "\t" { i += 1 } else { return }
+    private mutating func skip(lines: Bool = false) {
+        while let next = peek {
+            switch next {
+            case UInt8(ascii: "#"): while let c = peek, c != Self.newline { at += 1 }
+            case Self.newline: guard lines else { return }; line += 1; at += 1
+            case UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\r"): at += 1
+            default: return
+            }
         }
     }
+
+    // MARK: names and values
     private mutating func keyPath() throws -> [String] {
-        var out: [String] = []
+        var path: [String] = []
         while true {
             skip()
-            if peek == "\"" || peek == "'" { out.append(try string()) } else {
-                var k = ""
-                while let c = peek, c.isLetter || c.isNumber || c == "_" || c == "-" { k.append(c); i += 1 }
-                guard !k.isEmpty else { throw fail("expected a name") }
-                out.append(k)
+            if peek == Self.quote || peek == Self.tick { path.append(try string()) } else {
+                let from = at
+                while let c = peek, c == UInt8(ascii: "_") || c == UInt8(ascii: "-") || c >= 128 || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(c) || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(c | 32) { at += 1 }
+                guard at > from else { throw fail("a name is missing") }
+                path.append(String(decoding: bytes[from..<at], as: UTF8.self))
             }
-            skip(); if peek == "." { i += 1 } else { return out }
+            skip(); guard peek == UInt8(ascii: ".") else { return path }
+            at += 1
         }
+    }
+    /// `path` is where the value will stand, or nil when it cannot be edited on its own.
+    private mutating func value(at path: [String]?) throws -> Any {
+        switch peek {
+        case nil, Self.newline, UInt8(ascii: "#"): throw fail("a value is missing")
+        case Self.quote, Self.tick: return try string()
+        case Self.open: return try list()
+        case UInt8(ascii: "{"): return try inlineTable(path)
+        default: return try word()
+        }
+    }
+    private mutating func list() throws -> [Any] {
+        at += 1; var items: [Any] = []
+        while true {
+            skip(lines: true); if peek == Self.shut { at += 1; return items }
+            items.append(try value(at: nil)); skip(lines: true)
+            if peek == UInt8(ascii: ",") { at += 1 } else if peek != Self.shut { throw fail("“,” or “]” is missing") }
+        }
+    }
+    private mutating func inlineTable(_ path: [String]?) throws -> Table {
+        at += 1; var table = Table()
+        while true {
+            skip(lines: true); if peek == UInt8(ascii: "}") { at += 1; return table }
+            let start = at, key = try keyPath(); try expect(UInt8(ascii: "=")); skip()
+            let mark = entries.count, from = at, value = try value(at: path.map { $0 + key })
+            guard table.get(key) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
+            table.set(key, value)
+            if let path { entries.insert(Entry(path: path + key, section: sections.count - 1, value: from..<at, statement: start..<at, inside: true), at: mark) }
+            skip(lines: true)
+            if peek == UInt8(ascii: ",") { at += 1 } else if peek != UInt8(ascii: "}") { throw fail("“,” or “}” is missing") }
+        }
+    }
+    private mutating func word() throws -> Any {
+        let from = at
+        while let c = peek, !" \t\r\n,]}#".utf8.contains(c) { at += 1 }
+        let word = String(decoding: bytes[from..<at], as: UTF8.self)
+        if word == "true" { return true }
+        if word == "false" { return false }
+        let plain = word.replacingOccurrences(of: "_", with: "")
+        for (mark, base) in [("0x", 16), ("0o", 8), ("0b", 2)] where plain.hasPrefix(mark) { if let whole = Int(plain.dropFirst(2), radix: base) { return Double(whole) } }
+        if let first = plain.utf8.first, "+-.0123456789".utf8.contains(first), let number = Double(plain), number.isFinite, !plain.lowercased().hasPrefix("0x") { return number }
+        if word.range(of: #"^\d{4}-\d\d-\d\d|^\d\d:\d\d"#, options: .regularExpression) != nil { return word }
+        throw fail(["nan", "inf"].contains(plain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "+-"))) ? "“\(word)” is not a usable number" : "“\(word)” needs quotes")
     }
     private mutating func string() throws -> String {
-        let q = s[i]; i += 1; var out = ""
-        while let c = peek, c != q {
-            if c == "\n" { throw fail("text is missing its closing quote") }
-            i += 1
-            if c == "\\", q == "\"", let e = peek {
-                i += 1; out.append(e == "n" ? "\n" : e == "t" ? "\t" : e)
-            } else { out.append(c) }
+        let mark = bytes[at], long = starts(mark); at += long ? 3 : 1
+        var out: [UInt8] = []
+        if long, peek == Self.newline { at += 1; line += 1 }
+        while let c = peek {
+            if long ? starts(mark) : c == mark {
+                at += long ? 3 : 1
+                while long, peek == mark { out.append(mark); at += 1 }                          // """" ends with one quote of its own
+                return String(decoding: out, as: UTF8.self)
+            }
+            if c == Self.newline { guard long else { break }; line += 1 }
+            at += 1
+            if c == Self.slash, mark == Self.quote { try escape(into: &out) } else { out.append(c) }
         }
-        guard peek == q else { throw fail("text is missing its closing quote") }
-        i += 1; return out
+        throw fail("text is missing its closing quote")
     }
-    private mutating func value() throws -> Any {
-        guard let c = peek else { throw fail("missing value") }
-        if c == "\"" || c == "'" { return try string() }
-        if c == "[" {
-            i += 1; var out: [Any] = []
-            while true {
-                skip(newlines: true)
-                if peek == "]" { i += 1; return out }
-                out.append(try value()); skip(newlines: true)
-                if peek == "," { i += 1 } else if peek != "]" { throw fail("expected ',' or ']'") }
-            }
+    private mutating func escape(into out: inout [UInt8]) throws {
+        guard let c = peek else { throw fail("text is missing its closing quote") }
+        at += 1
+        switch c {
+        case UInt8(ascii: "n"): out.append(10)
+        case UInt8(ascii: "t"): out.append(9)
+        case UInt8(ascii: "r"): out.append(13)
+        case UInt8(ascii: "b"): out.append(8)
+        case UInt8(ascii: "f"): out.append(12)
+        case UInt8(ascii: "e"): out.append(27)
+        case Self.quote, Self.slash: out.append(c)
+        case UInt8(ascii: "u"), UInt8(ascii: "U"):
+            let length = c == UInt8(ascii: "u") ? 4 : 8
+            guard at + length <= bytes.count, let code = UInt32(String(decoding: bytes[at..<at + length], as: UTF8.self), radix: 16), let scalar = Unicode.Scalar(code) else { throw fail("“\\u” needs four characters of a code after it, such as \\uf0e7") }
+            out += Array(String(scalar).utf8); at += length
+        case UInt8(ascii: " "), UInt8(ascii: "\t"), Self.newline:                                // a line that goes on below
+            at -= 1; while let next = peek, " \t\r\n".utf8.contains(next) { if next == Self.newline { line += 1 }; at += 1 }
+        default: throw fail("“\\\(Character(Unicode.Scalar(c)))” means nothing. Write \\\\ for a backslash")
         }
-        if c == "{" {
-            i += 1; var out = Table()
-            while true {
-                skip(newlines: true)
-                if peek == "}" { i += 1; return out }
-                let k = try keyPath(); try expect("="); skip(); out.set(k, try value()); skip(newlines: true)
-                if peek == "," { i += 1 } else if peek != "}" { throw fail("expected ',' or '}'") }
-            }
-        }
-        var w = ""
-        while let c = peek, !" \t\n,]}#".contains(c) { w.append(c); i += 1 }
-        if w == "true" { return true }
-        if w == "false" { return false }
-        if let d = Double(w.replacingOccurrences(of: "_", with: "")) { return d }
-        throw fail("'\(w)' needs quotes")
     }
 }
 
 extension Dictionary where Key == String, Value == Any {
     func get(_ path: [String]) -> Any? {
-        guard let f = path.first else { return self }
-        return path.count == 1 ? self[f] : (self[f] as? Table)?.get(Array(path.dropFirst()))
+        guard let first = path.first else { return self }
+        return path.count == 1 ? self[first] : (self[first] as? Table)?.get(Array(path.dropFirst()))
     }
-    mutating func set(_ path: [String], _ v: Any) {
-        guard let f = path.first else { return }
-        if path.count == 1 { self[f] = v; return }
-        var sub = self[f] as? Table ?? Table(); sub.set(Array(path.dropFirst()), v); self[f] = sub
+    mutating func set(_ path: [String], _ value: Any) {
+        guard let first = path.first else { return }
+        if path.count == 1 { self[first] = value; return }
+        var inner = self[first] as? Table ?? Table(); inner.set(Array(path.dropFirst()), value); self[first] = inner
     }
     func merged(over base: Table) -> Table {
-        var out = base
-        for (k, v) in self {
-            if let a = v as? Table, let b = base[k] as? Table { out[k] = a.merged(over: b) } else { out[k] = v }
+        base.merging(self) { below, above in
+            if let below = below as? Table, let above = above as? Table { return above.merged(over: below) }
+            return above
         }
-        return out
     }
 }

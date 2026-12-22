@@ -1,19 +1,20 @@
 -- What every extension gets: the "dbar" table.
 local json = {}
 local esc = { ['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
-function json.encode(v)
+function json.encode(v, depth)
   local t = type(v)
   if t == "table" then
     local out = {}
+    depth = (depth or 0) + 1; if depth > 60 then error("a table inside itself cannot be shown") end
     if #v > 0 or next(v) == nil then
-      for _, x in ipairs(v) do out[#out + 1] = json.encode(x) end
+      for _, x in ipairs(v) do out[#out + 1] = json.encode(x, depth) end
       return "[" .. table.concat(out, ",") .. "]"
     end
-    for k, x in pairs(v) do out[#out + 1] = json.encode(tostring(k)) .. ":" .. json.encode(x) end
+    for k, x in pairs(v) do out[#out + 1] = json.encode(tostring(k)) .. ":" .. json.encode(x, depth) end
     return "{" .. table.concat(out, ",") .. "}"
   elseif t == "string" then
     return '"' .. v:gsub('[%c"\\]', function(c) return esc[c] or string.format("\\u%04x", c:byte()) end) .. '"'
-  elseif t == "number" then return v ~= v and "null" or string.format("%.14g", v)
+  elseif t == "number" then return (v ~= v or v == math.huge or v == -math.huge) and "null" or string.format("%.14g", v)
   elseif t == "boolean" then return tostring(v) end
   return "null"
 end
@@ -29,9 +30,9 @@ function json.decode(s)
       elseif c == "\\" then
         local e = s:sub(i + 1, i + 1); i = i + 2
         if e == "u" then
-          local n = tonumber(s:sub(i, i + 3), 16); i = i + 4
+          local n = tonumber(s:sub(i, i + 3), 16) or error("a broken \\u in JSON"); i = i + 4
           if n >= 0xD800 and n < 0xDC00 and s:sub(i, i + 1) == "\\u" then
-            n = 0x10000 + (n - 0xD800) * 1024 + tonumber(s:sub(i + 2, i + 5), 16) - 0xDC00; i = i + 6
+            n = 0x10000 + (n - 0xD800) * 1024 + (tonumber(s:sub(i + 2, i + 5), 16) or 0xDC00) - 0xDC00; i = i + 6
           end
           out[#out + 1] = utf8.char(n)
         else out[#out + 1] = ({ n = "\n", t = "\t", r = "\r", b = "\b", f = "\f" })[e] or e end
@@ -54,16 +55,18 @@ function json.decode(s)
     if w == "true" then return true elseif w == "false" then return false elseif w == "null" then return nil end
     return tonumber(w) or error("unexpected '" .. w .. "' in JSON")
   end
-  return value()
+  local out = value(); skip()
+  if i <= #s then error("unexpected text after the JSON") end
+  return out
 end
 
 local timers, handlers = {}, {}
-dbar = { json = json, settings = json.decode(os.getenv("DBAR_SETTINGS") or "{}") }
+dbar = { version = 1, json = json, settings = json.decode(os.getenv("DBAR_SETTINGS") or "{}") }
 
 --- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"button"|"progress"|"slider", ...} } }
 function dbar.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
 --- Runs f now, then every so many seconds.
-function dbar.every(seconds, f) local t = { at = 0, every = seconds, f = f }; timers[#timers + 1] = t; return t end
+function dbar.every(seconds, f) local t = { at = 0, every = math.max(0.1, tonumber(seconds) or 1), f = f }; timers[#timers + 1] = t; return t end
 --- Runs f once, later.
 function dbar.after(seconds, f) local t = { at = __now() + seconds, f = f }; timers[#timers + 1] = t; return t end
 function dbar.cancel(t) t.off = true end
@@ -78,20 +81,40 @@ function dbar.http(url)
 end
 function dbar.escape(s) return (s:gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end)) end
 --- Remembers a small table between runs.
-function dbar.save(t) local f = assert(io.open(os.getenv("DBAR_DATA") .. "/data.json", "w")); f:write(json.encode(t)); f:close() end
-function dbar.load() local f = io.open(os.getenv("DBAR_DATA") .. "/data.json"); if not f then return {} end; local s = f:read("a"); f:close(); return json.decode(s) end
+function dbar.save(t)                                      -- written beside it first, so a crash never leaves half a file
+  local path = os.getenv("DBAR_DATA") .. "/data.json"
+  local f = assert(io.open(path .. ".new", "w")); f:write(json.encode(t)); f:close(); assert(os.rename(path .. ".new", path))
+end
+function dbar.load() local f = io.open(os.getenv("DBAR_DATA") .. "/data.json"); if not f then return {} end; local s = f:read("a"); f:close(); local ok, t = pcall(json.decode, s); return ok and t or {} end
 print = function(...) local t = table.pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end; io.stderr:write(table.concat(t, "\t"), "\n") end
+
+-- A mistake in one callback is written to the log and the rest goes on. Several in a row without one success end the extension.
+local mistakes = 0
+local function try(f, ...)
+  local ok, why = xpcall(f, debug.traceback, ...)
+  if ok then mistakes = 0; return end
+  io.stderr:write(why, "\n"); mistakes = mistakes + 1
+  if mistakes >= 5 then error((why:match("^[^\n]*")), 0) end
+end
 
 function __run()
   while true do
-    local now, due = __now(), math.huge
-    for i = #timers, 1, -1 do
-      local t = timers[i]
-      if not t.off and t.at <= now then if t.every then t.at = now + t.every else t.off = true end; t.f() end
-      if t.off then table.remove(timers, i) else due = math.min(due, t.at) end
+    local now, ready = __now(), {}
+    for _, t in ipairs(timers) do if not t.off and t.at <= now then ready[#ready + 1] = t end end
+    for _, t in ipairs(ready) do
+      if not t.off then
+        if t.every then t.at = now + t.every else t.off = true end
+        try(t.f)
+      end
     end
+    local due = math.huge                                  -- timers made just now count too
+    for i = #timers, 1, -1 do if timers[i].off then table.remove(timers, i) else due = math.min(due, timers[i].at) end end
     local line = __wait(due == math.huge and -1 or math.max(0, due - __now()))
     if line == false then return end
-    if line then local m = json.decode(line); local f = handlers[m.name]; if f then f(m.value) end end
+    if line then
+      local ok, m = pcall(json.decode, line)
+      local f = ok and type(m) == "table" and handlers[m.name]
+      if f then try(f, m.value) end
+    end
   end
 end

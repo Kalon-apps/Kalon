@@ -1,0 +1,68 @@
+import AppKit
+
+/// The bar's side of panels. They live in a program of their own, so the bar never loads what panels need and stays small,
+/// and a fault in a panel cannot take the bar down. That program ends by itself after a quiet while.
+final class PanelClient {
+    private(set) var open: PanelRequest?
+    var isOpen: Bool { open != nil }
+    private lazy var program = makeProgram()
+
+    /// Starts the panel program ahead of a click, so the first panel is there at once.
+    func prepare() { program.start() }
+
+    func toggle(_ kind: String, from view: NSView?, widget: String?) {
+        var request = request(kind, widget, view, view?.bounds)
+        if kind == "script" {
+            guard let feed = FeedSource.shared.feeds[widget ?? ""], !feed.panel.isEmpty else { return }
+            request.feed = try? JSONSerialization.data(withJSONObject: feed.panel); request.trusted = feed.trusted
+        }
+        toggle(request)
+    }
+    func openMenu(of icon: MenuBarIcon, from view: NSView, box: NSRect) {
+        var request = request("menu", nil, view, box)
+        request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name)
+        toggle(request)
+    }
+    func close() { if isOpen { open = nil; tell(.close) } }
+    func quit() { program.stop(); open = nil }
+
+    /// Keeps an open script panel up to date.
+    func feed(_ widget: String, _ feed: Feed) {
+        guard open?.kind == "script", open?.widget == widget, let data = try? JSONSerialization.data(withJSONObject: feed.panel) else { return }
+        tell(.feed(widget: widget, panel: data))
+    }
+
+    private func toggle(_ request: PanelRequest) {
+        if open?.identity == request.identity { close(); return }
+        open = request; prepare(); tell(.open(request))
+    }
+    /// Without a view, the panel appears where the last one was, or in the middle of the bar.
+    private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?) -> PanelRequest {
+        let bar = view.flatMap { $0.window?.contentView as? Bar } ?? BarApp.shared.bars.first
+        let frame = bar?.panel.frame ?? .zero
+        let place = view.flatMap { view in view.window?.convertToScreen(view.convert(box ?? view.bounds, to: nil)) } ?? open?.anchor ?? NSRect(x: frame.midX, y: frame.midY, width: 0, height: 0)
+        return PanelRequest(kind: kind, widget: widget ?? "", anchor: place, bar: frame, edge: bar?.position ?? "top")
+    }
+    private func tell(_ order: PanelOrder) { program.send(Wire.line(order)) }
+
+    private func makeProgram() -> LineProcess {
+        let program = LineProcess(.init(program: Bundle.main.executablePath!, arguments: ["--panels", "--config", BarApp.shared.file.url.path]), restarts: false) { [weak self] in
+            if let reply = Wire.read(PanelReply.self, $0) { self?.hear(reply) }
+        }
+        program.finished = { [weak self] in self?.open = nil }
+        return program
+    }
+    private func hear(_ reply: PanelReply) {
+        let app = BarApp.shared!
+        switch reply {
+        case .closed: open = nil
+        case .openPanel(let kind, let widget): toggle(kind, from: nil, widget: widget)
+        case .openMenu(let name): app.openMenu(of: name)
+        case .openSettings(let page): app.openSettings(page)
+        case .send(let message, let value, let widget): app.send(message, value, to: widget)
+        case .change(let words): BarChange(words).map(app.change)
+        case .command(let command, let widget): app.runCommand(command, for: widget)
+        case .bar(let order): BarOrder(rawValue: order).map(app.bar)
+        }
+    }
+}

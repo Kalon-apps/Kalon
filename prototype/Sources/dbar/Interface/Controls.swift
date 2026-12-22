@@ -32,11 +32,12 @@ struct Tile: View {
                 Spacer(minLength: 0)
             }.padding(10).frame(width: 136, height: 50).contentShape(Rectangle())
         }.buttonStyle(.plain).foregroundStyle(ink(on ? "on_primary" : "on_surface")).background(ink(on ? "primary" : "on_surface/0.08"), in: RoundedRectangle(cornerRadius: 11))
+            .accessibilityLabel(title).accessibilityValue(detail).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
 struct Slide: View {
-    let value: Double; var height: CGFloat = 8; var live = true
+    let value: Double; var height: CGFloat = 8; var live = true; var label = ""
     var rest: Double? = nil                         // not live, but also sets once when held still for this many seconds
     var moving: ((Double?) -> Void)? = nil          // the value under the finger, nil when let go
     let set: (Double) -> Void
@@ -51,13 +52,15 @@ struct Slide: View {
                     if let rest { still?.cancel(); let w = DispatchWorkItem { set(v) }; still = w; DispatchQueue.main.asyncAfter(deadline: .now() + rest, execute: w) } }
                 .onEnded { still?.cancel(); still = nil; set(min(1, max(0, $0.location.x / g.size.width))); drag = nil; moving?(nil) })
         }.frame(height: height)
+            .accessibilityRepresentation { Slider(value: Binding(get: { value }, set: set), in: 0...1) { Text(label) } }
     }
 }
 
 struct Switch: View {
-    let on: Bool, action: () -> Void
+    let on: Bool; var label = ""; let action: () -> Void
     var body: some View {
         Capsule().fill(ink(on ? "primary" : "on_surface/0.18")).frame(width: 36, height: 21).overlay(alignment: on ? .trailing : .leading) { Circle().fill(ink(on ? "on_primary" : "surface")).padding(2.5) }
             .contentShape(Capsule()).onTapGesture(perform: action).animation(.snappy(duration: 0.2), value: on)
+            .accessibilityRepresentation { Toggle(label, isOn: Binding(get: { on }, set: { _ in action() })) }
     }
 }

@@ -1,0 +1,43 @@
+import AppKit
+import Testing
+@testable import dbar
+
+/// Writes down what an action asked for instead of doing it.
+private final class Notebook: Bridge {
+    var said: [String] = []
+    func openPanel(_ kind: String, from _: NSView?, widget: String?) { said.append("panel \(kind)") }
+    func openMenu(of app: String) { said.append("menu \(app)") }
+    func openSettings(_ page: String) { said.append("settings \(page)") }
+    func send(_ message: String, _ value: Double?, to widget: String) { said.append("send \(message) to \(widget)") }
+    func change(_ change: BarChange) { said.append("change \(change.words)") }
+    func runCommand(_ command: String, for widget: String?) { said.append("run \(command)") }
+    func bar(_ order: BarOrder) { said.append("bar \(order.rawValue)") }
+}
+
+@Suite(.serialized) struct Permissions {
+    private let notes = Notebook()
+    init() { Bridges.current = notes }
+
+    @Test func thePersonMayRunCommands() {
+        Actions.perform("touch /tmp/x", by: .person); #expect(notes.said == ["run touch /tmp/x"])
+        Actions.perform("panel.control", by: .person); #expect(notes.said.last == "panel control")
+    }
+    @Test(arguments: ["touch /tmp/x", "keys.cmd+space", "keys.return", "open -a Calculator", "bar.quit; rm -rf x", "debug.click clock 50 left", "bar.position.middle", "bar.look.../../evil", "bar.colors.../../evil"])
+    func strangersMayNot(_ words: String) {
+        Actions.perform(words, by: .stranger); #expect(notes.said.isEmpty, "\(notes.said)")
+    }
+    @Test func strangersMayUseNamedActionsAndTheirOwnMessages() {
+        Actions.perform("panel.control", by: .stranger); #expect(notes.said == ["panel control"])
+        Actions.perform("send.start", by: .stranger, widget: "timer"); #expect(notes.said.last == "send start to timer")
+        Actions.perform("bar.position.left", by: .stranger); #expect(notes.said.last == "change position.left")
+    }
+    @Test func aMisspeltActionIsNoticed() throws {
+        #expect(try Home().config("[widget.clock]\nclick = \"muisc.next\"").problems.count == 1)
+        #expect(try Home().config("[widget.clock]\nclick = \"music.next\"\nright_click = \"open -a Notes\"").problems.isEmpty)
+    }
+    @Test func everyOfferedClickExists() {
+        for choice in Actions.choices { #expect(!choice.title.isEmpty) }
+        #expect(Set(Actions.choices.map(\.name)).count == Actions.choices.count)
+        for kind in WidgetKinds.all { for action in kind.clicks.values { Bridges.current = notes; #expect(Actions.isNamed(action), "\(kind) \(action)") } }
+    }
+}

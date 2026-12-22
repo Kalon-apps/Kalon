@@ -1,0 +1,44 @@
+import AppKit
+
+/// What a kind of widget is: the facts it shows, what clicking it does, and what it looks like right now.
+///
+/// To add one, write a file in `Widgets` and add its name to `WidgetKinds.all`. Its settings go in Resources/settings.toml.
+protocol WidgetKind {
+    static var name: String { get }
+    /// Runs only while such a widget is in the bar.
+    static var needs: [Source] { get }
+    /// What the mouse does unless a person's settings say otherwise.
+    static var clicks: [String: String] { get }
+    /// Long text that may be cut short when the bar gets crowded.
+    static var stretches: Bool { get }
+    /// What to show. nil hides the widget.
+    static func content(_ style: Style) -> WidgetContent?
+    /// Most kinds are an icon and some text, and never need this.
+    static func view(_ style: Style) -> Widget
+}
+extension WidgetKind {
+    static var needs: [Source] { [] }
+    static var clicks: [String: String] { [:] }
+    static var stretches: Bool { false }
+    static func content(_: Style) -> WidgetContent? { nil }
+    static func view(_ style: Style) -> Widget { ContentWidget(style, self) }
+}
+
+struct WidgetContent {
+    var icon: String?, image: NSImage?, text = "", detail = "", detailFirst = false
+    /// How full a symbol with parts is drawn, such as the waves of the Wi-Fi icon.
+    var fill = 1.0
+    var color: String?, hint: String?
+    /// The number behind the text, for widgets that show it only while it changes.
+    var value: Int?
+}
+
+enum WidgetKinds {
+    static let all: [WidgetKind.Type] = [
+        WorkspacesKind.self, ClockKind.self, MusicKind.self, BatteryKind.self, WifiKind.self, BluetoothKind.self, VolumeKind.self, BrightnessKind.self,
+        PrivacyKind.self, MenuBarIconsKind.self, ActiveAppKind.self, ControlKind.self, TextKind.self, SpacerKind.self, FeedKind.self, ExtensionKind.self, ProblemKind.self]
+    static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
+    /// Kinds that are a widget by themselves. The others need settings or an extension behind them.
+    static let builtIn = Set(byName.keys).subtracting(["script", "extension"])
+    static func find(_ type: String) -> WidgetKind.Type { byName[type] ?? UnknownKind.self }
+}

@@ -3,13 +3,16 @@ import Foundation
 /// A folder with extension.toml (what it is and what it may do) and main.lua (what it does).
 struct Extension: Identifiable {
     let id: String, name: String, version: String, author: String, about: String, icon: String, permissions: [String], settings: [Setting], dir: URL
+    /// The version of the "dbar" table it was written for.
+    let needs: Int
+    static let interface = 1
     init?(_ dir: URL) {
         guard let s = try? String(contentsOf: dir.appendingPathComponent("extension.toml"), encoding: .utf8), let t = try? Toml.parse(s) else { return nil }
         self.dir = dir; id = dir.lastPathComponent; name = t["name"] as? String ?? id; version = t["version"] as? String ?? ""; author = t["author"] as? String ?? ""
         about = t["description"] as? String ?? ""; icon = t["icon"] as? String ?? "puzzlepiece.extension"
-        permissions = (t["permissions"] as? [Any] ?? []).compactMap { $0 as? String }; settings = (t["setting"] as? [Table] ?? []).map(Setting.init)
+        permissions = (t["permissions"] as? [Any] ?? []).compactMap { $0 as? String }; needs = Int(t["needs"] as? Double ?? 1); settings = (t["setting"] as? [Table] ?? []).map(Setting.init)
     }
-    static func installed(_ id: String, _ dir: URL) -> Extension? { id.contains("/") || id.isEmpty ? nil : Extension(dir.appendingPathComponent("extensions/\(id)")) }
+    static func installed(_ id: String, _ dir: URL) -> Extension? { Shelf.safe(id) == nil ? nil : Extension(dir.appendingPathComponent("extensions/\(id)")) }
     static func list(_ dir: URL) -> [Extension] {
         ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).compactMap(Extension.init).sorted { $0.name < $1.name }
     }
@@ -18,19 +21,52 @@ struct Extension: Identifiable {
     }
     var data: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("dbar/\(id)") }
     var log: URL { data.appendingPathComponent("error.log") }
+    /// Where its files really are, also when the settings folder is a link into a dotfiles folder.
+    var folder: URL { dir.real }
+    /// Changes when its code does, so an edit is picked up.
+    var stamp: String { (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("main.lua").path)[.modificationDate] as? Date).map { "\($0.timeIntervalSince1970)" } ?? "" }
 
-    /// macOS enforces this: whatever was not asked for is refused.
-    func sandbox(host: String) -> String {
-        func q(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
-        var r = ["(version 1)", "(allow default)", "(deny file-write*)", "(allow file-write* (subpath \(q(data.path))) (literal \"/dev/null\"))"]
-        if !permissions.contains("files") { r += ["(deny file-read-data (subpath \(q(NSHomeDirectory()))) (subpath \"/Volumes\"))", "(allow file-read-data (subpath \(q(dir.path))) (subpath \(q(data.path))) (literal \(q(host))))"] }
-        if !permissions.contains("network") { r.append("(deny network*)") }
-        if !permissions.contains("commands") {
-            r += ["(deny process-exec)", "(allow process-exec (literal \(q(host))))"]
-            if permissions.contains("network") { r.append("(allow process-exec (literal \"/bin/sh\") (literal \"/bin/bash\") (literal \"/usr/bin/curl\"))") }
+    // MARK: what it may do
+    static let knownPermissions = ["network", "commands", "files"]
+    private static let approvals = UserDefaults(suiteName: "dev.dbar.extensions")
+    /// What the person agreed to. An update that asks for more has to ask again.
+    var approved: Set<String> { Set(Self.approvals?.stringArray(forKey: id) ?? []) }
+    func approve() { Self.approvals?.set(permissions, forKey: id) }
+    func forgetApproval() { Self.approvals?.removeObject(forKey: id) }
+
+    /// What it says instead of running, when it may not or cannot run yet.
+    var missing: Feed? {
+        if needs > Self.interface {
+            return Feed(icon: "arrow.up.circle", panel: [["type": "text", "text": "\(name) needs a newer dbar"]])
         }
-        // Never: controlling other apps, or asking the system to open things on its behalf.
-        r += ["(deny appleevent-send)", "(deny lsopen)"]
-        return r.joined(separator: "\n")
+        let new = Set(permissions).subtracting(approved)
+        guard !new.isEmpty else { return nil }
+        return Feed(icon: "hand.raised", panel: [["type": "text", "text": "\(name) asks for your OK"]] + new.sorted().map { ["type": "note", "text": Self.explain($0)] } + [["type": "button", "text": "Decide in Settings…", "action": "settings.extensions"]])
     }
+
+    /// macOS enforces this. Everything is refused except what an extension needs to run and what was agreed to.
+    func sandbox(host: String) -> String {
+        func path(_ url: URL) -> String { "(subpath \(Self.quoted(url.real.path)))" }
+        let host = URL(fileURLWithPath: host).real.path, program = "(literal \(Self.quoted(host)))"
+        let own = "\(path(dir)) \(path(data))"
+        var rules = ["(version 1)"]
+        if permissions.contains("commands") {
+            // Other programs need far too much to list, so here everything is allowed except what matters most.
+            rules += ["(allow default)", "(deny file-write*)"]
+            if !permissions.contains("files") { rules += ["(deny file-read-data (subpath \(Self.quoted(NSHomeDirectory()))) (subpath \"/Volumes\"))"] }
+            if !permissions.contains("network") { rules.append("(deny network*)") }
+        } else {
+            rules += ["(deny default)", "(import \"system.sb\")", "(allow process-exec \(program))", "(allow file-read-metadata)", "(allow file-read* (subpath \"/usr/share\") (subpath \"/private/var/db/timezone\"))"]
+            if permissions.contains("files") { rules.append("(allow file-read* (subpath \"/\"))") }
+            if permissions.contains("network") {
+                rules += ["(allow process-fork)", "(allow process-exec (literal \"/bin/sh\") (literal \"/bin/bash\") (literal \"/usr/bin/curl\"))", "(allow file-read* (literal \"/bin/sh\") (literal \"/bin/bash\") (literal \"/usr/bin/curl\") (subpath \"/private/etc\") (subpath \"/private/var/select\"))",
+                          "(system-network)", "(allow network-outbound)", "(allow mach-lookup (global-name \"com.apple.trustd\") (global-name \"com.apple.trustd.agent\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.TrustEvaluationAgent\"))"]
+            }
+        }
+        rules += ["(allow file-read* \(own) \(program))", "(allow file-write* \(path(data)) (literal \"/dev/null\"))"]
+        // Never: controlling other apps, asking the system to open things, or talking to dbar as if it were another program.
+        rules += ["(deny appleevent-send)", "(deny lsopen)", "(deny distributed-notification-post)"]
+        return rules.joined(separator: "\n")
+    }
+    private static func quoted(_ text: String) -> String { "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
 }

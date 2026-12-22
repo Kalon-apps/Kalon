@@ -1,0 +1,116 @@
+import AppKit
+
+/// The bar as a program: reads the settings, keeps one bar on each screen, and starts again when something changed.
+final class BarApp: NSObject, NSApplicationDelegate {
+    static var shared: BarApp!
+    let file: SettingsFile, panels = PanelClient()
+    private(set) var bars: [Bar] = [], problem: String?
+    private(set) var config: Config, theme: Theme
+    private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = false, shown = Data()
+
+    init(file: URL) {
+        self.file = SettingsFile(file)
+        config = Config(user: [:], dir: file.deletingLastPathComponent()); theme = Theme(config: config)
+        super.init()
+        Self.shared = self; Bridges.current = self
+    }
+
+    func applicationDidFinishLaunching(_: Notification) {
+        Source.heard = { [weak self] source in self?.bars.forEach { $0.refresh(source) } }
+        FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
+        reload()
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.reload(force: true) }
+        DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in self?.reload(force: true) }
+        DistributedNotificationCenter.default().addObserver(forName: .init("dbar.approved"), object: nil, queue: .main) { [weak self] _ in self?.reload(force: true) }
+        Command.listen { [weak self] in self?.obey($0) }
+        for kind in [SIGTERM, SIGINT] {
+            signal(kind, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: kind, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }; source.resume(); signals.append(source)
+        }
+    }
+    func applicationWillTerminate(_: Notification) { panels.quit(); Feeders.shared.stop(); running.forEach { $0.turn(on: false) } }
+
+    // MARK: settings
+    /// Reads settings and colours again, and does nothing when neither changed. A mistake keeps the last working bar and says where it is.
+    func reload(force: Bool = false, restart: Bool = false) {
+        var next = config; problem = nil
+        do { next = try Config(file: file) } catch let error as TomlError { problem = "Settings line \(error.line): \(error.message)" } catch { problem = error.localizedDescription }
+        if problem == nil { problem = next.problems.first }
+
+        let files = [file.url, Theme.file(next), next.lookFile], state = files.map { (try? Data(contentsOf: $0)) ?? Data() }.reduce(into: Data(problem?.utf8 ?? "".utf8)) { $0 += $1 + [0] }
+        watch = FileWatch(files + files.map { $0.deletingLastPathComponent() } + [next.dir.appendingPathComponent("extensions")]) { [weak self] in self?.reload() }
+        guard force || restart || state != shown else { return }
+        shown = state; config = next; theme = Theme(config: next)
+        show(restart: restart)
+    }
+    private func show(restart: Bool) {
+        panels.close()
+        ClockSource.shared.showsSeconds = config.widgets.contains { widget in config.type(widget) == "clock" && ["format", "vertical_format"].contains { (config.own(widget, $0) as? String ?? "").contains("s") } }
+        let player = config.own("music", "player") as? String ?? "spotify"
+        MusicSource.shared.player = player == "spotify" ? MusicSource.spotify : player
+        if config.root.get(["launcher", "match_colors"]) as? Bool == true { let theme = theme; DispatchQueue.global(qos: .utility).async { Launcher.paint(theme) } }
+
+        let old = bars, screens = config.str("bar", "screens") == "main" ? Array(NSScreen.screens.prefix(1)) : NSScreen.screens
+        bars = screens.map { Bar(screen: $0, config: config, theme: theme, problem: problem) }
+        if hidden { bars.forEach { $0.panel.orderOut(nil) } }
+        old.forEach { $0.remove() }
+        listen(); Feeders.shared.use(config, restart: restart)
+    }
+    /// Only the sources that something on show needs are running.
+    private var running: [Source] = []
+    private func listen() {
+        let needed = config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs }
+        for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
+        running = needed; running.forEach { $0.turn(on: true) }
+    }
+    /// Changes one setting in the person's own file.
+    private func write(_ table: String, _ key: String, _ value: Any) {
+        do { try file.edit { TomlEdit.set($0, [table], key, value) }; reload() } catch { problem = error.localizedDescription; show(restart: false) }
+    }
+
+    // MARK: other programs
+    /// Anyone on this Mac can send these, so they count as a stranger's.
+    private func obey(_ command: Command) {
+        switch command {
+        case .act(let action): Actions.perform(action, by: .stranger)
+        case .push(let widget, let text):
+            let new = FeedSource.shared.feeds[widget] == nil
+            FeedSource.shared.accept(Feed(Data(text.utf8)), for: widget)
+            if new { reload(force: true) }
+        }
+    }
+}
+
+extension BarApp: Bridge {
+    func openPanel(_ kind: String, from view: NSView?, widget: String?) { panels.toggle(kind, from: view, widget: widget) }
+    func openMenu(of app: String) { bars.first?.openMenu(of: app) }
+    func send(_ message: String, _ value: Double?, to widget: String) { Feeders.shared.send(widget, message, value) }
+    func runCommand(_ command: String, for widget: String?) {
+        run("/bin/sh", ["-c", command], folder: config.dir.path) { _ in if let widget { Feeders.shared.refresh(widget) } }
+    }
+    /// The settings app is a separate program, so it costs nothing while it is closed.
+    func openSettings(_ page: String) {
+        panels.close()
+        let start = NSWorkspace.OpenConfiguration(); start.arguments = ["--config", file.url.path, "--page", page]
+        DistributedNotificationCenter.default().postNotificationName(.init("dbar.page"), object: page, userInfo: nil, deliverImmediately: true)
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("dbar Settings.app"), configuration: start)
+    }
+    func change(_ change: BarChange) {
+        switch change {
+        case .position(let edge): write("bar", "position", edge)
+        case .look(let name): if Shelf.take("looks/\(name).toml", into: config.dir) { write("bar", "look", name) }
+        case .colors(let name): if name == "wallpaper" || Shelf.take("palettes/\(name).json", into: config.dir) { write("theme", "source", name) }
+        }
+    }
+    func bar(_ order: BarOrder) {
+        switch order {
+        case .toggle:
+            hidden.toggle(); if hidden { panels.close() }
+            bars.forEach { hidden ? $0.panel.orderOut(nil) : $0.panel.orderFrontRegardless() }
+        case .reload: reload(restart: true)
+        case .config: NSWorkspace.shared.open(file.url)
+        case .quit: NSApp.terminate(nil)
+        }
+    }
+}

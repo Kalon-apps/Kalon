@@ -12,9 +12,10 @@ enum Target: Hashable {
     }
 }
 
-/// The user's file, open for editing. Every change is written to it at once; the bar notices and redraws.
+/// The user's file, open for editing. Every change is made on the text as it is on disk at that moment, so an edit in another
+/// program is never lost. The bar notices the change and redraws.
 final class SettingsModel: ObservableObject {
-    let file: URL
+    let file: SettingsFile
     @Published private(set) var config: Config
     @Published private(set) var problem: String?
     @Published var page = "layout"
@@ -25,39 +26,37 @@ final class SettingsModel: ObservableObject {
     @Published var lookPart = "bar"
     @Published var launcherPart = "look"
     let launcher = Launcher()
-    enum Step { case file(String), launcher([String], String, Any?) }
-    func remember(_ s: Step) { history.append(s); if history.count > 100 { history.removeFirst() }; lastEdit = nil }
+    enum Step { case file(before: String, after: String), launcher([String], String, Any?) }
+    func remember(_ step: Step) { history.append(step); if history.count > 100 { history.removeFirst() }; lastEdit = nil }
     var catchUp: DispatchWorkItem?, needsColours = false
     @objc func startSearch() { searching += 1 }
-    private var text: String, history: [Step] = [], lastEdit: (path: [String], at: Date)?, saving: DispatchWorkItem?, watcher: DispatchSourceFileSystemObject?, colours: DispatchSourceFileSystemObject?
+    private var text = "", history: [Step] = [], lastEdit: (path: [String], at: Date)?, watch: FileWatch?
     var dir: URL { config.dir }
-    var store: URL { Store.shelf }
+    var store: URL { Shelf.folder }
 
     init(file: URL) {
-        self.file = file; text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-        config = Config(user: (try? Toml.parse(text)) ?? [:], dir: file.deletingLastPathComponent())
-        parse(); watch()
-    }
-    private func parse() {
-        do { let t = try Toml.parse(text); config = Config(user: t, dir: dir); problem = SettingsList.unknown(in: t, config: config).first } catch {
-            problem = (error as? TomlError).map { "Line \($0.line) of the settings file: \($0.message)" }
-        }
-        Skin.config = config; Skin.theme = Theme(config: config)
-    }
-    func redraw() { parse(); objectWillChange.send() }
-
-    private func watch() {
-        func follow(_ u: URL, _ run: @escaping () -> Void) -> DispatchSourceFileSystemObject? {
-            let fd = Darwin.open(u.path, O_EVTONLY); guard fd >= 0 else { return nil }
-            let s = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .extend, .rename], queue: .main)
-            s.setEventHandler(handler: run); s.setCancelHandler { Darwin.close(fd) }; s.resume(); return s
-        }
-        watcher = follow(dir) { [weak self] in
-            guard let self, self.saving == nil, let now = try? String(contentsOf: self.file, encoding: .utf8), now != self.text else { return }
-            self.text = now; self.redraw()
-        }
-        colours = follow(Theme.file(config).deletingLastPathComponent()) { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self?.redraw() } }
+        self.file = SettingsFile(file); config = Config(user: [:], dir: file.deletingLastPathComponent())
+        read(); watchFiles()
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in self?.redraw() }
+    }
+    /// A file that cannot be read keeps the last good settings on screen and says so.
+    private func read() {
+        do {
+            text = try file.read(); config = Config(user: try Toml.parse(text), dir: dir); problem = config.problems.first
+        } catch { problem = (error as? TomlError).map { "Line \($0.line) of the settings file: \($0.message)" } ?? error.localizedDescription }
+        Skin.use(config)
+    }
+    func redraw() { read(); objectWillChange.send() }
+
+    private func watchFiles() {
+        let files = [file.url, Theme.file(config), config.lookFile]
+        watch = FileWatch(files + files.map { $0.deletingLastPathComponent() }) { [weak self] in
+            guard let self else { return }
+            if let now = try? file.read(), now != text {                                         // changed by someone else: older steps no longer fit
+                history.removeAll { if case .file = $0 { true } else { false } }; lastEdit = nil
+            }
+            redraw(); watchFiles()
+        }
     }
 
     // MARK: reading
@@ -69,7 +68,7 @@ final class SettingsModel: ObservableObject {
         case .widget(let w):
             if let v = config.base.get(t.path + [k]) { return v }
             if let g = config.groupOf[w], !Config.boxOnly.contains(k), let v = config.root.get(["group", g, k]) { return v }
-            if s.type == "action" { return Actions.defaults[config.type(w)]?[k] }
+            if s.type == "action" { return WidgetKinds.find(config.type(w)).clicks[k] }
             return (Config.notShared.contains(k) && config.groupOf[w] != nil ? nil : config.root.get(["style", k])) ?? s.fallback
         case .state(let w, let st): return config.base.get(t.path + [k]) ?? (k == "width" ? config.root.get(["widget", w, k]) : config.style(w, k, st)) ?? s.fallback
         case .group: if let v = config.base.get(t.path + [k]) { return v }; return ["padding", "margin", "gap", "separator"].contains(k) ? nil : config.root.get(["style", k]) ?? s.fallback
@@ -81,26 +80,28 @@ final class SettingsModel: ObservableObject {
     // MARK: writing
     func set(_ t: Target, _ k: String, _ v: Any?) { if case .launcher(let p) = t { setLauncher(p, k, v); return }; edit(t.path + [k]) { TomlEdit.set($0, t.path, k, v) } }
     private func edit(_ path: [String], _ change: (String) -> String) {
-        let new = change(text); guard new != text else { return }
-        if lastEdit?.path != path || Date().timeIntervalSince(lastEdit!.at) > 1 { remember(.file(text)) }     // a whole drag is one undo step
-        lastEdit = (path, Date()); text = new; parse(); save()
+        do {
+            let old = try file.read(); _ = try Toml.parse(old)                                    // a broken file is for its owner to mend first
+            let new = change(old); guard new != old else { return }
+            try file.write(new, over: old)
+            if lastEdit?.path == path, Date().timeIntervalSince(lastEdit!.at) < 1, case .file(let first, _)? = history.last {
+                history[history.count - 1] = .file(before: first, after: new)                     // a whole drag is one undo step
+            } else { remember(.file(before: old, after: new)) }
+            lastEdit = (path, Date()); read()
+        } catch { complain(error) }
     }
-    private func save() {
-        guard saving == nil else { return }
-        let w = DispatchWorkItem { [weak self] in guard let self else { return }; self.saving = nil; try? self.text.write(to: self.file, atomically: true, encoding: .utf8) }
-        saving = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: w)
-    }
+    private func complain(_ error: Error) { note = (error as? TomlError).map { "Nothing was changed. Line \($0.line) of the settings file has a mistake: \($0.message)." } ?? error.localizedDescription }
     var canUndo: Bool { !history.isEmpty }
-    @objc func undo() { 
+    @objc func undo() {
         switch history.popLast() {
-        case .file(let t): text = t; lastEdit = nil; parse(); save()
+        case .file(let before, let after): do { try file.write(before, over: after) } catch { complain(error) }; lastEdit = nil; read()
         case .launcher(let p, let k, let v): setLauncher(p, k, v, undoing: true)
         case nil: break
         }
     }
 
     // MARK: layout
-    struct Entry: Identifiable, Equatable { var group: String?, widgets: [String]; var id: String { group.map { "g:" + $0 } ?? "w:" + (widgets.first ?? "") } }
+    struct Entry: Identifiable, Equatable { var group: String?; var widgets: [String]; var id: String { group.map { "g:" + $0 } ?? "w:" + (widgets.first ?? "") } }
     static let sides = ["left", "center", "right"]
     func lanes() -> [String: [Entry]] {
         var used = Set((config.root["group"] as? Table ?? [:]).keys), out: [String: [Entry]] = [:]
@@ -146,8 +147,9 @@ final class SettingsModel: ObservableObject {
     /// A second clock, a gap or a piece of text: as many as you like.
     func add(_ type: String) {
         var n = 1; let used = config.user["widget"] as? Table ?? [:]; while used["\(type)-\(n)"] != nil { n += 1 }
-        let name = "\(type)-\(n)"; edit(["add", name]) { TomlEdit.set($0, ["widget", name], "type", type) }
-        move("w:" + name, to: .end("left")); widget = "widget." + name; page = "widgets"
+        let name = "\(type)-\(n)", left = (config.root.get(["bar", "left"]) as? [Any] ?? []) + [name]
+        edit(["add", name]) { TomlEdit.set(TomlEdit.set($0, ["widget", name], "type", type), ["bar"], "left", left) }
+        widget = "widget." + name; page = "widgets"
     }
     /// Only for the ones made with add.
     func canDelete(_ w: String) -> Bool { config.user.get(["widget", w, "type"]) != nil }
@@ -172,19 +174,37 @@ final class SettingsModel: ObservableObject {
     }
 
     // MARK: extensions, looks and palettes
-    func install(_ e: Extension) {
-        let to = dir.appendingPathComponent("extensions/\(e.id)"), f = FileManager.default
-        do { try f.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true); if f.fileExists(atPath: to.path) { try f.removeItem(at: to) }; try f.copyItem(at: e.dir, to: to) } catch { note = "Could not install \(e.name): \(error.localizedDescription)" }
+    func isInstalled(_ ext: Extension) -> Bool { ext.dir.path.hasPrefix(dir.path + "/") }
+    /// A newer version in the store.
+    func update(for ext: Extension) -> Extension? {
+        Extension(store.appendingPathComponent("extensions/\(ext.id)")).flatMap { $0.version.compare(ext.version, options: .numeric) == .orderedDescending ? $0 : nil }
+    }
+    /// The person said yes to what this one asks for.
+    func accept(_ ext: Extension) {
+        ext.approve()
+        if isInstalled(ext) { DistributedNotificationCenter.default().postNotificationName(.init("dbar.approved"), object: ext.id, userInfo: nil, deliverImmediately: true); objectWillChange.send(); return }
+        install(ext)
+        if !config.widgets.contains(ext.id) { move("w:" + ext.id, to: .end("right")) }
+    }
+    func install(_ ext: Extension) {
+        let files = FileManager.default, target = dir.appendingPathComponent("extensions/\(ext.id)"), fresh = target.appendingPathExtension("new")
+        do {
+            try files.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? files.removeItem(at: fresh); try files.copyItem(at: ext.dir, to: fresh)
+            if files.fileExists(atPath: target.path) { try files.trashItem(at: target, resultingItemURL: nil) }      // an edited copy can be found again
+            try files.moveItem(at: fresh, to: target)
+        } catch { note = "Could not install \(ext.name): \(error.localizedDescription)" }
         redraw()
     }
-    func remove(_ e: Extension) {
-        if config.widgets.contains(e.id) { move("w:" + e.id, to: .out) }
-        try? FileManager.default.trashItem(at: dir.appendingPathComponent("extensions/\(e.id)"), resultingItemURL: nil); redraw()
+    func remove(_ ext: Extension) {
+        if config.widgets.contains(ext.id) { move("w:" + ext.id, to: .out) }
+        ext.forgetApproval()
+        try? FileManager.default.trashItem(at: dir.appendingPathComponent("extensions/\(ext.id)"), resultingItemURL: nil); redraw()
     }
     /// Copies a look or palette from the store if it is not here yet, then uses it.
     func use(look n: String) { fetch("looks/\(n).toml"); set(.bar, "look", n) }
     func use(palette n: String) { if n != "wallpaper" { fetch("palettes/\(n).json") }; set(.theme, "source", n) }
-    private func fetch(_ p: String) { Store.fetch(p, into: dir) }
+    private func fetch(_ p: String) { Shelf.take(p, into: dir) }
     func names(_ folder: String, _ ext: String) -> [String] {
         Set([dir, store].flatMap { ((try? FileManager.default.contentsOfDirectory(atPath: $0.appendingPathComponent(folder).path)) ?? []).filter { $0.hasSuffix(".\(ext)") }.map { String($0.dropLast(ext.count + 1)) } }).sorted()
     }

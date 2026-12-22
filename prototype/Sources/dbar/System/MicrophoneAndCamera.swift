@@ -2,87 +2,98 @@ import AppKit
 import CoreAudio
 import CoreMediaIO
 
-/// Which apps are listening and whether a camera is on. macOS tells anyone who asks; no permission is needed and nothing is polled.
+/// Which apps are listening, and whether a camera is on. macOS tells anyone who asks, so this needs no permission.
 final class PrivacySource: Source {
     static let shared = PrivacySource()
-    private var running = false, mics: [AudioObjectID] = [], cameras: [CMIOObjectID] = [], later: DispatchWorkItem?
-    private let system = AudioObjectID(kAudioObjectSystemObject), cameraSystem = CMIOObjectID(kCMIOObjectSystemObject)
-    private lazy var changed: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.soon() }
-    private lazy var devices: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.attach() }
-    private lazy var cameraChanged: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in self?.soon() }
-    private lazy var cameraDevices: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in self?.attach() }
-    private func a(_ s: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress { AudioObjectPropertyAddress(mSelector: s, mScope: scope, mElement: 0) }
-    private func c(_ s: Int) -> CMIOObjectPropertyAddress { CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(s), mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal), mElement: 0) }
-    private static let cameraBusy = Int(kCMIODevicePropertyDeviceIsRunningSomewhere)
+    @Published private(set) var listening: [String] = []
+    @Published private(set) var camera = false
 
-    func start() {
-        guard !running else { return }; running = true
-        for s in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyProcessObjectList] { var p = a(s); AudioObjectAddPropertyListenerBlock(system, &p, .main, s == kAudioHardwarePropertyDevices ? devices : changed) }
-        var p = c(kCMIOHardwarePropertyDevices); CMIOObjectAddPropertyListenerBlock(cameraSystem, &p, .main, cameraDevices); attach()
+    private var system: [AudioListener] = [], microphones: [AudioListener] = [], again: DispatchWorkItem?
+
+    private let cameras = CameraWatch()
+
+    override func start() {
+        system = [AudioObject.system.listen(.init(kAudioHardwarePropertyDevices)) { [weak self] in self?.follow() },
+                  AudioObject.system.listen(.init(kAudioHardwarePropertyProcessObjectList)) { [weak self] in self?.soon() }]
+        cameras.start { [weak self] in self?.soon() }
+        follow()
     }
-    func stop() {
-        guard running else { return }; running = false; detach(); later?.cancel()
-        for s in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyProcessObjectList] { var p = a(s); AudioObjectRemovePropertyListenerBlock(system, &p, .main, s == kAudioHardwarePropertyDevices ? devices : changed) }
-        var p = c(kCMIOHardwarePropertyDevices); CMIOObjectRemovePropertyListenerBlock(cameraSystem, &p, .main, cameraDevices)
-    }
-    private func detach() {
-        for d in mics { var p = a(kAudioDevicePropertyDeviceIsRunningSomewhere); AudioObjectRemovePropertyListenerBlock(d, &p, .main, changed) }
-        for d in cameras { var p = c(Self.cameraBusy); CMIOObjectRemovePropertyListenerBlock(d, &p, .main, cameraChanged) }
-        mics = []; cameras = []
-    }
-    private func attach() {
-        detach()
-        mics = list(system, kAudioHardwarePropertyDevices).filter { d in var p = a(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput), n = UInt32(0); return AudioObjectGetPropertyDataSize(d, &p, 0, nil, &n) == 0 && n > 0 }
-        for d in mics { var p = a(kAudioDevicePropertyDeviceIsRunningSomewhere); AudioObjectAddPropertyListenerBlock(d, &p, .main, changed) }
-        var p = c(kCMIOHardwarePropertyDevices), n = UInt32(0), used = UInt32(0); CMIOObjectGetPropertyDataSize(cameraSystem, &p, 0, nil, &n)
-        cameras = [CMIOObjectID](repeating: 0, count: Int(n) / 4); if n > 0 { CMIOObjectGetPropertyData(cameraSystem, &p, 0, nil, n, &used, &cameras) }
-        for d in cameras { var p = c(Self.cameraBusy); CMIOObjectAddPropertyListenerBlock(d, &p, .main, cameraChanged) }
+    override func stop() { system = []; microphones = []; cameras.stop(); again?.cancel() }
+
+    private func follow() {
+        microphones = AudioObject.system.objects(.init(kAudioHardwarePropertyDevices))
+            .filter { !$0.objects(.init(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)).isEmpty }
+            .map { $0.listen(.init(kAudioDevicePropertyDeviceIsRunningSomewhere)) { [weak self] in self?.soon() } }
         read()
     }
-    private func list(_ o: AudioObjectID, _ s: AudioObjectPropertySelector) -> [AudioObjectID] {
-        var p = a(s), n = UInt32(0); AudioObjectGetPropertyDataSize(o, &p, 0, nil, &n); guard n > 0 else { return [] }
-        var l = [AudioObjectID](repeating: 0, count: Int(n) / 4); AudioObjectGetPropertyData(o, &p, 0, nil, &n, &l); return Array(l.prefix(Int(n) / 4))
-    }
-    // The microphone's own settings. Read when its panel is open, and after every change.
-    private func value<T>(_ o: AudioObjectID, _ s: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope, _ start: T) -> T? {
-        var p = a(s, scope), v = start, n = UInt32(MemoryLayout<T>.size); return AudioObjectHasProperty(o, &p) && AudioObjectGetPropertyData(o, &p, 0, nil, &n, &v) == 0 ? v : nil
-    }
-    private func put<T>(_ o: AudioObjectID, _ s: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope, _ new: T) { var p = a(s, scope), v = new; AudioObjectSetPropertyData(o, &p, 0, nil, UInt32(MemoryLayout<T>.size), &v); readMic() }
-    private static let main = AudioObjectPropertySelector(0x766D7663)      // 'vmvc': the level System Settings shows
-    func readMic() {
-        var m = Mic(); m.current = value(system, kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal, AudioObjectID(0)) ?? 0
-        for d in list(system, kAudioHardwarePropertyDevices) {
-            var p = a(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput), n = UInt32(0); guard AudioObjectGetPropertyDataSize(d, &p, 0, nil, &n) == 0, n > 0 else { continue }
-            if value(d, kAudioDevicePropertyIsHidden, kAudioObjectPropertyScopeGlobal, UInt32(0)) == 1 { continue }
-            var s: Unmanaged<CFString>?; p = a(kAudioObjectPropertyName); n = 8; AudioObjectGetPropertyData(d, &p, 0, nil, &n, &s)
-            let name = s?.takeRetainedValue() as String? ?? "Microphone"; if !name.hasPrefix("CADefaultDevice") { m.inputs.append(Input(id: d, name: name)) }
-        }
-        m.level = value(m.current, Self.main, kAudioObjectPropertyScopeInput, Float(0)); m.muted = value(m.current, kAudioDevicePropertyMute, kAudioObjectPropertyScopeInput, UInt32(0)).map { $0 != 0 }
-        if m != Store.shared.mic { Store.shared.mic = m }
-    }
-    func use(_ d: AudioObjectID) { put(system, kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal, d) }
-    func level(_ v: Float) { put(Store.shared.mic.current, Self.main, kAudioObjectPropertyScopeInput, v) }
-    func mute(_ on: Bool) { put(Store.shared.mic.current, kAudioDevicePropertyMute, kAudioObjectPropertyScopeInput, UInt32(on ? 1 : 0)) }
-
     /// Reads at once and again shortly after: the device can report a change just before the app does.
-    private func soon() { read(); later?.cancel(); let w = DispatchWorkItem { [weak self] in self?.read() }; later = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w) }
+    private func soon() {
+        read(); again?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.read() }
+        again = work; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+    }
     private func read() {
         guard running else { return }
-        var new = Privacy()
-        for o in list(system, kAudioHardwarePropertyProcessObjectList) {
-            var p = a(kAudioProcessPropertyIsRunningInput), v = UInt32(0), n = UInt32(4)
-            guard AudioObjectGetPropertyData(o, &p, 0, nil, &n, &v) == 0, v != 0 else { continue }
-            var pid = pid_t(0); p = a(kAudioProcessPropertyPID); n = 4; AudioObjectGetPropertyData(o, &p, 0, nil, &n, &pid)
-            var b: Unmanaged<CFString>?; p = a(kAudioProcessPropertyBundleID); n = 8; AudioObjectGetPropertyData(o, &p, 0, nil, &n, &b)
-            let bundle = b?.takeRetainedValue() as String? ?? ""
-            if bundle.hasPrefix("com.apple.CoreSpeech") || bundle.hasPrefix("com.apple.corespeech") { continue }        // always listening for "Hey Siri"
-            // A helper inside an app is named after the app.
-            let path = NSRunningApplication(processIdentifier: pid)?.bundleURL?.path ?? Self.path(pid), app = path.range(of: ".app").map { String(path[..<$0.upperBound]) }
-            let name = app.map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension } ?? (path as NSString).lastPathComponent
-            if !name.isEmpty, !new.mic.contains(name) { new.mic.append(name) }
-        }
-        for d in cameras { var p = c(Self.cameraBusy), v = UInt32(0), used = UInt32(0); if CMIOObjectGetPropertyData(d, &p, 0, nil, 4, &used, &v) == 0, v != 0 { new.camera = true } }
-        if new != Store.shared.privacy { Store.shared.privacy = new; Store.shared.changed(.privacy) }
+        let new = (Self.listeners(), cameras.busy)
+        guard new != (listening, camera) else { return }
+        (listening, camera) = new
+        changed()
     }
-    private static func path(_ pid: pid_t) -> String { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(pid, &b, 4096) > 0 ? String(cString: b) : "" }
+
+    private static func listeners() -> [String] {
+        var names: [String] = []
+        for app in AudioObject.system.objects(.init(kAudioHardwarePropertyProcessObjectList)) where app.flag(.init(kAudioProcessPropertyIsRunningInput)) == true {
+            if app.text(.init(kAudioProcessPropertyBundleID))?.lowercased().hasPrefix("com.apple.corespeech") == true { continue }   // always listening for "Hey Siri"
+            let name = appName(app.get(.init(kAudioProcessPropertyPID), like: pid_t(0)) ?? 0)
+            if !name.isEmpty, !names.contains(name) { names.append(name) }
+        }
+        return names
+    }
+    /// A helper inside an app is named after the app.
+    private static func appName(_ pid: pid_t) -> String {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        let path = NSRunningApplication(processIdentifier: pid)?.bundleURL?.path ?? (proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : "")
+        let app = path.range(of: ".app").map { String(path[..<$0.upperBound]) } ?? path
+        return (((app as NSString).lastPathComponent) as NSString).deletingPathExtension
+    }
+}
+
+/// Tells when any camera starts or stops, whichever app uses it.
+final class CameraWatch {
+    private var system: Listener?, each: [Listener] = []
+    private static let everything = CMIOObjectID(kCMIOObjectSystemObject), inUse = Int(kCMIODevicePropertyDeviceIsRunningSomewhere)
+
+    func start(_ heard: @escaping () -> Void) {
+        system = Listener(Self.everything, kCMIOHardwarePropertyDevices) { [weak self] in self?.follow(heard); heard() }
+        follow(heard)
+    }
+    func stop() { system = nil; each = [] }
+    private func follow(_ heard: @escaping () -> Void) { each = Self.cameras.map { Listener($0, Self.inUse, heard) } }
+
+    var busy: Bool {
+        Self.cameras.contains { camera in
+            var address = Self.address(Self.inUse), on = UInt32(0), used = UInt32(0)
+            return CMIOObjectGetPropertyData(camera, &address, 0, nil, 4, &used, &on) == noErr && on != 0
+        }
+    }
+    private static var cameras: [CMIOObjectID] {
+        var address = address(kCMIOHardwarePropertyDevices), size = UInt32(0), used = UInt32(0)
+        CMIOObjectGetPropertyDataSize(everything, &address, 0, nil, &size); guard size > 0 else { return [] }
+        var ids = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
+        CMIOObjectGetPropertyData(everything, &address, 0, nil, size, &used, &ids); return ids
+    }
+    private static func address(_ selector: Int) -> CMIOObjectPropertyAddress {
+        CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(selector), mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal), mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+    }
+
+    private final class Listener {
+        private let object: CMIOObjectID, ticket: Int
+        private var address: CMIOObjectPropertyAddress
+        init(_ object: CMIOObjectID, _ selector: Int, _ heard: @escaping () -> Void) {
+            self.object = object; address = CameraWatch.address(selector); ticket = Tickets.take(heard)
+            CMIOObjectAddPropertyListener(object, &address, Self.call, Tickets.pointer(ticket))
+        }
+        deinit { CMIOObjectRemovePropertyListener(object, &address, Self.call, Tickets.pointer(ticket)); Tickets.giveBack(ticket) }
+        private static let call: CMIOObjectPropertyListenerProc = { _, _, _, ticket in Tickets.call(ticket); return noErr }
+    }
 }

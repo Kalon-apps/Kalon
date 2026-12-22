@@ -4,24 +4,29 @@ func number(_ v: Any?) -> CGFloat? { (v as? Double).map { CGFloat($0) } }
 
 /// Settings = built-in defaults, then the chosen look file, then the user's file on top.
 struct Config {
-    var root: Table
-    let dir: URL
-
+    let root: Table, dir: URL
     /// What applies when the user's file says nothing: the look over the defaults.
     let base: Table, user: Table
+    /// Mistakes in the user's file. The settings they are in are left out of `user`.
+    let problems: [String]
 
-    init(file: URL) throws {
-        self.init(user: FileManager.default.fileExists(atPath: file.path) ? try Toml.parse(String(contentsOf: file, encoding: .utf8)) : Table(), dir: file.deletingLastPathComponent())
-    }
-    init(user: Table, dir: URL) {
-        self.dir = dir; self.user = user
+    init(file: SettingsFile) throws { self.init(user: try Toml.parse(file.read()), dir: file.url.deletingLastPathComponent()) }
+    init(user given: Table, dir: URL) {
+        self.dir = dir; (user, problems) = SettingsList.check(given, in: dir)
         base = Config.look(user.get(["bar", "look"]) as? String ?? "flat", dir).merged(over: SettingsList.defaults)
         root = user.merged(over: base)
-        for side in ["left", "center", "right"] { for g in groups(side) { if g.name == nil, g.widgets.count == 1 { alone.insert(g.widgets[0]) }; if let n = g.name { for w in g.widgets { groupOf[w] = n } } } }
+        for side in ["left", "center", "right"] {
+            for group in groups(side) {
+                if let name = group.name { for widget in group.widgets { groupOf[widget] = name } } else if group.widgets.count == 1 { alone.insert(group.widgets[0]) }
+            }
+        }
     }
 
+    static func lookFile(_ name: String, _ dir: URL) -> URL { dir.appendingPathComponent("looks/\(Shelf.safe(name) ?? "flat").toml") }
+    var lookFile: URL { Self.lookFile(str("bar", "look"), dir) }
     static func look(_ name: String, _ dir: URL) -> Table {
-        (try? String(contentsOf: dir.appendingPathComponent("looks/\(name).toml"), encoding: .utf8)).flatMap { try? Toml.parse($0) } ?? Table()
+        guard let text = try? SettingsFile(lookFile(name, dir)).read(), let table = try? Toml.parse(text) else { return [:] }
+        return SettingsList.appearance(table, in: dir)
     }
     func num(_ t: String, _ k: String) -> CGFloat { CGFloat(root.get([t, k]) as? Double ?? 0) }
     func str(_ t: String, _ k: String) -> String { root.get([t, k]) as? String ?? "" }
@@ -55,13 +60,12 @@ struct Config {
     func snum(_ w: String, _ k: String, _ s: String? = nil) -> CGFloat { CGFloat(style(w, k, s) as? Double ?? 0) }
     func sstr(_ w: String, _ k: String, _ s: String? = nil) -> String { style(w, k, s) as? String ?? "" }
 
-    static let builtin: Set = ["workspaces", "music", "battery", "wifi", "bluetooth", "volume", "brightness", "app", "clock", "tray", "control", "privacy", "spacer", "text", "error"]
     /// A widget is built in, or custom if it has its own settings or something has been pushed to it.
     func type(_ w: String) -> String {
         if let t = own(w, "type") as? String { return t }
-        if Self.builtin.contains(w) { return w }
+        if WidgetKinds.builtIn.contains(w) { return w }
         if Extension.installed(w, dir) != nil { return "extension" }
-        return root.get(["widget", w]) != nil || Store.shared.scripts[w] != nil ? "script" : w
+        return root.get(["widget", w]) != nil || FeedSource.shared.feeds[w] != nil ? "script" : w
     }
 
     /// Each entry is a widget, the name of a [group.x], or a list of widgets in brackets (a group without a name).

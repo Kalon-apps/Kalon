@@ -2,7 +2,7 @@ import Foundation
 
 /// Works with the raymarch launcher when it is there; nothing depends on it.
 enum Raymarch {
-    static let home = URL(fileURLWithPath: (ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? NSHomeDirectory() + "/.config") + "/raymarch")
+    static var home = URL(fileURLWithPath: (ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? NSHomeDirectory() + "/.config") + "/raymarch")
     static var installed: Bool { FileManager.default.fileExists(atPath: home.appendingPathComponent("config.toml").path) }
     /// The shortcut that opens it, from its own settings.
     static var hotkey: String? {

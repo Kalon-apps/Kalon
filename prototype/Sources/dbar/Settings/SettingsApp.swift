@@ -69,7 +69,7 @@ struct SettingsWindow: View {
                 Spacer()
                 if let p = m.problem { HStack(alignment: .top, spacing: 7) { Symbol(name: "exclamationmark.triangle.fill", size: 11); if !narrow { Text(p).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true) } }.foregroundStyle(ink("error")).padding(10).help(p) }
                 Row { m.undo() } label: { side("Undo", "arrow.uturn.backward", narrow) }.help("Undo the last change").disabled(!m.canUndo).opacity(m.canUndo ? 1 : 0.4)
-                Row { NSWorkspace.shared.open(m.file) } label: { side("Settings file", "doc.text", narrow) }.help("Open the settings file")
+                Row { NSWorkspace.shared.open(m.file.url) } label: { side("Settings file", "doc.text", narrow) }.help("Open the settings file")
             }.padding(narrow ? 10 : 12).padding(.top, 34).frame(width: narrow ? 62 : 196).background(ink("on_surface/0.04"))
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 16) { VStack(alignment: .leading, spacing: 3) { Text(m.query.isEmpty ? page.name : "Search").font(.system(size: 22, weight: .bold)); Text(m.query.isEmpty ? page.about : "Change a setting right here, or open its page.").foregroundStyle(ink("on_surface_variant")) }; Spacer(minLength: 0); SearchField(m: m) }.padding(.horizontal, 26).padding(.top, 34).padding(.bottom, 16)
@@ -357,6 +357,8 @@ struct ExtensionsPage: View {
         Card(title: "Installed") {
             ForEach(mine) { e in
                 line(e) {
+                    if e.missing != nil { Button("Allow…") { asking = e } }
+                    if let newer = m.update(for: e) { Button("Update…") { asking = newer } }
                     if !e.settings.isEmpty { Button("Options") { m.widget = "widget." + e.id; m.page = "widgets" } }
                     Button("Remove") { m.remove(e) }
                     Switch(on: m.config.widgets.contains(e.id)) { m.move("w:" + e.id, to: m.config.widgets.contains(e.id) ? .out : .end("right")) }
@@ -373,10 +375,10 @@ struct ExtensionsPage: View {
         }
         .sheet(item: $asking) { e in
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) { Symbol(name: e.icon, size: 20).frame(width: 44, height: 44).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 11)); VStack(alignment: .leading) { Text("Install \(e.name)?").font(.system(size: 16, weight: .semibold)); Text("Version \(e.version), by \(e.author)").foregroundStyle(ink("on_surface_variant")) } }
+                HStack(spacing: 12) { Symbol(name: e.icon, size: 20).frame(width: 44, height: 44).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 11)); VStack(alignment: .leading) { Text(m.isInstalled(e) ? "Allow \(e.name)?" : m.config.widgets.contains(e.id) ? "Update \(e.name)?" : "Install \(e.name)?").font(.system(size: 16, weight: .semibold)); Text("Version \(e.version), by \(e.author)").foregroundStyle(ink("on_surface_variant")) } }
                 if e.permissions.isEmpty { Label("It asks for nothing. It can only show things in the bar.", systemImage: "checkmark.shield") } else { Text("It asks to:"); ForEach(e.permissions, id: \.self) { Label(Extension.explain($0), systemImage: ["network": "globe", "commands": "terminal", "files": "folder"][$0] ?? "questionmark") } }
                 Text("macOS blocks anything it did not ask for.").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant"))
-                HStack { Spacer(); Button("Cancel") { asking = nil }.keyboardShortcut(.cancelAction); Button("Install") { m.install(e); m.move("w:" + e.id, to: .end("right")); asking = nil }.keyboardShortcut(.defaultAction) }
+                HStack { Spacer(); Button("Cancel") { asking = nil }.keyboardShortcut(.cancelAction); Button(m.isInstalled(e) ? "Allow" : "Install") { m.accept(e); asking = nil }.keyboardShortcut(.defaultAction) }
             }.padding(22).frame(width: 400).foregroundStyle(ink("on_surface")).background(ink("surface"))
         }
     }

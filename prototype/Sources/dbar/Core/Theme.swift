@@ -1,7 +1,10 @@
 import AppKit
 
-/// The settings and colours that everything on screen is drawn with, in the bar and in the settings app.
-enum Skin { static var config: Config!, theme: Theme! }
+/// The settings and colours that panels and the settings app are drawn with.
+enum Skin {
+    private(set) static var config: Config!, theme: Theme!
+    static func use(_ new: Config) { config = new; theme = Theme(config: new) }
+}
 
 /// Colours by role name ("primary"), role with opacity ("primary/0.2"), "#hex" or "none".
 struct Theme {
@@ -30,7 +33,7 @@ struct Theme {
     /// The wallpaper's colour file, or a palette from the palettes folder.
     static func file(_ c: Config) -> URL {
         let s = c.str("theme", "source")
-        return s == "wallpaper" || s.isEmpty ? URL(fileURLWithPath: (c.str("theme", "colors") as NSString).expandingTildeInPath) : c.dir.appendingPathComponent("palettes/\(s).json")
+        return s == "wallpaper" || s.isEmpty ? URL(fileURLWithPath: (c.str("theme", "colors") as NSString).expandingTildeInPath) : c.dir.appendingPathComponent("palettes/\(Shelf.safe(s) ?? "none").json")
     }
 
     /// Which corners a "corners" setting rounds. y runs downwards in flipped views and upwards in others.
@@ -40,14 +43,28 @@ struct Theme {
         return ["top": [tl, tr], "bottom": [bl, br], "left": [tl, bl], "right": [tr, br]][v] ?? [tl, tr, bl, br]
     }
     func color(_ spec: String, _ opacity: CGFloat) -> NSColor { let c = color(spec); return c.withAlphaComponent(c.alphaComponent * opacity) }
+    /// An unknown colour is pink, so a mistake is seen.
     func color(_ spec: String) -> NSColor {
-        if spec == "none" || spec.isEmpty { return .clear }
-        let parts = spec.split(separator: "/")
-        let base = roles[String(parts[0])] ?? Theme.hex(String(parts[0])) ?? .systemPink
-        return parts.count > 1 ? base.withAlphaComponent(CGFloat(Double(parts[1]) ?? 1)) : base
+        let parts = spec.split(separator: "/", omittingEmptySubsequences: false).map(String.init), name = parts[0]
+        if name == "none" || spec.isEmpty { return .clear }
+        let base = roles[name] ?? Theme.hex(name) ?? .systemPink
+        guard parts.count > 1, let opacity = Double(parts[1]), opacity.isFinite else { return base }
+        return base.withAlphaComponent(base.alphaComponent * min(1, max(0, opacity)))
     }
-    static func hex(_ s: String) -> NSColor? {
-        guard s.hasPrefix("#"), let v = UInt32(s.dropFirst().prefix(6), radix: 16) else { return nil }
-        return NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+    /// #rgb, #rrggbb or #rrggbbaa.
+    static func hex(_ text: String) -> NSColor? {
+        guard text.hasPrefix("#") else { return nil }
+        var digits = String(text.dropFirst())
+        if digits.count == 3 { digits = digits.map { "\($0)\($0)" }.joined() }
+        if digits.count == 6 { digits += "ff" }
+        guard digits.count == 8, digits.allSatisfy(\.isHexDigit), let value = UInt32(digits, radix: 16) else { return nil }
+        func part(_ shift: UInt32) -> CGFloat { CGFloat(value >> shift & 255) / 255 }
+        return NSColor(srgbRed: part(24), green: part(16), blue: part(8), alpha: part(0))
+    }
+    /// A role name, a hex colour or "none", with or without an opacity behind a slash.
+    static func isColor(_ text: String) -> Bool {
+        let parts = text.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count <= 2, parts.count == 1 || Double(parts[1]).map({ (0...1).contains($0) }) == true else { return false }
+        return text.isEmpty || hex(parts[0]) != nil || parts[0].range(of: "^[a-z][a-z0-9_]*$", options: .regularExpression) != nil
     }
 }

@@ -1,0 +1,27 @@
+import Foundation
+import Testing
+@testable import dbar
+
+/// The project's own folder, and a temporary settings folder that goes away with the test.
+enum Project {
+    static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let store = folder.appendingPathComponent("store")
+    /// The tests run outside the app, so they say where the settings list is.
+    static let ready: Bool = { SettingsList.file = folder.appendingPathComponent("Resources/settings.toml"); return SettingsList.all.count > 80 }()
+}
+final class Home {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dbar-test-\(UUID().uuidString)")
+    var file: URL { folder.appendingPathComponent("dbar.toml") }
+    init(_ text: String? = nil) {
+        #expect(Project.ready)
+        if let text { write(text) }
+    }
+    deinit { try? FileManager.default.removeItem(at: folder) }
+    func write(_ text: String, to path: String = "dbar.toml") {
+        let url = folder.appendingPathComponent(path)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! Data(text.utf8).write(to: url)
+    }
+    func text(_ path: String = "dbar.toml") -> String? { try? String(contentsOf: folder.appendingPathComponent(path), encoding: .utf8) }
+    func config(_ text: String) throws -> Config { Config(user: try Toml.parse(text), dir: folder) }
+}

@@ -152,11 +152,10 @@ struct ActionControl: View {
     let value: String, put: (String?) -> Void
     @State private var custom = false
     var body: some View {
-        let known = (Actions.named + [("raymarch.open", "Open raymarch")]).first { $0.0 == value }
+        let known = Actions.choices.first { $0.name == value }
         VStack(alignment: .trailing, spacing: 6) {
-            Picked(title: known?.1 ?? "Own command", width: 240) {
-                ForEach(Actions.named, id: \.0) { a in Button(a.1) { custom = false; put(a.0) } }
-                if Raymarch.installed { Button("Open raymarch") { custom = false; put("raymarch.open") } }
+            Picked(title: known?.title ?? "Own command", width: 240) {
+                ForEach(Actions.choices.filter { $0.name != "raymarch.open" || Raymarch.installed }, id: \.name) { choice in Button(choice.title) { custom = false; put(choice.name) } }
                 Divider(); Button("Own command…") { custom = true }
             }
             if custom || known == nil { Entry(value: known == nil ? value : "", width: 240) { if !$0.isEmpty { put($0) } } }

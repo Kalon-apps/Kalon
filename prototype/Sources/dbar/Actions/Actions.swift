@@ -1,0 +1,90 @@
+import AppKit
+
+/// Something a click, a scroll, a shortcut or another program can make dbar do.
+struct Action {
+    let name: String, title: String
+    /// Shown as a choice in the settings app.
+    var listed = true
+    let run: () -> Void
+}
+
+/// Every click, scroll and button goes through here.
+enum Actions {
+    /// Who asks decides what is allowed. Only the person's own settings may run commands or press keys.
+    enum Origin { case person, stranger }
+
+    static let all: [Action] = music + levels + workspaces + connections + system
+    private static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
+
+    /// Whether these words are an action of dbar's own, rather than a command for the shell.
+    static func isNamed(_ action: String) -> Bool {
+        let parts = action.split(separator: ".", maxSplits: 1).map(String.init)
+        guard byName[action] == nil, action != "none", !action.isEmpty else { return true }
+        guard parts.count == 2 else { return false }
+        return ["panel", "settings", "send", "tray", "keys"].contains(parts[0]) || (parts[0] == "workspace" && Int(parts[1]) != nil) || (parts[0] == "bar" && BarChange(parts[1]) != nil)
+    }
+    /// "muisc.next" is meant for dbar and not for the shell, so it deserves a word instead of silence.
+    static func looksMisspelt(_ action: String) -> Bool { action.range(of: #"^[a-z]+\.[a-z_]+$"#, options: .regularExpression) != nil && !isNamed(action) }
+
+    /// `false` when a stranger asked for something only the person may do.
+    @discardableResult
+    static func perform(_ action: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: Double? = nil) -> Bool {
+        if action.isEmpty || action == "none" { return true }
+        if let known = byName[action] { known.run(); return true }
+        let parts = action.split(separator: ".", maxSplits: 1).map(String.init), rest = parts.count > 1 ? parts[1] : ""
+        switch parts[0] {
+        case "panel": Bridges.current.openPanel(rest, from: view, widget: widget)
+        case "settings": Bridges.current.openSettings(rest)
+        case "workspace" where Int(rest) != nil: WorkspaceSource.go("anywhere", rest)
+        case "send": if let widget { Bridges.current.send(rest, value, to: widget) }
+        case "bar" where BarChange(rest) != nil: Bridges.current.change(BarChange(rest)!)
+        case "tray": Bridges.current.openMenu(of: rest)
+        case "keys" where origin == .person: Keys.press(rest)
+        case _ where origin == .person: Bridges.current.runCommand(action, for: widget)
+        default: NSLog("dbar: refused “\(action)”, which came from an extension or another program"); return false
+        }
+        return true
+    }
+}
+
+/// One of the few settings that may be changed by name, such as "position.left". Only values that exist are accepted.
+enum BarChange: Equatable {
+    case position(String), look(String), colors(String)
+    init?(_ words: String) {
+        let parts = words.split(separator: ".", maxSplits: 1).map(String.init)
+        guard parts.count == 2, !parts[1].contains("/") else { return nil }
+        switch parts[0] {
+        case "position" where ["top", "bottom", "left", "right"].contains(parts[1]): self = .position(parts[1])
+        case "look": self = .look(parts[1])
+        case "colors": self = .colors(parts[1])
+        default: return nil
+        }
+    }
+    var words: String {
+        switch self { case .position(let name): "position.\(name)"; case .look(let name): "look.\(name)"; case .colors(let name): "colors.\(name)" }
+    }
+}
+
+/// What an action needs from the program it runs in. The bar does these itself; the panel program asks the bar.
+protocol Bridge {
+    func openPanel(_ kind: String, from view: NSView?, widget: String?)
+    func openMenu(of app: String)
+    func openSettings(_ page: String)
+    func send(_ message: String, _ value: Double?, to widget: String)
+    func change(_ change: BarChange)
+    func runCommand(_ command: String, for widget: String?)
+    func bar(_ order: BarOrder)
+}
+enum BarOrder: String { case toggle, reload, config, quit }
+enum Bridges { static var current: Bridge = NoBridge() }
+
+/// Used by the settings app, which only lists actions.
+struct NoBridge: Bridge {
+    func openPanel(_: String, from _: NSView?, widget _: String?) {}
+    func openMenu(of _: String) {}
+    func openSettings(_: String) {}
+    func send(_: String, _: Double?, to _: String) {}
+    func change(_: BarChange) {}
+    func runCommand(_: String, for _: String?) {}
+    func bar(_: BarOrder) {}
+}

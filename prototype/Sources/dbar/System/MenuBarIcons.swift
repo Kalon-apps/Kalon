@@ -1,93 +1,74 @@
 import AppKit
 import ApplicationServices
 
-struct TrayItem: Identifiable { let id: String, name: String, bundle: String, element: AXUIElement; var glyph: NSImage? }
+/// One icon another app put in the macOS menu bar.
+struct MenuBarIcon: Identifiable {
+    let id: String, name: String, bundle: String, pid: pid_t, index: Int, element: AXUIElement
+    var picture: NSImage?
+}
 
-/// The menu bar icons of other running apps, re-read when an app starts or quits.
-final class TraySource: Source {
-    static let shared = TraySource()
-    private var tokens: [Any] = [], glyphs: [String: NSImage] = [:]
-    private let queue = DispatchQueue(label: "tray", qos: .utility)
+/// The menu bar icons of all running apps, read again when an app starts or quits.
+final class MenuBarIconsSource: Source {
+    static let shared = MenuBarIconsSource()
+    @Published private(set) var icons: [MenuBarIcon] = []
+    private var watch: WorkspaceWatch?, copied: [String: NSImage] = [:]
+    private let queue = DispatchQueue(label: "menu bar icons", qos: .utility)
+
+    /// Reading other apps' menu bar items needs the Accessibility permission.
     var allowed: Bool { AXIsProcessTrusted() }
+    func ask() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }
 
-    func start() {
-        guard tokens.isEmpty else { return }
-        for n in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-            tokens.append(NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
-                self?.read(); DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.read() }   // many apps add their icon late
-            })
+    override func start() {
+        watch = WorkspaceWatch(NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification) { [weak self] _ in
+            self?.read()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.read() }         // many apps add their icon late
         }
         read()
     }
-    func stop() { tokens.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }; tokens = []; Store.shared.tray = [] }
-    func ask() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }
+    override func stop() { watch = nil; icons = [] }
 
-    func read() {
-        guard allowed else { Store.shared.changed(.tray); return }
-        let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier != nil && $0.bundleIdentifier != "com.apple.controlcenter" && $0.processIdentifier != getpid() }
+    private func read() {
+        guard running else { return }
+        guard allowed else { changed(); return }
+        let own = Set(["com.apple.controlcenter", Bundle.main.bundleIdentifier ?? ""])
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier.map { !own.contains($0) } ?? false }
         queue.async { [weak self] in
-            var found: [(CGFloat, TrayItem)] = []
-            for a in apps {
-                let e = AXUIElementCreateApplication(a.processIdentifier); AXUIElementSetMessagingTimeout(e, 0.25)
-                guard let bar = AX.attr(e, "AXExtrasMenuBar") else { continue }
-                for (n, k) in AX.children(bar as! AXUIElement).enumerated() {
-                    let id = "\(a.bundleIdentifier!)#\(n)"
-                    found.append((AX.x(k), TrayItem(id: id, name: a.localizedName ?? "", bundle: a.bundleIdentifier!, element: k, glyph: TrayArt.find(a, title: AX.attr(k, "AXTitle") as? String))))
-                }
-            }
-            let sorted = found.sorted { $0.0 < $1.0 }.map(\.1)
+            let found = apps.flatMap(Self.icons(of:)).sorted { $0.x < $1.x }.map(\.icon)
+            let missing = MenuBarArt.missing(found, among: apps)
             DispatchQueue.main.async {
-                guard let self, !self.tokens.isEmpty else { return }
-                Store.shared.tray = sorted.map { var i = $0; i.glyph = i.glyph ?? self.glyphs[$0.id]; return i }
-                Store.shared.changed(.tray)
+                self?.show(found)
+                if !missing.isEmpty { MenuBarArt.draw(missing) { self?.show(found) } }
             }
         }
     }
+    private func show(_ found: [MenuBarIcon]) {
+        guard running else { return }
+        icons = found.map { icon in var icon = icon; icon.picture = MenuBarArt.saved(icon.bundle) ?? copied[icon.id]; return icon }
+        changed()
+    }
+    private static func icons(of app: NSRunningApplication) -> [(x: CGFloat, icon: MenuBarIcon)] {
+        let element = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(element, 0.25)
+        guard let bundle = app.bundleIdentifier, let bar = element.child("AXExtrasMenuBar") else { return [] }
+        return bar.children.enumerated().map { index, item in
+            var icon = MenuBarIcon(id: "\(bundle)#\(index)", name: app.localizedName ?? "", bundle: bundle, pid: app.processIdentifier, index: index, element: item)
+            if let title = item.text("AXTitle"), !title.isEmpty { icon.picture = NSImage(systemSymbolName: title, accessibilityDescription: nil) }     // the icon is a system symbol
+            return (item.middle, icon)
+        }
+    }
 
-    /// Some apps carry no icon we can read. Copy theirs from the macOS menu bar, but only once it has stopped moving.
-    func capture() {
-        let items = Store.shared.tray.filter { $0.glyph == nil }
-        guard !items.isEmpty, CGPreflightScreenCaptureAccess() else { return }
+    /// Some apps carry no picture dbar can read. Copies theirs from the macOS menu bar while it is on screen and holding still.
+    func copyFromScreen() {
+        let without = icons.filter { $0.picture == nil }
+        guard !without.isEmpty, CGPreflightScreenCaptureAccess() else { return }
         queue.async { [weak self] in
-            func visible() -> [Int: CGRect] {
-                var out: [Int: CGRect] = [:]
-                for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [Table] ?? [] where w["kCGWindowLayer"] as? Int == 25 {
-                    if let b = w["kCGWindowBounds"] as? [String: Double], let id = w["kCGWindowNumber"] as? Int, b["Width"]! < 200, b["Y"]! == 0 { out[id] = CGRect(x: b["X"]!, y: 0, width: b["Width"]!, height: b["Height"]!) }
-                }
-                return out
-            }
-            let first = visible(); guard !first.isEmpty else { return }
-            Thread.sleep(forTimeInterval: 0.25); guard visible() == first else { return }
+            let first = MenuBarArt.windows(); guard !first.isEmpty else { return }
+            Thread.sleep(forTimeInterval: 0.25); guard MenuBarArt.windows() == first else { return }
             var got: [String: NSImage] = [:]
-            for i in items {
-                let x = AX.x(i.element)
-                guard let (id, r) = first.first(where: { abs($0.value.midX - x) < 3 }), let cg = Self.image(UInt32(id)) else { continue }
-                got[i.id] = Self.trimmed(cg, scale: CGFloat(cg.width) / r.width)
+            for icon in without {
+                let x = icon.element.middle
+                if let window = first.first(where: { abs($0.value.midX - x) < 3 }) { got[icon.id] = MenuBarArt.copy(window.key, width: window.value.width) }
             }
-            DispatchQueue.main.async {
-                guard let self, !got.isEmpty else { return }
-                self.glyphs.merge(got) { $1 }
-                Store.shared.tray = Store.shared.tray.map { var i = $0; i.glyph = i.glyph ?? self.glyphs[$0.id]; return i }
-                Store.shared.changed(.tray)
-            }
+            DispatchQueue.main.async { if let self, !got.isEmpty { self.copied.merge(got) { $1 }; self.show(self.icons) } }
         }
-    }
-    /// Cuts away the empty space around a copied icon.
-    private static func trimmed(_ cg: CGImage, scale: CGFloat) -> NSImage? {
-        let w = cg.width, h = cg.height
-        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-        let p = c.data!.assumingMemoryBound(to: UInt8.self); var x0 = w, x1 = -1, y0 = h, y1 = -1
-        for y in 0..<h { for x in 0..<w where p[(y * w + x) * 4 + 3] > 24 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
-        guard x1 >= x0, let cut = cg.cropping(to: CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)) else { return nil }
-        return NSImage(cgImage: cut, size: NSSize(width: CGFloat(cut.width) / scale, height: CGFloat(cut.height) / scale))
-    }
-    private static let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
-    private static func image(_ window: UInt32) -> CGImage? {
-        guard let f = dlsym(library, "SLSHWCaptureWindowList"), let c = dlsym(library, "SLSMainConnectionID") else { return nil }
-        var id = window
-        let connection = unsafeBitCast(c, to: (@convention(c) () -> Int32).self)()
-        return (unsafeBitCast(f, to: (@convention(c) (Int32, UnsafePointer<UInt32>, Int32, UInt32) -> Unmanaged<CFArray>?).self)(connection, &id, 1, 1 << 11 | 1 << 8)?
-            .takeRetainedValue() as? [CGImage])?.first
     }
 }

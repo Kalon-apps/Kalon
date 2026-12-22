@@ -1,60 +1,99 @@
 import AppKit
 
-/// Music. Either one chosen player (default Spotify), or whatever is playing.
+struct Song {
+    var title = "", artist = "", album = "", app = "", playing = false, length = 0.0, art: NSImage?
+    fileprivate(set) var elapsed = 0.0, measured = Date()
+    func position(at now: Date) -> Double { min(length, elapsed + (playing ? now.timeIntervalSince(measured) : 0)) }
+}
+
+/// What is playing: in one chosen player (Spotify unless changed), or in whichever app plays.
+///
+/// With one player no helper stays running. The player announces each change and its details are read once.
 final class MusicSource: Source {
-    /// An app's bundle identifier, or "any".
-    static var player = "com.spotify.client"
-    private var tokens: [(NotificationCenter, Any)] = []
-    static let script = Bundle.main.resourceURL!.appendingPathComponent("mediaremote-adapter.pl").path
-    static let framework = Bundle.main.resourceURL!.appendingPathComponent("MediaRemoteAdapter.framework").path
-    static func send(_ command: Int) {
-        if player == "com.spotify.client" { tell(command == 4 ? "next track" : command == 5 ? "previous track" : "playpause"); return }
-        run("/usr/bin/perl", [script, framework, "send", "\(command)"])
+    static let shared = MusicSource()
+    static let spotify = "com.spotify.client", any = "any"
+    @Published private(set) var song: Song?
+
+    /// An app's bundle identifier, or `any`.
+    var player = MusicSource.spotify {
+        didSet { if running, player != oldValue { stop(); start() } }
     }
-    private static func tell(_ s: String) { run("/usr/bin/osascript", ["-e", "tell application \"Spotify\" to \(s)"]) }
-    static func seek(_ seconds: Double) {
-        if player == "com.spotify.client" { tell("set player position to \(seconds)"); return }
-        run("/usr/bin/perl", [script, framework, "seek", "\(Int(seconds * 1_000_000))"])
-    }
-    private lazy var stream = LineProcess("/usr/bin/perl", [Self.script, Self.framework, "stream", "--no-diff", "--debounce=80"]) { line in
-        if let j = try? JSONSerialization.jsonObject(with: line) as? Table, let p = j["payload"] as? Table { MusicSource.accept(p) }
-    }
-    private static func accept(_ p: Table) {
-        let s = Store.shared
-        guard let title = p["title"] as? String else { s.music = nil; s.changed(.music); return }
-        var m = Music()
-        m.title = title; m.artist = p["artist"] as? String ?? ""; m.album = p["album"] as? String ?? ""
-        m.bundle = p["parentApplicationBundleIdentifier"] as? String ?? p["bundleIdentifier"] as? String ?? ""
-        m.playing = p["playing"] as? Bool ?? false
-        m.duration = p["duration"] as? Double ?? 0; m.elapsed = p["elapsedTime"] as? Double ?? 0
-        if let t = p["timestamp"] as? String, let d = ISO8601DateFormatter().date(from: t) { m.stamp = d }
-        if let b = p["artworkData"] as? String, let d = Data(base64Encoded: b, options: .ignoreUnknownCharacters) { m.art = thumbnail(d) }
-        else if let old = s.music, old.title == m.title { m.art = old.art }
-        s.music = m; s.changed(.music)
-    }
-    static func thumbnail(_ d: Data) -> NSImage? {
-        guard let src = CGImageSourceCreateWithData(d as CFData, nil), let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 240] as CFDictionary) else { return nil }
-        return NSImage(cgImage: cg, size: NSSize(width: cg.width / 2, height: cg.height / 2))
-    }
-    /// One player: no helper stays running. Spotify announces each change; then its details are read once.
-    func start() {
-        if Self.player == "any" { stream.start(); return }
-        guard tokens.isEmpty else { return }
-        let d = DistributedNotificationCenter.default(), w = NSWorkspace.shared.notificationCenter
-        tokens.append((d, d.addObserver(forName: .init("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main) { [weak self] _ in
-            for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }     // artwork arrives a little later
-        }))
-        tokens.append((w, w.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { n in
-            if (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier == Self.player { Self.accept([:]) }
-        }))
+    /// How large to keep the cover, in pixels. A bar needs far less than a panel.
+    var artSize = 64
+
+    private var announcements: NSObjectProtocol?, quits: WorkspaceWatch?
+    private lazy var stream = Adapter.stream { [weak self] in self?.accept($0) }
+
+    override func start() {
+        guard player != Self.any else { stream.start(); return }
+        if player == Self.spotify {
+            announcements = DistributedNotificationCenter.default().addObserver(forName: .init("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main) { [weak self] _ in
+                for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }      // the cover arrives a little later
+            }
+        }
+        quits = WorkspaceWatch(NSWorkspace.didTerminateApplicationNotification) { [weak self] app in
+            if app?.bundleIdentifier == self?.player { self?.accept([:]) }
+        }
         read()
     }
+    override func stop() {
+        stream.stop(); quits = nil; song = nil
+        if let token = announcements { DistributedNotificationCenter.default().removeObserver(token) }; announcements = nil
+    }
+
+    // MARK: controls
+    func toggle() { player == Self.spotify ? tellSpotify("playpause") : Adapter.send("2") }
+    func next() { player == Self.spotify ? tellSpotify("next track") : Adapter.send("4") }
+    func previous() { player == Self.spotify ? tellSpotify("previous track") : Adapter.send("5") }
+    func seek(to seconds: Double) { player == Self.spotify ? tellSpotify("set player position to \(seconds)") : Adapter.seek(seconds) }
+    func openApp() { if let id = song?.app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.open(url) } }
+    private func tellSpotify(_ words: String) { run("/usr/bin/osascript", ["-e", "tell application \"Spotify\" to \(words)"]) }
+
+    // MARK: reading
     private func read() {
-        guard !tokens.isEmpty, !NSRunningApplication.runningApplications(withBundleIdentifier: Self.player).isEmpty else { return }
-        run("/usr/bin/perl", [Self.script, Self.framework, "get", "--bundle-id=\(Self.player)"]) { data in
-            Self.accept((try? JSONSerialization.jsonObject(with: data) as? [Table])?.first ?? [:])
+        guard running, !NSRunningApplication.runningApplications(withBundleIdentifier: player).isEmpty else { return }
+        Adapter.get(player) { [weak self] in self?.accept($0) }
+    }
+    private func accept(_ facts: Table) {
+        guard running else { return }
+        song = facts["title"] is String ? read(facts) : nil
+        changed()
+    }
+    private func read(_ facts: Table) -> Song {
+        func text(_ key: String) -> String? { facts[key] as? String }
+        var new = Song(title: text("title") ?? "", artist: text("artist") ?? "", album: text("album") ?? "",
+                       app: text("parentApplicationBundleIdentifier") ?? text("bundleIdentifier") ?? "",
+                       playing: facts["playing"] as? Bool ?? false, length: facts["duration"] as? Double ?? 0)
+        new.elapsed = facts["elapsedTime"] as? Double ?? 0
+        if let at = text("timestamp").flatMap(ISO8601DateFormatter().date) { new.measured = at }
+        if let art = text("artworkData").flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }) { new.art = NSImage.thumbnail(art, pixels: artSize) }
+        else if let old = song, old.title == new.title, old.artist == new.artist { new.art = old.art }
+        return new
+    }
+
+    /// The small open source helper that may read "now playing". macOS refuses this to ordinary apps.
+    private enum Adapter {
+        private static func path(_ name: String) -> String { Bundle.main.resourceURL!.appendingPathComponent(name).path }
+        private static let base = [path("mediaremote-adapter.pl"), path("MediaRemoteAdapter.framework")]
+        static func send(_ command: String) { run("/usr/bin/perl", base + ["send", command]) }
+        static func seek(_ seconds: Double) { run("/usr/bin/perl", base + ["seek", "\(Int(seconds * 1_000_000))"]) }
+        static func get(_ player: String, _ done: @escaping (Table) -> Void) {
+            run("/usr/bin/perl", base + ["get", "--bundle-id=\(player)"]) { done((try? JSONSerialization.jsonObject(with: $0) as? [Table])?.first ?? [:]) }
+        }
+        static func stream(_ heard: @escaping (Table) -> Void) -> LineProcess {
+            LineProcess(.init(program: "/usr/bin/perl", arguments: base + ["stream", "--no-diff", "--debounce=80"])) { line in
+                if let facts = (try? JSONSerialization.jsonObject(with: line) as? Table)?["payload"] as? Table { heard(facts) }
+            }
         }
     }
-    func stop() { stream.stop(); tokens.forEach { $0.0.removeObserver($0.1) }; tokens = []; Store.shared.music = nil }
+}
+
+extension NSImage {
+    /// Decodes only as many pixels as needed, so a large cover never sits in memory.
+    static func thumbnail(_ data: Data, pixels: Int) -> NSImage? {
+        let wanted: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: pixels, kCGImageSourceShouldCacheImmediately: true]
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, wanted as CFDictionary) else { return nil }
+        return NSImage(cgImage: image, size: NSSize(width: image.width / 2, height: image.height / 2))
+    }
 }

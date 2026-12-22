@@ -4,22 +4,29 @@ import Foundation
 /// Switching an app off turns its part into notes, so it keeps the colours it has. Switching it on gives back the exact same lines.
 enum ThemedApps {
     struct App: Identifiable, Equatable { let name: String, on: Bool; var id: String { name } }
-    private static let off = "#off# "
+    private static let off = "#off#"
 
     /// Light, dark and similar versions of one app count once.
     static func title(_ part: String) -> String { part.replacingOccurrences(of: "-(light|dark|eink|paper|caelestia|theme).*$", with: "", options: .regularExpression).capitalized }
 
-    /// The lines of each part, from its name to the next empty line or part.
+    /// The lines of each part: from its name to the last line that is not empty or a note above the next part.
     private static func parts(_ lines: [String]) -> [(name: String, on: Bool, lines: Range<Int>)] {
-        var out: [(String, Bool, Range<Int>)] = [], i = 0
-        while i < lines.count {
-            let l = lines[i], on = l.hasPrefix("[templates."), head = on ? String(l.dropFirst(11).prefix { $0 != "]" }) : l.hasPrefix(off + "(templates.") ? String(l.dropFirst(off.count + 11).prefix { $0 != ")" }) : nil
-            guard let head else { i += 1; continue }
-            var j = i + 1; while j < lines.count, on ? !(lines[j].trimmingCharacters(in: .whitespaces).isEmpty || lines[j].hasPrefix("[")) : lines[j].hasPrefix(off) && !lines[j].hasPrefix(off + "(templates.") { j += 1 }
-            out.append((head, on, i..<j)); i = j
+        func name(_ line: String) -> (String, Bool)? {
+            if line.hasPrefix("[templates.") { return (String(line.dropFirst(11).prefix { $0 != "]" }), true) }
+            let bare = uncovered(line); return line.hasPrefix(off) && bare.hasPrefix("(templates.") ? (String(bare.dropFirst(11).prefix { $0 != ")" }), false) : nil
         }
-        return out
+        var found: [(String, Bool, Range<Int>)] = [], at = 0
+        while at < lines.count {
+            guard let (part, on) = name(lines[at]) else { at += 1; continue }
+            var end = at + 1
+            while end < lines.count, on ? !(lines[end].hasPrefix("[") || lines[end].hasPrefix(off)) : lines[end].hasPrefix(off) && name(lines[end]) == nil { end += 1 }
+            let next = end
+            while on, end > at + 1, let first = lines[end - 1].trimmingCharacters(in: .whitespaces).first.map(String.init) ?? "#" as String?, first == "#" { end -= 1 }
+            found.append((part, on, at..<end)); at = next
+        }
+        return found
     }
+    private static func uncovered(_ line: String) -> String { let bare = line.dropFirst(off.count); return String(bare.hasPrefix(" ") ? bare.dropFirst() : bare) }
     static func list(_ text: String) -> [App] {
         var seen: [String: Bool] = [:]; for p in parts(text.components(separatedBy: "\n")) { let t = title(p.name); seen[t] = (seen[t] ?? false) || p.on }
         return seen.keys.sorted().map { App(name: $0, on: seen[$0]!) }
@@ -36,8 +43,9 @@ enum ThemedApps {
         for p in parts(lines) where title(p.name) == app && p.on != on {
             if !on, writes(lines[p.lines], keep) { continue }
             for i in p.lines {
-                if on { lines[i] = String(lines[i].dropFirst(off.count)); if i == p.lines.lowerBound { lines[i] = lines[i].replacingOccurrences(of: "(templates.\(p.name))", with: "[templates.\(p.name)]") } }
-                else { lines[i] = off + (i == p.lines.lowerBound ? lines[i].replacingOccurrences(of: "[templates.\(p.name)]", with: "(templates.\(p.name))") : lines[i]) }
+                let first = i == p.lines.lowerBound, name = p.name
+                if on { lines[i] = uncovered(lines[i]); if first { lines[i] = lines[i].replacingOccurrences(of: "(templates.\(name))", with: "[templates.\(name)]") } }
+                else { lines[i] = off + " " + (first ? lines[i].replacingOccurrences(of: "[templates.\(name)]", with: "(templates.\(name))") : lines[i]) }
             }
         }
         return lines.joined(separator: "\n")
@@ -45,8 +53,8 @@ enum ThemedApps {
 }
 
 extension SettingsModel {
-    private var appsFile: URL { URL(fileURLWithPath: (config.str("wallpaper", "apps") as NSString).expandingTildeInPath).resolvingSymlinksInPath() }
-    private var appsText: String { (try? String(contentsOf: appsFile, encoding: .utf8)) ?? "" }
+    private var appsFile: URL { URL(fileURLWithPath: (config.str("wallpaper", "apps") as NSString).expandingTildeInPath) }
+    private var appsText: String { (try? SettingsFile(appsFile).read()) ?? "" }
     private var ownColours: String { config.str("theme", "colors") }
     var themedApps: [ThemedApps.App] { ThemedApps.list(appsText).map { a in a.name == sharedApp ? ThemedApps.App(name: a.name, on: a.on && !onlyShared(a.name)) : a } }
     /// The app that shares its colour file with the bar, if there is one.
@@ -59,7 +67,7 @@ extension SettingsModel {
         guard !old.isEmpty, new != old else { if !on { note = "\(app) shares its colours with the bar, so it always follows." }; return }
         guard (try? Toml.parse(new)) != nil else { note = "Could not change the list of apps safely, so nothing was changed."; return }
         let spare = appsFile.deletingLastPathComponent().appendingPathComponent(appsFile.lastPathComponent + ".before-dbar")
-        do { if !FileManager.default.fileExists(atPath: spare.path) { try old.write(to: spare, atomically: true, encoding: .utf8) }; try new.write(to: appsFile, atomically: true, encoding: .utf8) } catch { note = "Could not save the list of apps."; return }
+        do { if !FileManager.default.fileExists(atPath: spare.path) { try old.write(to: spare, atomically: true, encoding: .utf8) }; try SettingsFile(appsFile).write(new, over: old) } catch { note = error.localizedDescription; return }
         objectWillChange.send()
         // An app that joins needs today's colours. Wait a moment, so several quick clicks run the command once.
         catchUp?.cancel(); if on { needsColours = true }
