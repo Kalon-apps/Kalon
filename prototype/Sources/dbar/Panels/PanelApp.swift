@@ -4,7 +4,7 @@ import SwiftUI
 final class PanelApp: NSObject, NSApplicationDelegate {
     private static let patience = 45.0
     private let file: SettingsFile, input = FileHandle.standardInput
-    private var window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?
+    private var shows = "", window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?
 
     init(file: URL) { self.file = SettingsFile(file); super.init(); Bridges.current = self }
 
@@ -31,6 +31,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             case .feed(_, let panel): FeedModel.shared.load(panel)
             case .notes(let state): NoteSource.shared.load(state)
             case .toast(let note, let place): toast(note, place)
+            case .held(let paths): HeldFiles.shared.load(paths); if paths.isEmpty, shows == "shelf" { close() }
             case nil: break
             }
         }
@@ -45,7 +46,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
         WeatherSource.shared.town = config.str("weather", "town"); WeatherSource.shared.fahrenheit = config.str("weather", "units") == "fahrenheit"
-        window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
+        shows = request.kind; window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
         rest?.invalidate()
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }                    // the bar decides about its own clicks
@@ -82,4 +83,5 @@ extension PanelApp: Bridge {
     func bar(_ order: BarOrder) { reply(.bar(order.rawValue)); if order == .awake { AwakeSource.shared.soon() } }
     func set(volume: Float, of app: String) { reply(.volume(app, volume)) }
     func note(_ act: NoteAct, _ id: String?) { reply(.note(act, id)) }
+    func held(_ act: HeldAct) { reply(.held(act)) }
 }

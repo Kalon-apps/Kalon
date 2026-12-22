@@ -3,7 +3,7 @@ import AppKit
 /// The bar as a program: reads the settings, keeps one bar on each screen, and starts again when something changed.
 final class BarApp: NSObject, NSApplicationDelegate {
     static var shared: BarApp!
-    let file: SettingsFile, panels = PanelClient(), themer = Themer()
+    let file: SettingsFile, panels = PanelClient(), themer = Themer(), shelf = NotchShelf()
     private(set) var bars: [Bar] = [], problem: String?
     private(set) var config: Config, theme: Theme
     private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = false, shown = Data()
@@ -19,6 +19,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         Source.heard = { [weak self] source in
             self?.bars.forEach { $0.refresh(source) }; PopUps.shared.heard(source)
             if source === NoteSource.shared { self?.panels.notes() }
+            if source === HeldFiles.shared { self?.panels.held(); self?.shelf.showLip() }
         }
         Notifications.shared.show = { [weak self] in self?.panels.toast($0) }
         FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
@@ -60,7 +61,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         if hidden { bars.forEach { $0.panel.orderOut(nil) } }
         old.forEach { $0.remove() }
         PopUps.shared.use(config, theme); Notifications.shared.use(config)
-        listen(); PopUps.shared.settle(); Feeders.shared.use(config, restart: restart); themer.use(config, file.url)
+        listen(); PopUps.shared.settle(); Feeders.shared.use(config, restart: restart); themer.use(config, file.url); shelf.use(config, theme)
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
@@ -109,6 +110,7 @@ extension BarApp: Bridge {
         case .colors(let name): if name == "wallpaper" || Shelf.take("palettes/\(name).json", into: config.dir) { write("theme", "source", name) }
         }
     }
+    func held(_ act: HeldAct) { HeldFiles.shared.perform(act) }
     func note(_ act: NoteAct, _ id: String?) { Notifications.shared.perform(act, on: id) }
     func set(volume: Float, of app: String) { AppVolumes.shared.set(app, volume) }
     func bar(_ order: BarOrder) {

@@ -4,7 +4,7 @@ import AppKit
 extension Actions {
     static let panels = [("calendar", "Open the calendar"), ("control", "Open the control center"), ("music", "Open the music panel"), ("wifi", "Open the Wi-Fi panel"),
                          ("bluetooth", "Open the Bluetooth panel"), ("volume", "Open the volume panel"), ("brightness", "Open the brightness panel"),
-                         ("microphone", "Open the microphone panel"), ("battery", "Open the battery panel"), ("session", "Open the session menu"), ("control.sound", "Open the sound page"), ("control.notifications", "Open the notifications"), ("control.system", "Open the system page"), ("control.weather", "Open the weather page"), ("script", "Open its own panel")]
+                         ("microphone", "Open the microphone panel"), ("battery", "Open the battery panel"), ("session", "Open the session menu"), ("shelf", "Open the file shelf"), ("control.sound", "Open the sound page"), ("control.notifications", "Open the notifications"), ("control.system", "Open the system page"), ("control.weather", "Open the weather page"), ("script", "Open its own panel")]
 
     static let music = [
         Action(name: "music.toggle", title: "Play or pause") { MusicSource.shared.toggle() },

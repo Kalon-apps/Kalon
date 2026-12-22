@@ -1322,3 +1322,27 @@ name = "Hide it when"
 type = "choice"
 options = ["never", "empty"]
 default = "never"
+
+[[setting]]
+in = ["shelf"]
+key = "enabled"
+words = "notch shelf drag drop files tray yoink"
+name = "Notch shelf"
+help = "Drag a file to the notch and it waits there until you drag it out again."
+type = "switch"
+default = true
+[[setting]]
+in = ["shelf"]
+key = "keep"
+words = "notch shelf files stay"
+name = "Files stay on the shelf after you drag them out"
+type = "switch"
+default = false
+advanced = true
+[[setting]]
+in = ["widget.shelf"]
+key = "hide_when"
+name = "Hide it when"
+type = "choice"
+options = ["never", "empty"]
+default = "empty"

@@ -18,6 +18,8 @@ final class PanelClient {
         }
         toggle(request)
     }
+    /// Below something that is not part of a bar, such as the notch.
+    func toggle(_ kind: String, under box: NSRect) { toggle(PanelRequest(kind: kind, anchor: box, bar: box, edge: "top")) }
     func openMenu(of icon: MenuBarIcon, from view: NSView, box: NSRect) {
         var request = request("menu", nil, view, box)
         request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name)
@@ -32,12 +34,13 @@ final class PanelClient {
         tell(.feed(widget: widget, panel: data))
     }
 
+    func held() { if open?.kind == "shelf" { tell(.held(HeldFiles.shared.paths)) } }
     func notes() { if open?.kind.hasPrefix("control") == true { tell(.notes(NoteSource.shared.state)) } }
     func toast(_ note: Note) { let bar = BarApp.shared.bars.first; prepare(); tell(.toast(note, .init(bar: bar?.panel.frame ?? .zero, edge: bar?.position ?? "top"))) }
 
     private func toggle(_ request: PanelRequest) {
         if open?.identity == request.identity { close(); return }
-        open = request; prepare(); if request.kind.hasPrefix("control") { tell(.notes(NoteSource.shared.state)) }; tell(.open(request))
+        open = request; prepare(); if request.kind.hasPrefix("control") { tell(.notes(NoteSource.shared.state)) }; if request.kind == "shelf" { HeldFiles.shared.load(HeldFiles.shared.paths); tell(.held(HeldFiles.shared.paths)) }; tell(.open(request))
     }
     /// Without a view, the panel appears where the last one was, or in the middle of the bar.
     private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?) -> PanelRequest {
@@ -67,6 +70,7 @@ final class PanelClient {
         case .command(let command, let widget): app.runCommand(command, for: widget)
         case .bar(let order): BarOrder(rawValue: order).map(app.bar)
         case .note(let act, let id): app.note(act, id)
+        case .held(let act): app.held(act)
         case .volume(let name, let level): app.set(volume: level, of: name)
         }
     }

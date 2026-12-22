@@ -14,6 +14,15 @@ enum NotificationsKind: WidgetKind {
     }
 }
 
+/// The files that wait at the notch, for a bar that is somewhere else.
+enum ShelfKind: WidgetKind {
+    static let name = "shelf", needs: [Source] = [HeldFiles.shared], clicks = ["click": "panel.shelf"]
+    static func content(_ style: Style) -> WidgetContent? {
+        let count = HeldFiles.shared.paths.count; if count == 0, style.option("hide_when", "empty") == "empty" { return nil }
+        return WidgetContent(icon: count > 0 ? "tray.full" : "tray", text: count > 0 ? "\(count)" : "", hint: count == 1 ? "One file is waiting" : "\(count) files are waiting")
+    }
+}
+
 enum SessionKind: WidgetKind {
     static let name = "session", clicks = ["click": "panel.session"]
     static func content(_: Style) -> WidgetContent? { WidgetContent(icon: "power", hint: "Lock, sleep, restart, shut down") }

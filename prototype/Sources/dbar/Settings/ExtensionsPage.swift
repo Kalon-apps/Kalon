@@ -4,6 +4,7 @@ struct ExtensionsPage: View {
     @ObservedObject var m: SettingsModel; @State private var asking: Extension?
     var body: some View {
         let mine = Extension.list(m.dir.appendingPathComponent("extensions")), have = Set(mine.map(\.id)), more = Extension.list(m.store.appendingPathComponent("extensions")).filter { !have.contains($0.id) }
+        SettingCards(m: m, list: SettingsList.of("shelf"), t: .shelf, title: "Comes with dbar")
         Card(title: "Installed") {
             ForEach(mine) { e in
                 line(e) {

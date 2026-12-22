@@ -36,7 +36,7 @@ struct WidgetContent {
 enum WidgetKinds {
     static let all: [WidgetKind.Type] = [
         WorkspacesKind.self, ClockKind.self, MusicKind.self, BatteryKind.self, WifiKind.self, BluetoothKind.self, VolumeKind.self, BrightnessKind.self,
-        PrivacyKind.self, MenuBarIconsKind.self, ActiveAppKind.self, ControlKind.self, NotificationsKind.self, SessionKind.self, TextKind.self, SpacerKind.self, FeedKind.self, ExtensionKind.self, ProblemKind.self]
+        PrivacyKind.self, MenuBarIconsKind.self, ActiveAppKind.self, ControlKind.self, NotificationsKind.self, ShelfKind.self, SessionKind.self, TextKind.self, SpacerKind.self, FeedKind.self, ExtensionKind.self, ProblemKind.self]
     static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
     /// Kinds that are a widget by themselves. The others need settings or an extension behind them.
     static let builtIn = Set(byName.keys).subtracting(["script", "extension"])

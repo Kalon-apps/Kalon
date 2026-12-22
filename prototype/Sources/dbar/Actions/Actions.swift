@@ -76,6 +76,7 @@ protocol Bridge {
     func bar(_ order: BarOrder)
     func set(volume: Float, of app: String)
     func note(_ act: NoteAct, _ id: String?)
+    func held(_ act: HeldAct)
 }
 enum BarOrder: String { case toggle, reload, config, quit, awake }
 enum Bridges { static var current: Bridge = NoBridge() }
@@ -91,4 +92,5 @@ struct NoBridge: Bridge {
     func bar(_: BarOrder) {}
     func set(volume _: Float, of _: String) {}
     func note(_: NoteAct, _: String?) {}
+    func held(_: HeldAct) {}
 }

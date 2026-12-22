@@ -21,6 +21,8 @@ enum Rehearsal {
         case ("wait", _), ("none", _): break
         case ("popup", _): PopUpKind.find(step.count > 1 ? step[1] : "volume")?.content().map { PopUps.shared.show($0) }
         case ("toast", _): Notifications.shared.deliver(Note(app: step.count > 1 ? step[1] : "Mail", path: "/System/Applications/\(step.count > 1 ? step[1] : "Mail").app", title: "Ada Lovelace", body: "The engine is ready. Shall we meet at four and go over the notes together?", buttons: ["Reply", "Mark as Read"]))
+        case ("catch", _): BarApp.shared.shelf.open()
+        case ("hold", _): BarApp.shared.held(.add(step.dropFirst().map { String($0) }))
         case ("close", _): BarApp.shared.panels.close()
         case ("click", 4): BarApp.shared.bars.first?.rehearse(step[1], at: Double(step[2]) ?? 50, step[3])
         default: Actions.perform(step.joined(separator: " "))

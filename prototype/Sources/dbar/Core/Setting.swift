@@ -43,8 +43,8 @@ enum SettingsList {
     static func reference() -> String {
         var out = "# Every setting, for reference. Written by build.sh from the settings list; the bar does not read it.\n# Most specific wins: a widget's state > the widget > its group > [style] > the look file.\n"
         let titles = [("bar", "[bar]"), ("style", "[style]   # all of these also work in [group.NAME] and [widget.NAME]"), ("group", "[group.NAME]"), ("widget", "[widget.NAME]")]
-            + ["workspaces", "clock", "music", "volume", "brightness", "wifi", "tray", "battery", "bluetooth", "privacy", "notifications", "spacer", "text", "script"].map { ("widget.\($0)", $0 == "script" ? "[widget.YOUR_OWN]" : "[widget.\($0)]") }
-            + [("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("control", "[control]"), ("weather", "[weather]"), ("notifications", "[notifications]"), ("popups", "[popups]"), ("theme", "[theme]"), ("wallpaper", "[wallpaper]"), ("launcher", "[launcher]")]
+            + ["workspaces", "clock", "music", "volume", "brightness", "wifi", "tray", "battery", "bluetooth", "privacy", "notifications", "shelf", "spacer", "text", "script"].map { ("widget.\($0)", $0 == "script" ? "[widget.YOUR_OWN]" : "[widget.\($0)]") }
+            + [("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("control", "[control]"), ("weather", "[weather]"), ("notifications", "[notifications]"), ("popups", "[popups]"), ("shelf", "[shelf]"), ("theme", "[theme]"), ("wallpaper", "[wallpaper]"), ("launcher", "[launcher]")]
         for (place, title) in titles {
             out += "\n\(title)\n"
             for s in of(place) where s.name != s.key || place == "bar" {
