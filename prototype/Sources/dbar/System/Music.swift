@@ -8,7 +8,7 @@ struct Song {
 
 /// What is playing: in one chosen player (Spotify unless changed), or in whichever app plays.
 ///
-/// With one player no helper stays running. The player announces each change and its details are read once.
+/// With Spotify or Apple Music no helper stays running. The player announces each change and its details are read once.
 final class MusicSource: Source {
     static let shared = MusicSource()
     static let spotify = "com.spotify.client", any = "any"
@@ -27,19 +27,26 @@ final class MusicSource: Source {
     var artSize = 64
 
     private var announcements: NSObjectProtocol?, quits: AppWatch?
-    private lazy var stream = Adapter.stream { [weak self] in self?.accept($0) }
+    private lazy var stream = Adapter.stream { [weak self] facts in
+        guard let self else { return }
+        let app = facts["parentApplicationBundleIdentifier"] as? String ?? facts["bundleIdentifier"] as? String
+        if player == Self.any || app == player || facts["title"] == nil { accept(facts) }  // another app's song is nobody's business
+    }
+    /// Players that tell everyone about each change. The others need a helper that keeps listening.
+    private static let announcements = [spotify: "com.spotify.client.PlaybackStateChanged", "com.apple.Music": "com.apple.Music.playerInfo"]
 
     override func start() {
         guard player != Self.any else {
             stream.start()
             return
         }
-        if player == Self.spotify {
-            announcements = DistributedNotificationCenter.default().addObserver(
-                forName: .init("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
-            ) { [weak self] _ in
-                for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }  // the cover arrives a little later
-            }
+        guard let announcement = Self.announcements[player] else {
+            stream.start()
+            read()
+            return
+        }
+        announcements = DistributedNotificationCenter.default().addObserver(forName: .init(announcement), object: nil, queue: .main) { [weak self] _ in
+            for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }  // the cover arrives a little later
         }
         quits = AppWatch(ended: { [weak self] in if let self, $0.contains(where: { $0.bundleIdentifier == self.player }) { accept([:]) } })
         read()

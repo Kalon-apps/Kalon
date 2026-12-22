@@ -68,6 +68,22 @@ private func running(_ mark: String) -> Int {
         #expect(await wait(2) { done })
         #expect(Date().timeIntervalSince(start) < 1.5)
     }
+    /// `cat` answers while it is still being spoken to. Both sides once waited for the other for ever.
+    @Test func aLotCanBeSaidAtOnce() async {
+        var heard = 0
+        let child = Child(.init(program: "/bin/cat"), heard: { heard += $0.count }) { _ in }
+        child?.send(Data(repeating: 65, count: 2_000_000))
+        #expect(await wait { heard == 2_000_001 })
+        child?.stop()
+    }
+    @Test func aHelperThatStartsAgainIsToldAgain() async {
+        var starts = 0
+        let helper = LineProcess(.init(program: "/bin/sh", arguments: ["-c", "exit 0"])) { _ in }
+        helper.started = { starts += 1 }
+        helper.start()
+        #expect(await wait(6) { starts == 2 })
+        helper.stop()
+    }
     @Test func manyHangingCommandsBlockNobody() async {
         var stuck: [Child?] = []
         for _ in 0..<80 { stuck.append(run("/bin/sleep", ["62.345"], limit: 3) { _ in }) }

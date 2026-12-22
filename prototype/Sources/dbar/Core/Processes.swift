@@ -57,8 +57,10 @@ final class Child {
     }
     deinit { stop() }
 
-    func send(_ line: Data) { try? input.fileHandleForWriting.write(contentsOf: line + [10]) }
-    func closeInput() { try? input.fileHandleForWriting.close() }
+    /// In order, but never on the caller's time: a helper that is busy talking itself does not listen, and both would wait for ever.
+    private let mail = DispatchQueue(label: "dbar mail")
+    func send(_ line: Data) { mail.async { [input] in try? input.fileHandleForWriting.write(contentsOf: line + [10]) } }
+    func closeInput() { mail.async { [input] in try? input.fileHandleForWriting.close() } }
     /// Asks it to end, and insists a moment later.
     func stop() {
         guard !over else { return }
@@ -165,6 +167,8 @@ func run(status program: String, _ arguments: [String], extra: [String: String] 
 
 /// A helper that stays running and reports by printing lines. Unless told otherwise it is started again if it dies, less and less often if it keeps failing.
 final class LineProcess {
+    /// Called each time the helper starts, also after it ended by itself.
+    var started: (() -> Void)?
     /// Called when the helper ended with an error, once its log is written.
     var failed: (() -> Void)?
     /// Called when it ended by itself, for whatever reason.
@@ -199,7 +203,7 @@ final class LineProcess {
         buffer = Data()
         flood = (Date(), 0)
         child = Child(recipe, heard: { [weak self] in self?.feed($0) }, complained: log.map { log in { log.add($0) } }) { [weak self] in self?.ended($0) }
-        if child == nil { ended(127) }
+        if child == nil { ended(127) } else { started?() }
     }
     private func ended(_ status: Int32) {
         // One that ran well for a while gets a fresh start; one that ends at once does not run in circles.

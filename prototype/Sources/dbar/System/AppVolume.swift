@@ -69,7 +69,11 @@ final class AppVolumes {
     static let shared = AppVolumes()
     private static let store = UserDefaults(suiteName: "dev.dbar.volumes"), key = "levels"
     static var saved: [String: Float] { (store?.dictionary(forKey: key) ?? [:]).compactMapValues { ($0 as? NSNumber)?.floatValue } }
-    private lazy var helper = LineProcess(.init(program: Bundle.main.executablePath!, arguments: ["--mixer"])) { _ in }
+    private lazy var helper: LineProcess = {
+        let helper = LineProcess(.init(program: Bundle.main.executablePath!, arguments: ["--mixer"])) { _ in }
+        helper.started = { [weak self] in self?.tell() }
+        return helper
+    }()
 
     /// Only in the bar.
     func start() { if !Self.saved.isEmpty { apply() } }
@@ -89,8 +93,9 @@ final class AppVolumes {
             return
         }
         helper.start()
-        if let line = try? JSONEncoder().encode(all) { helper.send(line) }
+        tell()
     }
+    private func tell() { if let line = try? JSONEncoder().encode(Self.saved) { helper.send(line) } }
 }
 
 /// macOS counts changing an app's sound as recording it, so it asks the person once.
