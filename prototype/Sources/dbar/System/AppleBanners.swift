@@ -10,6 +10,7 @@ final class AppleBanners {
         let note: Note, element: AXUIElement
         /// Presses the banner, or one of its buttons. `false` when macOS has taken it away already.
         func press(_ button: String?) -> Bool {
+            AXUIElementSetMessagingTimeout(element, 1)  // the bar waits for this answer
             var names: CFArray?
             guard AXUIElementCopyActionNames(element, &names) == .success, let actions = names as? [String] else { return false }
             guard let button else { return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success }
@@ -100,7 +101,7 @@ final class AppleBanners {
     /// Also after a dbar that ended without tidying up.
     private func bringBack(_ window: AXUIElement) {
         guard window.position.x >= Self.away else { return }
-        window.move(to: moved.first { CFEqual($0.0, window) }?.1 ?? CGPoint(x: 0, y: window.position.y))
+        window.move(to: moved.first { CFEqual($0.0, window) }?.1 ?? CGPoint(x: (NSScreen.screens.first?.frame.maxX ?? 0) - window.size.width, y: window.position.y))
         moved.removeAll { CFEqual($0.0, window) }
     }
     private func putBack() {

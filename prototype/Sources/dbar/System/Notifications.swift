@@ -88,6 +88,8 @@ final class Notifications {
         if !source.quiet { show(note) }
     }
 
+    /// Those of macOS still wait where nobody sees them, so they go as well.
+    private func close(_ banners: [AppleBanners.Banner]) { DispatchQueue.global(qos: .utility).async { banners.forEach { _ = $0.press("Close") } } }
     func perform(_ act: NoteAct, on id: String?) {
         let note = source.notes.first { $0.id == id }
         switch act {
@@ -101,9 +103,12 @@ final class Notifications {
             _ = id.flatMap { live[$0] }?.press(button)
             source.remove(id)
         case .remove:
-            _ = id.flatMap { live[$0] }?.press("Close")
+            close(id.flatMap { live[$0] }.map { [$0] } ?? [])
             source.remove(id)
-        case .clear: source.remove(nil)
+        case .clear:
+            close(Array(live.values))
+            live = [:]
+            source.remove(nil)
         case .seen: source.seen()
         case .quiet(let on): source.set(quiet: on)
         }
