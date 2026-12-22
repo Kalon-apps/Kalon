@@ -77,7 +77,7 @@ extension PanelApp: Bridge {
     func openPanel(_ kind: String, from _: NSView?, widget: String?) { reply(.openPanel(kind, widget: widget)) }
     func openMenu(of app: String) { reply(.openMenu(app)) }
     func openSettings(_ page: String) { close(); reply(.openSettings(page)) }
-    func send(_ message: String, _ value: Double?, to widget: String) { reply(.send(message, value: value, widget: widget)) }
+    func send(_ message: String, _ value: SentValue?, to widget: String) { reply(.send(message, value: value, widget: widget)) }
     func change(_ change: BarChange) { reply(.change(change.words)) }
     func runCommand(_ command: String, for widget: String?) { reply(.command(command, widget: widget)) }
     func bar(_ order: BarOrder) { reply(.bar(order.rawValue)); if order == .awake { AwakeSource.shared.soon() } }

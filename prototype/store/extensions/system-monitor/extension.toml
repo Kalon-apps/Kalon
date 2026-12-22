@@ -1,20 +1,22 @@
 name = "System monitor"
-version = "1.0.0"
+version = "2.0.0"
 author = "dbar"
-description = "How busy the processor and memory are."
+description = "How busy the processor, the memory and the disk are."
 icon = "cpu"
-permissions = ["commands"]
+permissions = ["system"]
 
-[[setting]]
-key = "seconds"
-name = "Update every (seconds)"
-type = "number"
-min = 2
-max = 60
-default = 5
 [[setting]]
 key = "show"
 name = "Show in the bar"
 type = "choice"
-options = ["processor", "memory"]
+options = ["processor", "memory", "both"]
 default = "processor"
+
+[[setting]]
+key = "warn"
+name = "Turn red above (percent)"
+type = "number"
+min = 50
+max = 100
+step = 5
+default = 90

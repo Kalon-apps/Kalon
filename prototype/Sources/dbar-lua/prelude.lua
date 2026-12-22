@@ -63,14 +63,15 @@ end
 local timers, handlers = {}, {}
 dbar = { version = 1, json = json, settings = json.decode(os.getenv("DBAR_SETTINGS") or "{}") }
 
---- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"button"|"progress"|"slider", ...} } }
+--- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"note"|"button"|"check"|"switch"|"input"|"progress"|"slider", ...} } }
 function dbar.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
 --- Runs f now, then every so many seconds.
 function dbar.every(seconds, f) local t = { at = 0, every = math.max(0.1, tonumber(seconds) or 1), f = f }; timers[#timers + 1] = t; return t end
 --- Runs f once, later.
 function dbar.after(seconds, f) local t = { at = __now() + seconds, f = f }; timers[#timers + 1] = t; return t end
 function dbar.cancel(t) t.off = true end
---- Runs f when a panel button, a slider or a click sends this name.
+--- Runs f when a panel button, a slider, a text field or a click sends this name. With the "music" or "system" permission,
+--- those names come by themselves: f gets the song, or how busy the Mac is.
 function dbar.on(name, f) handlers[name] = f end
 --- Runs a command and returns what it printed. Needs the "commands" permission.
 function dbar.run(command) local p = assert(io.popen(command)); local out = p:read("a"); p:close(); return out end
@@ -80,6 +81,10 @@ function dbar.http(url)
   return out ~= "" and out or nil
 end
 function dbar.escape(s) return (s:gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end)) end
+--- The time somewhere else: dbar.time("Asia/Tokyo", "%H:%M"). Also gives the seconds between there and Greenwich.
+dbar.time = __time
+--- Seconds that only go up, for measuring how long something took.
+dbar.now = __now
 --- Remembers a small table between runs.
 function dbar.save(t)                                      -- written beside it first, so a crash never leaves half a file
   local path = os.getenv("DBAR_DATA") .. "/data.json"

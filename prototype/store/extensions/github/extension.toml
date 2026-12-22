@@ -1,0 +1,21 @@
+name = "GitHub"
+version = "1.0.0"
+author = "dbar"
+description = "Your notifications and the reviews people wait for."
+icon = "bell.badge"
+permissions = ["commands", "network", "files"]
+
+[[setting]]
+key = "minutes"
+name = "Look every (minutes)"
+type = "number"
+min = 2
+max = 60
+step = 1
+default = 10
+
+[[setting]]
+key = "hide"
+name = "Hide it when there is nothing"
+type = "switch"
+default = false

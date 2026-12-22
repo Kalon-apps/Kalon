@@ -97,27 +97,31 @@ final class Bar: NSView {
     private func plan() -> [(group: WidgetGroup, at: CGFloat)] {
         let gap = look.config.num("bar", "gap"), pad = look.config.num("bar", "padding"), total = look.vertical ? bounds.height : bounds.width
         func span(_ lane: [WidgetGroup]) -> CGFloat { let sizes = lane.map(\.size).filter { $0 > 0 }; return sizes.reduce(0, +) + gap * CGFloat(max(0, sizes.count - 1)) }
-        func squeeze(_ lane: [WidgetGroup], into room: CGFloat) {
+        func squeeze(_ lane: [WidgetGroup], into room: CGFloat, fromEnd: Bool = false) {
             let widgets = lane.flatMap(\.widgets), workspaces = widgets.compactMap { $0 as? WorkspacesWidget }
-            widgets.forEach { $0.limit = nil }; workspaces.forEach { $0.compact = false }
+            widgets.forEach { $0.limit = nil; $0.crowded = false }; workspaces.forEach { $0.compact = false }
             for widget in widgets where widget.kind.stretches { let over = span(lane) - room; if over > 0 { widget.limit = max(44, widget.length - over) } }
             if span(lane) > room { workspaces.forEach { $0.compact = true } }
+            // Still too much: those furthest from where the lane begins are left out, which beats lying on top of each other.
+            for widget in fromEnd ? widgets : widgets.reversed() where span(lane) > room { widget.crowded = widget.length > 0 }
         }
         func row(_ lane: [WidgetGroup], from start: CGFloat) -> [(WidgetGroup, CGFloat)] {
             var at = start
             return lane.map { group in defer { if group.size > 0 { at += group.size + gap } }; return (group, at) }
         }
-        squeeze(lanes.center, into: total / 3)
+        // Beside a notch the middle shares its half with the right side, which comes first.
+        if let notch { squeeze(lanes.right, into: total - pad - notch.upperBound, fromEnd: true) }
+        squeeze(lanes.center, into: notch.map { max(0, min(total / 3, total - pad - gap - $0.upperBound - span(lanes.right))) } ?? total / 3)
         let middle = span(lanes.center), start: CGFloat, leftEnd: CGFloat, rightStart: CGFloat
         if let notch {                                                              // the middle moves beside the notch
             start = notch.upperBound; leftEnd = notch.lowerBound; rightStart = notch.upperBound + (middle > 0 ? middle + gap : 0)
         } else if middle > 0 {
             start = (total - middle) / 2; leftEnd = start - gap; rightStart = start + middle + gap
         } else {                                                                    // each side may use what the other leaves
-            start = total / 2; squeeze(lanes.right, into: total - 2 * pad - gap - min(span(lanes.left), total / 2))
+            start = total / 2; squeeze(lanes.right, into: total - 2 * pad - gap - min(span(lanes.left), total / 2), fromEnd: true)
             leftEnd = total - pad - span(lanes.right) - gap; rightStart = pad + min(span(lanes.left), leftEnd - pad) + gap
         }
-        squeeze(lanes.left, into: leftEnd - pad); squeeze(lanes.right, into: total - pad - rightStart)
+        squeeze(lanes.left, into: leftEnd - pad); squeeze(lanes.right, into: total - pad - rightStart, fromEnd: true)
         return row(lanes.left, from: pad) + row(lanes.center, from: start) + row(lanes.right, from: total - pad - span(lanes.right))
     }
     /// The part of the bar behind the camera notch.
@@ -162,6 +166,7 @@ final class Bar: NSView {
     override func mouseUp(with event: NSEvent) { BarApp.shared.panels.close() }
     override func rightMouseDown(with event: NSEvent) { NSMenu.popUpContextMenu(BarMenu.make(), with: event, for: self) }
 
+    func widget(_ name: String) -> Widget? { widgets.first { $0.name == name && !$0.isHidden } }
     /// Opens another app's menu by name, for example from a shortcut.
     func openMenu(of app: String) { for case let widget as MenuBarIconsWidget in widgets { widget.open(app: app) } }
 }

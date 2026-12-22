@@ -1,0 +1,21 @@
+name = "Updates"
+version = "1.0.0"
+author = "dbar"
+description = "How many Homebrew packages have a newer version."
+icon = "shippingbox"
+permissions = ["commands", "files"]
+
+[[setting]]
+key = "hours"
+name = "Look every (hours)"
+type = "number"
+min = 1
+max = 24
+step = 1
+default = 6
+
+[[setting]]
+key = "hide"
+name = "Hide it when all is up to date"
+type = "switch"
+default = true

@@ -11,6 +11,8 @@ final class PanelClient {
     func prepare() { program.start() }
 
     func toggle(_ kind: String, from view: NSView?, widget: String?) {
+        // "panel.lyrics" opens what the widget of that name would show.
+        if widget == nil, FeedSource.shared.feeds[kind] != nil { toggle("script", from: view ?? BarApp.shared.bars.first?.widget(kind), widget: kind); return }
         var request = request(kind, widget, view, view?.bounds)
         if kind == "script" {
             guard let feed = FeedSource.shared.feeds[widget ?? ""], !feed.panel.isEmpty else { return }

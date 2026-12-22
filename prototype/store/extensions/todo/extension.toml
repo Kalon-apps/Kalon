@@ -1,0 +1,12 @@
+name = "To-do"
+version = "1.0.0"
+author = "dbar"
+description = "A short list, one click away."
+icon = "checklist"
+permissions = []
+
+[[setting]]
+key = "hide"
+name = "Hide it when everything is done"
+type = "switch"
+default = false

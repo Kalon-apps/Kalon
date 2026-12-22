@@ -17,7 +17,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         Source.heard = { [weak self] source in
-            self?.bars.forEach { $0.refresh(source) }; PopUps.shared.heard(source)
+            self?.bars.forEach { $0.refresh(source) }; PopUps.shared.heard(source); Feeders.shared.heard(source)
             if source === NoteSource.shared { self?.panels.notes() }
             if source === HeldFiles.shared { self?.panels.held(); self?.shelf.showLip() }
         }
@@ -66,7 +66,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
     private func listen() {
-        let needed = config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs } + PopUps.shared.needs
+        let needed = config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs } + PopUps.shared.needs + Feeders.needs(config)
         for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
         running = needed; running.forEach { $0.turn(on: true) }
     }
@@ -92,7 +92,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
 extension BarApp: Bridge {
     func openPanel(_ kind: String, from view: NSView?, widget: String?) { panels.toggle(kind, from: view, widget: widget) }
     func openMenu(of app: String) { bars.first?.openMenu(of: app) }
-    func send(_ message: String, _ value: Double?, to widget: String) { Feeders.shared.send(widget, message, value) }
+    func send(_ message: String, _ value: SentValue?, to widget: String) { Feeders.shared.send(widget, message, value) }
     func runCommand(_ command: String, for widget: String?) {
         run("/bin/sh", ["-c", command], folder: config.dir.path) { _ in if let widget { Feeders.shared.refresh(widget) } }
     }

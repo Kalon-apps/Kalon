@@ -1,0 +1,58 @@
+-- Lyrics come from lrclib.net, a free collection that needs no account. It is sent the title, the artist and the length of the song.
+local song, lines, began, timer, known = nil, nil, 0, nil, {}
+
+local function parse(text)
+  local out = {}
+  for minute, second, words in (text or ""):gmatch("%[(%d+):([%d%.]+)%][ \t]*([^\n\r]*)") do
+    out[#out + 1] = { at = minute * 60 + second, text = words }
+  end
+  return out
+end
+
+local function find(s)
+  local key = s.artist .. "\n" .. s.title
+  if known[key] then return known[key] end
+  local url = string.format("https://lrclib.net/api/get?artist_name=%s&track_name=%s&album_name=%s&duration=%.0f",
+    dbar.escape(s.artist), dbar.escape(s.title), dbar.escape(s.album or ""), s.length or 0)
+  local body = dbar.http(url)
+  if not body then                                             -- another edition of the song will do
+    body = dbar.http(string.format("https://lrclib.net/api/search?artist_name=%s&track_name=%s", dbar.escape(s.artist), dbar.escape((s.title:gsub("%s*[%(%-%[].*$", "")))))
+    for _, one in ipairs(body and dbar.json.decode(body) or {}) do
+      if one.syncedLyrics and math.abs((one.duration or 0) - s.length) < 4 then body = dbar.json.encode(one); break end
+    end
+  end
+  local ok, found = pcall(dbar.json.decode, body or "{}")
+  local list = ok and parse(found.syncedLyrics) or {}
+  if body then known[key] = list end                           -- offline is not "no lyrics": ask again next time
+  return list
+end
+
+local function step()
+  if timer then dbar.cancel(timer); timer = nil end
+  if not song or not song.title then dbar.show {}; return end
+  if #lines == 0 then
+    dbar.show { panel = { { type = "note", text = "No lyrics for this song." } } }; return
+  end
+  local now = song.position + (song.playing and dbar.now() - began or 0) + (dbar.settings.early or 0)
+  local at = 0
+  for i, line in ipairs(lines) do if line.at <= now then at = i else break end end
+  local around = math.floor(dbar.settings.around or 10)
+  local first = math.max(1, math.min(at - around // 3, #lines - around + 1))
+  local panel = { { type = "note", text = song.title .. " · " .. song.artist } }
+  for i = first, math.min(#lines, first + around - 1) do
+    panel[#panel + 1] = { type = i == at and "text" or "note", strong = i == at, text = lines[i].text ~= "" and lines[i].text or "♪" }
+  end
+  local text = at > 0 and lines[at].text or ""
+  dbar.show { icon = dbar.settings.icon and "quote.bubble" or nil, text = text ~= "" and text or "♪", panel = panel }
+  if song.playing and lines[at + 1] then timer = dbar.after(math.max(0.05, lines[at + 1].at - now), step) end
+end
+
+dbar.on("music", function(s)
+  local new = not song or song.title ~= s.title or song.artist ~= s.artist
+  song, began = s, dbar.now()
+  if s.title and (new or not lines) then
+    lines = {}; dbar.show {}
+    lines = find(s)
+  end
+  step()
+end)

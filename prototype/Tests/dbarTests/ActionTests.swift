@@ -8,7 +8,7 @@ private final class Notebook: Bridge {
     func openPanel(_ kind: String, from _: NSView?, widget: String?) { said.append("panel \(kind)") }
     func openMenu(of app: String) { said.append("menu \(app)") }
     func openSettings(_ page: String) { said.append("settings \(page)") }
-    func send(_ message: String, _ value: Double?, to widget: String) { said.append("send \(message) to \(widget)") }
+    func send(_ message: String, _ value: SentValue?, to widget: String) { said.append("send \(message) to \(widget)") }
     func change(_ change: BarChange) { said.append("change \(change.words)") }
     func runCommand(_ command: String, for widget: String?) { said.append("run \(command)") }
     func note(_ act: NoteAct, _: String?) { said.append("note \(act)") }

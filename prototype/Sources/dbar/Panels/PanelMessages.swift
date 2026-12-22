@@ -11,7 +11,7 @@ enum PanelOrder: Codable {
 enum PanelReply: Codable {
     case closed
     case openPanel(String, widget: String?), openMenu(String), openSettings(String)
-    case send(String, value: Double?, widget: String), change(String), command(String, widget: String?), bar(String), volume(String, Float), note(NoteAct, String?), held(HeldAct)
+    case send(String, value: SentValue?, widget: String), change(String), command(String, widget: String?), bar(String), volume(String, Float), note(NoteAct, String?), held(HeldAct)
 }
 
 /// Which panel, and where it belongs.

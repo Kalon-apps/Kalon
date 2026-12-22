@@ -44,7 +44,7 @@ final class WidgetGroup: NSView {
     /// The widgets on show now: all of them, or only one while the group is folded.
     private var visible: [Widget] {
         if name != nil, look.config.box(name, "enabled") as? Bool == false { return [] }
-        let shown = widgets.filter { $0.style.option("enabled", true) && $0.length > 0 }
+        let shown = widgets.filter { $0.style.option("enabled", true) && $0.length > 0 && !$0.crowded }
         return fold == "never" || open ? shown : Array(fold == "last" ? shown.suffix(1) : shown.prefix(1))
     }
 

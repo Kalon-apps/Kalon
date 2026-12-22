@@ -55,7 +55,7 @@ enum FeedKind: WidgetKind {
 }
 
 enum ExtensionKind: WidgetKind {
-    static let name = "extension", needs = FeedKind.needs, clicks = FeedKind.clicks
+    static let name = "extension", needs = FeedKind.needs, clicks = FeedKind.clicks, stretches = true
     static func content(_ style: Style) -> WidgetContent? { FeedKind.content(style) }
 }
 

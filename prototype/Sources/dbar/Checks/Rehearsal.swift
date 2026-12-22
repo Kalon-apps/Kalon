@@ -5,8 +5,10 @@ import AppKit
 enum Rehearsal {
     /// A copy that is being checked stays behind everything, so nobody at the computer is disturbed.
     static let quiet = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] != nil
+    /// The tests make real windows too, and keep only those out of sight.
+    static var unseen = quiet
     static func hide(_ window: NSWindow) {
-        guard quiet else { return }
+        guard unseen else { return }
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         window.ignoresMouseEvents = true
     }

@@ -1,0 +1,29 @@
+name = "World clock"
+version = "1.0.0"
+author = "dbar"
+description = "What time it is somewhere else."
+icon = "globe"
+permissions = []
+
+[[setting]]
+key = "places"
+name = "Places"
+help = "Time zones with a comma between, such as Asia/Tokyo, America/New_York."
+type = "list"
+default = ["America/New_York", "Europe/London", "Asia/Tokyo"]
+
+[[setting]]
+key = "format"
+name = "Hours"
+type = "choice"
+options = ["24", "12"]
+default = "24"
+
+[[setting]]
+key = "bar"
+name = "Places in the bar"
+type = "number"
+min = 0
+max = 4
+step = 1
+default = 1

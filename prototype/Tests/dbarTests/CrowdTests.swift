@@ -1,0 +1,25 @@
+import AppKit
+import Testing
+@testable import dbar
+
+/// Whatever people put in the bar, nothing may lie on top of anything else or stick out.
+@MainActor @Suite(.serialized) struct CrowdedBars {
+    private func boxes(_ position: String, left: Int, center: Int, right: Int) throws -> [NSRect] {
+        Rehearsal.unseen = true; let home = Home(), sides = [("left", left), ("center", center), ("right", right)]
+        func names(_ side: String, _ count: Int) -> [String] { (0..<count).map { "\(side)\($0)" } }
+        var text = "[bar]\nposition = \"\(position)\"\n" + sides.map { "\($0.0) = \(TomlEdit.literal(names($0.0, $0.1) as [Any]))\n" }.joined()
+        for (side, count) in sides { for name in names(side, count) { text += "[widget.\(name)]\ntype = \"text\"\ntext = \"Some words here\"\n" } }
+        let config = try home.config(text), bar = Bar(screen: try #require(NSScreen.screens.first), config: config, theme: Theme(config: config), problem: nil); defer { bar.remove() }
+        bar.layoutSubtreeIfNeeded()
+        let shown = bar.subviews.compactMap { $0 as? WidgetGroup }.filter { !$0.isHidden }.flatMap { group in group.widgets.filter { !$0.isHidden }.map { group.convert($0.frame, to: bar) } }
+        for (index, box) in shown.enumerated() {
+            #expect(bar.bounds.insetBy(dx: -1, dy: -1).contains(box), "\(position): \(box) sticks out of \(bar.bounds)")
+            for other in shown[(index + 1)...] { #expect(box.intersection(other).width < 1 || box.intersection(other).height < 1, "\(position): \(box) and \(other)") }
+        }
+        return shown
+    }
+    @Test(arguments: ["top", "bottom", "left", "right"]) func nothingOverlaps(_ position: String) throws {
+        #expect(try boxes(position, left: 2, center: 1, right: 2).count == 5)                                     // room for all: all are there
+        for (left, center, right) in [(30, 0, 0), (0, 0, 30), (0, 30, 0), (30, 30, 30), (3, 9, 6), (12, 1, 2)] { #expect(try boxes(position, left: left, center: center, right: right).count > 3) }
+    }
+}

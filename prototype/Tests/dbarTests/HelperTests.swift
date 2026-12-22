@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import dbar
 
@@ -113,11 +113,76 @@ private func running(_ mark: String) -> Int {
         let feed = await show("local out = dbar.http('https://example.com'); dbar.show { text = (out or ''):match('Example Domain') or 'nothing' }", permissions: ["network"], seconds: 15)
         #expect(feed?.text == "Example Domain")
     }
-    @Test func theStoreExtensionsStart() async throws {
-        for folder in try FileManager.default.contentsOfDirectory(at: Project.store.appendingPathComponent("extensions"), includingPropertiesForKeys: nil) {
-            let ext = Extension(folder)!, code = try String(contentsOf: folder.appendingPathComponent("main.lua"), encoding: .utf8)
-            var defaults = "dbar.settings = {}\n"; for s in ext.settings { if let v = s.fallback { defaults += "dbar.settings[\"\(s.key)\"] = \(TomlEdit.literal(v))\n" } }
-            let feed = await show(defaults + code, permissions: ext.permissions, seconds: 15); #expect(feed != nil && feed?.color != "error", "\(ext.id): \(String(describing: feed))")
+    /// The extension from the store with made-up answers, so no test uses the internet, an account or this Mac's own files.
+    private func store(_ id: String, _ answers: String, _ settings: String = "", until ready: ((Feed) -> Bool)? = nil, then act: ((ExtensionFeeder) -> Void)? = nil) async throws -> Feed {
+        let folder = Project.store.appendingPathComponent("extensions/\(id)"), ext = try #require(Extension(folder)), code = try String(contentsOf: folder.appendingPathComponent("main.lua"), encoding: .utf8)
+        var start = "dbar.settings = {}\n"; for s in ext.settings { if let v = s.fallback { start += "dbar.settings[\"\(s.key)\"] = \(Self.lua(v))\n" } }
+        start += "dbar.run = function(c) error('no answer for ' .. c) end; dbar.http = function(u) error('no answer for ' .. u) end\n" + answers + "\n" + settings + "\n"
+        return try #require(await show(start + code, permissions: ext.permissions, until: ready, then: act))
+    }
+    private static func lua(_ value: Any) -> String { (value as? [Any]).map { "{" + $0.map(lua).joined(separator: ", ") + "}" } ?? TomlEdit.literal(value) }
+    private func words(_ feed: Feed) -> String { feed.panel.map { "\($0["text"] ?? "") | \($0["detail"] ?? "")" }.joined(separator: "\n") }
+
+    @Test func theStoreIsInOrder() throws {
+        let all = Extension.list(Project.store.appendingPathComponent("extensions")); #expect(all.count >= 13)
+        for ext in all {
+            #expect(!ext.about.isEmpty && !ext.version.isEmpty && NSImage(systemSymbolName: ext.icon, accessibilityDescription: nil) != nil, "\(ext.id)")
+            #expect(Set(ext.permissions).isSubset(of: Extension.knownPermissions), "\(ext.id)")
+            for s in ext.settings { #expect(s.fallback != nil && s.problem(s.fallback!) == nil, "\(ext.id).\(s.key)") }
         }
+    }
+    @Test func timerAndWeather() async throws {
+        #expect(try await store("timer", "").panel.first?["text"] as? String == "25:00")
+        #expect(try await store("weather", "").text == "Set a city")
+        let answers = #"dbar.http = function(u) if u:find('geocoding') then return '{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3}]}' end return '{"current":{"temperature_2m":21.4,"weather_code":3},"daily":{"time":["2026-06-01","2026-06-02"],"weather_code":[0,61],"temperature_2m_max":[25,20],"temperature_2m_min":[12,11]}}' end"#
+        #expect(try await store("weather", answers, "dbar.settings.city = 'Paris'").text == "21°")
+    }
+    @Test func lyricsFollowTheSong() async throws {
+        let answers = #"dbar.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00] First\\n[00:02.00] Second\\n[00:50.00] \\n[01:00.50] Last"}' end end"#
+        func song(_ at: Double, _ playing: Bool, _ title: String = "A") -> Table { ["title": title, "artist": "B", "album": "C", "length": 90.0, "position": at, "playing": playing] }
+        let paused = try await store("lyrics", answers, until: { $0.text == "First" }) { $0.send("music", song(1.5, false)) }; #expect(paused.text == "First" && words(paused).contains("♪ | \nLast"), "\(words(paused))")
+        let playing = try await store("lyrics", answers, until: { $0.text == "Second" }) { $0.send("music", song(1.2, true)) }; #expect(playing.text == "Second")           // moves on by itself
+        let none = try await store("lyrics", "dbar.http = function() end", until: { !$0.panel.isEmpty }) { $0.send("music", song(1, true)) }; #expect(none.text.isEmpty && words(none).contains("No lyrics"))
+        let other = #"dbar.http = function(u) if u:find('/search') then return '[{"duration":10,"syncedLyrics":"[00:00.00] Wrong"},{"duration":91,"syncedLyrics":"[00:00.00] Right"}]' end end"#
+        #expect(try await store("lyrics", other, until: { $0.text == "Right" }) { $0.send("music", song(1, false, "A (Remastered)")) }.text == "Right")
+    }
+    @Test func aToDoIsAddedTickedAndCleared() async throws {
+        let feed = try await store("todo", "", until: { $0.text == "1" && $0.panel.count == 4 }) { $0.send("add", "Milk"); $0.send("add", "Bread"); $0.send("check1", nil) }
+        #expect(feed.text == "1" && feed.panel[1]["value"] as? Double == 1 && feed.panel[2]["text"] as? String == "Milk")
+        let after = try await store("todo", "", until: { $0.panel.count == 2 && $0.text == "1" }) { $0.send("add", "Milk"); $0.send("add", "Bread"); $0.send("check1", nil); $0.send("clear", nil) }
+        #expect(words(after).contains("Milk") && !words(after).contains("Bread"))
+    }
+    @Test func timeElsewhere() async throws {
+        let feed = try await store("world-clock", "", "dbar.settings.places = { 'Asia/Tokyo', 'Nowhere/Land', '../../etc/passwd' }"); let there = DateFormatter(); there.timeZone = TimeZone(identifier: "Asia/Tokyo"); there.dateFormat = "HH"
+        #expect(feed.text.hasPrefix("TOK " + there.string(from: Date())) && words(feed).contains("“Nowhere/Land” is not a time zone") && words(feed).contains("passwd” is not a time zone"))
+        let gap = (TimeZone(identifier: "Asia/Tokyo")!.secondsFromGMT() - TimeZone.current.secondsFromGMT()); #expect(words(feed).contains(gap == 0 ? "same as here" : String(format: "%+g hours", Double(gap) / 3600)))
+    }
+    @Test func theOnesThatWatchTheMac() async throws {
+        let busy: Table = ["processor": 0.95, "memory": 0.5, "memory_used": 12.0 * 1_073_741_824, "memory_total": 24.0 * 1_073_741_824, "disk": 0.4, "disk_free": 5e11, "down": 2_500_000.0, "up": 1000.0]
+        let monitor = try await store("system-monitor", "", until: { $0.text == "95%" }) { $0.send("system", busy) }; #expect(monitor.text == "95%" && monitor.color == "error" && words(monitor).contains("12.0 GB of 24 GB"))
+        #expect(try await store("network-speed", "", until: { $0.text.contains("MB") }) { $0.send("system", busy) }.text == "↓2.5 MB ↑  1 KB")
+        #expect(words(try await store("pet", "", until: { $0.panel.first?["text"] as? String == "Out of breath" }) { $0.send("system", busy) }).contains("95% busy"))
+    }
+    @Test func vpnUpdatesAndRates() async throws {
+        let list = #"dbar.run = function() return [[* (Disconnected)   1A2B-3C VPN (com.a) "One's VPN"   [VPN:com.a]"# + "\n" + #"* (Connected)      4D5E-6F VPN (com.b) "Two"   [VPN:com.b]"# + "\n]] end"
+        let vpn = try await store("vpn", list); #expect(vpn.text == "Two" && vpn.panel.map { $0["value"] as? Double } == [0, 1])
+        let brew = #"dbar.run = function() return '{"formulae":[{"name":"jq","installed_versions":["1.6","1.7"],"current_version":"1.8"}],"casks":[{"name":"app","installed_versions":"2","current_version":"3"}]}' end; io.open = function() return { close = function() end } end"#
+        let updates = try await store("updates", brew); #expect(updates.text == "2" && words(updates).contains("jq | 1.7 → 1.8") && words(updates).contains("app | 2 → 3"))
+        #expect(words(try await store("updates", "dbar.run = function() return '' end; io.open = function() return { close = function() end } end")).contains("did not answer"))
+        let rates = try await store("rates", #"dbar.http = function(u) return '{"data":{"rates":{"EUR":"0.8512","USD":"97000.4"}}}' end"#, "dbar.settings.pairs = { 'USD/EUR', 'btc/usd', 'what' }")
+        #expect(rates.text == "USD 0.8512" && words(rates).contains("BTC in USD | 97000") && words(rates).contains("“what” should look like"))
+    }
+    @Test func gitHub() async throws {
+        let answers = #"dbar.run = function(c) if c:find('notifications') then return '[{"subject":{"title":"A bug","url":"https://api.github.com/repos/a/b/pulls/7"},"repository":{"name":"b"}}]' end return '[{"title":"Please look","url":"https://github.com/a/b/pull/9","repository":{"name":"b"}}]' end"#
+        let feed = try await store("github", answers); #expect(feed.text == "2" && feed.panel.compactMap { $0["action"] as? String }.contains("link.https://github.com/a/b/pull/7"))
+        #expect(words(try await store("github", "dbar.run = function() return '' end")).contains("gh auth login"))
+    }
+    @Test func tokensAreCountedOnce() async throws {
+        let logs = Home(), stamp = ISO8601DateFormatter().string(from: Date())
+        func answer(_ id: String, _ out: Int, _ at: String) -> String { #"{"message":{"id":"\#(id)","model":"claude-opus-5-6","usage":{"input_tokens":2,"cache_creation_input_tokens":10,"cache_read_input_tokens":100,"output_tokens":\#(out)}},"timestamp":"\#(at)"}"# + "\n" }
+        logs.write(answer("msg_a", 5, stamp) + answer("msg_a", 700, stamp) + answer("msg_b", 300, stamp) + answer("msg_old", 9000, "2020-01-01T00:00:00Z") + "{\"other\":1}\n", to: ".claude/projects/p/one.jsonl")
+        logs.write(#"{"timestamp":"\#(stamp)","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":20,"output_tokens":40}}}"# + "\n", to: ".codex/sessions/x.jsonl")
+        let real = "dbar.run = function(c) local p = io.popen(c); local s = p:read('a'); p:close(); return s end; local env = os.getenv; os.getenv = function(n) return n == 'HOME' and '\(logs.folder.real.path)' or env(n) end"
+        let feed = try await store("ai-usage", real); #expect(feed.text == "1K" && words(feed).contains("Opus 5.6 | 1K") && words(feed).contains("Codex | 40") && words(feed).contains("Read | 54") && words(feed).contains("Read again from memory | 220"), "\(words(feed))")
     }
 }

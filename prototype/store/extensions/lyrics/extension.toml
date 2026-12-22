@@ -1,0 +1,31 @@
+name = "Lyrics"
+version = "1.0.0"
+author = "dbar"
+description = "The line being sung now. Click for the lines around it."
+icon = "quote.bubble"
+permissions = ["music", "network"]
+
+[[setting]]
+key = "around"
+name = "Lines in the panel"
+type = "number"
+min = 4
+max = 20
+step = 1
+default = 10
+
+[[setting]]
+key = "early"
+name = "Show a line early by"
+help = "In seconds."
+type = "number"
+min = -2
+max = 2
+step = 0.1
+default = 0.2
+
+[[setting]]
+key = "icon"
+name = "Show an icon"
+type = "switch"
+default = false

@@ -7,11 +7,13 @@ protocol Feeder: AnyObject {
     func start()
     func stop()
     func refresh()
-    func send(_ name: String, _ value: Double?)
+    func send(_ name: String, _ value: Any?)
+    func heard(_ source: Source)
 }
 extension Feeder {
     func refresh() {}
-    func send(_: String, _: Double?) {}
+    func send(_: String, _: Any?) {}
+    func heard(_: Source) {}
 }
 
 /// All running feeders. Only what changed is restarted.
@@ -29,7 +31,14 @@ final class Feeders {
         for (widget, gone) in old { gone.stop(); FeedSource.shared.forget(widget) }
     }
     func refresh(_ widget: String) { active[widget]?.refresh() }
-    func send(_ widget: String, _ name: String, _ value: Double?) { active[widget]?.send(name, value) }
+    func send(_ widget: String, _ name: String, _ value: SentValue?) {
+        switch value { case .number(let number): active[widget]?.send(name, number); case .text(let text): active[widget]?.send(name, text); case nil: active[widget]?.send(name, nil) }
+    }
+    func heard(_ source: Source) { active.values.forEach { $0.heard(source) } }
+    /// What the extensions in the bar may hear about, so that it runs.
+    static func needs(_ config: Config) -> [Source] {
+        Set(config.widgets).filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }.filter { $0.missing == nil }.flatMap(\.permissions).compactMap { ExtensionFeeder.sources[$0] }
+    }
     func stop() { active.values.forEach { $0.stop() }; active = [:] }
 
     private static func feeder(_ widget: String, _ config: Config) -> Feeder? {
@@ -93,10 +102,21 @@ final class ExtensionFeeder: Feeder {
     func start() {
         if let missing = ext.missing { FeedSource.shared.accept(missing, for: ext.id); return }
         try? FileManager.default.createDirectory(at: ext.data, withIntermediateDirectories: true)
-        process.start()
+        process.start(); ext.permissions.forEach(tell)                              // what is so already
     }
     func stop() { process.stop() }
-    func send(_ name: String, _ value: Double?) {
+    /// Facts an extension can ask to be told, by the permission it needs for them.
+    static let sources: [String: Source] = ["music": MusicSource.shared, "system": SystemSource.shared]
+    func heard(_ source: Source) { for name in ext.permissions where Self.sources[name] === source { tell(name) } }
+    private func tell(_ name: String) {
+        guard ext.missing == nil else { return }
+        switch name {
+        case "music": send("music", MusicSource.shared.song.map { ["title": $0.title, "artist": $0.artist, "album": $0.album, "length": $0.length, "position": $0.position(at: Date()), "playing": $0.playing] as Table } ?? Table())
+        case "system": let now = SystemSource.shared.load; send("system", ["processor": now.processor, "memory": now.memory, "memory_used": Double(now.memoryUsed), "memory_total": Double(SystemSource.memory), "disk": now.disk, "disk_free": Double(now.diskFree), "down": now.down, "up": now.up] as Table)
+        default: break
+        }
+    }
+    func send(_ name: String, _ value: Any?) {
         var message: Table = ["name": name]; message["value"] = value
         if let line = try? JSONSerialization.data(withJSONObject: message) { process.send(line) }
     }

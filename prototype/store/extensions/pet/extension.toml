@@ -1,0 +1,13 @@
+name = "Pet"
+version = "1.0.0"
+author = "dbar"
+description = "A cat that sleeps while your Mac rests and runs when it works."
+icon = "cat"
+permissions = ["system"]
+
+[[setting]]
+key = "animal"
+name = "Animal"
+type = "choice"
+options = ["cat", "dog", "rabbit"]
+default = "cat"

@@ -1,0 +1,12 @@
+name = "VPN"
+version = "1.0.0"
+author = "dbar"
+description = "Which VPN is on, with a switch for each."
+icon = "lock.shield"
+permissions = ["commands"]
+
+[[setting]]
+key = "hide"
+name = "Hide it when no VPN is on"
+type = "switch"
+default = false

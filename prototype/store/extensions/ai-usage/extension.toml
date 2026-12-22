@@ -1,0 +1,15 @@
+name = "AI usage"
+version = "1.0.0"
+author = "dbar"
+description = "How much Claude Code and Codex did for you today."
+icon = "sparkles"
+permissions = ["commands", "files"]
+
+[[setting]]
+key = "minutes"
+name = "Count every (minutes)"
+type = "number"
+min = 1
+max = 60
+step = 1
+default = 5

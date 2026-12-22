@@ -1,0 +1,22 @@
+name = "Exchange rates"
+version = "1.0.0"
+author = "dbar"
+description = "What one currency is worth in another. Crypto too."
+icon = "dollarsign.arrow.circlepath"
+permissions = ["network"]
+
+[[setting]]
+key = "pairs"
+name = "Pairs"
+help = "With a comma between, such as USD/INR, EUR/USD, BTC/USD."
+type = "list"
+default = ["USD/EUR", "BTC/USD"]
+
+[[setting]]
+key = "minutes"
+name = "Look every (minutes)"
+type = "number"
+min = 5
+max = 240
+step = 5
+default = 30

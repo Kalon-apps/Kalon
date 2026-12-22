@@ -9,7 +9,7 @@ struct Feed {
     init(text: String = "", icon: String? = nil, color: String? = nil, panel: [Table] = []) {
         self.text = text; self.icon = icon; self.color = color; self.panel = panel
     }
-    /// Plain text, or JSON: { "text", "icon", "color", "panel": [{ "type": "text | note | button | slider | progress", ... }] }
+    /// Plain text, or JSON: { "text", "icon", "color", "panel": [{ "type": "text | note | button | check | switch | input | slider | progress", ... }] }
     init(_ data: Data, trusted: Bool = false) {
         self.trusted = trusted
         guard let json = try? JSONSerialization.jsonObject(with: data) as? Table else {

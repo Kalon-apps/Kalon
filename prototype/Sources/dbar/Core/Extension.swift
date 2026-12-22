@@ -17,7 +17,7 @@ struct Extension: Identifiable {
         ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).compactMap(Extension.init).sorted { $0.name < $1.name }
     }
     static func explain(_ p: String) -> String {
-        ["network": "Use the internet", "commands": "Run other programs on your Mac", "files": "Read your files"][p] ?? p
+        ["network": "Use the internet", "commands": "Run other programs on your Mac", "files": "Read your files", "music": "See which song is playing", "system": "See how busy your Mac is"][p] ?? p
     }
     var data: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("dbar/\(id)") }
     var log: URL { data.appendingPathComponent("error.log") }
@@ -27,7 +27,7 @@ struct Extension: Identifiable {
     var stamp: String { (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("main.lua").path)[.modificationDate] as? Date).map { "\($0.timeIntervalSince1970)" } ?? "" }
 
     // MARK: what it may do
-    static let knownPermissions = ["network", "commands", "files"]
+    static let knownPermissions = ["network", "commands", "files", "music", "system"]
     private static let approvals = UserDefaults(suiteName: "dev.dbar.extensions")
     /// What the person agreed to. An update that asks for more has to ask again.
     var approved: Set<String> { Set(Self.approvals?.stringArray(forKey: id) ?? []) }
@@ -52,7 +52,7 @@ struct Extension: Identifiable {
         var rules = ["(version 1)"]
         if permissions.contains("commands") {
             // Other programs need far too much to list, so here everything is allowed except what matters most.
-            rules += ["(allow default)", "(deny file-write*)"]
+            rules += ["(allow default)", "(deny file-write*)", ##"(allow file-write* (regex #"/sh-thd[^/]*$"))"##]            // the temporary files a shell makes for text inside a script
             if !permissions.contains("files") { rules += ["(deny file-read-data (subpath \(Self.quoted(NSHomeDirectory()))) (subpath \"/Volumes\"))"] }
             if !permissions.contains("network") { rules.append("(deny network*)") }
         } else {

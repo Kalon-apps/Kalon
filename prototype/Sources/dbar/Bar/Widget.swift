@@ -5,6 +5,8 @@ class Widget: NSView {
     let style: Style, kind: WidgetKind.Type
     /// The longest this widget may be right now, set by the bar when space runs out.
     var limit: CGFloat?
+    /// Left out because the bar is full.
+    var crowded = false
     private(set) var pointed = false
     private let box = CALayer(), restColor: CGColor
     private var scrolled: CGFloat = 0, hoverTimer: Timer?
