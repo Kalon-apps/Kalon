@@ -1,0 +1,62 @@
+import AppKit
+
+enum Icons {
+    /// An SF Symbol by name, the drawn Bluetooth mark, or nil when the name is really a text glyph.
+    static func image(_ name: String, size: CGFloat, color: NSColor, level: Double = 1, solid: Bool = false) -> NSImage? {
+        if name == "bluetooth" { return bluetooth(size, color) }
+        let c = NSImage.SymbolConfiguration(pointSize: size, weight: .medium).applying(solid ? .init(paletteColors: [color]) : .init(hierarchicalColor: color))
+        return NSImage(systemSymbolName: name, variableValue: level, accessibilityDescription: nil)?.withSymbolConfiguration(c)
+    }
+    static func bluetooth(_ size: CGFloat, _ color: NSColor) -> NSImage {
+        NSImage(size: NSSize(width: size * 0.8, height: size * 1.15), flipped: false) { r in
+            func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: r.width * x, y: r.height * y) }
+            let b = NSBezierPath(); b.move(to: p(0.12, 0.28)); b.line(to: p(0.85, 0.72)); b.line(to: p(0.5, 0.95)); b.line(to: p(0.5, 0.05)); b.line(to: p(0.85, 0.28)); b.line(to: p(0.12, 0.72))
+            b.lineWidth = max(1.2, size / 9); b.lineJoinStyle = .round; b.lineCapStyle = .round; color.setStroke(); b.stroke(); return true
+        }
+    }
+    static func tinted(_ i: NSImage, _ color: NSColor) -> NSImage {
+        NSImage(size: i.size, flipped: false) { r in i.draw(in: r); color.set(); r.fill(using: .sourceIn); return true }
+    }
+    static func gray(_ i: NSImage, size: CGFloat) -> NSImage {
+        let n = Int(size * 2)
+        var r = NSRect(x: 0, y: 0, width: n, height: n)
+        guard let cg = i.cgImage(forProposedRect: &r, context: nil, hints: nil),
+              let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return i }
+        c.interpolationQuality = .high; c.draw(cg, in: r)
+        let p = c.data!.assumingMemoryBound(to: UInt8.self)
+        for k in stride(from: 0, to: n * n * 4, by: 4) {
+            let l = UInt8((Int(p[k]) * 54 + Int(p[k + 1]) * 183 + Int(p[k + 2]) * 19) >> 8); p[k] = l; p[k + 1] = l; p[k + 2] = l
+        }
+        return NSImage(cgImage: c.makeImage()!, size: NSSize(width: size, height: size))
+    }
+}
+
+extension Icons {
+    static func fit(_ i: NSImage, height: CGFloat, width: CGFloat) -> NSImage {
+        let k = min(height / i.size.height, width / i.size.width), c = i.copy() as! NSImage
+        c.size = NSSize(width: i.size.width * k, height: i.size.height * k); return c
+    }
+    /// Last resort for an app with no readable icon: its first letter in a thin rounded square.
+    static func letter(_ name: String, size: CGFloat, color: NSColor) -> NSImage {
+        NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+            let b = NSBezierPath(roundedRect: r.insetBy(dx: 0.8, dy: 0.8), xRadius: 4.5, yRadius: 4.5); b.lineWidth = 1.3; color.setStroke(); b.stroke()
+            let t = NSAttributedString(string: String(name.prefix(1)).uppercased(), attributes: [.font: NSFont.systemFont(ofSize: size * 0.58, weight: .bold), .foregroundColor: color]), s = t.size()
+            t.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2)); return true
+        }
+    }
+    static func battery(_ percent: Int, charging: Bool, color: NSColor) -> NSImage {
+        NSImage(size: NSSize(width: 25, height: 12), flipped: false) { r in
+            let body = NSRect(x: 0.6, y: 0.6, width: 21.8, height: 10.8), shell = NSBezierPath(roundedRect: body, xRadius: 3.6, yRadius: 3.6)
+            color.withAlphaComponent(0.45).set(); shell.lineWidth = 1.1; shell.stroke()
+            NSBezierPath(roundedRect: NSRect(x: 23.4, y: 4, width: 1.5, height: 4), xRadius: 0.75, yRadius: 0.75).fill()
+            color.set(); let full = body.insetBy(dx: 1.8, dy: 1.8)
+            NSBezierPath(roundedRect: NSRect(x: full.minX, y: full.minY, width: max(2.5, full.width * CGFloat(percent) / 100), height: full.height), xRadius: 2, yRadius: 2).fill()
+            if charging, let bolt = Icons.image("bolt.fill", size: 9.5, color: color), let g = NSGraphicsContext.current {
+                let b = NSRect(x: body.midX - bolt.size.width / 2, y: r.midY - bolt.size.height / 2, width: bolt.size.width, height: bolt.size.height)
+                g.compositingOperation = .destinationOut; bolt.draw(in: b.insetBy(dx: -1.6, dy: -1.6), from: .zero, operation: .destinationOut, fraction: 1)
+                bolt.draw(in: b, from: .zero, operation: .sourceOver, fraction: 1)
+            }
+            return true
+        }
+    }
+}
