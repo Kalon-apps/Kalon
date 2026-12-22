@@ -12,11 +12,15 @@ final class PanelClient {
 
     func toggle(_ kind: String, from view: NSView?, widget: String?) {
         // "panel.lyrics" opens what the widget of that name would show.
-        if widget == nil, FeedSource.shared.feeds[kind] != nil { toggle("script", from: view ?? BarApp.shared.bars.first?.widget(kind), widget: kind); return }
+        if widget == nil, FeedSource.shared.feeds[kind] != nil {
+            toggle("script", from: view ?? BarApp.shared.bars.first?.widget(kind), widget: kind)
+            return
+        }
         var request = request(kind, widget, view, view?.bounds)
         if kind == "script" {
             guard let feed = FeedSource.shared.feeds[widget ?? ""], !feed.panel.isEmpty else { return }
-            request.feed = try? JSONSerialization.data(withJSONObject: feed.panel); request.trusted = feed.trusted
+            request.feed = try? JSONSerialization.data(withJSONObject: feed.panel)
+            request.trusted = feed.trusted
         }
         toggle(request)
     }
@@ -27,8 +31,16 @@ final class PanelClient {
         request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name)
         toggle(request)
     }
-    func close() { if isOpen { open = nil; tell(.close) } }
-    func quit() { program.stop(); open = nil }
+    func close() {
+        if isOpen {
+            open = nil
+            tell(.close)
+        }
+    }
+    func quit() {
+        program.stop()
+        open = nil
+    }
 
     /// Keeps an open script panel up to date.
     func feed(_ widget: String, _ feed: Feed) {
@@ -38,23 +50,41 @@ final class PanelClient {
 
     func held() { if open?.kind == "shelf" { tell(.held(HeldFiles.shared.paths)) } }
     func notes() { if open?.kind.hasPrefix("control") == true { tell(.notes(NoteSource.shared.state)) } }
-    func toast(_ note: Note) { let bar = BarApp.shared.bars.first; prepare(); tell(.toast(note, .init(bar: bar?.panel.frame ?? .zero, edge: bar?.position ?? "top"))) }
+    func toast(_ note: Note) {
+        let bar = BarApp.shared.bars.first
+        prepare()
+        tell(.toast(note, .init(bar: bar?.panel.frame ?? .zero, edge: bar?.position ?? "top")))
+    }
 
     private func toggle(_ request: PanelRequest) {
-        if open?.identity == request.identity { close(); return }
-        open = request; prepare(); if request.kind.hasPrefix("control") { tell(.notes(NoteSource.shared.state)) }; if request.kind == "shelf" { HeldFiles.shared.load(HeldFiles.shared.paths); tell(.held(HeldFiles.shared.paths)) }; tell(.open(request))
+        if open?.identity == request.identity {
+            close()
+            return
+        }
+        open = request
+        prepare()
+        if request.kind.hasPrefix("control") { tell(.notes(NoteSource.shared.state)) }
+        if request.kind == "shelf" {
+            HeldFiles.shared.load(HeldFiles.shared.paths)
+            tell(.held(HeldFiles.shared.paths))
+        }
+        tell(.open(request))
     }
     /// Without a view, the panel appears where the last one was, or in the middle of the bar.
     private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?) -> PanelRequest {
         let bar = view.flatMap { $0.window?.contentView as? Bar } ?? BarApp.shared.bars.first
         let frame = bar?.panel.frame ?? .zero
-        let place = view.flatMap { view in view.window?.convertToScreen(view.convert(box ?? view.bounds, to: nil)) } ?? open?.anchor ?? NSRect(x: frame.midX, y: frame.midY, width: 0, height: 0)
+        let place =
+            view.flatMap { view in view.window?.convertToScreen(view.convert(box ?? view.bounds, to: nil)) } ?? open?.anchor
+            ?? NSRect(x: frame.midX, y: frame.midY, width: 0, height: 0)
         return PanelRequest(kind: kind, widget: widget ?? "", anchor: place, bar: frame, edge: bar?.position ?? "top")
     }
     private func tell(_ order: PanelOrder) { program.send(Wire.line(order)) }
 
     private func makeProgram() -> LineProcess {
-        let program = LineProcess(.init(program: Bundle.main.executablePath!, arguments: ["--panels", "--config", BarApp.shared.file.url.path]), restarts: false) { [weak self] in
+        let program = LineProcess(
+            .init(program: Bundle.main.executablePath!, arguments: ["--panels", "--config", BarApp.shared.file.url.path]), restarts: false
+        ) { [weak self] in
             if let reply = Wire.read(PanelReply.self, $0) { self?.hear(reply) }
         }
         program.finished = { [weak self] in self?.open = nil }

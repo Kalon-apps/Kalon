@@ -4,19 +4,27 @@ import Foundation
 /// so its templates work here: a role, then dark, light or default (the one in use), then how the colour is written.
 struct Template {
     let dark: [String: String], light: [String: String], isDark: Bool
-    struct Problem: LocalizedError { let what: String; var errorDescription: String? { what } }
+    struct Problem: LocalizedError {
+        let what: String
+        var errorDescription: String? { what }
+    }
 
     func fill(_ text: String) throws -> String {
         if text.contains("<*") { throw Problem(what: "This template uses blocks (<* … *>), which dbar does not know.") }
         return try text.replacing(#/\{\{\s*([^{}\n]+?)\s*\}\}/#) { try value(String($0.1)) }
     }
     private func value(_ expression: String) throws -> String {
-        let steps = expression.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }, path = steps[0].components(separatedBy: ".")
+        let steps = expression.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        let path = steps[0].components(separatedBy: ".")
         if path == ["mode"] { return isDark ? "dark" : "light" }
-        guard path.count == 4, path[0] == "colors", let side = ["dark": dark, "light": light, "default": isDark ? dark : light][path[2]], let hex = side[path[1]], var color = Ink(hex) else { throw Problem(what: "“\(expression)” is not a colour.") }
+        guard path.count == 4, path[0] == "colors", let side = ["dark": dark, "light": light, "default": isDark ? dark : light][path[2]],
+            let hex = side[path[1]], var color = Ink(hex)
+        else { throw Problem(what: "“\(expression)” is not a colour.") }
         for step in steps.dropFirst() {
             let words = step.replacingOccurrences(of: ":", with: " ").split(separator: " ")
-            guard words.count == 2, let amount = Double(words[1]), color.change(String(words[0]), amount) else { throw Problem(what: "dbar does not know “\(step)”.") }
+            guard words.count == 2, let amount = Double(words[1]), color.change(String(words[0]), amount) else {
+                throw Problem(what: "dbar does not know “\(step)”.")
+            }
         }
         guard let written = color.written(path[3]) else { throw Problem(what: "dbar does not know the format “\(path[3])”.") }
         return written
@@ -24,21 +32,38 @@ struct Template {
 
     private struct Ink {
         var red: Double, green: Double, blue: Double, alpha = 1.0
-        init?(_ hex: String) { guard let c = Theme.hex(hex) else { return nil }; red = c.redComponent; green = c.greenComponent; blue = c.blueComponent }
+        init?(_ hex: String) {
+            guard let c = Theme.hex(hex) else { return nil }
+            red = c.redComponent
+            green = c.greenComponent
+            blue = c.blueComponent
+        }
 
         /// Hue in degrees, the others from 0 to 1.
         private var hsl: (hue: Double, saturation: Double, lightness: Double) {
-            let high = max(red, green, blue), low = min(red, green, blue), light = (high + low) / 2, span = high - low; guard span > 0 else { return (0, 0, light) }
+            let high = max(red, green, blue)
+            let low = min(red, green, blue)
+            let light = (high + low) / 2
+            let span = high - low
+            guard span > 0 else { return (0, 0, light) }
             let hue = high == red ? (green - blue) / span + (green < blue ? 6 : 0) : high == green ? (blue - red) / span + 2 : (red - green) / span + 4
             return (hue * 60, span / (1 - abs(2 * light - 1)), light)
         }
         private mutating func set(_ hue: Double, _ saturation: Double, _ lightness: Double) {
-            let s = min(1, max(0, saturation)), l = min(1, max(0, lightness)), a = s * min(l, 1 - l)
-            func part(_ n: Double) -> Double { let k = (n + hue / 30).truncatingRemainder(dividingBy: 12); return l - a * max(-1, min(k - 3, 9 - k, 1)) }
-            red = part(0); green = part(8); blue = part(4)
+            let s = min(1, max(0, saturation))
+            let l = min(1, max(0, lightness))
+            let a = s * min(l, 1 - l)
+            func part(_ n: Double) -> Double {
+                let k = (n + hue / 30).truncatingRemainder(dividingBy: 12)
+                return l - a * max(-1, min(k - 3, 9 - k, 1))
+            }
+            red = part(0)
+            green = part(8)
+            blue = part(4)
         }
         mutating func change(_ name: String, _ amount: Double) -> Bool {
-            let (h, s, l) = hsl, share = amount / 100
+            let (h, s, l) = hsl
+            let share = amount / 100
             switch name {
             case "set_alpha": alpha = min(1, max(0, amount))
             case "lighten": set(h, s, l + share)
@@ -54,8 +79,12 @@ struct Template {
             return true
         }
         func written(_ format: String) -> String? {
-            let (r, g, b) = (Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded())), (h, s, l) = hsl
-            let hue = Int(h.rounded()), saturation = Int((s * 100).rounded()), lightness = Int((l * 100).rounded()), see = String(format: "%g", alpha)
+            let (r, g, b) = (Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
+            let (h, s, l) = hsl
+            let hue = Int(h.rounded())
+            let saturation = Int((s * 100).rounded())
+            let lightness = Int((l * 100).rounded())
+            let see = String(format: "%g", alpha)
             switch format {
             case "hex": return "#" + String(format: "%02x%02x%02x", r, g, b)
             case "hex_stripped": return String(format: "%02x%02x%02x", r, g, b)

@@ -6,7 +6,7 @@ import AppKit
 /// started with `draw-icons`, looks inside the apps once, saves small pictures and ends. The bar only ever opens those.
 enum MenuBarArt {
     private static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("dev.dbar/menu-bar-icons")
-    private static let height = 48                                               // pixels: sharp up to 24 points
+    private static let height = 48  // pixels: sharp up to 24 points
     private static func file(_ bundle: String) -> URL { folder.appendingPathComponent(bundle.replacingOccurrences(of: "/", with: "_") + ".png") }
 
     /// A copy of the real icon if there ever was one, or else the drawing found inside the app.
@@ -40,9 +40,15 @@ enum MenuBarArt {
     private static func png(_ image: NSImage) -> Data? {
         guard image.size.height > 0 else { return nil }
         let width = min(4 * height, max(1, Int(image.size.width / image.size.height * CGFloat(height))))
-        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-        NSGraphicsContext.saveGraphicsState(); defer { NSGraphicsContext.restoreGraphicsState() }
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap); NSGraphicsContext.current?.imageInterpolation = .high
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSGraphicsContext.current?.imageInterpolation = .high
         image.draw(in: NSRect(x: 0, y: 0, width: width, height: height))
         return bitmap.representation(using: .png, properties: [:])
     }
@@ -57,7 +63,9 @@ enum MenuBarArt {
 
     static func search(_ app: URL) -> NSImage? {
         let resources = app.appendingPathComponent("Contents/Resources")
-        var found: [(name: String, load: () -> NSImage?)] = catalog(resources.appendingPathComponent("Assets.car")).filter { matches($0, wanted) }.map { n in (n, { Bundle(url: app)?.image(forResource: n) }) }
+        var found: [(name: String, load: () -> NSImage?)] = catalog(resources.appendingPathComponent("Assets.car")).filter { matches($0, wanted) }.map { n in
+            (n, { Bundle(url: app)?.image(forResource: n) })
+        }
         if let walk = FileManager.default.enumerator(at: resources, includingPropertiesForKeys: nil) {
             for case let f as URL in walk where walk.level <= 5 && ["png", "pdf", "svg", "tiff"].contains(f.pathExtension) {
                 let n = f.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "@2x", with: "")
@@ -69,9 +77,10 @@ enum MenuBarArt {
     }
     private static func catalog(_ car: URL) -> [String] {
         guard FileManager.default.fileExists(atPath: car.path), dlopen("/System/Library/PrivateFrameworks/CoreUI.framework/CoreUI", RTLD_NOW) != nil,
-              let c = NSClassFromString("CUICatalog") as? NSObject.Type,
-              let raw = c.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject,
-              let made = raw.perform(NSSelectorFromString("initWithURL:error:"), with: car, with: nil)?.takeUnretainedValue() as? NSObject else { return [] }
+            let c = NSClassFromString("CUICatalog") as? NSObject.Type,
+            let raw = c.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject,
+            let made = raw.perform(NSSelectorFromString("initWithURL:error:"), with: car, with: nil)?.takeUnretainedValue() as? NSObject
+        else { return [] }
         return made.perform(NSSelectorFromString("allImageNames"))?.takeUnretainedValue() as? [String] ?? []
     }
 
@@ -80,8 +89,10 @@ enum MenuBarArt {
     /// The windows of the macOS menu bar icons on show now.
     static func windows() -> [Window] {
         (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [Table] ?? []).compactMap { window in
-            guard window[kCGWindowLayer as String] as? Int == 25, let number = window[kCGWindowNumber as String] as? Int, let box = window[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: box), frame.minY == 0, frame.width > 0, frame.width < 400 else { return nil }
+            guard window[kCGWindowLayer as String] as? Int == 25, let number = window[kCGWindowNumber as String] as? Int,
+                let box = window[kCGWindowBounds as String] as? NSDictionary,
+                let frame = CGRect(dictionaryRepresentation: box), frame.minY == 0, frame.width > 0, frame.width < 400
+            else { return nil }
             return Window(number: number, name: window[kCGWindowName as String] as? String ?? "", frame: frame)
         }
     }
@@ -92,7 +103,9 @@ enum MenuBarArt {
     }
     /// Saves the icon's picture. `false` when there is nothing in it or nothing new.
     static func keep(_ window: Window, for icon: MenuBarIcon) -> Bool {
-        guard let picture = capture(UInt32(window.number)).flatMap({ trimmed($0) }), let data = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:]) else { return false }
+        guard let picture = capture(UInt32(window.number)).flatMap({ trimmed($0) }),
+            let data = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])
+        else { return false }
         guard (try? Data(contentsOf: copy(icon))) != data else { return false }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return (try? data.write(to: copy(icon), options: .atomic)) != nil
@@ -101,7 +114,11 @@ enum MenuBarArt {
     static func trimmed(_ picture: CGImage) -> CGImage? {
         guard let pixels = Pixels(picture) else { return nil }
         var box: (left: Int, right: Int, top: Int, bottom: Int)?
-        for y in 0..<pixels.height { for x in 0..<pixels.width where pixels.alpha(x, y) > 24 { box = box.map { (min($0.left, x), max($0.right, x), min($0.top, y), max($0.bottom, y)) } ?? (x, x, y, y) } }
+        for y in 0..<pixels.height {
+            for x in 0..<pixels.width where pixels.alpha(x, y) > 24 {
+                box = box.map { (min($0.left, x), max($0.right, x), min($0.top, y), max($0.bottom, y)) } ?? (x, x, y, y)
+            }
+        }
         return box.flatMap { picture.cropping(to: CGRect(x: $0.left, y: $0.top, width: $0.right - $0.left + 1, height: $0.bottom - $0.top + 1)) }
     }
     private static let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
@@ -109,7 +126,9 @@ enum MenuBarArt {
         guard let f = dlsym(library, "SLSHWCaptureWindowList"), let c = dlsym(library, "SLSMainConnectionID") else { return nil }
         var id = window
         let connection = unsafeBitCast(c, to: (@convention(c) () -> Int32).self)()
-        return (unsafeBitCast(f, to: (@convention(c) (Int32, UnsafePointer<UInt32>, Int32, UInt32) -> Unmanaged<CFArray>?).self)(connection, &id, 1, 1 << 11 | 1 << 8)?
+        return
+            (unsafeBitCast(f, to: (@convention(c) (Int32, UnsafePointer<UInt32>, Int32, UInt32) -> Unmanaged<CFArray>?).self)(
+                connection, &id, 1, 1 << 11 | 1 << 8)?
             .takeRetainedValue() as? [CGImage])?.first
     }
 }

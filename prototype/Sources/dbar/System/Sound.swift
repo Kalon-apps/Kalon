@@ -20,16 +20,22 @@ final class SoundSource: Source {
     private init(_ scope: AudioObjectPropertyScope, _ chosen: AudioObjectPropertySelector) {
         self.scope = scope
         self.chosen = .init(chosen)
-        volume = .init(0x766D_7663, scope)                          // 'vmvc': the volume the keyboard keys and System Settings change
+        volume = .init(0x766D_7663, scope)  // 'vmvc': the volume the keyboard keys and System Settings change
         mute = .init(kAudioDevicePropertyMute, scope)
     }
 
     override func start() {
-        system = [AudioObject.system.listen(chosen) { [weak self] in self?.follow() },
-                  AudioObject.system.listen(.init(kAudioHardwarePropertyDevices)) { [weak self] in self?.list() }]
-        list(); follow()
+        system = [
+            AudioObject.system.listen(chosen) { [weak self] in self?.follow() },
+            AudioObject.system.listen(.init(kAudioHardwarePropertyDevices)) { [weak self] in self?.list() },
+        ]
+        list()
+        follow()
     }
-    override func stop() { system = []; device = [] }
+    override func stop() {
+        system = []
+        device = []
+    }
 
     func use(_ id: AudioObjectID) { AudioObject.system.set(chosen, to: id) }
     func set(_ new: Float) {
@@ -45,10 +51,12 @@ final class SoundSource: Source {
         current = AudioObject.system.get(chosen, like: AudioObjectID(0)) ?? 0
         let now = AudioObject(id: current)
         device = [volume, mute].map { now.listen($0) { [weak self] in self?.read() } }
-        read(); changed()
+        read()
+        changed()
     }
     private func read() {
-        let now = AudioObject(id: current), new = (now.get(volume, like: Float(0)), now.flag(mute) ?? false)
+        let now = AudioObject(id: current)
+        let new = (now.get(volume, like: Float(0)), now.flag(mute) ?? false)
         guard new != (level, muted) else { return }
         (level, muted) = new
         changed()
@@ -56,7 +64,8 @@ final class SoundSource: Source {
     private func list() {
         devices = AudioObject.system.objects(.init(kAudioHardwarePropertyDevices)).compactMap { device in
             guard !device.objects(.init(kAudioDevicePropertyStreams, scope)).isEmpty, device.flag(.init(kAudioDevicePropertyIsHidden)) != true,
-                  let name = device.text(.init(kAudioObjectPropertyName)), !name.hasPrefix("CADefaultDevice") else { return nil }
+                let name = device.text(.init(kAudioObjectPropertyName)), !name.hasPrefix("CADefaultDevice")
+            else { return nil }
             return SoundDevice(id: device.id, name: name)
         }
     }

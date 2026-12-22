@@ -2,34 +2,65 @@ import SwiftUI
 
 /// The settings app: a normal window that edits the same file you can edit by hand.
 final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    let m: SettingsModel; var window: NSWindow!
+    let m: SettingsModel
+    var window: NSWindow!
     static var shared: SettingsApp!
     init(_ m: SettingsModel) { self.m = m }
 
     static func main(_ file: URL, page: String) -> Never {
-        let m = SettingsModel(file: file); shared = SettingsApp(m); shared.go(page)
-        let app = NSApplication.shared; app.setActivationPolicy(CommandLine.arguments.contains("--snapshot") ? .prohibited : .regular); app.delegate = shared; app.run(); exit(0)
+        let m = SettingsModel(file: file)
+        shared = SettingsApp(m)
+        shared.go(page)
+        let app = NSApplication.shared
+        app.setActivationPolicy(CommandLine.arguments.contains("--snapshot") ? .prohibited : .regular)
+        app.delegate = shared
+        app.run()
+        exit(0)
     }
     /// "look", "widget.weather", ...
     func go(_ page: String) {
         if page != "open", !page.isEmpty { m.open(page) }
     }
     func applicationDidFinishLaunching(_: Notification) {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.title = "dbar Settings"; window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true; window.minSize = NSSize(width: 700, height: 480); window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SettingsWindow(m: m)); window.delegate = self; if !CommandLine.arguments.contains("--snapshot") { window.center(); window.setFrameAutosaveName("dbar.settings") }; menus()
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
+        window.title = "dbar Settings"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.minSize = NSSize(width: 700, height: 480)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: SettingsWindow(m: m))
+        window.delegate = self
+        if !CommandLine.arguments.contains("--snapshot") {
+            window.center()
+            window.setFrameAutosaveName("dbar.settings")
+        }
+        menus()
         let args = CommandLine.arguments
-        if let i = args.firstIndex(of: "--snapshot"), args.count > i + 3, let w = Double(args[i + 2]), let h = Double(args[i + 3]) { snapshot(args[i + 1], NSSize(width: w, height: h)); return }
-        window.makeKeyAndOrderFront(nil); NSApp.activate()
-        DistributedNotificationCenter.default().addObserver(forName: .init("dbar.page"), object: nil, queue: .main) { [weak self] n in self?.go(n.object as? String ?? ""); self?.window.makeKeyAndOrderFront(nil) }
+        if let i = args.firstIndex(of: "--snapshot"), args.count > i + 3, let w = Double(args[i + 2]), let h = Double(args[i + 3]) {
+            snapshot(args[i + 1], NSSize(width: w, height: h))
+            return
+        }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        DistributedNotificationCenter.default().addObserver(forName: .init("dbar.page"), object: nil, queue: .main) { [weak self] n in
+            self?.go(n.object as? String ?? "")
+            self?.window.makeKeyAndOrderFront(nil)
+        }
     }
     /// Draws the page to a picture without opening a window. For checking the design: --snapshot FILE WIDTH HEIGHT
     private func snapshot(_ file: String, _ size: NSSize) {
-        window.setContentSize(size); if let i = CommandLine.arguments.firstIndex(of: "--find") { m.query = CommandLine.arguments[i + 1] }; if let i = CommandLine.arguments.firstIndex(of: "--pick") { m.pick(URL(fileURLWithPath: CommandLine.arguments[i + 1])) }
+        window.setContentSize(size)
+        if let i = CommandLine.arguments.firstIndex(of: "--find") { m.query = CommandLine.arguments[i + 1] }
+        if let i = CommandLine.arguments.firstIndex(of: "--pick") { m.pick(URL(fileURLWithPath: CommandLine.arguments[i + 1])) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [window] in
-            let v = window!.contentView!; v.layoutSubtreeIfNeeded()
-            let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r)
-            try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file)); exit(0)
+            let v = window!.contentView!
+            v.layoutSubtreeIfNeeded()
+            let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+            v.cacheDisplay(in: v.bounds, to: r)
+            try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))
+            exit(0)
         }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
@@ -39,9 +70,25 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func menus() {
         let bar = NSMenu()
-        func add(_ title: String, _ items: [(String, Selector?, String, AnyObject?)]) { let i = NSMenuItem(), s = NSMenu(title: title); for x in items { let e = NSMenuItem(title: x.0, action: x.1, keyEquivalent: x.2); e.target = x.3; s.addItem(e) }; i.submenu = s; bar.addItem(i) }
+        func add(_ title: String, _ items: [(String, Selector?, String, AnyObject?)]) {
+            let i = NSMenuItem()
+            let s = NSMenu(title: title)
+            for x in items {
+                let e = NSMenuItem(title: x.0, action: x.1, keyEquivalent: x.2)
+                e.target = x.3
+                s.addItem(e)
+            }
+            i.submenu = s
+            bar.addItem(i)
+        }
         add("dbar Settings", [("Close", #selector(NSWindow.performClose(_:)), "w", nil), ("Quit", #selector(NSApplication.terminate(_:)), "q", nil)])
-        add("Edit", [("Undo", #selector(undo), "z", self), ("Search settings", #selector(SettingsModel.startSearch), "f", m), ("Cut", #selector(NSText.cut(_:)), "x", nil), ("Copy", #selector(NSText.copy(_:)), "c", nil), ("Paste", #selector(NSText.paste(_:)), "v", nil), ("Select All", #selector(NSText.selectAll(_:)), "a", nil)])
+        add(
+            "Edit",
+            [
+                ("Undo", #selector(undo), "z", self), ("Search settings", #selector(SettingsModel.startSearch), "f", m),
+                ("Cut", #selector(NSText.cut(_:)), "x", nil), ("Copy", #selector(NSText.copy(_:)), "c", nil), ("Paste", #selector(NSText.paste(_:)), "v", nil),
+                ("Select All", #selector(NSText.selectAll(_:)), "a", nil),
+            ])
         NSApp.mainMenu = bar
     }
 }

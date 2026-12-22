@@ -11,17 +11,26 @@ final class AwakeSource: Source {
     override func start() { read() }
     /// Only in the bar.
     static func toggle() {
-        if held != 0 { IOPMAssertionRelease(held); held = 0 } else {
-            IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), name as CFString, &held)
+        if held != 0 {
+            IOPMAssertionRelease(held)
+            held = 0
+        } else {
+            IOPMAssertionCreateWithName(
+                kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), name as CFString, &held)
         }
-        shared.on = held != 0; shared.changed()
+        shared.on = held != 0
+        shared.changed()
     }
     /// From any program: asks macOS whether the bar holds it.
     func read() {
-        var all: Unmanaged<CFDictionary>?; IOPMCopyAssertionsByProcess(&all)
+        var all: Unmanaged<CFDictionary>?
+        IOPMCopyAssertionsByProcess(&all)
         let lists = (all?.takeRetainedValue() as? [NSNumber: [Table]] ?? [:]).values
         let now = lists.joined().contains { $0[kIOPMAssertionNameKey] as? String == Self.name }
-        if now != on { on = now; changed() }
+        if now != on {
+            on = now
+            changed()
+        }
     }
     func soon() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.read() } }
 }

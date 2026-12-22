@@ -1,84 +1,150 @@
 import AppKit
 import Testing
+
 @testable import dbar
 
 @MainActor @Suite struct ColorsFromAPicture {
     private func check(_ side: [String: String], _ what: String) {
-        for (text, behind, least) in [("on_surface", "surface", 7.0), ("on_surface", "surface_container_highest", 7), ("on_surface_variant", "surface", 4.5), ("on_primary", "primary", 4.5), ("on_primary_container", "primary_container", 4.5), ("primary", "surface", 4.5), ("error", "surface", 4.5), ("terminal_normal_blue", "surface", 4.5), ("terminal_normal_yellow", "surface", 4.5)] {
+        for (text, behind, least) in [
+            ("on_surface", "surface", 7.0), ("on_surface", "surface_container_highest", 7), ("on_surface_variant", "surface", 4.5),
+            ("on_primary", "primary", 4.5), ("on_primary_container", "primary_container", 4.5), ("primary", "surface", 4.5), ("error", "surface", 4.5),
+            ("terminal_normal_blue", "surface", 4.5), ("terminal_normal_yellow", "surface", 4.5),
+        ] {
             #expect(Palette.contrast(side[text]!, side[behind]!) >= least, "\(text) on \(behind), \(what)")
         }
     }
     @Test func textCanBeReadWhateverThePicture() {
-        for hue in stride(from: 0.0, to: 360, by: 20) { for style in WallpaperColors.Style.allCases { for dark in [true, false] { check(WallpaperColors.side((hue, 0.12), style, dark: dark), "\(hue) \(style) \(dark)") } } }
-    }
-    @Test func thePictureDecides() {
-        let red = Lab(red: 0.8, green: 0.15, blue: 0.1), gray = Lab(red: 0.5, green: 0.5, blue: 0.5)
-        let found = WallpaperColors.strongest([Lab](repeating: gray, count: 800) + [Lab](repeating: red, count: 200)); #expect(abs(found.hue - red.hue) < 4 && found.chroma > 0.1)
-        let plain = WallpaperColors.side(WallpaperColors.strongest([Lab](repeating: gray, count: 100)), .vivid, dark: true)["primary"]!, c = Theme.hex(plain)!
-        #expect(max(c.redComponent, c.greenComponent, c.blueComponent) - min(c.redComponent, c.greenComponent, c.blueComponent) < 0.06, "a gray picture gave \(plain)")
-    }
-    @Test func aFileThatIsNoPictureGivesNothing() { let home = Home("hello"); #expect(WallpaperColors.palette(of: home.file, .soft) == nil) }
-}
-
-extension UsingTheHomeFolder { @MainActor @Suite(.serialized) struct AppsInDbarsColors {
-    private let home = Home("")
-    private let template = Template(dark: ["primary": "#ff8000", "surface": "#101010"], light: ["primary": "#0000ff", "surface": "#ffffff"], isDark: true)
-    init() { HomeFolder.path = home.folder.path }
-    private func finish() { HomeFolder.path = UsingTheHomeFolder.nowhere }
-
-    @Test func templates() throws {
-        defer { finish() }
-        #expect(try template.fill("a={{colors.primary.default.hex}} b={{ colors.primary.light.hex_stripped }} {{mode}}") == "a=#ff8000 b=0000ff dark")
-        #expect(try template.fill("{{ colors.primary.dark.rgba | set_alpha: 0.5 }} {{colors.primary.default.rgb_csv}} {{colors.primary.default.hue}}") == "rgba(255, 128, 0, 0.5) 255,128,0 30")
-        #expect(try template.fill("{{ colors.primary.dark.hex | darken 10 }}{{ colors.surface.light.hex | lighten 10 }}") == "#cc6600#ffffff")
-        #expect(try template.fill("{{{ not one }\n{{\n") == "{{{ not one }\n{{\n")
-        for wrong in ["{{ colors.nothing.default.hex }}", "{{ colors.primary.default.cmyk }}", "{{ colors.primary.default.hex | explode 3 }}", "<* if x *>", "{{ image }}"] { #expect(throws: Template.Problem.self) { try template.fill(wrong) } }
-    }
-    @Test func everyTemplateFitsEveryPalette() throws {
-        defer { finish() }
-        let store = Project.folder.appendingPathComponent("store"), text = try String(contentsOf: store.appendingPathComponent("themes/apps.toml"), encoding: .utf8), table = try Toml.parse(text)
-        let palettes = try FileManager.default.contentsOfDirectory(at: store.appendingPathComponent("palettes"), includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }; #expect(palettes.count == 10)
-        var filled = 0
-        for (id, value) in table {
-            let theme = try #require(AppTheme(id, value as! Table, folder: store.appendingPathComponent("themes"))); #expect(!theme.files.isEmpty && theme.files.allSatisfy { $0.to.hasPrefix("~/") && $0.to.contains("dbar") || theme.id == "eza" })
-            for palette in palettes {
-                let sides = try #require(Palette.read(Data(contentsOf: palette)), "\(palette.lastPathComponent)")
-                for file in theme.files where file.md5 == nil { filled += 1; #expect(try !Template(dark: sides["dark"] as! [String: String], light: sides["light"] as! [String: String], isDark: false).fill(theme.text(file)).contains("{{")) }
+        for hue in stride(from: 0.0, to: 360, by: 20) {
+            for style in WallpaperColors.Style.allCases {
+                for dark in [true, false] { check(WallpaperColors.side((hue, 0.12), style, dark: dark), "\(hue) \(style) \(dark)") }
             }
         }
-        #expect(filled == 70)
     }
-    private func theme() throws -> AppTheme {
-        home.write("bg={{colors.surface.default.hex}}", to: "themes/t"); home.write("theme = old\nsize = 1\n", to: "app/config"); home.write("[ui]\ntheme = \"mine\" # note\n", to: "app/more.toml")
-        return try #require(AppTheme("x", Toml.parse("needs = \"~/app\"\nfiles = [{ from = \"t\", to = \"~/app/themes/dbar\" }]\nline = { file = \"~/app/config\", text = \"theme = dbar\", instead = \"theme\" }\nvalues = [{ file = \"~/app/more.toml\", table = \"ui\", key = \"theme\", value = \"dbar\" }]"), folder: home.folder.appendingPathComponent("themes")))
+    @Test func thePictureDecides() {
+        let red = Lab(red: 0.8, green: 0.15, blue: 0.1)
+        let gray = Lab(red: 0.5, green: 0.5, blue: 0.5)
+        let found = WallpaperColors.strongest([Lab](repeating: gray, count: 800) + [Lab](repeating: red, count: 200))
+        #expect(abs(found.hue - red.hue) < 4 && found.chroma > 0.1)
+        let plain = WallpaperColors.side(WallpaperColors.strongest([Lab](repeating: gray, count: 100)), .vivid, dark: true)["primary"]!
+        let c = Theme.hex(plain)!
+        #expect(
+            max(c.redComponent, c.greenComponent, c.blueComponent) - min(c.redComponent, c.greenComponent, c.blueComponent) < 0.06,
+            "a gray picture gave \(plain)")
     }
-    @Test func onAndOffGivesBackWhatWasThere() throws {
-        defer { finish() }; let app = try theme(), themes = AppThemes(all: [app], template: template)
-        #expect(themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && home.text("app/config") == "theme = dbar\nsize = 1\n" && home.text("app/more.toml")!.contains("theme = \"dbar\""))
-        #expect(themes.apply(["x"]) == [] && AppThemes.active == ["x"])                              // again changes nothing
-        #expect(themes.apply([]) == [] && home.text("app/themes/dbar") == nil && home.text("app/config") == "theme = old\nsize = 1\n" && home.text("app/more.toml") == "[ui]\ntheme = \"mine\" # note\n" && AppThemes.active == [])
+    @Test func aFileThatIsNoPictureGivesNothing() {
+        let home = Home("hello")
+        #expect(WallpaperColors.palette(of: home.file, .soft) == nil)
     }
-    @Test func aChoiceMadeSinceThenStays() throws {
-        defer { finish() }; let app = try theme(), themes = AppThemes(all: [app], template: template); _ = themes.apply(["x"])
-        home.write("theme = newer\n", to: "app/config"); home.write("[ui]\ntheme = \"newer\"\n", to: "app/more.toml")
-        #expect(themes.apply([]) == [] && home.text("app/config") == "theme = newer\n" && home.text("app/more.toml") == "[ui]\ntheme = \"newer\"\n")
+}
+
+extension UsingTheHomeFolder {
+    @MainActor @Suite(.serialized) struct AppsInDbarsColors {
+        private let home = Home("")
+        private let template = Template(dark: ["primary": "#ff8000", "surface": "#101010"], light: ["primary": "#0000ff", "surface": "#ffffff"], isDark: true)
+        init() { HomeFolder.path = home.folder.path }
+        private func finish() { HomeFolder.path = UsingTheHomeFolder.nowhere }
+
+        @Test func templates() throws {
+            defer { finish() }
+            #expect(try template.fill("a={{colors.primary.default.hex}} b={{ colors.primary.light.hex_stripped }} {{mode}}") == "a=#ff8000 b=0000ff dark")
+            #expect(
+                try template.fill("{{ colors.primary.dark.rgba | set_alpha: 0.5 }} {{colors.primary.default.rgb_csv}} {{colors.primary.default.hue}}")
+                    == "rgba(255, 128, 0, 0.5) 255,128,0 30")
+            #expect(try template.fill("{{ colors.primary.dark.hex | darken 10 }}{{ colors.surface.light.hex | lighten 10 }}") == "#cc6600#ffffff")
+            #expect(try template.fill("{{{ not one }\n{{\n") == "{{{ not one }\n{{\n")
+            for wrong in [
+                "{{ colors.nothing.default.hex }}", "{{ colors.primary.default.cmyk }}", "{{ colors.primary.default.hex | explode 3 }}", "<* if x *>",
+                "{{ image }}",
+            ] { #expect(throws: Template.Problem.self) { try template.fill(wrong) } }
+        }
+        @Test func everyTemplateFitsEveryPalette() throws {
+            defer { finish() }
+            let store = Project.folder.appendingPathComponent("store")
+            let text = try String(contentsOf: store.appendingPathComponent("themes/apps.toml"), encoding: .utf8)
+            let table = try Toml.parse(text)
+            let palettes = try FileManager.default.contentsOfDirectory(at: store.appendingPathComponent("palettes"), includingPropertiesForKeys: nil).filter {
+                $0.pathExtension == "json"
+            }
+            #expect(palettes.count == 10)
+            var filled = 0
+            for (id, value) in table {
+                let theme = try #require(AppTheme(id, value as! Table, folder: store.appendingPathComponent("themes")))
+                #expect(!theme.files.isEmpty && theme.files.allSatisfy { $0.to.hasPrefix("~/") && $0.to.contains("dbar") || theme.id == "eza" })
+                for palette in palettes {
+                    let sides = try #require(Palette.read(Data(contentsOf: palette)), "\(palette.lastPathComponent)")
+                    for file in theme.files where file.md5 == nil {
+                        filled += 1
+                        #expect(
+                            try !Template(dark: sides["dark"] as! [String: String], light: sides["light"] as! [String: String], isDark: false).fill(
+                                theme.text(file)
+                            ).contains("{{"))
+                    }
+                }
+            }
+            #expect(filled == 70)
+        }
+        private func theme() throws -> AppTheme {
+            home.write("bg={{colors.surface.default.hex}}", to: "themes/t")
+            home.write("theme = old\nsize = 1\n", to: "app/config")
+            home.write("[ui]\ntheme = \"mine\" # note\n", to: "app/more.toml")
+            return try #require(
+                AppTheme(
+                    "x",
+                    Toml.parse(
+                        "needs = \"~/app\"\nfiles = [{ from = \"t\", to = \"~/app/themes/dbar\" }]\nline = { file = \"~/app/config\", text = \"theme = dbar\", instead = \"theme\" }\nvalues = [{ file = \"~/app/more.toml\", table = \"ui\", key = \"theme\", value = \"dbar\" }]"
+                    ), folder: home.folder.appendingPathComponent("themes")))
+        }
+        @Test func onAndOffGivesBackWhatWasThere() throws {
+            defer { finish() }
+            let app = try theme()
+            let themes = AppThemes(all: [app], template: template)
+            #expect(
+                themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && home.text("app/config") == "theme = dbar\nsize = 1\n"
+                    && home.text("app/more.toml")!.contains("theme = \"dbar\""))
+            #expect(themes.apply(["x"]) == [] && AppThemes.active == ["x"])  // again changes nothing
+            #expect(
+                themes.apply([]) == [] && home.text("app/themes/dbar") == nil && home.text("app/config") == "theme = old\nsize = 1\n"
+                    && home.text("app/more.toml") == "[ui]\ntheme = \"mine\" # note\n" && AppThemes.active == [])
+        }
+        @Test func aChoiceMadeSinceThenStays() throws {
+            defer { finish() }
+            let app = try theme()
+            let themes = AppThemes(all: [app], template: template)
+            _ = themes.apply(["x"])
+            home.write("theme = newer\n", to: "app/config")
+            home.write("[ui]\ntheme = \"newer\"\n", to: "app/more.toml")
+            #expect(themes.apply([]) == [] && home.text("app/config") == "theme = newer\n" && home.text("app/more.toml") == "[ui]\ntheme = \"newer\"\n")
+        }
+        @Test func aThemeOfTheSameNameComesBack() throws {
+            defer { finish() }
+            let app = try theme()
+            let themes = AppThemes(all: [app], template: template)
+            home.write("my own", to: "app/themes/dbar")
+            #expect(
+                themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
+        }
+        @Test func aBrokenTemplateLeavesTheAppAlone() throws {
+            defer { finish() }
+            let app = try theme()
+            home.write("{{ oh no }}", to: "themes/t")
+            #expect(
+                AppThemes(all: [app], template: template).apply(["x"]).count == 1 && home.text("app/config") == "theme = old\nsize = 1\n"
+                    && home.text("app/themes/dbar") == nil)
+        }
+        @Test func aWordThatOnlyBeginsTheSameIsNotReplaced() {
+            defer { finish() }
+            let line = AppTheme.Line(file: "", text: "theme = dbar", instead: "theme")
+            #expect(
+                AppThemes.add(line, to: "themes-dir = x") == "themes-dir = x\ntheme = dbar\n"
+                    && AppThemes.remove(line, from: "a\ntheme = dbar\n", before: nil) == "a\n")
+        }
+        /// matugen's own list, and the one that leaves the text colour out.
+        @Test func otherWaysToWriteAPalette() {
+            defer { finish() }
+            let data = Data(
+                ##"{"colors":{"surface":{"dark":{"color":"#101010"},"light":{"color":"#ffffff"}},"on_surface":{"dark":"#eeeeee","light":"#111111"},"primary":{"dark":"#aa0000","light":"#bb0000"}}}"##
+                    .utf8)
+            #expect((Palette.read(data)?["light"] as? [String: String])?["primary"] == "#bb0000")
+        }
     }
-    @Test func aThemeOfTheSameNameComesBack() throws {
-        defer { finish() }; let app = try theme(), themes = AppThemes(all: [app], template: template); home.write("my own", to: "app/themes/dbar")
-        #expect(themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
-    }
-    @Test func aBrokenTemplateLeavesTheAppAlone() throws {
-        defer { finish() }; let app = try theme(); home.write("{{ oh no }}", to: "themes/t")
-        #expect(AppThemes(all: [app], template: template).apply(["x"]).count == 1 && home.text("app/config") == "theme = old\nsize = 1\n" && home.text("app/themes/dbar") == nil)
-    }
-    @Test func aWordThatOnlyBeginsTheSameIsNotReplaced() {
-        defer { finish() }; let line = AppTheme.Line(file: "", text: "theme = dbar", instead: "theme")
-        #expect(AppThemes.add(line, to: "themes-dir = x") == "themes-dir = x\ntheme = dbar\n" && AppThemes.remove(line, from: "a\ntheme = dbar\n", before: nil) == "a\n")
-    }
-    /// matugen's own list, and the one that leaves the text colour out.
-    @Test func otherWaysToWriteAPalette() {
-        defer { finish() }
-        let data = Data(##"{"colors":{"surface":{"dark":{"color":"#101010"},"light":{"color":"#ffffff"}},"on_surface":{"dark":"#eeeeee","light":"#111111"},"primary":{"dark":"#aa0000","light":"#bb0000"}}}"##.utf8)
-        #expect((Palette.read(data)?["light"] as? [String: String])?["primary"] == "#bb0000")
-    }
-} }
+}

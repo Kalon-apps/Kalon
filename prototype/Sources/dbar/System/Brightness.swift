@@ -20,22 +20,33 @@ final class BrightnessSource: Source {
     }
 
     override func start() {
-        let screen = screen; watched = screen
+        let screen = screen
+        watched = screen
         _ = Self.watch?(screen, screen) { _, _, _, _, _ in DispatchQueue.main.async { BrightnessSource.shared.read() } }
         read()
     }
-    override func stop() { if let screen = watched { _ = Self.unwatch?(screen, screen) }; watched = nil }
+    override func stop() {
+        if let screen = watched { _ = Self.unwatch?(screen, screen) }
+        watched = nil
+    }
 
     /// Never fully dark: a black screen looks like a broken one.
-    func set(_ new: Float) { _ = Self.put?(screen, max(0.02, min(1, new))); read() }
+    func set(_ new: Float) {
+        _ = Self.put?(screen, max(0.02, min(1, new)))
+        read()
+    }
     func nudge(_ step: Float) { set(level + step) }
 
     /// Whether macOS lets this screen be dimmed.
-    var works: Bool { var now = Float(0); return Self.get?(screen, &now) == 0 }
+    var works: Bool {
+        var now = Float(0)
+        return Self.get?(screen, &now) == 0
+    }
 
     private func read() {
         var new = Float(0)
         guard Self.get?(screen, &new) == 0, new != level else { return }
-        level = new; changed()
+        level = new
+        changed()
     }
 }

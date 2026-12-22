@@ -7,8 +7,11 @@ enum VolumeKind: WidgetKind {
     static func content(_ style: Style) -> WidgetContent? {
         let sound = SoundSource.output
         guard let level = sound.level else { return WidgetContent(icon: "speaker.wave.3.fill", hint: "This output sets its own volume") }
-        let percent = Int((level * 100).rounded()), silent = sound.muted || percent == 0
-        return WidgetContent(icon: silent ? "speaker.slash.fill" : "speaker.wave.3.fill", text: "\(percent)\(style.vertical ? "" : "%")", fill: Double(level), value: sound.muted ? -percent : percent)
+        let percent = Int((level * 100).rounded())
+        let silent = sound.muted || percent == 0
+        return WidgetContent(
+            icon: silent ? "speaker.slash.fill" : "speaker.wave.3.fill", text: "\(percent)\(style.vertical ? "" : "%")", fill: Double(level),
+            value: sound.muted ? -percent : percent)
     }
 }
 

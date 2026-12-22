@@ -19,27 +19,45 @@ final class MenuBarIconsWidget: Widget {
 
     override func refresh() {
         let hidden = Set((style.option("hide", []) as [Any]).compactMap { $0 as? String })
-        items = source.icons.filter { !hidden.contains($0.bundle) && !hidden.contains($0.name) }.map { Item(icon: $0, picture: picture($0), hint: $0.hint as NSString) }
-        addHints(); needsDisplay = true
+        items = source.icons.filter { !hidden.contains($0.bundle) && !hidden.contains($0.name) }.map {
+            Item(icon: $0, picture: picture($0), hint: $0.hint as NSString)
+        }
+        addHints()
+        needsDisplay = true
     }
     /// macOS keeps no hold of a hint's text, so `items` does.
     private func addHints() {
         removeAllToolTips()
         for (index, item) in items.enumerated() { addToolTip(box(index), owner: item.hint, userData: nil) }
     }
-    override func setFrameSize(_ size: NSSize) { let old = frame.size; super.setFrameSize(size); if size != old { addHints() } }
+    override func setFrameSize(_ size: NSSize) {
+        let old = frame.size
+        super.setFrameSize(size)
+        if size != old { addHints() }
+    }
 
     /// The person's own choice, then the app's icon or words, then the app's first letter.
     private func picture(_ icon: MenuBarIcon) -> NSImage {
         let color = style.color("foreground")
-        if let chosen = style.config.root.get(["widget", name, "icons", icon.name]) as? String, let symbol = Icons.image(chosen, size: size * 0.82, color: color, solid: true) { return symbol }
-        guard let picture = icon.picture else { return icon.words.map { Icons.words($0, font: style.config.font(name), color: color) } ?? Icons.letter(icon.name, size: size, color: color) }
+        if let chosen = style.config.root.get(["widget", name, "icons", icon.name]) as? String,
+            let symbol = Icons.image(chosen, size: size * 0.82, color: color, solid: true)
+        {
+            return symbol
+        }
+        guard let picture = icon.picture else {
+            return icon.words.map { Icons.words($0, font: style.config.font(name), color: color) } ?? Icons.letter(icon.name, size: size, color: color)
+        }
         let fitted = Icons.fit(picture, height: size, width: size * 2.6)
-        if !style.option("monochrome", true), let pixels = picture.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(Pixels.init), !pixels.isColourless { return fitted }
+        if !style.option("monochrome", true), let pixels = picture.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(Pixels.init),
+            !pixels.isColourless
+        {
+            return fitted
+        }
         return Icons.tinted(Icons.shape(fitted), color)
     }
     private func box(_ index: Int) -> NSRect {
-        let at = items.prefix(index).map(length).reduce(0, +), long = length(items[index])
+        let at = items.prefix(index).map(length).reduce(0, +)
+        let long = length(items[index])
         return style.vertical ? NSRect(x: 0, y: at, width: bounds.width, height: long) : NSRect(x: at, y: 0, width: long, height: bounds.height)
     }
     override func draw(_: NSRect) {
@@ -50,11 +68,19 @@ final class MenuBarIconsWidget: Widget {
         for (index, item) in items.enumerated() { item.picture.draw(upright: box(index).centered(item.picture.size)) }
     }
 
-    override var parts: [(name: String, box: NSRect, press: () -> Void)] { source.allowed ? items.indices.map { index in (items[index].icon.name, box(index), { [weak self] in self?.open(index) }) } : [] }
+    override var parts: [(name: String, box: NSRect, press: () -> Void)] {
+        source.allowed ? items.indices.map { index in (items[index].icon.name, box(index), { [weak self] in self?.open(index) }) } : []
+    }
     override func accessibilityLabel() -> String? { source.allowed ? "Menu bar icons" : "Menu bar icons, need your permission" }
-    override func accessibilityPerformPress() -> Bool { if !source.allowed { source.ask() }; return true }
+    override func accessibilityPerformPress() -> Bool {
+        if !source.allowed { source.ask() }
+        return true
+    }
     override func mouseUp(with event: NSEvent) {
-        guard source.allowed else { source.ask(); return }
+        guard source.allowed else {
+            source.ask()
+            return
+        }
         let spot = convert(event.locationInWindow, from: nil)
         if let index = items.indices.first(where: { box($0).contains(spot) }) { open(index) }
     }

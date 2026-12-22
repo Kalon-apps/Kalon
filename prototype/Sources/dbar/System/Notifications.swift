@@ -9,7 +9,12 @@ struct Note: Codable, Identifiable, Equatable {
     /// Buttons it came with, such as "Reply".
     var buttons: [String] = []
 }
-enum NoteAct: Codable, Equatable { case open, press(String), remove, clear, seen, quiet(Bool) }
+enum NoteAct: Codable, Equatable {
+    case open
+    case press(String)
+    case remove, clear, seen
+    case quiet(Bool)
+}
 
 /// The notifications of today, newest first. They live only in the bar's memory: nothing anyone writes to you is saved to disk.
 final class NoteSource: Source {
@@ -21,12 +26,34 @@ final class NoteSource: Source {
     @Published private(set) var quiet = false
     struct State: Codable { let notes: [Note], unread: Int, quiet: Bool }
     var state: State { State(notes: notes, unread: unread, quiet: quiet) }
-    func load(_ state: State) { notes = state.notes; unread = state.unread; quiet = state.quiet }
+    func load(_ state: State) {
+        notes = state.notes
+        unread = state.unread
+        quiet = state.quiet
+    }
 
-    func add(_ note: Note) { notes = Array(([note] + notes).prefix(Self.most)); unread += 1; changed() }
-    func remove(_ id: String?) { notes = id.map { id in notes.filter { $0.id != id } } ?? []; unread = min(unread, notes.count); changed() }
-    func seen() { if unread > 0 { unread = 0; changed() } }
-    func set(quiet new: Bool) { if quiet != new { quiet = new; changed() } }
+    func add(_ note: Note) {
+        notes = Array(([note] + notes).prefix(Self.most))
+        unread += 1
+        changed()
+    }
+    func remove(_ id: String?) {
+        notes = id.map { id in notes.filter { $0.id != id } } ?? []
+        unread = min(unread, notes.count)
+        changed()
+    }
+    func seen() {
+        if unread > 0 {
+            unread = 0
+            changed()
+        }
+    }
+    func set(quiet new: Bool) {
+        if quiet != new {
+            quiet = new
+            changed()
+        }
+    }
 }
 
 /// Carries notifications from macOS or a script to the person. Lives in the bar.
@@ -40,18 +67,42 @@ final class Notifications {
     func use(_ config: Config) {
         self.config = config
         let leave = Set((config.root.get(["notifications", "leave_alone"]) as? [Any] ?? []).compactMap { $0 as? String })
-        if config.flag("notifications", "enabled"), !Rehearsal.quiet || Rehearsal.banners { banners.start(leaving: leave) { [weak self] in self?.take($0) } } else { banners.stop() }
+        if config.flag("notifications", "enabled"), !Rehearsal.quiet || Rehearsal.banners {
+            banners.start(leaving: leave) { [weak self] in self?.take($0) }
+        } else {
+            banners.stop()
+        }
     }
     func stop() { banners.stop() }
-    private func take(_ banner: AppleBanners.Banner) { if Rehearsal.banners { print("heard", banner.note); fflush(stdout) }; live[banner.note.id] = banner; live = live.filter { Date().timeIntervalSince($0.value.note.at) < 600 }; deliver(banner.note) }
-    func deliver(_ note: Note) { source.add(note); if !source.quiet { show(note) } }
+    private func take(_ banner: AppleBanners.Banner) {
+        if Rehearsal.banners {
+            print("heard", banner.note)
+            fflush(stdout)
+        }
+        live[banner.note.id] = banner
+        live = live.filter { Date().timeIntervalSince($0.value.note.at) < 600 }
+        deliver(banner.note)
+    }
+    func deliver(_ note: Note) {
+        source.add(note)
+        if !source.quiet { show(note) }
+    }
 
     func perform(_ act: NoteAct, on id: String?) {
         let note = source.notes.first { $0.id == id }
         switch act {
-        case .open: if let banner = id.flatMap({ live[$0] }), banner.press(nil) {} else if let path = note?.path { NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: .init()) }; source.remove(id)
-        case .press(let button): _ = id.flatMap { live[$0] }?.press(button); source.remove(id)
-        case .remove: _ = id.flatMap { live[$0] }?.press("Close"); source.remove(id)
+        case .open:
+            if let banner = id.flatMap({ live[$0] }), banner.press(nil) {
+            } else if let path = note?.path {
+                NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: .init())
+            }
+            source.remove(id)
+        case .press(let button):
+            _ = id.flatMap { live[$0] }?.press(button)
+            source.remove(id)
+        case .remove:
+            _ = id.flatMap { live[$0] }?.press("Close")
+            source.remove(id)
         case .clear: source.remove(nil)
         case .seen: source.seen()
         case .quiet(let on): source.set(quiet: on)

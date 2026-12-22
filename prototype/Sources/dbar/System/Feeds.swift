@@ -7,15 +7,21 @@ struct Feed {
     var trusted = false
 
     init(text: String = "", icon: String? = nil, color: String? = nil, panel: [Table] = []) {
-        self.text = text; self.icon = icon; self.color = color; self.panel = panel
+        self.text = text
+        self.icon = icon
+        self.color = color
+        self.panel = panel
     }
     /// Plain text, or JSON: { "text", "icon", "color", "panel": [{ "type": "text | note | button | check | switch | input | slider | progress", ... }] }
     init(_ data: Data, trusted: Bool = false) {
         self.trusted = trusted
         guard let json = try? JSONSerialization.jsonObject(with: data) as? Table else {
-            text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines); shorten(); return
+            text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            shorten()
+            return
         }
-        text = json["text"] as? String ?? ""; icon = json["icon"] as? String
+        text = json["text"] as? String ?? ""
+        icon = json["icon"] as? String
         color = (json["color"] as? String).flatMap { Theme.isColor($0) ? $0 : nil }
         panel = Array((json["panel"] as? [Table] ?? []).prefix(60))
         shorten()
@@ -30,8 +36,16 @@ final class FeedSource: Source {
     /// Also hears each change by widget name, to pass it on to an open panel.
     var heard: (String, Feed) -> Void = { _, _ in }
 
-    func accept(_ feed: Feed, for widget: String) { waiting[widget] = nil; feeds[widget] = feed; heard(widget, feed); changed() }
-    func forget(_ widget: String) { waiting[widget] = nil; feeds[widget] = nil }
+    func accept(_ feed: Feed, for widget: String) {
+        waiting[widget] = nil
+        feeds[widget] = feed
+        heard(widget, feed)
+        changed()
+    }
+    func forget(_ widget: String) {
+        waiting[widget] = nil
+        feeds[widget] = nil
+    }
 
     /// For helpers that talk all the time: only the newest word counts, twenty times a second at most.
     func accept(_ line: Data, trusted: Bool, for widget: String) {

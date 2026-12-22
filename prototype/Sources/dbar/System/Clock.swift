@@ -13,12 +13,21 @@ final class ClockSource: Source {
         }
         tick()
     }
-    override func stop() { timer?.invalidate(); timer = nil; wake = nil; moved.forEach(NotificationCenter.default.removeObserver); moved = [] }
+    override func stop() {
+        timer?.invalidate()
+        timer = nil
+        wake = nil
+        moved.forEach(NotificationCenter.default.removeObserver)
+        moved = []
+    }
 
     private func tick() {
-        changed(); timer?.invalidate()
-        let step = showsSeconds ? 1.0 : 60.0, next = (floor(Date().timeIntervalSince1970 / step) + 1) * step
+        changed()
+        timer?.invalidate()
+        let step = showsSeconds ? 1.0 : 60.0
+        let next = (floor(Date().timeIntervalSince1970 / step) + 1) * step
         let timer = Timer(fire: Date(timeIntervalSince1970: next + 0.005), interval: 0, repeats: false) { [weak self] _ in self?.tick() }
-        self.timer = timer; RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 }

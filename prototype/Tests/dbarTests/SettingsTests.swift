@@ -1,11 +1,15 @@
 import AppKit
 import Testing
+
 @testable import dbar
 
 @MainActor @Suite struct Checking {
     @Test func aWrongValueIsLeftOutAndNamed() throws {
         let home = Home()
-        for (wrong, words) in [("[bar]\nthickness = \"32\"", "needs a number"), ("[bar]\nthickness = 99999", "between"), ("[bar]\nposition = \"middle\"", "can be"), ("[style]\nforeground = \"#ggg\"", "colour"), ("[bar]\nleft = \"clock\"", "list"), ("[bar]\nblur = 1", "true or false")] {
+        for (wrong, words) in [
+            ("[bar]\nthickness = \"32\"", "needs a number"), ("[bar]\nthickness = 99999", "between"), ("[bar]\nposition = \"middle\"", "can be"),
+            ("[style]\nforeground = \"#ggg\"", "colour"), ("[bar]\nleft = \"clock\"", "list"), ("[bar]\nblur = 1", "true or false"),
+        ] {
             let config = try home.config(wrong)
             #expect(config.problems.count == 1 && config.problems[0].contains(words), "\(wrong): \(config.problems)")
             #expect(config.num("bar", "thickness") == 32 && config.str("bar", "position") == "top")
@@ -13,7 +17,9 @@ import Testing
     }
     @Test func aMisspeltNameGetsAHint() throws {
         let config = try Home().config("[style]\nheigth = 3\n[widget.clock]\nformatt = \"x\"\n[colours]\na = 1\n")
-        #expect(config.problems.contains { $0.contains("Did you mean “height”") } && config.problems.contains { $0.contains("Did you mean “format”") } && config.problems.contains { $0.contains("[colours] is not a section") })
+        #expect(
+            config.problems.contains { $0.contains("Did you mean “height”") } && config.problems.contains { $0.contains("Did you mean “format”") }
+                && config.problems.contains { $0.contains("[colours] is not a section") })
     }
     @Test func everyDefaultPassesItsOwnCheck() {
         #expect(Project.ready)
@@ -22,64 +28,104 @@ import Testing
     @Test func everyStoreLookIsClean() throws {
         let home = Home()
         for file in try FileManager.default.contentsOfDirectory(at: Project.store.appendingPathComponent("looks"), includingPropertiesForKeys: nil) {
-            let look = try Toml.parse(String(contentsOf: file, encoding: .utf8)); #expect(SettingsList.check(look, in: home.folder).problems.isEmpty, "\(file.lastPathComponent)")
-            #expect(TomlEdit.literal(SettingsList.appearance(look, in: home.folder).withoutEmpties) == TomlEdit.literal(look.withoutEmpties), "\(file.lastPathComponent) loses something")
+            let look = try Toml.parse(String(contentsOf: file, encoding: .utf8))
+            #expect(SettingsList.check(look, in: home.folder).problems.isEmpty, "\(file.lastPathComponent)")
+            #expect(
+                TomlEdit.literal(SettingsList.appearance(look, in: home.folder).withoutEmpties) == TomlEdit.literal(look.withoutEmpties),
+                "\(file.lastPathComponent) loses something")
         }
     }
     @Test func aLookCannotRunAnything() throws {
         let home = Home("[bar]\nlook = \"evil\"\n")
-        home.write("[bar]\nleft = [\"x\"]\nthickness = 40\n[widget.x]\nrun = \"touch /tmp/x\"\nevery = \"1s\"\n[widget.clock]\nclick = \"open -a Calculator\"\ncolor = \"error\"\n[wallpaper]\ncommand = \"rm\"\n[theme]\nsource = \"../../x\"\n", to: "looks/evil.toml")
+        home.write(
+            "[bar]\nleft = [\"x\"]\nthickness = 40\n[widget.x]\nrun = \"touch /tmp/x\"\nevery = \"1s\"\n[widget.clock]\nclick = \"open -a Calculator\"\ncolor = \"error\"\n[wallpaper]\ncommand = \"rm\"\n[theme]\nsource = \"../../x\"\n",
+            to: "looks/evil.toml")
         let config = try Config(file: SettingsFile(home.file))
         #expect(config.num("bar", "thickness") == 40 && !config.widgets.contains("x"))
-        #expect(config.root.get(["widget", "x"]) == nil && config.own("clock", "click") == nil && config.str("wallpaper", "command") != "rm" && config.str("theme", "source") == "wallpaper")
+        #expect(
+            config.root.get(["widget", "x"]) == nil && config.own("clock", "click") == nil && config.str("wallpaper", "command") != "rm"
+                && config.str("theme", "source") == "wallpaper")
     }
     @Test(arguments: ["../secret", "a/b", ".hidden", ""]) func namesStayInTheirFolder(_ name: String) throws {
         #expect(Shelf.safe(name) == nil)
-        let home = Home(); home.write("[bar]\nthickness = 50\n", to: "secret.toml")
+        let home = Home()
+        home.write("[bar]\nthickness = 50\n", to: "secret.toml")
         #expect(try home.config("[bar]\nlook = \"\(name)\"\n").num("bar", "thickness") == 32)
     }
     @Test func colours() {
-        func parts(_ text: String) -> [Int]? { Theme.hex(text)?.usingColorSpace(.sRGB).map { [$0.redComponent, $0.greenComponent, $0.blueComponent, $0.alphaComponent].map { Int(($0 * 255).rounded()) } } }
+        func parts(_ text: String) -> [Int]? {
+            Theme.hex(text)?.usingColorSpace(.sRGB).map {
+                [$0.redComponent, $0.greenComponent, $0.blueComponent, $0.alphaComponent].map { Int(($0 * 255).rounded()) }
+            }
+        }
         #expect(parts("#fff") == [255, 255, 255, 255] && parts("#11223380") == [17, 34, 51, 128] && parts("#a7c080") == [167, 192, 128, 255])
         #expect(parts("#12") == nil && parts("#+12345") == nil && parts("red") == nil)
-        #expect(Theme.isColor("primary/0.5") && Theme.isColor("none") && Theme.isColor("#fff") && !Theme.isColor("/") && !Theme.isColor("primary/2") && !Theme.isColor("a/b/c"))
-        #expect(Home().file.path.isEmpty == false && Theme(config: Config(user: [:], dir: Home().folder)).color("/").alphaComponent >= 0)         // must not crash
+        #expect(
+            Theme.isColor("primary/0.5") && Theme.isColor("none") && Theme.isColor("#fff") && !Theme.isColor("/") && !Theme.isColor("primary/2")
+                && !Theme.isColor("a/b/c"))
+        #expect(Home().file.path.isEmpty == false && Theme(config: Config(user: [:], dir: Home().folder)).color("/").alphaComponent >= 0)  // must not crash
     }
 }
 
 @MainActor @Suite(.serialized) struct Editing {
-    let home = Home("# mine\n[bar]\nleft = [\"clock\", \"music\"]   # near the corner\ncenter = []\nright = [\"sys\", \"battery\"]\n[group.sys]\nwidgets = [\"volume\", \"wifi\"]\ngap = 3\n")
+    let home = Home(
+        "# mine\n[bar]\nleft = [\"clock\", \"music\"]   # near the corner\ncenter = []\nright = [\"sys\", \"battery\"]\n[group.sys]\nwidgets = [\"volume\", \"wifi\"]\ngap = 3\n"
+    )
     private func side(_ model: SettingsModel, _ name: String) -> String { (model.config.root.get(["bar", name]) as? [String] ?? []).joined(separator: " ") }
-    private func inside(_ model: SettingsModel, _ group: String) -> String { (model.config.root.get(["group", group, "widgets"]) as? [String] ?? []).joined(separator: " ") }
+    private func inside(_ model: SettingsModel, _ group: String) -> String {
+        (model.config.root.get(["group", group, "widgets"]) as? [String] ?? []).joined(separator: " ")
+    }
 
     @Test func movingWidgetsAndUndo() {
-        let model = SettingsModel(file: home.file), start = home.text()
-        model.move("w:music", to: .before("w:clock")); #expect(side(model, "left") == "music clock")
-        model.move("w:clock", to: .inGroup("sys")); #expect(inside(model, "sys") == "volume wifi clock" && side(model, "left") == "music")
-        model.move("w:clock", to: .before("w:wifi")); #expect(inside(model, "sys") == "volume clock wifi")
-        model.move("g:sys", to: .end("center")); #expect(side(model, "center") == "sys" && side(model, "right") == "battery")
-        model.move("w:battery", to: .out); #expect(side(model, "right") == "" && model.available.contains("battery"))
-        model.group("music"); #expect(side(model, "left") == "group-1" && inside(model, "group-1") == "music")
-        model.ungroup("sys"); #expect(side(model, "center") == "volume clock wifi" && model.config.root.get(["group", "sys"]) == nil)
+        let model = SettingsModel(file: home.file)
+        let start = home.text()
+        model.move("w:music", to: .before("w:clock"))
+        #expect(side(model, "left") == "music clock")
+        model.move("w:clock", to: .inGroup("sys"))
+        #expect(inside(model, "sys") == "volume wifi clock" && side(model, "left") == "music")
+        model.move("w:clock", to: .before("w:wifi"))
+        #expect(inside(model, "sys") == "volume clock wifi")
+        model.move("g:sys", to: .end("center"))
+        #expect(side(model, "center") == "sys" && side(model, "right") == "battery")
+        model.move("w:battery", to: .out)
+        #expect(side(model, "right") == "" && model.available.contains("battery"))
+        model.group("music")
+        #expect(side(model, "left") == "group-1" && inside(model, "group-1") == "music")
+        model.ungroup("sys")
+        #expect(side(model, "center") == "volume clock wifi" && model.config.root.get(["group", "sys"]) == nil)
         for _ in 0..<7 { model.undo() }
         #expect(home.text() == start && !model.canUndo)
     }
     @Test func theMostSpecificSettingWins() {
         let model = SettingsModel(file: home.file)
-        model.set(.widget("clock"), "size", 15.0); model.set(.style, "font", "Menlo")
-        #expect(model.config.style("clock", "size") as? Double == 15 && model.config.style("music", "size") as? Double == 13 && model.config.style("music", "font") as? String == "Menlo")
-        model.set(.widget("clock"), "size", nil); #expect(model.config.style("clock", "size") as? Double == 13)
-        model.set(.style, "background", "primary"); model.set(.widget("volume"), "background", "error"); model.set(.group("sys"), "background_opacity", 0.5)
+        model.set(.widget("clock"), "size", 15.0)
+        model.set(.style, "font", "Menlo")
+        #expect(
+            model.config.style("clock", "size") as? Double == 15 && model.config.style("music", "size") as? Double == 13
+                && model.config.style("music", "font") as? String == "Menlo")
+        model.set(.widget("clock"), "size", nil)
+        #expect(model.config.style("clock", "size") as? Double == 13)
+        model.set(.style, "background", "primary")
+        model.set(.widget("volume"), "background", "error")
+        model.set(.group("sys"), "background_opacity", 0.5)
         #expect(model.config.sstr("volume", "background") == "error" && model.config.sstr("clock", "background") == "primary")
-        #expect(model.config.groupOf["wifi"] == "sys" && model.config.sstr("wifi", "background") == "" && model.config.box("sys", "background_opacity") as? Double == 0.5)
-        #expect(model.config.style("workspaces", "background", "empty") == nil && model.config.style("workspaces", "background", "focused") as? String == "primary")
+        #expect(
+            model.config.groupOf["wifi"] == "sys" && model.config.sstr("wifi", "background") == ""
+                && model.config.box("sys", "background_opacity") as? Double == 0.5)
+        #expect(
+            model.config.style("workspaces", "background", "empty") == nil && model.config.style("workspaces", "background", "focused") as? String == "primary")
         #expect(model.problem == nil && home.text()!.contains("# mine") && home.text()!.contains("# near the corner"))
     }
     @Test func addingIsOneStep() {
-        let model = SettingsModel(file: home.file), start = home.text()
-        model.add("clock"); #expect(model.config.type("clock-1") == "clock" && model.config.widgets.contains("clock-1") && model.problem == nil)
-        model.undo(); #expect(home.text() == start)
-        model.add("clock"); model.delete("clock-1"); #expect(!model.config.widgets.contains("clock-1") && model.config.user.get(["widget", "clock-1"]) == nil)
+        let model = SettingsModel(file: home.file)
+        let start = home.text()
+        model.add("clock")
+        #expect(model.config.type("clock-1") == "clock" && model.config.widgets.contains("clock-1") && model.problem == nil)
+        model.undo()
+        #expect(home.text() == start)
+        model.add("clock")
+        model.delete("clock-1")
+        #expect(!model.config.widgets.contains("clock-1") && model.config.user.get(["widget", "clock-1"]) == nil)
     }
     @Test func editsFromElsewhereAreNeverLost() {
         let model = SettingsModel(file: home.file)
@@ -87,20 +133,28 @@ import Testing
         home.write(home.text()! + "\n[style]\nsize = 17 # from my editor\n")
         model.set(.bar, "gap", 6.0)
         #expect(home.text()!.contains("size = 17 # from my editor") && model.config.num("bar", "gap") == 6)
-        home.write(home.text()! + "weight = \"bold\"\n"); model.undo()
+        home.write(home.text()! + "weight = \"bold\"\n")
+        model.undo()
         #expect(home.text()!.contains("weight = \"bold\""))
     }
     @Test func aFileThatCannotBeReadIsNotEmptied() {
-        let model = SettingsModel(file: home.file), odd = Data("# caf".utf8) + [0xE9] + Data("\n[bar]\ngap = 4\n".utf8)
-        try! odd.write(to: home.file); model.set(.bar, "gap", 9.0)
+        let model = SettingsModel(file: home.file)
+        let odd = Data("# caf".utf8) + [0xE9] + Data("\n[bar]\ngap = 4\n".utf8)
+        try! odd.write(to: home.file)
+        model.set(.bar, "gap", 9.0)
         #expect(try! Data(contentsOf: home.file) == odd && model.note != nil)
-        home.write("[bar\ngap = 4\n"); model.note = nil; model.set(.bar, "gap", 9.0)
+        home.write("[bar\ngap = 4\n")
+        model.note = nil
+        model.set(.bar, "gap", 9.0)
         #expect(home.text() == "[bar\ngap = 4\n" && model.note != nil)
     }
     @Test func worksWithoutAFolderAndThroughALink() throws {
-        let fresh = Home(), model = SettingsModel(file: fresh.file)
-        model.set(.bar, "gap", 9.0); #expect(fresh.text()?.contains("gap = 9") == true)
-        let linked = Home(); linked.write("[bar]\ngap = 1\n", to: "dotfiles/real.toml")
+        let fresh = Home()
+        let model = SettingsModel(file: fresh.file)
+        model.set(.bar, "gap", 9.0)
+        #expect(fresh.text()?.contains("gap = 9") == true)
+        let linked = Home()
+        linked.write("[bar]\ngap = 1\n", to: "dotfiles/real.toml")
         try FileManager.default.createSymbolicLink(at: linked.file, withDestinationURL: linked.folder.appendingPathComponent("dotfiles/real.toml"))
         SettingsModel(file: linked.file).set(.bar, "gap", 9.0)
         #expect(linked.text("dotfiles/real.toml")?.contains("gap = 9") == true)
@@ -108,15 +162,22 @@ import Testing
     }
     @Test func aFileThatCannotBeWrittenSaysSo() throws {
         let model = SettingsModel(file: home.file)
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: home.folder.path); defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: home.folder.path) }
-        model.set(.bar, "gap", 9.0); #expect(model.note != nil && model.config.num("bar", "gap") != 9)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: home.folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: home.folder.path) }
+        model.set(.bar, "gap", 9.0)
+        #expect(model.note != nil && model.config.num("bar", "gap") != 9)
     }
 }
 
 @MainActor @Suite struct Searching {
-    @Test(arguments: [("transparency", "Whole bar/Bar opacity"), ("clock format", "Clock/Format"), ("clock color", "Clock/Text colour"), ("bold", "Text and boxes/Text weight"), ("timezone", "Clock/Time zone"), ("thicknes", "Whole bar/Thickness"), ("thikness", "Whole bar/Thickness"), ("dark", "Colours/Light or dark")])
+    @Test(arguments: [
+        ("transparency", "Whole bar/Bar opacity"), ("clock format", "Clock/Format"), ("clock color", "Clock/Text colour"),
+        ("bold", "Text and boxes/Text weight"), ("timezone", "Clock/Time zone"), ("thicknes", "Whole bar/Thickness"), ("thikness", "Whole bar/Thickness"),
+        ("dark", "Colours/Light or dark"),
+    ])
     func findsSettings(_ words: String, _ wanted: String) {
-        let model = SettingsModel(file: Home().file), first = model.find(words).found.first
+        let model = SettingsModel(file: Home().file)
+        let first = model.find(words).found.first
         #expect((first.map { "\($0.place)/\($0.items[0].s.name)" } ?? "").hasPrefix(wanted))
     }
     @Test func nonsenseFindsNothing() {
@@ -126,7 +187,15 @@ import Testing
     }
     @Test func resultsOpenTheirPage() {
         let model = SettingsModel(file: Home().file)
-        for (place, page) in [("look.panels", "look"), ("widget.clock", "bar"), ("widget.workspaces.focused", "bar"), ("control", "control"), ("nonsense", "bar"), ("colors.wallpaper", "colors")] { model.query = "x"; model.open(place); #expect(model.page == page && model.query.isEmpty) }
-        model.open("widget.workspaces.focused"); #expect(model.widget == "widget.workspaces")
+        for (place, page) in [
+            ("look.panels", "look"), ("widget.clock", "bar"), ("widget.workspaces.focused", "bar"), ("control", "control"), ("nonsense", "bar"),
+            ("colors.wallpaper", "colors"),
+        ] {
+            model.query = "x"
+            model.open(place)
+            #expect(model.page == page && model.query.isEmpty)
+        }
+        model.open("widget.workspaces.focused")
+        #expect(model.widget == "widget.workspaces")
     }
 }

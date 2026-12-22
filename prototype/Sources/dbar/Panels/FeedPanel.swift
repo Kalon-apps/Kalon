@@ -18,22 +18,37 @@ enum FeedPanel: PanelKind {
             VStack(alignment: .leading, spacing: 8) { ForEach(Array(model.rows.enumerated()), id: \.offset) { _, row in line(row) } }
         }
         @ViewBuilder private func line(_ row: Table) -> some View {
-            let text = row["text"] as? String ?? "", given = row["value"] as? Double ?? 0, value = given.isFinite ? min(1, max(0, given)) : 0, action = row["action"] as? String ?? ""
+            let text = row["text"] as? String ?? ""
+            let given = row["value"] as? Double ?? 0
+            let value = given.isFinite ? min(1, max(0, given)) : 0
+            let action = row["action"] as? String ?? ""
             switch row["type"] as? String {
             case "button": LinkRow(text) { Actions.perform(action, by: origin, widget: widget) }
-            case "progress": Heading(text, "\(Int(value * 100))%"); Slide(value: value) { _ in }.allowsHitTesting(false)
+            case "progress":
+                Heading(text, "\(Int(value * 100))%")
+                Slide(value: value) { _ in }.allowsHitTesting(false)
             case "slider":
                 Heading(text, "")
-                Slide(value: value, live: false) { Actions.perform(action.replacingOccurrences(of: "{value}", with: String(format: "%.2f", $0)), by: origin, widget: widget, value: .number($0)) }
+                Slide(value: value, live: false) {
+                    Actions.perform(
+                        action.replacingOccurrences(of: "{value}", with: String(format: "%.2f", $0)), by: origin, widget: widget, value: .number($0))
+                }
             case "input": Input(hint: text) { Actions.perform(action, by: origin, widget: widget, value: .text($0)) }
             case "check": Check(text: text, on: given != 0) { Actions.perform(action, by: origin, widget: widget) }
             case "switch":
-                HStack(spacing: 9) { Text(text); Spacer(minLength: 6); Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant")); Switch(on: given != 0, label: text) { Actions.perform(action, by: origin, widget: widget) } }
+                HStack(spacing: 9) {
+                    Text(text)
+                    Spacer(minLength: 6)
+                    Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant"))
+                    Switch(on: given != 0, label: text) { Actions.perform(action, by: origin, widget: widget) }
+                }
             case "note": Text(text).font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
             default:
                 HStack(spacing: 9) {
                     if let icon = row["icon"] as? String { Symbol(name: icon, size: 13).frame(width: 20) }
-                    Text(text).fontWeight(row["strong"] as? Bool == true ? .semibold : .regular).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 6); Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant")).monospacedDigit()
+                    Text(text).fontWeight(row["strong"] as? Bool == true ? .semibold : .regular).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 6)
+                    Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant")).monospacedDigit()
                 }
             }
         }
@@ -43,15 +58,28 @@ enum FeedPanel: PanelKind {
         let hint: String, send: (String) -> Void
         @State private var text = ""
         var body: some View {
-            TextField(hint, text: $text).textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 30).background(ink("on_surface/0.08"), in: RoundedRectangle(cornerRadius: 8))
-                .onSubmit { let typed = text.trimmingCharacters(in: .whitespacesAndNewlines); if !typed.isEmpty { send(String(typed.prefix(2000))); text = "" } }
+            TextField(hint, text: $text).textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 30).background(
+                ink("on_surface/0.08"), in: RoundedRectangle(cornerRadius: 8)
+            )
+            .onSubmit {
+                let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !typed.isEmpty {
+                    send(String(typed.prefix(2000)))
+                    text = ""
+                }
+            }
         }
     }
     private struct Check: View {
         let text: String, on: Bool, press: () -> Void
         var body: some View {
             Button(action: press) {
-                HStack(alignment: .top, spacing: 9) { Symbol(name: on ? "checkmark.circle.fill" : "circle", size: 14).foregroundStyle(ink(on ? "primary" : "on_surface_variant")).frame(width: 20, height: 17); Text(text).strikethrough(on).foregroundStyle(ink(on ? "on_surface_variant" : "on_surface")).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.contentShape(Rectangle())
+                HStack(alignment: .top, spacing: 9) {
+                    Symbol(name: on ? "checkmark.circle.fill" : "circle", size: 14).foregroundStyle(ink(on ? "primary" : "on_surface_variant")).frame(
+                        width: 20, height: 17)
+                    Text(text).strikethrough(on).foregroundStyle(ink(on ? "on_surface_variant" : "on_surface")).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
         }
     }

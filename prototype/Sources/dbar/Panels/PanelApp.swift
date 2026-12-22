@@ -6,32 +6,39 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     private let file: SettingsFile, input = FileHandle.standardInput
     private var shows = "", window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?, escape: EscapeKey?
 
-    init(file: URL) { self.file = SettingsFile(file); super.init(); Bridges.current = self }
+    init(file: URL) {
+        self.file = SettingsFile(file)
+        super.init()
+        Bridges.current = self
+    }
 
     func applicationDidFinishLaunching(_: Notification) {
         input.readabilityHandler = { [weak self] pipe in
             let data = pipe.availableData
             DispatchQueue.main.async {
-                if data.isEmpty { exit(0) }                                                     // the bar is gone
+                if data.isEmpty { exit(0) }  // the bar is gone
                 self?.receive(data)
             }
         }
         MusicSource.shared.artSize = 240
         PrivacySource.shared.watchesScreen = (try? Config(file: file))?.own("privacy", "screen") as? Bool ?? false
-        music = Keep([MusicSource.shared])                                                      // the only source that needs a moment
+        music = Keep([MusicSource.shared])  // the only source that needs a moment
         restSoon()
     }
     private func receive(_ data: Data) {
         buffer += data
         while let end = buffer.firstIndex(of: 10) {
-            let line = Data(buffer[buffer.startIndex..<end]); buffer.removeSubrange(...end)
+            let line = Data(buffer[buffer.startIndex..<end])
+            buffer.removeSubrange(...end)
             switch Wire.read(PanelOrder.self, line) {
             case .open(let request): open(request)
             case .close: close(tell: false)
             case .feed(_, let panel): FeedModel.shared.load(panel)
             case .notes(let state): NoteSource.shared.load(state)
             case .toast(let note, let place): toast(note, place)
-            case .held(let paths): HeldFiles.shared.load(paths); if paths.isEmpty, shows == "shelf" { close() }
+            case .held(let paths):
+                HeldFiles.shared.load(paths)
+                if paths.isEmpty, shows == "shelf" { close() }
             case nil: break
             }
         }
@@ -40,35 +47,46 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     // MARK: one panel at a time
     private func open(_ request: PanelRequest) {
         close(tell: false)
-        guard let config = try? Config(file: file) else { reply(.closed); return }
+        guard let config = try? Config(file: file) else {
+            reply(.closed)
+            return
+        }
         Skin.use(config)
         if let feed = request.feed { FeedModel.shared.load(feed) }
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
-        WeatherSource.shared.town = config.str("weather", "town"); WeatherSource.shared.fahrenheit = config.str("weather", "units") == "fahrenheit"
-        shows = request.kind; window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
-        rest?.invalidate(); escape = EscapeKey { [weak self] in self?.close() }
+        WeatherSource.shared.town = config.str("weather", "town")
+        WeatherSource.shared.fahrenheit = config.str("weather", "units") == "fahrenheit"
+        shows = request.kind
+        window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
+        rest?.invalidate()
+        escape = EscapeKey { [weak self] in self?.close() }
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }                    // the bar decides about its own clicks
+            if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }  // the bar decides about its own clicks
         }
     }
     private func toast(_ note: Note, _ place: PanelOrder.Place) {
         guard let config = try? Config(file: file) else { return }
         if window == nil { Skin.use(config) }
-        rest?.invalidate(); Toasts.shared.empty = { [weak self] in self?.restSoon() }
+        rest?.invalidate()
+        Toasts.shared.empty = { [weak self] in self?.restSoon() }
         Toasts.shared.show(note, at: place) { [weak self] in self?.reply(.note($0, $1)) }
     }
     func close(tell: Bool = true) {
         guard let old = window else { return }
-        window = nil; old.fadeOut()
-        if let clicks { NSEvent.removeMonitor(clicks) }; clicks = nil; escape = nil
+        window = nil
+        old.fadeOut()
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        clicks = nil
+        escape = nil
         keep = nil
         if tell { reply(.closed) }
         restSoon()
     }
     private func restSoon() {
         guard window == nil, Toasts.shared.isEmpty else { return }
-        rest?.invalidate(); rest = .scheduledTimer(withTimeInterval: Self.patience, repeats: false) { _ in exit(0) }
+        rest?.invalidate()
+        rest = .scheduledTimer(withTimeInterval: Self.patience, repeats: false) { _ in exit(0) }
     }
     fileprivate func reply(_ reply: PanelReply) { try? FileHandle.standardOutput.write(contentsOf: Wire.line(reply) + [10]) }
 }
@@ -76,11 +94,17 @@ final class PanelApp: NSObject, NSApplicationDelegate {
 extension PanelApp: Bridge {
     func openPanel(_ kind: String, from _: NSView?, widget: String?) { reply(.openPanel(kind, widget: widget)) }
     func openMenu(of app: String) { reply(.openMenu(app)) }
-    func openSettings(_ page: String) { close(); reply(.openSettings(page)) }
+    func openSettings(_ page: String) {
+        close()
+        reply(.openSettings(page))
+    }
     func send(_ message: String, _ value: SentValue?, to widget: String) { reply(.send(message, value: value, widget: widget)) }
     func change(_ change: BarChange) { reply(.change(change.words)) }
     func runCommand(_ command: String, for widget: String?) { reply(.command(command, widget: widget)) }
-    func bar(_ order: BarOrder) { reply(.bar(order.rawValue)); if order == .awake { AwakeSource.shared.soon() } }
+    func bar(_ order: BarOrder) {
+        reply(.bar(order.rawValue))
+        if order == .awake { AwakeSource.shared.soon() }
+    }
     func set(volume: Float, of app: String) { reply(.volume(app, volume)) }
     func note(_ act: NoteAct, _ id: String?) { reply(.note(act, id)) }
     func held(_ act: HeldAct) { reply(.held(act)) }

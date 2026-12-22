@@ -22,24 +22,43 @@ final class Feeders {
     private var active: [String: Feeder] = [:]
 
     func use(_ config: Config, restart: Bool = false) {
-        var old = active; active = [:]
+        var old = active
+        active = [:]
         for widget in Set(config.widgets) {
             guard let new = Self.feeder(widget, config) else { continue }
-            if !restart, let same = old[widget], same.recipe == new.recipe { active[widget] = same; old[widget] = nil }
-            else { old.removeValue(forKey: widget)?.stop(); active[widget] = new; new.start() }
+            if !restart, let same = old[widget], same.recipe == new.recipe {
+                active[widget] = same
+                old[widget] = nil
+            } else {
+                old.removeValue(forKey: widget)?.stop()
+                active[widget] = new
+                new.start()
+            }
         }
-        for (widget, gone) in old { gone.stop(); FeedSource.shared.forget(widget) }
+        for (widget, gone) in old {
+            gone.stop()
+            FeedSource.shared.forget(widget)
+        }
     }
     func refresh(_ widget: String) { active[widget]?.refresh() }
     func send(_ widget: String, _ name: String, _ value: SentValue?) {
-        switch value { case .number(let number): active[widget]?.send(name, number); case .text(let text): active[widget]?.send(name, text); case nil: active[widget]?.send(name, nil) }
+        switch value {
+        case .number(let number): active[widget]?.send(name, number)
+        case .text(let text): active[widget]?.send(name, text)
+        case nil: active[widget]?.send(name, nil)
+        }
     }
     func heard(_ source: Source) { active.values.forEach { $0.heard(source) } }
     /// What the extensions in the bar may hear about, so that it runs.
     static func needs(_ config: Config) -> [Source] {
-        Set(config.widgets).filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }.filter { $0.missing == nil }.flatMap(\.permissions).compactMap { ExtensionFeeder.sources[$0] }
+        Set(config.widgets).filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }.filter { $0.missing == nil }.flatMap(
+            \.permissions
+        ).compactMap { ExtensionFeeder.sources[$0] }
     }
-    func stop() { active.values.forEach { $0.stop() }; active = [:] }
+    func stop() {
+        active.values.forEach { $0.stop() }
+        active = [:]
+    }
 
     private static func feeder(_ widget: String, _ config: Config) -> Feeder? {
         switch config.type(widget) {
@@ -67,19 +86,30 @@ final class ScriptFeeder: Feeder {
     func start() {
         guard !command.isEmpty else { return }
         if streaming {
-            stream = LineProcess(.init(program: "/bin/sh", arguments: ["-c", command], folder: folder)) { [widget] in FeedSource.shared.accept($0, trusted: true, for: widget) }
-            stream?.start(); return
+            stream = LineProcess(.init(program: "/bin/sh", arguments: ["-c", command], folder: folder)) { [widget] in
+                FeedSource.shared.accept($0, trusted: true, for: widget)
+            }
+            stream?.start()
+            return
         }
         refresh()
         guard every > 0 else { return }
         timer = .scheduledTimer(withTimeInterval: max(0.5, every), repeats: true) { [weak self] _ in self?.refresh() }
         timer?.tolerance = every / 10
     }
-    func stop() { timer?.invalidate(); timer = nil; stream?.stop(); stream = nil; current?.stop(); current = nil }
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        stream?.stop()
+        stream = nil
+        current?.stop()
+        current = nil
+    }
     func refresh() {
-        guard !streaming, !command.isEmpty, current == nil else { return }          // still busy with the last time
+        guard !streaming, !command.isEmpty, current == nil else { return }  // still busy with the last time
         current = run("/bin/sh", ["-c", command], folder: folder, limit: max(60, every)) { [weak self, widget] in
-            self?.current = nil; FeedSource.shared.accept(Feed($0, trusted: true), for: widget)
+            self?.current = nil
+            FeedSource.shared.accept(Feed($0, trusted: true), for: widget)
         }
     }
 }
@@ -100,9 +130,13 @@ final class ExtensionFeeder: Feeder {
         recipe = ([ext.dir.path, ext.version, settings, "\(ext.missing == nil)", ext.stamp] + ext.permissions).joined(separator: "\n")
     }
     func start() {
-        if let missing = ext.missing { FeedSource.shared.accept(missing, for: ext.id); return }
+        if let missing = ext.missing {
+            FeedSource.shared.accept(missing, for: ext.id)
+            return
+        }
         try? FileManager.default.createDirectory(at: ext.data, withIntermediateDirectories: true)
-        process.start(); ext.permissions.forEach(tell)                              // what is so already
+        process.start()
+        ext.permissions.forEach(tell)  // what is so already
     }
     func stop() { process.stop() }
     /// Facts an extension can ask to be told, by the permission it needs for them.
@@ -111,21 +145,43 @@ final class ExtensionFeeder: Feeder {
     private func tell(_ name: String) {
         guard ext.missing == nil else { return }
         switch name {
-        case "music": send("music", MusicSource.shared.song.map { ["title": $0.title, "artist": $0.artist, "album": $0.album, "length": $0.length, "position": $0.position(at: Date()), "playing": $0.playing] as Table } ?? Table())
-        case "system": let now = SystemSource.shared.load; send("system", ["processor": now.processor, "memory": now.memory, "memory_used": Double(now.memoryUsed), "memory_total": Double(SystemSource.memory), "disk": now.disk, "disk_free": Double(now.diskFree), "down": now.down, "up": now.up] as Table)
+        case "music":
+            send(
+                "music",
+                MusicSource.shared.song.map {
+                    [
+                        "title": $0.title, "artist": $0.artist, "album": $0.album, "length": $0.length, "position": $0.position(at: Date()),
+                        "playing": $0.playing,
+                    ] as Table
+                } ?? Table())
+        case "system":
+            let now = SystemSource.shared.load
+            send(
+                "system",
+                [
+                    "processor": now.processor, "memory": now.memory, "memory_used": Double(now.memoryUsed), "memory_total": Double(SystemSource.memory),
+                    "disk": now.disk, "disk_free": Double(now.diskFree), "down": now.down, "up": now.up,
+                ] as Table)
         default: break
         }
     }
     func send(_ name: String, _ value: Any?) {
-        var message: Table = ["name": name]; message["value"] = value
+        var message: Table = ["name": name]
+        message["value"] = value
         if let line = try? JSONSerialization.data(withJSONObject: message) { process.send(line) }
     }
 
     private func makeProcess() -> LineProcess {
-        let host = Self.host.path, id = ext.id
+        let host = Self.host.path
+        let id = ext.id
         // Nothing of the person's own environment, which may hold passwords and keys.
-        let environment = ["PATH": helperEnvironment["PATH"]!, "LANG": "en_US.UTF-8", "HOME": NSHomeDirectory(), "TMPDIR": ext.data.path, "DBAR_DATA": ext.data.path, "DBAR_SETTINGS": settings]
-        let recipe = Child.Recipe(program: "/usr/bin/sandbox-exec", arguments: ["-p", ext.sandbox(host: host), host, ext.folder.appendingPathComponent("main.lua").path], environment: environment)
+        let environment = [
+            "PATH": helperEnvironment["PATH"]!, "LANG": "en_US.UTF-8", "HOME": NSHomeDirectory(), "TMPDIR": ext.data.path, "DBAR_DATA": ext.data.path,
+            "DBAR_SETTINGS": settings,
+        ]
+        let recipe = Child.Recipe(
+            program: "/usr/bin/sandbox-exec", arguments: ["-p", ext.sandbox(host: host), host, ext.folder.appendingPathComponent("main.lua").path],
+            environment: environment)
         let process = LineProcess(recipe, log: ext.log) { FeedSource.shared.accept($0, trusted: false, for: id) }
         process.failed = { [ext] in FeedSource.shared.accept(Self.apology(ext), for: id) }
         return process
@@ -133,7 +189,11 @@ final class ExtensionFeeder: Feeder {
     /// A broken extension says so in its own place, with the reason and a way to try again.
     private static func apology(_ ext: Extension) -> Feed {
         let reason = (try? String(contentsOf: ext.log, encoding: .utf8))?.split(separator: "\n").last.map(String.init) ?? "It stopped without a reason."
-        return Feed(icon: "exclamationmark.triangle", color: "error", panel: [
-            ["type": "text", "text": "\(ext.name) has a problem"], ["type": "note", "text": reason], ["type": "button", "text": "Try again", "action": "bar.reload"]])
+        return Feed(
+            icon: "exclamationmark.triangle", color: "error",
+            panel: [
+                ["type": "text", "text": "\(ext.name) has a problem"], ["type": "note", "text": reason],
+                ["type": "button", "text": "Try again", "action": "bar.reload"],
+            ])
     }
 }

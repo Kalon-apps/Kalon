@@ -2,12 +2,28 @@ import SwiftUI
 
 /// Where a setting is being edited.
 enum Target: Hashable {
-    case bar, style, panel, control, weather, notifications, popups, shelf, theme, wallpaper, pair, launcher([String]), group(String), widget(String), state(String, String)
+    case bar, style, panel, control, weather, notifications, popups, shelf, theme, wallpaper, pair
+    case launcher([String])
+    case group(String)
+    case widget(String)
+    case state(String, String)
     var path: [String] {
         switch self {
-        case .bar: ["bar"]; case .style: ["style"]; case .panel: ["panel"]; case .control: ["control"]; case .weather: ["weather"]; case .notifications: ["notifications"]; case .popups: ["popups"]; case .shelf: ["shelf"]; case .theme: ["theme"]; case .wallpaper: ["wallpaper"]
-        case .pair: ["launcher"]; case .launcher(let p): ["launcher"] + p
-        case .group(let g): ["group", g]; case .widget(let w): ["widget", w]; case .state(let w, let s): ["widget", w, s]
+        case .bar: ["bar"]
+        case .style: ["style"]
+        case .panel: ["panel"]
+        case .control: ["control"]
+        case .weather: ["weather"]
+        case .notifications: ["notifications"]
+        case .popups: ["popups"]
+        case .shelf: ["shelf"]
+        case .theme: ["theme"]
+        case .wallpaper: ["wallpaper"]
+        case .pair: ["launcher"]
+        case .launcher(let p): ["launcher"] + p
+        case .group(let g): ["group", g]
+        case .widget(let w): ["widget", w]
+        case .state(let w, let s): ["widget", w, s]
         }
     }
 }
@@ -23,12 +39,19 @@ final class SettingsModel: ObservableObject {
     @Published var widget: String?
     @Published var note: String?
     @Published var query = ""
-    @Published var searching = 0             // goes up when ⌘F is pressed
+    @Published var searching = 0  // goes up when ⌘F is pressed
     @Published var lookPart = "bar"
     @Published var launcherPart = "look"
     let launcher = Launcher()
-    enum Step { case file(before: String, after: String), launcher([String], String, Any?) }
-    func remember(_ step: Step) { history.append(step); if history.count > 100 { history.removeFirst() }; lastEdit = nil }
+    enum Step {
+        case file(before: String, after: String)
+        case launcher([String], String, Any?)
+    }
+    func remember(_ step: Step) {
+        history.append(step)
+        if history.count > 100 { history.removeFirst() }
+        lastEdit = nil
+    }
     var catchUp: DispatchWorkItem?, needsColours = false
     @objc func startSearch() { searching += 1 }
     private var text = "", history: [Step] = [], lastEdit: (path: [String], at: Date)?, watch: FileWatch?
@@ -36,32 +59,46 @@ final class SettingsModel: ObservableObject {
     var store: URL { Shelf.folder }
 
     init(file: URL) {
-        self.file = SettingsFile(file); config = Config(user: [:], dir: file.deletingLastPathComponent())
-        read(); watchFiles()
-        DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in self?.redraw() }
+        self.file = SettingsFile(file)
+        config = Config(user: [:], dir: file.deletingLastPathComponent())
+        read()
+        watchFiles()
+        DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) {
+            [weak self] _ in self?.redraw()
+        }
     }
     /// A file that cannot be read keeps the last good settings on screen and says so.
     private func read() {
         do {
-            text = try file.read(); config = Config(user: try Toml.parse(text), dir: dir); problem = config.problems.first
+            text = try file.read()
+            config = Config(user: try Toml.parse(text), dir: dir)
+            problem = config.problems.first
         } catch { problem = (error as? TomlError).map { "Line \($0.line) of the settings file: \($0.message)" } ?? error.localizedDescription }
         Skin.use(config)
     }
-    func redraw() { read(); objectWillChange.send() }
+    func redraw() {
+        read()
+        objectWillChange.send()
+    }
 
     private func watchFiles() {
         let files = [file.url, Theme.file(config), config.lookFile]
         watch = FileWatch(files + files.map { $0.deletingLastPathComponent() }) { [weak self] in
             guard let self else { return }
-            if let now = try? file.read(), now != text {                                         // changed by someone else: older steps no longer fit
-                history.removeAll { if case .file = $0 { true } else { false } }; lastEdit = nil
+            if let now = try? file.read(), now != text {  // changed by someone else: older steps no longer fit
+                history.removeAll { if case .file = $0 { true } else { false } }
+                lastEdit = nil
             }
-            redraw(); watchFiles()
+            redraw()
+            watchFiles()
         }
     }
 
     // MARK: reading
-    func own(_ t: Target, _ k: String) -> Any? { if case .launcher(let p) = t { return launcher.table.get(p + [k]) }; return config.user.get(t.path + [k]) }
+    func own(_ t: Target, _ k: String) -> Any? {
+        if case .launcher(let p) = t { return launcher.table.get(p + [k]) }
+        return config.user.get(t.path + [k])
+    }
     /// What applies when this place does not set it itself.
     func inherited(_ t: Target, _ s: Setting) -> Any? {
         let k = s.key
@@ -71,64 +108,113 @@ final class SettingsModel: ObservableObject {
             if let g = config.groupOf[w], !Config.boxOnly.contains(k), let v = config.root.get(["group", g, k]) { return v }
             if s.type == "action" { return WidgetKinds.find(config.type(w)).clicks[k] }
             return (Config.notShared.contains(k) && config.groupOf[w] != nil ? nil : config.root.get(["style", k])) ?? s.fallback
-        case .state(let w, let st): return config.base.get(t.path + [k]) ?? (k == "width" ? config.root.get(["widget", w, k]) : config.style(w, k, st)) ?? s.fallback
-        case .group: if let v = config.base.get(t.path + [k]) { return v }; return ["padding", "margin", "gap", "separator"].contains(k) ? nil : config.root.get(["style", k]) ?? s.fallback
+        case .state(let w, let st):
+            return config.base.get(t.path + [k]) ?? (k == "width" ? config.root.get(["widget", w, k]) : config.style(w, k, st)) ?? s.fallback
+        case .group:
+            if let v = config.base.get(t.path + [k]) { return v }
+            return ["padding", "margin", "gap", "separator"].contains(k) ? nil : config.root.get(["style", k]) ?? s.fallback
         case .launcher: return s.fallback
         default: return config.base.get(t.path + [k]) ?? s.fallback
         }
     }
 
     // MARK: writing
-    func set(_ t: Target, _ k: String, _ v: Any?) { if case .launcher(let p) = t { setLauncher(p, k, v); return }; edit(t.path + [k]) { TomlEdit.set($0, t.path, k, v) } }
+    func set(_ t: Target, _ k: String, _ v: Any?) {
+        if case .launcher(let p) = t {
+            setLauncher(p, k, v)
+            return
+        }
+        edit(t.path + [k]) { TomlEdit.set($0, t.path, k, v) }
+    }
     private func edit(_ path: [String], _ change: (String) -> String) {
         do {
-            let old = try file.read(); _ = try Toml.parse(old)                                    // a broken file is for its owner to mend first
-            let new = change(old); guard new != old else { return }
+            let old = try file.read()
+            _ = try Toml.parse(old)  // a broken file is for its owner to mend first
+            let new = change(old)
+            guard new != old else { return }
             try file.write(new, over: old)
             if lastEdit?.path == path, Date().timeIntervalSince(lastEdit!.at) < 1, case .file(let first, _)? = history.last {
-                history[history.count - 1] = .file(before: first, after: new)                     // a whole drag is one undo step
-            } else { remember(.file(before: old, after: new)) }
-            lastEdit = (path, Date()); read()
+                history[history.count - 1] = .file(before: first, after: new)  // a whole drag is one undo step
+            } else {
+                remember(.file(before: old, after: new))
+            }
+            lastEdit = (path, Date())
+            read()
         } catch { complain(error) }
     }
-    private func complain(_ error: Error) { note = (error as? TomlError).map { "Nothing was changed. Line \($0.line) of the settings file has a mistake: \($0.message)." } ?? error.localizedDescription }
+    private func complain(_ error: Error) {
+        note =
+            (error as? TomlError).map { "Nothing was changed. Line \($0.line) of the settings file has a mistake: \($0.message)." }
+            ?? error.localizedDescription
+    }
     var canUndo: Bool { !history.isEmpty }
     @objc func undo() {
         switch history.popLast() {
-        case .file(let before, let after): do { try file.write(before, over: after) } catch { complain(error) }; lastEdit = nil; read()
+        case .file(let before, let after):
+            do { try file.write(before, over: after) } catch { complain(error) }
+            lastEdit = nil
+            read()
         case .launcher(let p, let k, let v): setLauncher(p, k, v, undoing: true)
         case nil: break
         }
     }
 
     // MARK: layout
-    struct Entry: Identifiable, Equatable { var group: String?; var widgets: [String]; var id: String { group.map { "g:" + $0 } ?? "w:" + (widgets.first ?? "") } }
+    struct Entry: Identifiable, Equatable {
+        var group: String?
+        var widgets: [String]
+        var id: String { group.map { "g:" + $0 } ?? "w:" + (widgets.first ?? "") }
+    }
     static let sides = ["left", "center", "right"]
     func lanes() -> [String: [Entry]] {
-        var used = Set((config.root["group"] as? Table ?? [:]).keys), out: [String: [Entry]] = [:]
+        var used = Set((config.root["group"] as? Table ?? [:]).keys)
+        var out: [String: [Entry]] = [:]
         for s in Self.sides {
             out[s] = config.groups(s).map { g in
                 if g.name != nil || g.widgets.count == 1 { return Entry(group: g.name, widgets: g.widgets) }
-                var n = 1; while used.contains("group-\(n)") { n += 1 }; used.insert("group-\(n)"); return Entry(group: "group-\(n)", widgets: g.widgets)
+                var n = 1
+                while used.contains("group-\(n)") { n += 1 }
+                used.insert("group-\(n)")
+                return Entry(group: "group-\(n)", widgets: g.widgets)
             }
         }
         return out
     }
     var available: [String] {
-        let shown = Set(config.widgets), custom = (config.user["widget"] as? Table ?? [:]).filter { ($0.value as? Table)?["run"] != nil || ($0.value as? Table)?["type"] != nil }.keys.sorted()
-        return (["clock", "workspaces", "music", "tray", "brightness", "volume", "wifi", "bluetooth", "battery", "control", "notifications", "shelf", "session", "privacy", "app"] + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom).filter { !shown.contains($0) }
+        let shown = Set(config.widgets)
+        let custom = (config.user["widget"] as? Table ?? [:]).filter { ($0.value as? Table)?["run"] != nil || ($0.value as? Table)?["type"] != nil }.keys
+            .sorted()
+        return
+            ([
+                "clock", "workspaces", "music", "tray", "brightness", "volume", "wifi", "bluetooth", "battery", "control", "notifications", "shelf", "session",
+                "privacy", "app",
+            ] + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom).filter { !shown.contains($0) }
     }
-    enum Place: Equatable { case before(String), end(String), inGroup(String), out }      // before an item, at the end of a side, inside a group, not in the bar
+    enum Place: Equatable {
+        case before(String)
+        case end(String)
+        case inGroup(String)
+        case out
+    }  // before an item, at the end of a side, inside a group, not in the bar
 
     /// item is "w:clock" or "g:system".
     func move(_ item: String, to place: Place) {
-        var l = lanes(); let name = String(item.dropFirst(2)), isGroup = item.hasPrefix("g:")
+        var l = lanes()
+        let name = String(item.dropFirst(2))
+        let isGroup = item.hasPrefix("g:")
         if case .before(let t) = place, t == item { return }
         if isGroup, case .inGroup = place { return }
         var moved = Entry(group: isGroup ? name : nil, widgets: isGroup ? [] : [name])
         for s in Self.sides {
             if isGroup, let i = l[s]!.firstIndex(where: { $0.group == name }) { moved = l[s]!.remove(at: i) }
-            if !isGroup { l[s] = l[s]!.compactMap { e in var e = e; if e.group == nil { return e.widgets == [name] ? nil : e }; e.widgets.removeAll { $0 == name }; return e } }
+            if !isGroup {
+                l[s] = l[s]!.compactMap { e in
+                    var e = e
+                    if e.group == nil { return e.widgets == [name] ? nil : e }
+                    e.widgets.removeAll { $0 == name }
+                    return e
+                }
+            }
         }
         switch place {
         case .out: break
@@ -136,10 +222,14 @@ final class SettingsModel: ObservableObject {
         case .inGroup(let g): for s in Self.sides { if let i = l[s]!.firstIndex(where: { $0.group == g }) { l[s]![i].widgets.append(name) } }
         case .before(let t):
             for s in Self.sides {
-                if let i = l[s]!.firstIndex(where: { $0.id == t }) { l[s]!.insert(moved, at: i); break }
+                if let i = l[s]!.firstIndex(where: { $0.id == t }) {
+                    l[s]!.insert(moved, at: i)
+                    break
+                }
                 if let i = l[s]!.firstIndex(where: { $0.group != nil && $0.widgets.contains(String(t.dropFirst(2))) }) {
                     guard !isGroup else { return }
-                    l[s]![i].widgets.insert(name, at: l[s]![i].widgets.firstIndex(of: String(t.dropFirst(2)))!); break
+                    l[s]![i].widgets.insert(name, at: l[s]![i].widgets.firstIndex(of: String(t.dropFirst(2)))!)
+                    break
                 }
             }
         }
@@ -147,29 +237,47 @@ final class SettingsModel: ObservableObject {
     }
     /// A second clock, a gap or a piece of text: as many as you like.
     func add(_ type: String) {
-        var n = 1; let used = config.user["widget"] as? Table ?? [:]; while used["\(type)-\(n)"] != nil { n += 1 }
-        let name = "\(type)-\(n)", left = (config.root.get(["bar", "left"]) as? [Any] ?? []) + [name]
+        var n = 1
+        let used = config.user["widget"] as? Table ?? [:]
+        while used["\(type)-\(n)"] != nil { n += 1 }
+        let name = "\(type)-\(n)"
+        let left = (config.root.get(["bar", "left"]) as? [Any] ?? []) + [name]
         edit(["add", name]) { TomlEdit.set(TomlEdit.set($0, ["widget", name], "type", type), ["bar"], "left", left) }
         open("widget." + name)
     }
     /// Only for the ones made with add.
     func canDelete(_ w: String) -> Bool { config.user.get(["widget", w, "type"]) != nil }
-    func delete(_ w: String) { if config.widgets.contains(w) { move("w:" + w, to: .out) }; edit(["delete", w]) { TomlEdit.remove($0, ["widget", w]) }; widget = nil }
+    func delete(_ w: String) {
+        if config.widgets.contains(w) { move("w:" + w, to: .out) }
+        edit(["delete", w]) { TomlEdit.remove($0, ["widget", w]) }
+        widget = nil
+    }
     /// Puts a widget into a new group where it stands.
     func group(_ w: String) {
-        var l = lanes(), n = 1; let used = Set((config.root["group"] as? Table ?? [:]).keys); while used.contains("group-\(n)") { n += 1 }
+        var l = lanes()
+        var n = 1
+        let used = Set((config.root["group"] as? Table ?? [:]).keys)
+        while used.contains("group-\(n)") { n += 1 }
         for s in Self.sides { if let i = l[s]!.firstIndex(where: { $0.group == nil && $0.widgets == [w] }) { l[s]![i].group = "group-\(n)" } }
         write(l)
     }
     func ungroup(_ g: String) {
-        var l = lanes(); for s in Self.sides { l[s] = l[s]!.flatMap { e in e.group == g ? e.widgets.map { Entry(group: nil, widgets: [$0]) } : [e] } }
+        var l = lanes()
+        for s in Self.sides { l[s] = l[s]!.flatMap { e in e.group == g ? e.widgets.map { Entry(group: nil, widgets: [$0]) } : [e] } }
         write(l, removing: g)
     }
     private func write(_ l: [String: [Entry]], removing: String? = nil) {
         edit(["layout", UUID().uuidString]) { t in
             var t = t
-            for s in Self.sides { let v = l[s]!.map { $0.group ?? $0.widgets[0] }; if v != (config.root.get(["bar", s]) as? [Any])?.compactMap({ $0 as? String }) { t = TomlEdit.set(t, ["bar"], s, v as [Any]) } }
-            for e in l.values.joined() { if let g = e.group, e.widgets != (config.root.get(["group", g, "widgets"]) as? [Any])?.compactMap({ $0 as? String }) { t = TomlEdit.set(t, ["group", g], "widgets", e.widgets as [Any]) } }
+            for s in Self.sides {
+                let v = l[s]!.map { $0.group ?? $0.widgets[0] }
+                if v != (config.root.get(["bar", s]) as? [Any])?.compactMap({ $0 as? String }) { t = TomlEdit.set(t, ["bar"], s, v as [Any]) }
+            }
+            for e in l.values.joined() {
+                if let g = e.group, e.widgets != (config.root.get(["group", g, "widgets"]) as? [Any])?.compactMap({ $0 as? String }) {
+                    t = TomlEdit.set(t, ["group", g], "widgets", e.widgets as [Any])
+                }
+            }
             return removing.map { TomlEdit.remove(t, ["group", $0]) } ?? t
         }
     }
@@ -178,21 +286,30 @@ final class SettingsModel: ObservableObject {
     func isInstalled(_ ext: Extension) -> Bool { ext.dir.path.hasPrefix(dir.path + "/") }
     /// A newer version in the store.
     func update(for ext: Extension) -> Extension? {
-        Extension(store.appendingPathComponent("extensions/\(ext.id)")).flatMap { $0.version.compare(ext.version, options: .numeric) == .orderedDescending ? $0 : nil }
+        Extension(store.appendingPathComponent("extensions/\(ext.id)")).flatMap {
+            $0.version.compare(ext.version, options: .numeric) == .orderedDescending ? $0 : nil
+        }
     }
     /// The person said yes to what this one asks for.
     func accept(_ ext: Extension) {
         ext.approve()
-        if isInstalled(ext) { DistributedNotificationCenter.default().postNotificationName(.init("dbar.approved"), object: ext.id, userInfo: nil, deliverImmediately: true); objectWillChange.send(); return }
+        if isInstalled(ext) {
+            DistributedNotificationCenter.default().postNotificationName(.init("dbar.approved"), object: ext.id, userInfo: nil, deliverImmediately: true)
+            objectWillChange.send()
+            return
+        }
         install(ext)
         if !config.widgets.contains(ext.id) { move("w:" + ext.id, to: .end("right")) }
     }
     func install(_ ext: Extension) {
-        let files = FileManager.default, target = dir.appendingPathComponent("extensions/\(ext.id)"), fresh = target.appendingPathExtension("new")
+        let files = FileManager.default
+        let target = dir.appendingPathComponent("extensions/\(ext.id)")
+        let fresh = target.appendingPathExtension("new")
         do {
             try files.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? files.removeItem(at: fresh); try files.copyItem(at: ext.dir, to: fresh)
-            if files.fileExists(atPath: target.path) { try files.trashItem(at: target, resultingItemURL: nil) }      // an edited copy can be found again
+            try? files.removeItem(at: fresh)
+            try files.copyItem(at: ext.dir, to: fresh)
+            if files.fileExists(atPath: target.path) { try files.trashItem(at: target, resultingItemURL: nil) }  // an edited copy can be found again
             try files.moveItem(at: fresh, to: target)
         } catch { note = "Could not install \(ext.name): \(error.localizedDescription)" }
         redraw()
@@ -200,47 +317,89 @@ final class SettingsModel: ObservableObject {
     func remove(_ ext: Extension) {
         if config.widgets.contains(ext.id) { move("w:" + ext.id, to: .out) }
         ext.forgetApproval()
-        try? FileManager.default.trashItem(at: dir.appendingPathComponent("extensions/\(ext.id)"), resultingItemURL: nil); redraw()
+        try? FileManager.default.trashItem(at: dir.appendingPathComponent("extensions/\(ext.id)"), resultingItemURL: nil)
+        redraw()
     }
     /// Copies a look or palette from the store if it is not here yet, then uses it.
-    func use(look n: String) { fetch("looks/\(n).toml"); set(.bar, "look", n) }
-    func use(palette n: String) { if n != "wallpaper" { fetch("palettes/\(n).json") }; set(.theme, "source", n) }
+    func use(look n: String) {
+        fetch("looks/\(n).toml")
+        set(.bar, "look", n)
+    }
+    func use(palette n: String) {
+        if n != "wallpaper" { fetch("palettes/\(n).json") }
+        set(.theme, "source", n)
+    }
     private func fetch(_ p: String) { Shelf.take(p, into: dir) }
     func names(_ folder: String, _ ext: String) -> [String] {
-        Set([dir, store].flatMap { ((try? FileManager.default.contentsOfDirectory(atPath: $0.appendingPathComponent(folder).path)) ?? []).filter { $0.hasSuffix(".\(ext)") }.map { String($0.dropLast(ext.count + 1)) } }).sorted()
+        Set(
+            [dir, store].flatMap {
+                ((try? FileManager.default.contentsOfDirectory(atPath: $0.appendingPathComponent(folder).path)) ?? []).filter { $0.hasSuffix(".\(ext)") }.map {
+                    String($0.dropLast(ext.count + 1))
+                }
+            }
+        ).sorted()
     }
-    func found(_ p: String) -> URL { let own = dir.appendingPathComponent(p); return FileManager.default.fileExists(atPath: own.path) ? own : store.appendingPathComponent(p) }
+    func found(_ p: String) -> URL {
+        let own = dir.appendingPathComponent(p)
+        return FileManager.default.fileExists(atPath: own.path) ? own : store.appendingPathComponent(p)
+    }
 
     func raymarch(_ on: Bool) {
-        if !on { Raymarch.disconnect(store: store); objectWillChange.send(); return }
+        if !on {
+            Raymarch.disconnect(store: store)
+            objectWillChange.send()
+            return
+        }
         let bar = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("dbar.app/Contents/MacOS/dbar").path
-        do { try Raymarch.connect(store: store, bar: bar, looks: names("looks", "toml"), palettes: names("palettes", "json")) } catch { note = "Could not add the commands: \(error.localizedDescription)" }
+        do { try Raymarch.connect(store: store, bar: bar, looks: names("looks", "toml"), palettes: names("palettes", "json")) } catch {
+            note = "Could not add the commands: \(error.localizedDescription)"
+        }
         objectWillChange.send()
     }
 
     // MARK: wallpaper
     @Published var working: String?
-    @Published var picked: URL?                       // the picture being looked at, before it is applied
+    @Published var picked: URL?  // the picture being looked at, before it is applied
     @Published private(set) var pickedColours: Data?
     func pick(_ u: URL) {
-        picked = u; pickedColours = nil
-        let command = config.str("wallpaper", "preview"), style = WallpaperColors.Style(rawValue: config.str("theme", "style")) ?? .soft
-        if command.isEmpty { DispatchQueue.global(qos: .userInitiated).async { [weak self] in let colors = WallpaperColors.palette(of: u, style); DispatchQueue.main.async { if self?.picked == u { self?.pickedColours = colors } } }; return }
+        picked = u
+        pickedColours = nil
+        let command = config.str("wallpaper", "preview")
+        let style = WallpaperColors.Style(rawValue: config.str("theme", "style")) ?? .soft
+        if command.isEmpty {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let colors = WallpaperColors.palette(of: u, style)
+                DispatchQueue.main.async { if self?.picked == u { self?.pickedColours = colors } }
+            }
+            return
+        }
         run("/bin/sh", ["-c", command, "dbar", u.path]) { [weak self] d in if self?.picked == u, !d.isEmpty { self?.pickedColours = d } }
     }
     func apply(wallpaper u: URL) {
         let command = config.str("wallpaper", "command")
-        if command.isEmpty { for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(u, for: s) }; return }
+        if command.isEmpty {
+            for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(u, for: s) }
+            return
+        }
         shell(command + " \"$1\"", u.path, "Applying \(u.lastPathComponent)…")
     }
     func shell(_ c: String, _ arg: String = "", _ what: String) {
         working = what
-        run("/bin/sh", ["-c", c, "dbar", arg]) { [weak self] _ in self?.working = nil; self?.redraw() }
+        run("/bin/sh", ["-c", c, "dbar", arg]) { [weak self] _ in
+            self?.working = nil
+            self?.redraw()
+        }
     }
 
     static func about(_ n: String, _ c: Config) -> (name: String, icon: String) {
-        let known = ["clock": ("Clock", "clock"), "workspaces": ("Workspaces", "square.grid.3x1.below.line.grid.1x2"), "music": ("Music", "music.note"), "tray": ("App icons", "menubar.arrow.up.rectangle"), "brightness": ("Brightness", "sun.max"),
-                     "volume": ("Volume", "speaker.wave.2"), "wifi": ("Wi-Fi", "wifi"), "bluetooth": ("Bluetooth", "bluetooth"), "battery": ("Battery", "battery.75percent"), "control": ("Control center", "switch.2"), "notifications": ("Notifications", "bell"), "session": ("Session", "power"), "shelf": ("File shelf", "tray"), "app": ("Active app", "macwindow"), "privacy": ("Mic and camera", "mic"), "spacer": ("Space", "arrow.left.and.right"), "text": ("Text", "textformat")]
+        let known = [
+            "clock": ("Clock", "clock"), "workspaces": ("Workspaces", "square.grid.3x1.below.line.grid.1x2"), "music": ("Music", "music.note"),
+            "tray": ("App icons", "menubar.arrow.up.rectangle"), "brightness": ("Brightness", "sun.max"),
+            "volume": ("Volume", "speaker.wave.2"), "wifi": ("Wi-Fi", "wifi"), "bluetooth": ("Bluetooth", "bluetooth"),
+            "battery": ("Battery", "battery.75percent"), "control": ("Control center", "switch.2"), "notifications": ("Notifications", "bell"),
+            "session": ("Session", "power"), "shelf": ("File shelf", "tray"), "app": ("Active app", "macwindow"), "privacy": ("Mic and camera", "mic"),
+            "spacer": ("Space", "arrow.left.and.right"), "text": ("Text", "textformat"),
+        ]
         if let k = known[n] { return k }
         if let t = c.own(n, "type") as? String, let k = known[t] { return (k.0 + " " + (n.split(separator: "-").last.map(String.init) ?? ""), k.1) }
         if let e = Extension.installed(n, c.dir) { return (e.name, e.icon) }

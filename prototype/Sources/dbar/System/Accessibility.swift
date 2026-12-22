@@ -38,16 +38,22 @@ extension AXUIElement {
     /// The middle, measured from the left of the screen.
     var middle: CGFloat { position.x + size.width / 2 }
     func move(to spot: CGPoint) {
-        var spot = spot; if let v = AXValueCreate(.cgPoint, &spot) { AXUIElementSetAttributeValue(self, kAXPositionAttribute as CFString, v) }
+        var spot = spot
+        if let v = AXValueCreate(.cgPoint, &spot) { AXUIElementSetAttributeValue(self, kAXPositionAttribute as CFString, v) }
     }
     /// Waits for the other app, so never on the main queue.
-    func press() { if Rehearsal.quiet { return }; DispatchQueue.global(qos: .userInitiated).async { AXUIElementPerformAction(self, kAXPressAction as CFString) } }
+    func press() {
+        if Rehearsal.quiet { return }
+        DispatchQueue.global(qos: .userInitiated).async { AXUIElementPerformAction(self, kAXPressAction as CFString) }
+    }
 
     /// The entries of a menu bar item or a submenu, read without opening it.
     var menu: [MenuEntry] {
         children.flatMap(\.children).map { item in
             let title = (item.text("AXTitle") ?? item.text("AXDescription") ?? "").split(separator: "\n").first.map(String.init) ?? ""
-            return MenuEntry(title: title, enabled: item.flag("AXEnabled"), checked: item.text("AXMenuItemMarkChar")?.isEmpty == false, opens: !item.children.isEmpty, element: item)
+            return MenuEntry(
+                title: title, enabled: item.flag("AXEnabled"), checked: item.text("AXMenuItemMarkChar")?.isEmpty == false, opens: !item.children.isEmpty,
+                element: item)
         }
     }
 }

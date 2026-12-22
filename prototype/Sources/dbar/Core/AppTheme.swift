@@ -18,9 +18,18 @@ struct AppTheme: Identifiable {
 
     init?(_ id: String, _ table: Table, folder: URL) {
         guard let files = table["files"] as? [Any], let needs = table["needs"] as? String else { return nil }
-        self.id = id; self.folder = folder; self.needs = needs; name = table["name"] as? String ?? id; tip = table["tip"] as? String; run = table["run"] as? String
-        self.files = files.compactMap { $0 as? Table }.compactMap { file in (file["from"] as? String).flatMap { from in (file["to"] as? String).map { File(from: from, to: $0, md5: file["md5"] as? String) } } }
-        line = (table["line"] as? Table).flatMap { line in (line["file"] as? String).flatMap { file in (line["text"] as? String).map { Line(file: file, text: $0, instead: line["instead"] as? String) } } }
+        self.id = id
+        self.folder = folder
+        self.needs = needs
+        name = table["name"] as? String ?? id
+        tip = table["tip"] as? String
+        run = table["run"] as? String
+        self.files = files.compactMap { $0 as? Table }.compactMap { file in
+            (file["from"] as? String).flatMap { from in (file["to"] as? String).map { File(from: from, to: $0, md5: file["md5"] as? String) } }
+        }
+        line = (table["line"] as? Table).flatMap { line in
+            (line["file"] as? String).flatMap { file in (line["text"] as? String).map { Line(file: file, text: $0, instead: line["instead"] as? String) } }
+        }
         values = (table["values"] as? [Any] ?? []).compactMap { $0 as? Table }.compactMap { value in
             guard let file = value["file"] as? String, let key = value["key"] as? String, let text = value["value"] as? String else { return nil }
             return Value(file: file, table: (value["table"] as? String).map { [$0] } ?? [], key: key, value: text)
@@ -30,7 +39,9 @@ struct AppTheme: Identifiable {
     static func all(_ own: URL) -> [AppTheme] {
         var found: [String: AppTheme] = [:]
         for folder in [Shelf.folder, own].map({ $0.appendingPathComponent("themes") }) {
-            guard let text = try? String(contentsOf: folder.appendingPathComponent("apps.toml"), encoding: .utf8), let table = try? Toml.parse(text) else { continue }
+            guard let text = try? String(contentsOf: folder.appendingPathComponent("apps.toml"), encoding: .utf8), let table = try? Toml.parse(text) else {
+                continue
+            }
             for (id, value) in table { if let value = value as? Table, let theme = AppTheme(id, value, folder: folder) { found[id] = theme } }
         }
         return found.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -43,17 +54,23 @@ struct AppTheme: Identifiable {
     private func place(_ file: File) -> URL { file.md5 == nil ? folder.appendingPathComponent(file.from) : Self.fetched.appendingPathComponent(file.from) }
     private static func fits(_ data: Data, _ md5: String) -> Bool { Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined() == md5 }
     func text(_ file: File) throws -> String {
-        guard let data = try? Data(contentsOf: place(file)), file.md5.map({ Self.fits(data, $0) }) ?? true else { throw Template.Problem(what: "Its template is missing. Switch \(name) off and on again.") }
+        guard let data = try? Data(contentsOf: place(file)), file.md5.map({ Self.fits(data, $0) }) ?? true else {
+            throw Template.Problem(what: "Its template is missing. Switch \(name) off and on again.")
+        }
         return String(decoding: data, as: UTF8.self)
     }
     /// Gets what is not here yet, and tells what went wrong.
     func fetch(_ done: @escaping (String?) -> Void) {
-        guard let file = files.first(where: { $0.md5 != nil && (try? text($0)) == nil }), let md5 = file.md5, let url = URL(string: Self.community + file.from) else { return done(nil) }
+        guard let file = files.first(where: { $0.md5 != nil && (try? text($0)) == nil }), let md5 = file.md5, let url = URL(string: Self.community + file.from)
+        else { return done(nil) }
         URLSession.shared.dataTask(with: Net.request(url)) { data, _, error in
             DispatchQueue.main.async {
                 guard let data, Self.fits(data, md5) else { return done(error?.localizedDescription ?? "The template for \(name) could not be downloaded.") }
                 let to = place(file)
-                do { try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true); try data.write(to: to, options: .atomic) } catch { return done(error.localizedDescription) }
+                do {
+                    try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try data.write(to: to, options: .atomic)
+                } catch { return done(error.localizedDescription) }
                 fetch(done)
             }
         }.resume()
@@ -67,33 +84,57 @@ struct AppThemes {
     /// What was there before, for each app that is on.
     private struct Before: Codable { var line: String?, values: [String?] = [] }
     private static var notes: URL { HomeFolder.full("~/Library/Application Support/dbar/themed-apps.json") }
-    private static func read() -> [String: Before] { (try? Data(contentsOf: notes)).flatMap { try? JSONDecoder().decode([String: Before].self, from: $0) } ?? [:] }
+    private static func read() -> [String: Before] {
+        (try? Data(contentsOf: notes)).flatMap { try? JSONDecoder().decode([String: Before].self, from: $0) } ?? [:]
+    }
     private static func write(_ all: [String: Before]) throws {
-        try FileManager.default.createDirectory(at: notes.deletingLastPathComponent(), withIntermediateDirectories: true); try JSONEncoder().encode(all).write(to: notes, options: .atomic)
+        try FileManager.default.createDirectory(at: notes.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(all).write(to: notes, options: .atomic)
     }
     static var active: Set<String> { Set(read().keys) }
 
     /// Tells what went wrong, by app.
     func apply(_ chosen: [String]) -> [String] {
-        var problems: [String] = [], before = Self.read()
+        var problems: [String] = []
+        var before = Self.read()
         for theme in all where before[theme.id] != nil && !chosen.contains(theme.id) {
-            do { try takeOut(theme, before[theme.id]!); before[theme.id] = nil; try Self.write(before); refresh(theme) } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
+            do {
+                try takeOut(theme, before[theme.id]!)
+                before[theme.id] = nil
+                try Self.write(before)
+                refresh(theme)
+            } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
         }
         for theme in all where chosen.contains(theme.id) && theme.present {
             do {
                 var changed = false
-                for file in theme.files { if before[theme.id] == nil { try keep(file) }; if try save(template.fill(theme.text(file)), to: file.to) { changed = true } }
-                if before[theme.id] == nil { before[theme.id] = try remember(theme); try Self.write(before); try switchOn(theme); changed = true }
+                for file in theme.files {
+                    if before[theme.id] == nil { try keep(file) }
+                    if try save(template.fill(theme.text(file)), to: file.to) { changed = true }
+                }
+                if before[theme.id] == nil {
+                    before[theme.id] = try remember(theme)
+                    try Self.write(before)
+                    try switchOn(theme)
+                    changed = true
+                }
                 if changed { refresh(theme) }
             } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
         }
         return problems
     }
-    private func save(_ text: String, to path: String) throws -> Bool { let file = SettingsFile(HomeFolder.full(path)), old = try file.read(); try file.write(text, over: old); return text != old }
+    private func save(_ text: String, to path: String) throws -> Bool {
+        let file = SettingsFile(HomeFolder.full(path))
+        let old = try file.read()
+        try file.write(text, over: old)
+        return text != old
+    }
 
     /// A theme of the person's own that is already in that place waits beside it.
     private func keep(_ file: AppTheme.File) throws {
-        let place = HomeFolder.full(file.to), spare = Self.spare(place), files = FileManager.default
+        let place = HomeFolder.full(file.to)
+        let spare = Self.spare(place)
+        let files = FileManager.default
         if files.fileExists(atPath: place.path), !files.fileExists(atPath: spare.path) { try files.copyItem(at: place, to: spare) }
     }
     private static func spare(_ place: URL) -> URL { place.deletingLastPathComponent().appendingPathComponent(place.lastPathComponent + ".before-dbar") }
@@ -101,8 +142,12 @@ struct AppThemes {
     // MARK: the app's own settings
     private func remember(_ theme: AppTheme) throws -> Before {
         var before = Before()
-        if let line = theme.line { before.line = try SettingsFile(HomeFolder.full(line.file)).read().components(separatedBy: "\n").last { Self.replaces(line, $0) } }
-        before.values = try theme.values.map { value in try Toml.parse(SettingsFile(HomeFolder.full(value.file)).read()).get(value.table + [value.key]) as? String }
+        if let line = theme.line {
+            before.line = try SettingsFile(HomeFolder.full(line.file)).read().components(separatedBy: "\n").last { Self.replaces(line, $0) }
+        }
+        before.values = try theme.values.map { value in
+            try Toml.parse(SettingsFile(HomeFolder.full(value.file)).read()).get(value.table + [value.key]) as? String
+        }
         return before
     }
     private static func replaces(_ line: AppTheme.Line, _ text: String) -> Bool {
@@ -114,12 +159,20 @@ struct AppThemes {
         for value in theme.values { try SettingsFile(HomeFolder.full(value.file)).edit { TomlEdit.set($0, value.table, value.key, value.value) } }
     }
     static func add(_ line: AppTheme.Line, to text: String) -> String {
-        var lines = text.components(separatedBy: "\n"); if lines.contains(line.text) { return text }
-        if let at = lines.lastIndex(where: { replaces(line, $0) }) { lines[at] = line.text } else if lines.last == "" { lines.insert(line.text, at: lines.count - 1) } else { lines += [line.text, ""] }
+        var lines = text.components(separatedBy: "\n")
+        if lines.contains(line.text) { return text }
+        if let at = lines.lastIndex(where: { replaces(line, $0) }) {
+            lines[at] = line.text
+        } else if lines.last == "" {
+            lines.insert(line.text, at: lines.count - 1)
+        } else {
+            lines += [line.text, ""]
+        }
         return lines.joined(separator: "\n")
     }
     static func remove(_ line: AppTheme.Line, from text: String, before: String?) -> String {
-        var lines = text.components(separatedBy: "\n"); guard let at = lines.lastIndex(of: line.text) else { return text }
+        var lines = text.components(separatedBy: "\n")
+        guard let at = lines.lastIndex(of: line.text) else { return text }
         if let before { lines[at] = before } else { lines.remove(at: at) }
         return lines.joined(separator: "\n")
     }
@@ -127,12 +180,18 @@ struct AppThemes {
     private func takeOut(_ theme: AppTheme, _ before: Before) throws {
         if let line = theme.line { try SettingsFile(HomeFolder.full(line.file)).edit { Self.remove(line, from: $0, before: before.line) } }
         for (index, value) in theme.values.enumerated() {
-            let file = SettingsFile(HomeFolder.full(value.file)), text = try file.read()
-            if try Toml.parse(text).get(value.table + [value.key]) as? String == value.value { try file.write(TomlEdit.set(text, value.table, value.key, before.values.indices.contains(index) ? before.values[index] : nil), over: text) }
+            let file = SettingsFile(HomeFolder.full(value.file))
+            let text = try file.read()
+            if try Toml.parse(text).get(value.table + [value.key]) as? String == value.value {
+                try file.write(TomlEdit.set(text, value.table, value.key, before.values.indices.contains(index) ? before.values[index] : nil), over: text)
+            }
         }
         for file in theme.files {
-            let place = HomeFolder.full(file.to), spare = Self.spare(place), files = FileManager.default; try? files.removeItem(at: place)
-            if files.fileExists(atPath: spare.path) { try files.moveItem(at: spare, to: place) } else { rmdir(place.deletingLastPathComponent().path) }          // only an empty folder goes
+            let place = HomeFolder.full(file.to)
+            let spare = Self.spare(place)
+            let files = FileManager.default
+            try? files.removeItem(at: place)
+            if files.fileExists(atPath: spare.path) { try files.moveItem(at: spare, to: place) } else { rmdir(place.deletingLastPathComponent().path) }  // only an empty folder goes
         }
     }
     /// Tells a running app to look again. Never while another home folder is being checked.
@@ -142,8 +201,12 @@ struct AppThemes {
         if let command = theme.run { Self.start("/bin/sh", ["-c", command]) }
     }
     static func start(_ program: String, _ arguments: [String]) {
-        let process = Process(); process.executableURL = URL(fileURLWithPath: program); process.arguments = arguments; process.environment = helperEnvironment
-        process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: program)
+        process.arguments = arguments
+        process.environment = helperEnvironment
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return }
         DispatchQueue.global().asyncAfter(deadline: .now() + 20) { if process.isRunning { process.terminate() } }
         process.waitUntilExit()

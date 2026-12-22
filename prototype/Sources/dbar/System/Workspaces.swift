@@ -8,7 +8,9 @@ final class WorkspaceSource: Source {
     static let tool = "/opt/homebrew/bin/omniwmctl"
     @Published private(set) var list: [Workspace] = []
 
-    private lazy var stream = LineProcess(.init(program: Self.tool, arguments: ["subscribe", "workspace-bar", "--reconnect", "--format", "ndjson"])) { [weak self] in self?.read($0) }
+    private lazy var stream = LineProcess(.init(program: Self.tool, arguments: ["subscribe", "workspace-bar", "--reconnect", "--format", "ndjson"])) {
+        [weak self] in self?.read($0)
+    }
 
     override func start() { stream.start() }
     override func stop() { stream.stop() }
@@ -17,12 +19,15 @@ final class WorkspaceSource: Source {
 
     private func read(_ line: Data) {
         guard let json = try? JSONSerialization.jsonObject(with: line) as? Table,
-              let monitors = json.get(["result", "payload", "monitors"]) as? [Table] else { return }
+            let monitors = json.get(["result", "payload", "monitors"]) as? [Table]
+        else { return }
         let new = monitors.flatMap { $0["workspaces"] as? [Table] ?? [] }.map {
-            Workspace(number: $0["number"] as? Int ?? 0, name: $0["displayName"] as? String ?? "?",
-                      focused: $0["isFocused"] as? Bool ?? false, windows: ($0["windows"] as? [Any])?.count ?? 0)
+            Workspace(
+                number: $0["number"] as? Int ?? 0, name: $0["displayName"] as? String ?? "?",
+                focused: $0["isFocused"] as? Bool ?? false, windows: ($0["windows"] as? [Any])?.count ?? 0)
         }.sorted { $0.number < $1.number }
         guard new != list else { return }
-        list = new; changed()
+        list = new
+        changed()
     }
 }

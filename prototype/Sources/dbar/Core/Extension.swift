@@ -8,23 +8,37 @@ struct Extension: Identifiable {
     static let interface = 1
     init?(_ dir: URL) {
         guard let s = try? String(contentsOf: dir.appendingPathComponent("extension.toml"), encoding: .utf8), let t = try? Toml.parse(s) else { return nil }
-        self.dir = dir; id = dir.lastPathComponent; name = t["name"] as? String ?? id; version = t["version"] as? String ?? ""; author = t["author"] as? String ?? ""
-        about = t["description"] as? String ?? ""; icon = t["icon"] as? String ?? "puzzlepiece.extension"
-        permissions = (t["permissions"] as? [Any] ?? []).compactMap { $0 as? String }; needs = Int(t["needs"] as? Double ?? 1); settings = (t["setting"] as? [Table] ?? []).map(Setting.init)
+        self.dir = dir
+        id = dir.lastPathComponent
+        name = t["name"] as? String ?? id
+        version = t["version"] as? String ?? ""
+        author = t["author"] as? String ?? ""
+        about = t["description"] as? String ?? ""
+        icon = t["icon"] as? String ?? "puzzlepiece.extension"
+        permissions = (t["permissions"] as? [Any] ?? []).compactMap { $0 as? String }
+        needs = Int(t["needs"] as? Double ?? 1)
+        settings = (t["setting"] as? [Table] ?? []).map(Setting.init)
     }
     static func installed(_ id: String, _ dir: URL) -> Extension? { Shelf.safe(id) == nil ? nil : Extension(dir.appendingPathComponent("extensions/\(id)")) }
     static func list(_ dir: URL) -> [Extension] {
         ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).compactMap(Extension.init).sorted { $0.name < $1.name }
     }
     static func explain(_ p: String) -> String {
-        ["network": "Use the internet", "commands": "Run other programs on your Mac", "files": "Read your files", "music": "See which song is playing", "system": "See how busy your Mac is"][p] ?? p
+        [
+            "network": "Use the internet", "commands": "Run other programs on your Mac", "files": "Read your files", "music": "See which song is playing",
+            "system": "See how busy your Mac is",
+        ][p] ?? p
     }
     var data: URL { HomeFolder.full("~/Library/Application Support/dbar/\(id)") }
     var log: URL { data.appendingPathComponent("error.log") }
     /// Where its files really are, also when the settings folder is a link into a dotfiles folder.
     var folder: URL { dir.real }
     /// Changes when its code does, so an edit is picked up.
-    var stamp: String { (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("main.lua").path)[.modificationDate] as? Date).map { "\($0.timeIntervalSince1970)" } ?? "" }
+    var stamp: String {
+        (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("main.lua").path)[.modificationDate] as? Date).map {
+            "\($0.timeIntervalSince1970)"
+        } ?? ""
+    }
 
     // MARK: what it may do
     static let knownPermissions = ["network", "commands", "files", "music", "system"]
@@ -41,26 +55,38 @@ struct Extension: Identifiable {
         }
         let new = Set(permissions).subtracting(approved)
         guard !new.isEmpty else { return nil }
-        return Feed(icon: "hand.raised", panel: [["type": "text", "text": "\(name) asks for your OK"]] + new.sorted().map { ["type": "note", "text": Self.explain($0)] } + [["type": "button", "text": "Decide in Settings…", "action": "settings.extensions"]])
+        return Feed(
+            icon: "hand.raised",
+            panel: [["type": "text", "text": "\(name) asks for your OK"]] + new.sorted().map { ["type": "note", "text": Self.explain($0)] } + [
+                ["type": "button", "text": "Decide in Settings…", "action": "settings.extensions"]
+            ])
     }
 
     /// macOS enforces this. Everything is refused except what an extension needs to run and what was agreed to.
     func sandbox(host: String) -> String {
         func path(_ url: URL) -> String { "(subpath \(Self.quoted(url.real.path)))" }
-        let host = URL(fileURLWithPath: host).real.path, program = "(literal \(Self.quoted(host)))"
+        let host = URL(fileURLWithPath: host).real.path
+        let program = "(literal \(Self.quoted(host)))"
         let own = "\(path(dir)) \(path(data))"
         var rules = ["(version 1)"]
         if permissions.contains("commands") {
             // Other programs need far too much to list, so here everything is allowed except what matters most.
-            rules += ["(allow default)", "(deny file-write*)", ##"(allow file-write* (regex #"/sh-thd[^/]*$"))"##]            // the temporary files a shell makes for text inside a script
+            rules += ["(allow default)", "(deny file-write*)", ##"(allow file-write* (regex #"/sh-thd[^/]*$"))"##]  // the temporary files a shell makes for text inside a script
             if !permissions.contains("files") { rules += ["(deny file-read-data (subpath \(Self.quoted(NSHomeDirectory()))) (subpath \"/Volumes\"))"] }
             if !permissions.contains("network") { rules.append("(deny network*)") }
         } else {
-            rules += ["(deny default)", "(import \"system.sb\")", "(allow process-exec \(program))", "(allow file-read-metadata)", "(allow file-read* (subpath \"/usr/share\") (subpath \"/private/var/db/timezone\"))"]
+            rules += [
+                "(deny default)", "(import \"system.sb\")", "(allow process-exec \(program))", "(allow file-read-metadata)",
+                "(allow file-read* (subpath \"/usr/share\") (subpath \"/private/var/db/timezone\"))",
+            ]
             if permissions.contains("files") { rules.append("(allow file-read* (subpath \"/\"))") }
             if permissions.contains("network") {
-                rules += ["(allow process-fork)", "(allow process-exec (literal \"/bin/sh\") (literal \"/bin/bash\") (literal \"/usr/bin/curl\"))", "(allow file-read* (literal \"/bin/sh\") (literal \"/bin/bash\") (literal \"/usr/bin/curl\") (subpath \"/private/etc\") (subpath \"/private/var/select\"))",
-                          "(system-network)", "(allow network-outbound)", "(allow mach-lookup (global-name \"com.apple.trustd\") (global-name \"com.apple.trustd.agent\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.TrustEvaluationAgent\"))"]
+                rules += [
+                    "(allow process-fork)", "(allow process-exec (literal \"/bin/sh\") (literal \"/bin/bash\") (literal \"/usr/bin/curl\"))",
+                    "(allow file-read* (literal \"/bin/sh\") (literal \"/bin/bash\") (literal \"/usr/bin/curl\") (subpath \"/private/etc\") (subpath \"/private/var/select\"))",
+                    "(system-network)", "(allow network-outbound)",
+                    "(allow mach-lookup (global-name \"com.apple.trustd\") (global-name \"com.apple.trustd.agent\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.TrustEvaluationAgent\"))",
+                ]
             }
         }
         rules += ["(allow file-read* \(own) \(program))", "(allow file-write* \(path(data)) (literal \"/dev/null\"))"]
@@ -68,5 +94,7 @@ struct Extension: Identifiable {
         rules += ["(deny appleevent-send)", "(deny lsopen)", "(deny distributed-notification-post)"]
         return rules.joined(separator: "\n")
     }
-    private static func quoted(_ text: String) -> String { "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
+    private static func quoted(_ text: String) -> String {
+        "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
 }

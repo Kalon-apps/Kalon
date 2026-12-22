@@ -8,7 +8,10 @@ final class ActiveAppSource: Source {
 
     override func start() {
         app = NSWorkspace.shared.frontmostApplication
-        watch = WorkspaceWatch(NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.app = $0; self?.changed() }
+        watch = WorkspaceWatch(NSWorkspace.didActivateApplicationNotification) { [weak self] in
+            self?.app = $0
+            self?.changed()
+        }
     }
     override func stop() { watch = nil }
 }
@@ -18,7 +21,9 @@ final class WorkspaceWatch {
     private let tokens: [Any]
     init(_ names: Notification.Name..., heard: @escaping (NSRunningApplication?) -> Void) {
         tokens = names.map { name in
-            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { heard($0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication) }
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) {
+                heard($0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+            }
         }
     }
     deinit { tokens.forEach(NSWorkspace.shared.notificationCenter.removeObserver) }

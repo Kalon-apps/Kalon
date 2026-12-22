@@ -3,7 +3,10 @@ import AppKit
 /// The settings and colours that panels and the settings app are drawn with.
 enum Skin {
     private(set) static var config: Config!, theme: Theme!
-    static func use(_ new: Config) { config = new; theme = Theme(config: new) }
+    static func use(_ new: Config) {
+        config = new
+        theme = Theme(config: new)
+    }
 }
 
 /// Colours by role name ("primary"), role with opacity ("primary/0.2"), "#hex" or "none".
@@ -13,31 +16,52 @@ struct Theme {
 
     init(config: Config, file: URL? = nil, data given: Data? = nil) {
         dark = Theme.isDark(config)
-        let fallback = dark
-            ? ["surface": "#16161a", "surface_container": "#202026", "surface_container_high": "#2a2a31", "on_surface": "#ececf1", "on_surface_variant": "#a9a9b5", "outline_variant": "#34343c", "primary": "#b9c3ff", "on_primary": "#1c2350", "error": "#ffb4ab"]
-            : ["surface": "#f7f6f3", "surface_container": "#eceae5", "surface_container_high": "#e2e0da", "on_surface": "#1b1b1f", "on_surface_variant": "#5c5c66", "outline_variant": "#d5d3cd", "primary": "#4a56a6", "on_primary": "#ffffff", "error": "#ba1a1a"]
+        let fallback =
+            dark
+            ? [
+                "surface": "#16161a", "surface_container": "#202026", "surface_container_high": "#2a2a31", "on_surface": "#ececf1",
+                "on_surface_variant": "#a9a9b5", "outline_variant": "#34343c", "primary": "#b9c3ff", "on_primary": "#1c2350", "error": "#ffb4ab",
+            ]
+            : [
+                "surface": "#f7f6f3", "surface_container": "#eceae5", "surface_container_high": "#e2e0da", "on_surface": "#1b1b1f",
+                "on_surface_variant": "#5c5c66", "outline_variant": "#d5d3cd", "primary": "#4a56a6", "on_primary": "#ffffff", "error": "#ba1a1a",
+            ]
         for (k, v) in fallback { roles[k] = Theme.hex(v) }
-        guard let data = given ?? (try? Data(contentsOf: file ?? Theme.file(config))), let side = Palette.read(data)?[dark ? "dark" : "light"] as? [String: String] else { return }
+        guard let data = given ?? (try? Data(contentsOf: file ?? Theme.file(config))),
+            let side = Palette.read(data)?[dark ? "dark" : "light"] as? [String: String]
+        else { return }
         for (role, hex) in side { roles[role] = Theme.hex(hex) }
     }
-    static func isDark(_ config: Config) -> Bool { let mode = config.str("theme", "mode"); return mode == "dark" || (mode != "light" && UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark") }
+    static func isDark(_ config: Config) -> Bool {
+        let mode = config.str("theme", "mode")
+        return mode == "dark" || (mode != "light" && UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark")
+    }
     /// The colours of the wallpaper, read by dbar or by the person's own tool, or a palette from the palettes folder.
     static func file(_ c: Config) -> URL {
         let s = c.str("theme", "source")
-        if s == "wallpaper" || s.isEmpty { let tool = c.str("theme", "colors"); return tool.isEmpty ? WallpaperColors.file : HomeFolder.full(tool) }
+        if s == "wallpaper" || s.isEmpty {
+            let tool = c.str("theme", "colors")
+            return tool.isEmpty ? WallpaperColors.file : HomeFolder.full(tool)
+        }
         return c.dir.appendingPathComponent("palettes/\(Shelf.safe(s) ?? "none").json")
     }
 
     /// Which corners a "corners" setting rounds. y runs downwards in flipped views and upwards in others.
     static func corners(_ v: String, flipped: Bool) -> CACornerMask {
-        let tl: CACornerMask = flipped ? .layerMinXMinYCorner : .layerMinXMaxYCorner, tr: CACornerMask = flipped ? .layerMaxXMinYCorner : .layerMaxXMaxYCorner
-        let bl: CACornerMask = flipped ? .layerMinXMaxYCorner : .layerMinXMinYCorner, br: CACornerMask = flipped ? .layerMaxXMaxYCorner : .layerMaxXMinYCorner
+        let tl: CACornerMask = flipped ? .layerMinXMinYCorner : .layerMinXMaxYCorner
+        let tr: CACornerMask = flipped ? .layerMaxXMinYCorner : .layerMaxXMaxYCorner
+        let bl: CACornerMask = flipped ? .layerMinXMaxYCorner : .layerMinXMinYCorner
+        let br: CACornerMask = flipped ? .layerMaxXMaxYCorner : .layerMaxXMinYCorner
         return ["top": [tl, tr], "bottom": [bl, br], "left": [tl, bl], "right": [tr, br]][v] ?? [tl, tr, bl, br]
     }
-    func color(_ spec: String, _ opacity: CGFloat) -> NSColor { let c = color(spec); return c.withAlphaComponent(c.alphaComponent * opacity) }
+    func color(_ spec: String, _ opacity: CGFloat) -> NSColor {
+        let c = color(spec)
+        return c.withAlphaComponent(c.alphaComponent * opacity)
+    }
     /// An unknown colour is pink, so a mistake is seen.
     func color(_ spec: String) -> NSColor {
-        let parts = spec.split(separator: "/", omittingEmptySubsequences: false).map(String.init), name = parts[0]
+        let parts = spec.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        let name = parts[0]
         if name == "none" || spec.isEmpty { return .clear }
         let base = roles[name] ?? Theme.hex(name) ?? .systemPink
         guard parts.count > 1, let opacity = Double(parts[1]), opacity.isFinite else { return base }

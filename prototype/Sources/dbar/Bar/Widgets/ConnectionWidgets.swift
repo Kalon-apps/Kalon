@@ -5,9 +5,10 @@ enum WifiKind: WidgetKind {
 
     static func content(_ style: Style) -> WidgetContent? {
         let now = WifiSource.shared.wifi
-        return WidgetContent(icon: !now.on ? "wifi.slash" : now.connected ? "wifi" : "wifi.exclamationmark",
-                       text: style.option("show_name", false) && !style.vertical ? now.name ?? "" : "",
-                       fill: max(0.3, min(1, Double(now.signal + 90) / 40)))
+        return WidgetContent(
+            icon: !now.on ? "wifi.slash" : now.connected ? "wifi" : "wifi.exclamationmark",
+            text: style.option("show_name", false) && !style.vertical ? now.name ?? "" : "",
+            fill: max(0.3, min(1, Double(now.signal + 90) / 40)))
     }
 }
 

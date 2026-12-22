@@ -16,7 +16,9 @@ struct SettingsFile {
     init(_ url: URL) { self.url = url }
 
     enum Problem: LocalizedError {
-        case unreadable(String), changed, unwritable(String)
+        case unreadable(String)
+        case changed
+        case unwritable(String)
         var errorDescription: String? {
             switch self {
             case .unreadable(let name): "\(name) cannot be read, so it was left alone. It may hold a character that is not UTF-8 text."
@@ -44,5 +46,8 @@ struct SettingsFile {
         } catch { throw Problem.unwritable(error.localizedDescription) }
     }
     /// Reads, changes and writes in one go.
-    func edit(_ change: (String) -> String) throws { let old = try read(); try write(change(old), over: old) }
+    func edit(_ change: (String) -> String) throws {
+        let old = try read()
+        try write(change(old), over: old)
+    }
 }

@@ -6,13 +6,21 @@ enum WifiPanel: PanelKind {
     struct Details: View {
         var link = true
         @ObservedObject var source = WifiSource.shared
-        private var strength: String { switch source.wifi.signal { case (-55)...: "Excellent"; case (-67)...: "Good"; case (-75)...: "Fair"; default: "Weak" } }
+        private var strength: String {
+            switch source.wifi.signal {
+            case (-55)...: "Excellent"
+            case (-67)...: "Good"
+            case (-75)...: "Fair"
+            default: "Weak"
+            }
+        }
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
                 SwitchHeading(title: "Wi-Fi", on: source.wifi.on, action: "wifi.toggle")
                 if source.wifi.connected {
                     if let name = source.wifi.name { Fact("Network", name) } else { LinkRow("Show network name…") { source.askForName() } }
-                    Fact("Signal", strength); Fact("Speed", "\(Int(source.wifi.speed)) Mbps")
+                    Fact("Signal", strength)
+                    Fact("Speed", "\(Int(source.wifi.speed)) Mbps")
                 }
                 if link { LinkRow("Wi-Fi settings…", "wifi.settings") }
             }
@@ -30,16 +38,22 @@ enum BluetoothPanel: PanelKind {
                 SwitchHeading(title: "Bluetooth", on: source.on, action: "bluetooth.toggle")
                 VStack(spacing: 0) {
                     ForEach(source.devices) { device in
-                        Row { source.toggle(device: device.id) } label: {
+                        Row {
+                            source.toggle(device: device.id)
+                        } label: {
                             HStack {
                                 Circle().fill(ink(device.connected ? "primary" : "on_surface/0.2")).frame(width: 7, height: 7)
-                                Text(device.name).lineLimit(1); Spacer()
+                                Text(device.name).lineLimit(1)
+                                Spacer()
                                 Text(device.battery.map { "\($0)%" } ?? (device.connected ? "Connected" : "")).foregroundStyle(ink("on_surface_variant"))
                             }
                         }
                     }
                 }.padding(.horizontal, -10)
-                if source.devices.isEmpty { Text(source.on ? "No paired devices" : "Turn Bluetooth on to see your devices").foregroundStyle(ink("on_surface_variant")).padding(.vertical, 6) }
+                if source.devices.isEmpty {
+                    Text(source.on ? "No paired devices" : "Turn Bluetooth on to see your devices").foregroundStyle(ink("on_surface_variant")).padding(
+                        .vertical, 6)
+                }
                 LinkRow("Bluetooth settings…", "bluetooth.settings")
             }
         }
@@ -60,7 +74,9 @@ enum BatteryPanel: PanelKind {
                     Fact(state(now), now.minutes.map { "\($0 / 60)h \($0 % 60)m \(now.charging ? "to full" : "left")" } ?? "")
                     if link { LinkRow("Battery settings…", "battery.settings") }
                 }
-            } else { Text("This Mac has no battery").foregroundStyle(ink("on_surface_variant")) }
+            } else {
+                Text("This Mac has no battery").foregroundStyle(ink("on_surface_variant"))
+            }
         }
         private func state(_ now: Battery) -> String {
             !now.plugged ? "On battery" : now.percent >= 100 ? "Fully charged" : now.charging ? "Charging" : "Plugged in"

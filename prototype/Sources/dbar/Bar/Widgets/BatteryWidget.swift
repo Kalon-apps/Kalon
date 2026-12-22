@@ -9,11 +9,17 @@ enum BatteryKind: WidgetKind {
         case "plugged in" where now.plugged, "full" where now.percent >= 100: return nil
         default: break
         }
-        let time = now.minutes.map { String(format: "%d:%02d", $0 / 60, $0 % 60) }, percent = "\(now.percent)%", color = color(now, style)
-        var content = WidgetContent(text: style.option("value", "percent") == "time left" ? time ?? percent : style.vertical ? "\(now.percent)" : percent, color: color)
+        let time = now.minutes.map { String(format: "%d:%02d", $0 / 60, $0 % 60) }
+        let percent = "\(now.percent)%"
+        let color = color(now, style)
+        var content = WidgetContent(
+            text: style.option("value", "percent") == "time left" ? time ?? percent : style.vertical ? "\(now.percent)" : percent, color: color)
         content.hint = percent + (time.map { now.plugged ? ", full in \($0)" : ", \($0) left" } ?? "")
-        if style.option("icon_style", "drawn") == "symbol" { content.icon = symbol(now) }
-        else { content.image = Icons.battery(now.percent, charging: now.plugged, color: style.paint(color ?? style.text("foreground"))) }
+        if style.option("icon_style", "drawn") == "symbol" {
+            content.icon = symbol(now)
+        } else {
+            content.image = Icons.battery(now.percent, charging: now.plugged, color: style.paint(color ?? style.text("foreground")))
+        }
         return content
     }
     private static func color(_ now: Battery, _ style: Style) -> String? {

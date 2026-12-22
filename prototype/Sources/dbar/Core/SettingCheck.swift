@@ -5,18 +5,29 @@ extension Setting {
     func problem(_ value: Any) -> String? {
         switch type {
         case "switch": return value is Bool ? nil : "needs true or false"
-        case "number": return Self.fits(value, limit) ? nil : value is Double ? "must be between \(TomlEdit.literal(limit.lowerBound)) and \(TomlEdit.literal(limit.upperBound))" : "needs a number without quotes"
+        case "number":
+            return Self.fits(value, limit)
+                ? nil
+                : value is Double
+                    ? "must be between \(TomlEdit.literal(limit.lowerBound)) and \(TomlEdit.literal(limit.upperBound))" : "needs a number without quotes"
         case "spacing": return (value as? [Any] ?? [value]).allSatisfy { Self.fits($0, limit) } ? nil : "needs a number, or a list of numbers"
         case "choice": return (value as? String).map(options.contains) == true ? nil : "can be " + options.map { "“\($0)”" }.joined(separator: ", ")
-        case "color": return (value as? String).map(Theme.isColor) == true ? nil : "needs a colour such as \"primary\", \"primary/0.5\", \"#ff8800\" or \"none\""
-        case "duration": return value is Double || (value as? String)?.range(of: #"^\d+(\.\d+)?[smh]?$"#, options: .regularExpression) != nil ? nil : "needs a time such as \"10s\", \"5m\" or \"1h\""
+        case "color":
+            return (value as? String).map(Theme.isColor) == true ? nil : "needs a colour such as \"primary\", \"primary/0.5\", \"#ff8800\" or \"none\""
+        case "duration":
+            return value is Double || (value as? String)?.range(of: #"^\d+(\.\d+)?[smh]?$"#, options: .regularExpression) != nil
+                ? nil : "needs a time such as \"10s\", \"5m\" or \"1h\""
         case "list": return (value as? [Any])?.allSatisfy { $0 is String } == true ? nil : "needs a list of names"
         case "arrange":
             guard let names = value as? [Any] else { return "needs a list of names" }
             return names.first { !(($0 as? String).map(options.contains) ?? false) }.map { "has no “\($0)”. It can hold " + options.joined(separator: ", ") }
-        case "layout": return (value as? [Any])?.allSatisfy { $0 is String || ($0 as? [Any])?.allSatisfy { $0 is String } == true || $0 is Table } == true ? nil : "needs a list of widget names"
+        case "layout":
+            return (value as? [Any])?.allSatisfy { $0 is String || ($0 as? [Any])?.allSatisfy { $0 is String } == true || $0 is Table } == true
+                ? nil : "needs a list of widget names"
         case "icons": return (value as? Table)?.values.allSatisfy { $0 is String } == true ? nil : "needs names with an icon each"
-        case "action": return (value as? String).map { !Actions.looksMisspelt($0) } == true ? nil : "is not something dbar can do. Commands of your own need a path or a space, such as \"open -a Notes\""
+        case "action":
+            return (value as? String).map { !Actions.looksMisspelt($0) } == true
+                ? nil : "is not something dbar can do. Commands of your own need a path or a space, such as \"open -a Notes\""
         default: return value is String ? nil : "needs text in quotes"
         }
     }
@@ -25,7 +36,10 @@ extension Setting {
     private static func fits(_ value: Any, _ limit: ClosedRange<Double>) -> Bool { (value as? Double).map { $0.isFinite && limit.contains($0) } ?? false }
 
     /// A look may change how things look, and nothing else: no commands, no clicks, nothing about what is in the bar.
-    var isAppearance: Bool { !hidden && section != "Starting" && ["number", "spacing", "switch", "choice", "color", "font"].contains(type) && !["screens", "fullscreen", "auto_hide"].contains(key) }
+    var isAppearance: Bool {
+        !hidden && section != "Starting" && ["number", "spacing", "switch", "choice", "color", "font"].contains(type)
+            && !["screens", "fullscreen", "auto_hide"].contains(key)
+    }
 }
 
 extension SettingsList {
@@ -36,13 +50,18 @@ extension SettingsList {
         var problems: [String] = []
         /// `also` are names of sections inside this one.
         func clean(_ table: Any?, _ known: [Setting], _ place: String, also: [String] = []) -> Table {
-            guard let table = table as? Table else { problems.append("[\(place)] is a section, not a setting"); return [:] }
+            guard let table = table as? Table else {
+                problems.append("[\(place)] is a section, not a setting")
+                return [:]
+            }
             let names = Dictionary(known.map { ($0.key, $0) }) { first, _ in first }
             return table.reduce(into: Table()) { good, item in
                 if also.contains(item.key) { return }
                 guard let setting = names[item.key] else {
                     let near = (names.keys + also).min { (distance(item.key, $0), $0) < (distance(item.key, $1), $1) }
-                    problems.append("“\(item.key)” in [\(place)] is not a setting" + (near.flatMap { distance(item.key, $0) <= 3 ? ". Did you mean “\($0)”?" : nil } ?? "")); return
+                    problems.append(
+                        "“\(item.key)” in [\(place)] is not a setting" + (near.flatMap { distance(item.key, $0) <= 3 ? ". Did you mean “\($0)”?" : nil } ?? ""))
+                    return
                 }
                 if let wrong = setting.problem(item.value) { problems.append("“\(item.key)” in [\(place)] \(wrong)") } else { good[item.key] = item.value }
             }
@@ -53,17 +72,23 @@ extension SettingsList {
             case _ where sections.contains(name): good[name] = clean(value, of(name), name)
             case "group":
                 good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, group in
-                    if WidgetKinds.builtIn.contains(group.key) || Extension.installed(group.key, folder) != nil { problems.append("The group “\(group.key)” has the same name as a widget. Rename the group") }
+                    if WidgetKinds.builtIn.contains(group.key) || Extension.installed(group.key, folder) != nil {
+                        problems.append("The group “\(group.key)” has the same name as a widget. Rename the group")
+                    }
                     all[group.key] = clean(group.value, of("group"), "group.\(group.key)")
                 }
-            case "widget": good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, widget in all[widget.key] = self.widget(widget.key, widget.value, folder, clean) }
+            case "widget":
+                good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, widget in
+                    all[widget.key] = self.widget(widget.key, widget.value, folder, clean)
+                }
             default: problems.append("[\(name)] is not a section")
             }
         }
         return (good, problems.sorted())
     }
     private static func widget(_ name: String, _ value: Any, _ folder: URL, _ clean: (Any?, [Setting], String, [String]) -> Table) -> Table {
-        let given = (value as? Table)?["type"] as? String, type = given ?? (WidgetKinds.builtIn.contains(name) ? name : "script")
+        let given = (value as? Table)?["type"] as? String
+        let type = given ?? (WidgetKinds.builtIn.contains(name) ? name : "script")
         let own = given == nil && type == "script" ? Extension.installed(name, folder)?.settings : nil
         let inner = type == "workspaces" ? states : []
         var good = clean(value, (own ?? []) + of("widget." + type) + of("widget"), "widget.\(name)", inner)
@@ -73,15 +98,21 @@ extension SettingsList {
 
     /// The part of a look file that a look is allowed to set.
     static func appearance(_ look: Table, in folder: URL) -> Table {
-        func keep(_ table: Table, _ known: [Setting]) -> Table { let names = Set(known.filter(\.isAppearance).map(\.key)); return table.filter { names.contains($0.key) } }
-        let look = check(look, in: folder).good; var out = Table()
+        func keep(_ table: Table, _ known: [Setting]) -> Table {
+            let names = Set(known.filter(\.isAppearance).map(\.key))
+            return table.filter { names.contains($0.key) }
+        }
+        let look = check(look, in: folder).good
+        var out = Table()
         for name in ["bar", "style", "panel"] { out[name] = keep(look[name] as? Table ?? [:], of(name)) }
         out["group"] = (look["group"] as? Table ?? [:]).mapValues { keep($0 as? Table ?? [:], of("group")) }
-        out["widget"] = Dictionary(uniqueKeysWithValues: (look["widget"] as? Table ?? [:]).filter { WidgetKinds.builtIn.contains($0.key) }.map { name, value in
-            let value = value as? Table ?? [:]; var kept = keep(value, of("widget." + name) + of("widget"))
-            for state in states { if let table = value[state] as? Table { kept[state] = keep(table, of("state")) } }
-            return (name, kept as Any)
-        })
+        out["widget"] = Dictionary(
+            uniqueKeysWithValues: (look["widget"] as? Table ?? [:]).filter { WidgetKinds.builtIn.contains($0.key) }.map { name, value in
+                let value = value as? Table ?? [:]
+                var kept = keep(value, of("widget." + name) + of("widget"))
+                for state in states { if let table = value[state] as? Table { kept[state] = keep(table, of("state")) } }
+                return (name, kept as Any)
+            })
         return out
     }
 }

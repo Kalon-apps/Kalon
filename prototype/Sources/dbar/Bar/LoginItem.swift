@@ -4,7 +4,8 @@ import ServiceManagement
 enum LoginItem {
     static func use(_ wanted: Bool) {
         guard !Rehearsal.quiet else { return }
-        let me = SMAppService.mainApp, on = me.status == .enabled || me.status == .requiresApproval
+        let me = SMAppService.mainApp
+        let on = me.status == .enabled || me.status == .requiresApproval
         guard wanted != on else { return }
         do { try wanted ? me.register() : me.unregister() } catch { NSLog("dbar: starting at login: \(error.localizedDescription)") }
     }

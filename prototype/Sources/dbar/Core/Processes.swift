@@ -21,22 +21,39 @@ final class Child {
 
     /// `heard` and `complained` get what it prints, and `ended` its exit status, all on the main queue. `nil` when it cannot start.
     init?(_ recipe: Recipe, heard: ((Data) -> Void)?, complained: ((Data) -> Void)? = nil, ended: @escaping (Int32) -> Void) {
-        process.executableURL = URL(fileURLWithPath: recipe.program); process.arguments = recipe.arguments; process.environment = recipe.environment
+        process.executableURL = URL(fileURLWithPath: recipe.program)
+        process.arguments = recipe.arguments
+        process.environment = recipe.environment
         if let folder = recipe.folder, FileManager.default.fileExists(atPath: folder) { process.currentDirectoryURL = URL(fileURLWithPath: folder) }
         process.standardInput = input
         process.standardOutput = heard == nil ? FileHandle.nullDevice : output
         process.standardError = complained == nil ? FileHandle.nullDevice : errors
         self.ended = ended
         if let complained { read(errors, complained) {} }
-        if let heard { read(output, heard) { [weak self] in self?.drained = true; self?.finish() } } else { drained = true }
+        if let heard {
+            read(output, heard) { [weak self] in
+                self?.drained = true
+                self?.finish()
+            }
+        } else {
+            drained = true
+        }
         process.terminationHandler = { [weak self] process in
             DispatchQueue.main.async {
-                self?.status = process.terminationStatus; self?.finish()
+                self?.status = process.terminationStatus
+                self?.finish()
                 // A program left behind in the background may keep the output open for ever.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.drained = true; self?.finish() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    self?.drained = true
+                    self?.finish()
+                }
             }
         }
-        do { try process.run() } catch { NSLog("dbar: cannot start \(recipe.program): \(error.localizedDescription)"); release(); return nil }
+        do { try process.run() } catch {
+            NSLog("dbar: cannot start \(recipe.program): \(error.localizedDescription)")
+            release()
+            return nil
+        }
     }
     deinit { stop() }
 
@@ -45,7 +62,9 @@ final class Child {
     /// Asks it to end, and insists a moment later.
     func stop() {
         guard !over else { return }
-        over = true; ended = nil; release()
+        over = true
+        ended = nil
+        release()
         let id = process.processIdentifier
         guard id > 0 else { return }
         Self.signal(id, SIGTERM)
@@ -58,13 +77,21 @@ final class Child {
     private func read(_ pipe: Pipe, _ heard: @escaping (Data) -> Void, end: @escaping () -> Void) {
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil; DispatchQueue.main.async(execute: end); return }
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                DispatchQueue.main.async(execute: end)
+                return
+            }
             DispatchQueue.main.sync { if let self, !self.over { heard(data) } }
         }
     }
     private func finish() {
         guard let status, drained, !over else { return }
-        over = true; let done = ended; ended = nil; release(); done?(status)
+        over = true
+        let done = ended
+        ended = nil
+        release()
+        done?(status)
     }
     private func release() { for pipe in [output, errors] { pipe.fileHandleForReading.readabilityHandler = nil } }
 }
@@ -75,27 +102,65 @@ private var once: [ObjectIdentifier: Child] = [:]
 /// Runs a program once. `done` gets what it printed, on the main queue, or what there was when its time was up.
 @discardableResult
 func run(_ program: String, _ arguments: [String], folder: String? = nil, limit: Double = 60, done: ((Data) -> Void)? = nil) -> Child? {
-    var output = Data(), child: Child!
-    func finish() { once[ObjectIdentifier(child)] = nil; done?(output) }
-    child = Child(.init(program: program, arguments: arguments, folder: folder), heard: done == nil ? nil : { data in
-        output += data
-        if output.count > 8 << 20 { child.stop(); finish() }                       // nobody shows eight megabytes
-    }) { _ in finish() }
-    guard let child else { done?(Data()); return nil }
-    child.closeInput(); once[ObjectIdentifier(child)] = child
+    var output = Data()
+    var child: Child!
+    func finish() {
+        once[ObjectIdentifier(child)] = nil
+        done?(output)
+    }
+    child = Child(
+        .init(program: program, arguments: arguments, folder: folder),
+        heard: done == nil
+            ? nil
+            : { data in
+                output += data
+                if output.count > 8 << 20 {
+                    child.stop()
+                    finish()
+                }  // nobody shows eight megabytes
+            }
+    ) { _ in finish() }
+    guard let child else {
+        done?(Data())
+        return nil
+    }
+    child.closeInput()
+    once[ObjectIdentifier(child)] = child
     // A command nobody waits for may take as long as it likes.
-    if done != nil { DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak child] in if let child, once[ObjectIdentifier(child)] != nil { child.stop(); finish() } } }
+    if done != nil {
+        DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak child] in
+            if let child, once[ObjectIdentifier(child)] != nil {
+                child.stop()
+                finish()
+            }
+        }
+    }
     return child
 }
 
 /// Runs a program only for its verdict. -1 when it cannot run or takes too long.
 func run(status program: String, _ arguments: [String], extra: [String: String] = [:], limit: Double = 5, _ done: @escaping (Int32) -> Void) {
     var child: Child?
-    func finish(_ status: Int32) { if let old = child { child = nil; once[ObjectIdentifier(old)] = nil; done(status) } }
+    func finish(_ status: Int32) {
+        if let old = child {
+            child = nil
+            once[ObjectIdentifier(old)] = nil
+            done(status)
+        }
+    }
     child = Child(.init(program: program, arguments: arguments, environment: helperEnvironment.merging(extra) { $1 }), heard: nil) { finish($0) }
-    guard let child else { done(-1); return }
-    child.closeInput(); once[ObjectIdentifier(child)] = child
-    DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak child] in if let child, once[ObjectIdentifier(child)] != nil { child.stop(); finish(-1) } }
+    guard let child else {
+        done(-1)
+        return
+    }
+    child.closeInput()
+    once[ObjectIdentifier(child)] = child
+    DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak child] in
+        if let child, once[ObjectIdentifier(child)] != nil {
+            child.stop()
+            finish(-1)
+        }
+    }
 }
 
 /// A helper that stays running and reports by printing lines. Unless told otherwise it is started again if it dies, less and less often if it keeps failing.
@@ -107,25 +172,40 @@ final class LineProcess {
 
     private let recipe: Child.Recipe, log: LogFile?, restarts: Bool, heard: (Data) -> Void
     private var child: Child?, buffer = Data(), failures = 0, wanted = false, flood = (since: Date(), bytes: 0)
-    private static let longestLine = 4 << 20                                     // a cover picture fits
+    private static let longestLine = 4 << 20  // a cover picture fits
     private static let mostInTenSeconds = 24 << 20
 
     init(_ recipe: Child.Recipe, log: URL? = nil, restarts: Bool = true, heard: @escaping (Data) -> Void) {
-        self.recipe = recipe; self.log = log.map(LogFile.init); self.restarts = restarts; self.heard = heard
+        self.recipe = recipe
+        self.log = log.map(LogFile.init)
+        self.restarts = restarts
+        self.heard = heard
     }
-    func start() { wanted = true; if child == nil { launch() } }
-    func stop() { wanted = false; child?.stop(); child = nil; buffer = Data(); failures = 0 }
+    func start() {
+        wanted = true
+        if child == nil { launch() }
+    }
+    func stop() {
+        wanted = false
+        child?.stop()
+        child = nil
+        buffer = Data()
+        failures = 0
+    }
     func send(_ line: Data) { child?.send(line) }
 
     private func launch() {
-        log?.empty(); buffer = Data(); flood = (Date(), 0)
+        log?.empty()
+        buffer = Data()
+        flood = (Date(), 0)
         child = Child(recipe, heard: { [weak self] in self?.feed($0) }, complained: log.map { log in { log.add($0) } }) { [weak self] in self?.ended($0) }
         if child == nil { ended(127) }
     }
     private func ended(_ status: Int32) {
         // One that ran well for a while gets a fresh start; one that ends at once does not run in circles.
         failures = Date().timeIntervalSince(child?.began ?? Date()) > 60 ? 1 : failures + 1
-        child = nil; finished?()
+        child = nil
+        finished?()
         guard restarts, wanted else { return }
         if status != 0 { failed?() }
         DispatchQueue.main.asyncAfter(deadline: .now() + min(300, 2 * pow(4, Double(failures - 1)))) { [weak self] in
@@ -136,14 +216,19 @@ final class LineProcess {
         if Date().timeIntervalSince(flood.since) > 10 { flood = (Date(), 0) }
         flood.bytes += data.count
         if flood.bytes > Self.mostInTenSeconds {
-            log?.add(Data("\nIt printed far too much and was stopped.".utf8)); child?.stop(); failures = max(failures, 3); ended(1); return
+            log?.add(Data("\nIt printed far too much and was stopped.".utf8))
+            child?.stop()
+            failures = max(failures, 3)
+            ended(1)
+            return
         }
         buffer.append(data)
         let mine = child
         while let end = buffer.firstIndex(of: 10) {
-            let line = Data(buffer[buffer.startIndex..<end]); buffer.removeSubrange(...end)
+            let line = Data(buffer[buffer.startIndex..<end])
+            buffer.removeSubrange(...end)
             if !line.isEmpty { heard(line) }
-            if child !== mine { return }                                         // stopped by what it said
+            if child !== mine { return }  // stopped by what it said
         }
         if buffer.count > Self.longestLine { buffer = Data() }
     }
@@ -154,11 +239,16 @@ final class LogFile {
     let url: URL
     private var size = 0
     init(_ url: URL) { self.url = url }
-    func empty() { size = 0; try? Data().write(to: url) }
+    func empty() {
+        size = 0
+        try? Data().write(to: url)
+    }
     func add(_ data: Data) {
         if size + data.count > 256 << 10 { empty() }
         guard let file = try? FileHandle(forWritingTo: url) else { return }
         defer { try? file.close() }
-        _ = try? file.seekToEnd(); try? file.write(contentsOf: data.prefix(256 << 10)); size += data.count
+        _ = try? file.seekToEnd()
+        try? file.write(contentsOf: data.prefix(256 << 10))
+        size += data.count
     }
 }

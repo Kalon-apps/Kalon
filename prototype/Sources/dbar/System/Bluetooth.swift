@@ -10,14 +10,17 @@ final class BluetoothSource: Source {
     @Published private(set) var devices: [BluetoothDevice] = []
     private lazy var ear = Ear { [weak self] in self?.read() }
 
-    override func start() { ear.start(); read() }
+    override func start() {
+        ear.start()
+        read()
+    }
     override func stop() { ear.stop() }
 
     func toggle() {
         typealias Switch = @convention(c) (Int32) -> Void
         guard let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "IOBluetoothPreferenceSetControllerPowerState") else { return }
         unsafeBitCast(found, to: Switch.self)(on ? 0 : 1)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read() }             // the radio takes a moment and does not report back
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read() }  // the radio takes a moment and does not report back
     }
     func toggle(device id: String) {
         DispatchQueue.global().async {
@@ -30,10 +33,12 @@ final class BluetoothSource: Source {
     private func read() {
         let nowOn = IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).map { device in
-            BluetoothDevice(id: device.addressString ?? device.name ?? "", name: device.name ?? "Unknown", connected: device.isConnected(), battery: Self.charge(device))
+            BluetoothDevice(
+                id: device.addressString ?? device.name ?? "", name: device.name ?? "Unknown", connected: device.isConnected(), battery: Self.charge(device))
         }.sorted { ($0.connected ? 0 : 1, $0.name) < ($1.connected ? 0 : 1, $1.name) }
         guard (nowOn, paired) != (on, devices) else { return }
-        (on, devices) = (nowOn, paired); changed()
+        (on, devices) = (nowOn, paired)
+        changed()
     }
     /// Headphones report one level for both ears, or one for each.
     private static func charge(_ device: IOBluetoothDevice) -> Int? {
@@ -52,17 +57,22 @@ final class BluetoothSource: Source {
             }
         }
         func stop() {
-            arrivals?.unregister(); arrivals = nil
-            departures.values.forEach { $0.unregister() }; departures = [:]
+            arrivals?.unregister()
+            arrivals = nil
+            departures.values.forEach { $0.unregister() }
+            departures = [:]
             NotificationCenter.default.removeObserver(self)
         }
         @objc private func power() { heard() }
         @objc private func arrived(_: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-            if let id = device.addressString, departures[id] == nil { departures[id] = device.register(forDisconnectNotification: self, selector: #selector(left(_:device:))) }
+            if let id = device.addressString, departures[id] == nil {
+                departures[id] = device.register(forDisconnectNotification: self, selector: #selector(left(_:device:)))
+            }
             heard()
         }
         @objc private func left(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-            note.unregister(); if let id = device.addressString { departures[id] = nil }
+            note.unregister()
+            if let id = device.addressString { departures[id] = nil }
             heard()
         }
     }

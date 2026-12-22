@@ -2,7 +2,9 @@ import Foundation
 
 /// What other programs may ask of a running bar: `dbar do ACTION` `dbar push WIDGET TEXT` and `dbar notify TITLE TEXT`.
 enum Command {
-    case act(String), push(widget: String, text: String), notify(title: String, text: String)
+    case act(String)
+    case push(widget: String, text: String)
+    case notify(title: String, text: String)
     private static let channel = Notification.Name("dbar.command")
 
     init?(_ words: [String]) {
@@ -14,12 +16,18 @@ enum Command {
         }
     }
     static func send(_ words: [String]) {
-        guard Command(words) != nil, let data = try? JSONEncoder().encode(words) else { print("Use: dbar do ACTION, dbar push WIDGET TEXT, or dbar notify TITLE TEXT"); exit(2) }
-        DistributedNotificationCenter.default().postNotificationName(channel, object: String(decoding: data, as: UTF8.self), userInfo: nil, deliverImmediately: true)
+        guard Command(words) != nil, let data = try? JSONEncoder().encode(words) else {
+            print("Use: dbar do ACTION, dbar push WIDGET TEXT, or dbar notify TITLE TEXT")
+            exit(2)
+        }
+        DistributedNotificationCenter.default().postNotificationName(
+            channel, object: String(decoding: data, as: UTF8.self), userInfo: nil, deliverImmediately: true)
     }
     static func listen(_ heard: @escaping (Command) -> Void) {
         DistributedNotificationCenter.default().addObserver(forName: channel, object: nil, queue: .main) { note in
-            guard let text = note.object as? String, text.utf8.count < 65_536, let words = try? JSONDecoder().decode([String].self, from: Data(text.utf8)), let command = Command(words) else { return }
+            guard let text = note.object as? String, text.utf8.count < 65_536, let words = try? JSONDecoder().decode([String].self, from: Data(text.utf8)),
+                let command = Command(words)
+            else { return }
             heard(command)
         }
     }

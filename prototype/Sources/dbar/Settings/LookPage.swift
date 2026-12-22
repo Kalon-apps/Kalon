@@ -8,7 +8,15 @@ struct LookPage: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                 ForEach(m.names("looks", "toml"), id: \.self) { n in
                     let on = m.config.str("bar", "look") == n
-                    Button { m.use(look: n) } label: { VStack(spacing: 7) { LookPreview(m: m, name: n).overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(ink(on ? "primary" : "outline_variant"), lineWidth: on ? 2 : 1)); Text(n.capitalized).font(.system(size: 12, weight: on ? .semibold : .regular)) }.contentShape(Rectangle()) }.buttonStyle(.plain)
+                    Button {
+                        m.use(look: n)
+                    } label: {
+                        VStack(spacing: 7) {
+                            LookPreview(m: m, name: n).overlay(
+                                RoundedRectangle(cornerRadius: 9).strokeBorder(ink(on ? "primary" : "outline_variant"), lineWidth: on ? 2 : 1))
+                            Text(n.capitalized).font(.system(size: 12, weight: on ? .semibold : .regular))
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
             }.padding(14)
         }
@@ -32,20 +40,39 @@ struct LookPage: View {
 }
 /// A small drawing of a look, from its real settings and your real colours.
 struct LookPreview: View {
-    @ObservedObject var m: SettingsModel; let name: String
+    @ObservedObject var m: SettingsModel
+    let name: String
     var body: some View {
-        let u = (try? Toml.parse((try? String(contentsOf: m.found("looks/\(name).toml"), encoding: .utf8)) ?? "")) ?? [:], c = u.merged(over: SettingsList.defaults)
-        let n = { (t: String, k: String) in CGFloat(c.get([t, k]) as? Double ?? 0) }, s = { (t: String, k: String) in c.get([t, k]) as? String ?? "none" }
-        let h = n("bar", "thickness") * 0.62, pill = h - n("style", "inset") * 1.24 - 1
-        RoundedRectangle(cornerRadius: 9).fill(LinearGradient(colors: [ink("primary/0.35"), ink("tertiary/0.22")], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(height: 74).overlay(alignment: .top) {
+        let u = (try? Toml.parse((try? String(contentsOf: m.found("looks/\(name).toml"), encoding: .utf8)) ?? "")) ?? [:]
+        let c = u.merged(over: SettingsList.defaults)
+        let n = { (t: String, k: String) in CGFloat(c.get([t, k]) as? Double ?? 0) }
+        let s = { (t: String, k: String) in c.get([t, k]) as? String ?? "none" }
+        let h = n("bar", "thickness") * 0.62
+        let pill = h - n("style", "inset") * 1.24 - 1
+        RoundedRectangle(cornerRadius: 9).fill(
+            LinearGradient(colors: [ink("primary/0.35"), ink("tertiary/0.22")], startPoint: .topLeading, endPoint: .bottomTrailing)
+        ).frame(height: 74).overlay(alignment: .top) {
             HStack(spacing: max(3, n("bar", "gap") * 0.6)) {
-                block(3, pill, s, n, accent: c.get(["widget", "workspaces", "focused", "background"]) as? String ?? "primary"); block(2, pill, s, n); Spacer(); block(2, pill, s, n); block(1, pill, s, n)
+                block(3, pill, s, n, accent: c.get(["widget", "workspaces", "focused", "background"]) as? String ?? "primary")
+                block(2, pill, s, n)
+                Spacer()
+                block(2, pill, s, n)
+                block(1, pill, s, n)
             }.padding(.horizontal, 7).frame(height: h).background(ink(s("bar", "background")), in: RoundedRectangle(cornerRadius: n("bar", "radius") * 0.62))
-                .overlay(RoundedRectangle(cornerRadius: n("bar", "radius") * 0.62).strokeBorder(ink(s("bar", "border")))).padding(.top, n("bar", "margin") * 0.8).padding(.horizontal, n("bar", "margin_ends") * 0.6)
+                .overlay(RoundedRectangle(cornerRadius: n("bar", "radius") * 0.62).strokeBorder(ink(s("bar", "border")))).padding(
+                    .top, n("bar", "margin") * 0.8
+                ).padding(.horizontal, n("bar", "margin_ends") * 0.6)
         }.clipShape(RoundedRectangle(cornerRadius: 9))
     }
     private func block(_ k: Int, _ h: CGFloat, _ s: (String, String) -> String, _ n: (String, String) -> CGFloat, accent: String? = nil) -> some View {
-        HStack(spacing: 4) { ForEach(0..<k, id: \.self) { i in RoundedRectangle(cornerRadius: 2).fill(ink(i == 1 && accent != nil ? (accent == "none" ? "primary" : accent!) : "on_surface/0.55")).frame(width: i == 1 && accent != nil ? 9 : 7, height: i == 1 && accent != nil ? 9 : 5) } }
-            .padding(.horizontal, 7).frame(height: h).background(ink(s("style", "background")), in: RoundedRectangle(cornerRadius: min(h / 2 - 0.5, n("style", "radius") * 0.62))).overlay(RoundedRectangle(cornerRadius: min(h / 2 - 0.5, n("style", "radius") * 0.62)).strokeBorder(ink(s("style", "border"))))
+        HStack(spacing: 4) {
+            ForEach(0..<k, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 2).fill(ink(i == 1 && accent != nil ? (accent == "none" ? "primary" : accent!) : "on_surface/0.55")).frame(
+                    width: i == 1 && accent != nil ? 9 : 7, height: i == 1 && accent != nil ? 9 : 5)
+            }
+        }
+        .padding(.horizontal, 7).frame(height: h).background(
+            ink(s("style", "background")), in: RoundedRectangle(cornerRadius: min(h / 2 - 0.5, n("style", "radius") * 0.62))
+        ).overlay(RoundedRectangle(cornerRadius: min(h / 2 - 0.5, n("style", "radius") * 0.62)).strokeBorder(ink(s("style", "border"))))
     }
 }

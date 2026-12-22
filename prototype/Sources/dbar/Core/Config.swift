@@ -12,12 +12,17 @@ struct Config {
 
     init(file: SettingsFile) throws { self.init(user: try Toml.parse(file.read()), dir: file.url.deletingLastPathComponent()) }
     init(user given: Table, dir: URL) {
-        self.dir = dir; (user, problems) = SettingsList.check(given, in: dir)
+        self.dir = dir
+        (user, problems) = SettingsList.check(given, in: dir)
         base = Config.look(user.get(["bar", "look"]) as? String ?? "flat", dir).merged(over: SettingsList.defaults)
         root = user.merged(over: base)
         for side in ["left", "center", "right"] {
             for group in groups(side) {
-                if let name = group.name { for widget in group.widgets { groupOf[widget] = name } } else if group.widgets.count == 1 { alone.insert(group.widgets[0]) }
+                if let name = group.name {
+                    for widget in group.widgets { groupOf[widget] = name }
+                } else if group.widgets.count == 1 {
+                    alone.insert(group.widgets[0])
+                }
             }
         }
     }
@@ -34,12 +39,19 @@ struct Config {
 
     /// The most specific setting wins: a widget's state, the widget, its group, then the shared [style].
     /// Box settings (background, border, height...) of a group describe the group's own box, so they do not pass down.
-    static let boxOnly: Set = ["background", "background_opacity", "corners", "enabled", "fold", "border", "border_width", "height", "padding", "padding_start", "padding_end", "margin", "margin_before", "margin_after", "gap", "separator", "radius", "opacity"]
+    static let boxOnly: Set = [
+        "background", "background_opacity", "corners", "enabled", "fold", "border", "border_width", "height", "padding", "padding_start", "padding_end",
+        "margin", "margin_before", "margin_after", "gap", "separator", "radius", "opacity",
+    ]
     static let notShared: Set = ["background", "border"]
     /// Widgets that stand on their own. They draw their own box, so every box setting works on each one.
     private(set) var alone: Set<String> = []
     func style(_ w: String, _ k: String, _ state: String? = nil) -> Any? {
-        if let s = state { if let v = root.get(["widget", w, s, k]) { return v }; if Self.notShared.contains(k) { return nil }; if k == "background_opacity" { return 1.0 } }
+        if let s = state {
+            if let v = root.get(["widget", w, s, k]) { return v }
+            if Self.notShared.contains(k) { return nil }
+            if k == "background_opacity" { return 1.0 }
+        }
         if let v = root.get(["widget", w, k]), !(v is Table) { return v }
         if let g = groupOf[w], !Self.boxOnly.contains(k), let v = root.get(["group", g, k]) { return v }
         return Self.notShared.contains(k) && !alone.contains(w) ? nil : root.get(["style", k])
@@ -47,7 +59,9 @@ struct Config {
     /// In a look without a bar background, the boxes are the bar, so the bar's opacity reaches them.
     var through: CGFloat { ["none", ""].contains(str("bar", "background")) ? num("bar", "background_opacity") : 1 }
     /// A group's own box. Groups without a name use [style].
-    func box(_ g: String?, _ k: String) -> Any? { g.flatMap { root.get(["group", $0, k]) } ?? (Self.boxOnly.subtracting(["padding"]).contains(k) ? root.get(["style", k]) : nil) }
+    func box(_ g: String?, _ k: String) -> Any? {
+        g.flatMap { root.get(["group", $0, k]) } ?? (Self.boxOnly.subtracting(["padding"]).contains(k) ? root.get(["style", k]) : nil)
+    }
     /// One number, or a list with a number for each space. A short list repeats its last number.
     static func space(_ v: Any?, _ i: Int) -> CGFloat {
         if let d = v as? Double { return CGFloat(d) }

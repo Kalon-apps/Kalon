@@ -8,19 +8,29 @@ final class WidgetGroup: NSView {
 
     init(_ name: String?, _ names: [String], _ look: Look) {
         let config = look.config
-        self.name = name; self.look = look
+        self.name = name
+        self.look = look
         fold = config.box(name, "fold") as? String ?? "never"
         boxHeight = number(config.box(name, "height")) ?? look.thickness - config.num("style", "inset") * 2
         widgets = names.map { WidgetKinds.find(config.type($0)).view(Style(name: $0, look: look)) }
         super.init(frame: .zero)
-        wantsLayer = true; layer?.addSublayer(box); box.zPosition = -1
-        box.isHidden = name == nil && names.count == 1                                       // that widget draws its own box
+        wantsLayer = true
+        layer?.addSublayer(box)
+        box.zPosition = -1
+        box.isHidden = name == nil && names.count == 1  // that widget draws its own box
         box.backgroundColor = look.theme.color(text("background"), (value("background_opacity") ?? 1) * config.through).cgColor
-        box.cornerRadius = min(value("radius") ?? 0, boxHeight / 2); box.maskedCorners = Theme.corners(text("corners"), flipped: true)
+        box.cornerRadius = min(value("radius") ?? 0, boxHeight / 2)
+        box.maskedCorners = Theme.corners(text("corners"), flipped: true)
         let edge = look.theme.color(text("border"))
-        if edge.alphaComponent > 0 { box.borderColor = edge.cgColor; box.borderWidth = value("border_width") ?? 1 }
+        if edge.alphaComponent > 0 {
+            box.borderColor = edge.cgColor
+            box.borderWidth = value("border_width") ?? 1
+        }
         alphaValue = name.flatMap { number(config.root.get(["group", $0, "opacity"])) } ?? 1
-        for widget in widgets { addSubview(widget); widget.refresh() }
+        for widget in widgets {
+            addSubview(widget)
+            widget.refresh()
+        }
         if fold != "never" { addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)) }
     }
     required init?(coder: NSCoder) { nil }
@@ -38,7 +48,8 @@ final class WidgetGroup: NSView {
         turn?.invalidate()
         turn = .scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             guard let self, open != on else { return }
-            open = on; (window?.contentView as? Bar)?.place(animated: true)
+            open = on
+            (window?.contentView as? Bar)?.place(animated: true)
         }
     }
     /// The widgets on show now: all of them, or only one while the group is folded.
@@ -50,24 +61,33 @@ final class WidgetGroup: NSView {
 
     // MARK: layout
     /// The room this group takes, with the space around it. 0 when nothing shows.
-    var size: CGFloat { let inner = plan().length; return inner == 0 ? 0 : before + inner + after }
+    var size: CGFloat {
+        let inner = plan().length
+        return inner == 0 ? 0 : before + inner + after
+    }
     var before: CGFloat { name == nil ? 0 : edge("margin", "before") }
     private var after: CGFloat { name == nil ? 0 : edge("margin", "after") }
 
     /// Where each visible widget starts, and the whole length.
     func plan() -> (starts: [(widget: Widget, at: CGFloat)], length: CGFloat) {
         let gap = name == nil ? nil : look.config.box(name, "gap")
-        var at = edge("padding", "start"), starts: [(Widget, CGFloat)] = []
+        var at = edge("padding", "start")
+        var starts: [(Widget, CGFloat)] = []
         for (index, widget) in visible.enumerated() {
             if index > 0 { at += Config.space(gap, index - 1) }
-            at += widget.style.edge("margin", "before"); starts.append((widget, at))
+            at += widget.style.edge("margin", "before")
+            starts.append((widget, at))
             at += widget.length + widget.style.edge("margin", "after")
         }
         return (starts, starts.isEmpty ? 0 : at + edge("padding", "end"))
     }
     func arrange(animated: Bool) {
-        let plan = plan(), spare = (look.thickness - boxHeight) / 2, long = look.along(0, plan.length)
-        CATransaction.begin(); CATransaction.setDisableActions(!animated); CATransaction.setAnimationDuration(Double(look.config.num("bar", "animation")))
+        let plan = plan()
+        let spare = (look.thickness - boxHeight) / 2
+        let long = look.along(0, plan.length)
+        CATransaction.begin()
+        CATransaction.setDisableActions(!animated)
+        CATransaction.setAnimationDuration(Double(look.config.num("bar", "animation")))
         box.frame = look.vertical ? long.insetBy(dx: spare, dy: 0) : long.insetBy(dx: 0, dy: spare)
         drawRules(plan.starts)
         CATransaction.commit()
@@ -77,11 +97,19 @@ final class WidgetGroup: NSView {
     }
     /// Thin lines between the widgets.
     private func drawRules(_ starts: [(widget: Widget, at: CGFloat)]) {
-        let color = look.theme.color(text("separator")), wanted = color.alphaComponent > 0 ? max(0, starts.count - 1) : 0
+        let color = look.theme.color(text("separator"))
+        let wanted = color.alphaComponent > 0 ? max(0, starts.count - 1) : 0
         while rules.count > wanted { rules.removeLast().removeFromSuperlayer() }
-        while rules.count < wanted { let rule = CALayer(); rule.backgroundColor = color.cgColor; layer?.addSublayer(rule); rules.append(rule) }
+        while rules.count < wanted {
+            let rule = CALayer()
+            rule.backgroundColor = color.cgColor
+            layer?.addSublayer(rule)
+            rules.append(rule)
+        }
         for (rule, pair) in zip(rules, zip(starts, starts.dropFirst())) {
-            let at = (pair.0.at + pair.0.widget.length + pair.1.at) / 2, long = boxHeight * 0.5, side = (look.thickness - long) / 2
+            let at = (pair.0.at + pair.0.widget.length + pair.1.at) / 2
+            let long = boxHeight * 0.5
+            let side = (look.thickness - long) / 2
             rule.frame = look.vertical ? NSRect(x: side, y: at - 0.5, width: long, height: 1) : NSRect(x: at - 0.5, y: side, width: 1, height: long)
         }
     }

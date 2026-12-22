@@ -29,11 +29,15 @@ final class Keep {
     private let sources: [Source]
     init(_ sources: [Source]) {
         self.sources = sources
-        for source in sources { Self.users[ObjectIdentifier(source), default: 0] += 1; source.turn(on: true) }
+        for source in sources {
+            Self.users[ObjectIdentifier(source), default: 0] += 1
+            source.turn(on: true)
+        }
     }
     deinit {
         for source in sources {
-            let left = Self.users[ObjectIdentifier(source), default: 1] - 1; Self.users[ObjectIdentifier(source)] = left
+            let left = Self.users[ObjectIdentifier(source), default: 1] - 1
+            Self.users[ObjectIdentifier(source)] = left
             if left == 0 { source.turn(on: false) }
         }
     }

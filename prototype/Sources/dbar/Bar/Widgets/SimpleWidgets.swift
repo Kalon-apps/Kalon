@@ -7,10 +7,14 @@ enum ControlKind: WidgetKind {
 
 /// A bell with the number of notifications not looked at yet.
 enum NotificationsKind: WidgetKind {
-    static let name = "notifications", needs: [Source] = [NoteSource.shared], clicks = ["click": "panel.control.notifications", "right_click": "notifications.quiet"]
+    static let name = "notifications", needs: [Source] = [NoteSource.shared],
+        clicks = ["click": "panel.control.notifications", "right_click": "notifications.quiet"]
     static func content(_ style: Style) -> WidgetContent? {
-        let now = NoteSource.shared; if now.unread == 0, !now.quiet, style.option("hide_when", "never") == "empty" { return nil }
-        return WidgetContent(icon: now.quiet ? "bell.slash" : now.unread > 0 ? "bell.fill" : "bell", text: now.unread > 0 && style.option("count", true) ? "\(now.unread)" : "", hint: now.quiet ? "Do not disturb" : now.unread == 0 ? "Nothing new" : "\(now.unread) new")
+        let now = NoteSource.shared
+        if now.unread == 0, !now.quiet, style.option("hide_when", "never") == "empty" { return nil }
+        return WidgetContent(
+            icon: now.quiet ? "bell.slash" : now.unread > 0 ? "bell.fill" : "bell", text: now.unread > 0 && style.option("count", true) ? "\(now.unread)" : "",
+            hint: now.quiet ? "Do not disturb" : now.unread == 0 ? "Nothing new" : "\(now.unread) new")
     }
 }
 
@@ -18,8 +22,10 @@ enum NotificationsKind: WidgetKind {
 enum ShelfKind: WidgetKind {
     static let name = "shelf", needs: [Source] = [HeldFiles.shared], clicks = ["click": "panel.shelf"]
     static func content(_ style: Style) -> WidgetContent? {
-        let count = HeldFiles.shared.paths.count; if count == 0, style.option("hide_when", "empty") == "empty" { return nil }
-        return WidgetContent(icon: count > 0 ? "tray.full" : "tray", text: count > 0 ? "\(count)" : "", hint: count == 1 ? "One file is waiting" : "\(count) files are waiting")
+        let count = HeldFiles.shared.paths.count
+        if count == 0, style.option("hide_when", "empty") == "empty" { return nil }
+        return WidgetContent(
+            icon: count > 0 ? "tray.full" : "tray", text: count > 0 ? "\(count)" : "", hint: count == 1 ? "One file is waiting" : "\(count) files are waiting")
     }
 }
 
@@ -71,5 +77,8 @@ enum ProblemKind: WidgetKind {
 /// A name in the settings that belongs to no widget.
 enum UnknownKind: WidgetKind {
     static let name = "unknown"
-    static func content(_ style: Style) -> WidgetContent? { WidgetContent(icon: "questionmark.square.dashed", text: style.vertical ? "" : style.name, color: "error", hint: "There is no widget called “\(style.name)”") }
+    static func content(_ style: Style) -> WidgetContent? {
+        WidgetContent(
+            icon: "questionmark.square.dashed", text: style.vertical ? "" : style.name, color: "error", hint: "There is no widget called “\(style.name)”")
+    }
 }

@@ -11,7 +11,8 @@ enum Rehearsal {
     static let banners = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] == "banners"
     static func hide(_ window: NSWindow) {
         guard unseen else { return }
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         window.ignoresMouseEvents = true
     }
 
@@ -24,7 +25,11 @@ enum Rehearsal {
         switch (step[0], step.count) {
         case ("wait", _), ("none", _): break
         case ("popup", _): PopUpKind.find(step.count > 1 ? step[1] : "volume")?.content().map { PopUps.shared.show($0) }
-        case ("toast", _): Notifications.shared.deliver(Note(app: step.count > 1 ? step[1] : "Mail", path: "/System/Applications/\(step.count > 1 ? step[1] : "Mail").app", title: "Ada Lovelace", body: "The engine is ready. Shall we meet at four and go over the notes together?", buttons: ["Reply", "Mark as Read"]))
+        case ("toast", _):
+            Notifications.shared.deliver(
+                Note(
+                    app: step.count > 1 ? step[1] : "Mail", path: "/System/Applications/\(step.count > 1 ? step[1] : "Mail").app", title: "Ada Lovelace",
+                    body: "The engine is ready. Shall we meet at four and go over the notes together?", buttons: ["Reply", "Mark as Read"]))
         case ("catch", _): BarApp.shared.shelf.open()
         case ("hold", _): BarApp.shared.held(.add(step.dropFirst().map { String($0) }))
         case ("close", _): BarApp.shared.panels.close()
@@ -34,19 +39,28 @@ enum Rehearsal {
     }
 }
 
-private extension Bar {
+extension Bar {
     /// Sends a real mouse event through the window, at a percentage along a widget. "enter" and "leave" are the pointer passing.
-    func rehearse(_ name: String, at percent: Double, _ button: String) {
-        let views = subviews.compactMap { $0 as? WidgetGroup }, widgets = views.flatMap(\.widgets).filter { $0.name == name }
+    fileprivate func rehearse(_ name: String, at percent: Double, _ button: String) {
+        let views = subviews.compactMap { $0 as? WidgetGroup }
+        let widgets = views.flatMap(\.widgets).filter { $0.name == name }
         if button == "enter" || button == "leave" {
-            let event = NSEvent.enterExitEvent(with: button == "enter" ? .mouseEntered : .mouseExited, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+            let event = NSEvent.enterExitEvent(
+                with: button == "enter" ? .mouseEntered : .mouseExited, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
             let hit: [NSView] = (name == "bar" ? [self] : []) + views.filter { $0.name == name } + widgets
-            hit.forEach { button == "enter" ? $0.mouseEntered(with: event) : $0.mouseExited(with: event) }; return
+            hit.forEach { button == "enter" ? $0.mouseEntered(with: event) : $0.mouseExited(with: event) }
+            return
         }
         guard let widget = widgets.first else { return }
-        let box = widget.bounds, spot = widget.convert(look.vertical ? NSPoint(x: box.midX, y: box.height * percent / 100) : NSPoint(x: box.width * percent / 100, y: box.midY), to: nil)
+        let box = widget.bounds
+        let spot = widget.convert(
+            look.vertical ? NSPoint(x: box.midX, y: box.height * percent / 100) : NSPoint(x: box.width * percent / 100, y: box.midY), to: nil)
         for kind: NSEvent.EventType in button == "right" ? [.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp] {
-            panel.sendEvent(NSEvent.mouseEvent(with: kind, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+            panel.sendEvent(
+                NSEvent.mouseEvent(
+                    with: kind, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
         }
     }
 }

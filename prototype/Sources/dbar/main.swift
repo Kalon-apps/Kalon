@@ -1,7 +1,7 @@
 import AppKit
 
 // One program with several jobs. Which one depends on how it was started.
-signal(SIGPIPE, SIG_IGN)                                                        // a helper that stops listening must not end dbar
+signal(SIGPIPE, SIG_IGN)  // a helper that stops listening must not end dbar
 
 let words = Array(CommandLine.arguments.dropFirst())
 func option(_ name: String) -> String? { words.firstIndex(of: name).flatMap { words.indices.contains($0 + 1) ? words[$0 + 1] : nil } }
@@ -15,14 +15,24 @@ let settingsFile: URL = {
 }()
 
 switch words.first {
-case "do", "push", "notify": Command.send(words); exit(0)
+case "do", "push", "notify":
+    Command.send(words)
+    exit(0)
 case "--mixer": Mixer.main()
-case "draw-icons": MenuBarArt.drawAll(Array(words.dropFirst())); exit(0)
-case "theme": if let home = option("--home") { HomeFolder.path = home }; ThemeJob.main(settingsFile, wallpaper: option("--wallpaper"))
-case "settings-list": print(SettingsList.reference(), terminator: ""); exit(0)
+case "draw-icons":
+    MenuBarArt.drawAll(Array(words.dropFirst()))
+    exit(0)
+case "theme":
+    if let home = option("--home") { HomeFolder.path = home }
+    ThemeJob.main(settingsFile, wallpaper: option("--wallpaper"))
+case "settings-list":
+    print(SettingsList.reference(), terminator: "")
+    exit(0)
 case "raymarch" where isSettingsApp && words.count == 2:
-    let model = SettingsModel(file: URL(fileURLWithPath: "/dev/null/none")); model.raymarch(words[1] == "on")
-    print(model.note ?? (Raymarch.connected(model.store) ? "connected" : "not connected")); exit(0)
+    let model = SettingsModel(file: URL(fileURLWithPath: "/dev/null/none"))
+    model.raymarch(words[1] == "on")
+    print(model.note ?? (Raymarch.connected(model.store) ? "connected" : "not connected"))
+    exit(0)
 default: break
 }
 
@@ -30,8 +40,13 @@ if isSettingsApp { SettingsApp.main(settingsFile, page: option("--page") ?? "ope
 
 let app = NSApplication.shared
 let delegate: NSApplicationDelegate = words.contains("--panels") ? PanelApp(file: settingsFile) : BarApp(file: settingsFile)
-app.setActivationPolicy(.accessory); app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.delegate = delegate
 if delegate is BarApp {
-    if let rehearsal = option("--do") { Rehearsal.play(rehearsal) } else { UserDefaults(suiteName: "dev.dbar.shared")?.set(settingsFile.path, forKey: "config") }
+    if let rehearsal = option("--do") {
+        Rehearsal.play(rehearsal)
+    } else {
+        UserDefaults(suiteName: "dev.dbar.shared")?.set(settingsFile.path, forKey: "config")
+    }
 }
 app.run()

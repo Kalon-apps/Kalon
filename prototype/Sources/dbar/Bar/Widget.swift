@@ -28,32 +28,50 @@ class Widget: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { parts.isEmpty ? .button : .group }
     override func accessibilityLabel() -> String? { name.replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression).capitalized }
     override func accessibilityValue() -> Any? { spoken }
-    override func accessibilityPerformPress() -> Bool { perform(action("click")); return true }
+    override func accessibilityPerformPress() -> Bool {
+        perform(action("click"))
+        return true
+    }
     override func accessibilityChildren() -> [Any]? { parts.map { Part($0.name, $0.box, $0.press, in: self) } }
     private final class Part: NSAccessibilityElement {
         private let press: () -> Void
         init(_ name: String, _ box: NSRect, _ press: @escaping () -> Void, in widget: Widget) {
-            self.press = press; super.init()
-            setAccessibilityRole(.button); setAccessibilityLabel(name); setAccessibilityParent(widget)
+            self.press = press
+            super.init()
+            setAccessibilityRole(.button)
+            setAccessibilityLabel(name)
+            setAccessibilityParent(widget)
             setAccessibilityFrame(widget.window?.convertToScreen(widget.convert(box, to: nil)) ?? .zero)
         }
-        override func accessibilityPerformPress() -> Bool { press(); return true }
+        override func accessibilityPerformPress() -> Bool {
+            press()
+            return true
+        }
     }
 
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for: NSEvent?) -> Bool { true }
 
     init(_ style: Style, _ kind: WidgetKind.Type) {
-        self.style = style; self.kind = kind
-        let config = style.config, grouped = config.groupOf[style.name] != nil
+        self.style = style
+        self.kind = kind
+        let config = style.config
+        let grouped = config.groupOf[style.name] != nil
         restColor = style.look.theme.color(style.text("background"), style.number("background_opacity") * (grouped ? 1 : config.through)).cgColor
         super.init(frame: .zero)
-        wantsLayer = true; layerContentsRedrawPolicy = .onSetNeedsDisplay; clipsToBounds = true
-        layer?.addSublayer(box); box.zPosition = -1
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        clipsToBounds = true
+        layer?.addSublayer(box)
+        box.zPosition = -1
         box.backgroundColor = restColor
-        box.maskedCorners = Theme.corners(style.text("corners"), flipped: true); box.cornerRadius = min(style.number("radius"), style.height / 2)
+        box.maskedCorners = Theme.corners(style.text("corners"), flipped: true)
+        box.cornerRadius = min(style.number("radius"), style.height / 2)
         let edge = style.color("border")
-        if edge.alphaComponent > 0 { box.borderColor = edge.cgColor; box.borderWidth = style.number("border_width") }
+        if edge.alphaComponent > 0 {
+            box.borderColor = edge.cgColor
+            box.borderWidth = style.number("border_width")
+        }
         alphaValue = style.number("opacity")
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
@@ -61,27 +79,45 @@ class Widget: NSView {
 
     override func layout() {
         super.layout()
-        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         let spare = ((style.vertical ? bounds.width : bounds.height) - style.height) / 2
         box.frame = style.vertical ? bounds.insetBy(dx: spare, dy: 0) : bounds.insetBy(dx: 0, dy: spare)
     }
-    override func setFrameSize(_ size: NSSize) { let old = frame.size; super.setFrameSize(size); if size != old { needsDisplay = true } }
+    override func setFrameSize(_ size: NSSize) {
+        let old = frame.size
+        super.setFrameSize(size)
+        if size != old { needsDisplay = true }
+    }
 
     // MARK: the mouse
     func action(_ event: String) -> String? { style.option(event) ?? kind.clicks[event] }
     func perform(_ action: String?) { if let action { Actions.perform(action, from: self, widget: name) } }
     private func tint(_ strength: CGFloat) {
         guard hovers else { return }
-        let color = style.color("hover_background"); box.backgroundColor = color.withAlphaComponent(min(1, color.alphaComponent * strength)).cgColor
+        let color = style.color("hover_background")
+        box.backgroundColor = color.withAlphaComponent(min(1, color.alphaComponent * strength)).cgColor
     }
     override func mouseEntered(with event: NSEvent) {
-        pointed = true; pointedChanged(); tint(1)
+        pointed = true
+        pointedChanged()
+        tint(1)
         guard let action = action("on_hover") else { return }
         hoverTimer = .scheduledTimer(withTimeInterval: 0.18, repeats: false) { [weak self] _ in self?.perform(action) }
     }
-    override func mouseExited(with event: NSEvent) { pointed = false; pointedChanged(); box.backgroundColor = restColor; hoverTimer?.invalidate(); hoverTimer = nil }
+    override func mouseExited(with event: NSEvent) {
+        pointed = false
+        pointedChanged()
+        box.backgroundColor = restColor
+        hoverTimer?.invalidate()
+        hoverTimer = nil
+    }
     override func mouseDown(with event: NSEvent) { tint(1.9) }
-    override func mouseUp(with event: NSEvent) { tint(1); perform(action("click")) }
+    override func mouseUp(with event: NSEvent) {
+        tint(1)
+        perform(action("click"))
+    }
     override func rightMouseDown(with event: NSEvent) { if let action = action("right_click") { perform(action) } else { super.rightMouseDown(with: event) } }
     override func otherMouseUp(with event: NSEvent) { perform(action("middle_click")) }
     /// How far to scroll for one step.

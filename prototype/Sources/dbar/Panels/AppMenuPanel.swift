@@ -20,9 +20,13 @@ enum AppMenuPanel: PanelKind {
         private func read() {
             guard let menu else { return }
             DispatchQueue.global(qos: .userInitiated).async {
-                let app = AXUIElementCreateApplication(menu.pid); AXUIElementSetMessagingTimeout(app, 1)
+                let app = AXUIElementCreateApplication(menu.pid)
+                AXUIElementSetMessagingTimeout(app, 1)
                 let items = app.child("AXExtrasMenuBar")?.children ?? []
-                guard items.indices.contains(menu.index) else { DispatchQueue.main.async(execute: Self.dismiss); return }
+                guard items.indices.contains(menu.index) else {
+                    DispatchQueue.main.async(execute: Self.dismiss)
+                    return
+                }
                 let found = items[menu.index].menu
                 DispatchQueue.main.async { if found.isEmpty { Self.dismiss() } else { entries = found } }
                 if found.isEmpty { AppWindow.open(items[menu.index], of: app, below: request) }
@@ -34,15 +38,25 @@ enum AppMenuPanel: PanelKind {
     /// Some apps have no menu but a small window of their own. macOS would open it below its hidden menu bar, so it is moved below the bar's icon.
     private enum AppWindow {
         static func open(_ item: AXUIElement, of app: AXUIElement, below request: PanelRequest) {
-            guard !Rehearsal.quiet, request.edge == "top" else { item.press(); return }
-            let before = app.list("AXWindows").map(\.position); item.press()
+            guard !Rehearsal.quiet, request.edge == "top" else {
+                item.press()
+                return
+            }
+            let before = app.list("AXWindows").map(\.position)
+            item.press()
             for _ in 0..<25 {
                 usleep(30_000)
-                guard let new = app.list("AXWindows").first(where: { window in window.text("AXSubrole") != "AXStandardWindow" && window.position.y < 80 && !before.contains(window.position) }) else { continue }
+                guard
+                    let new = app.list("AXWindows").first(where: { window in
+                        window.text("AXSubrole") != "AXStandardWindow" && window.position.y < 80 && !before.contains(window.position)
+                    })
+                else { continue }
                 // Screen height is measured from the top here and from the bottom in the request.
-                let bottom = (NSScreen.screens.first?.frame.maxY ?? 0) - request.bar.minY, screen = NSScreen.screens.first { $0.frame.intersects(request.bar) }?.frame ?? .infinite
+                let bottom = (NSScreen.screens.first?.frame.maxY ?? 0) - request.bar.minY
+                let screen = NSScreen.screens.first { $0.frame.intersects(request.bar) }?.frame ?? .infinite
                 let x = min(max(request.anchor.midX - new.size.width / 2, screen.minX + 8), screen.maxX - new.size.width - 8)
-                new.move(to: CGPoint(x: x, y: bottom + 4)); return
+                new.move(to: CGPoint(x: x, y: bottom + 4))
+                return
             }
         }
     }
@@ -52,29 +66,46 @@ enum AppMenuPanel: PanelKind {
         @State private var open: [UUID: [MenuEntry]] = [:]
         /// Without lines at the ends or two in a row.
         private var shown: [MenuEntry] {
-            entries.enumerated().filter { index, entry in !entry.separator || (index > 0 && index < entries.count - 1 && !entries[index - 1].separator) }.map(\.element)
+            entries.enumerated().filter { index, entry in !entry.separator || (index > 0 && index < entries.count - 1 && !entries[index - 1].separator) }.map(
+                \.element)
         }
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown) { entry in
-                    if entry.separator { Rectangle().fill(ink("outline_variant")).frame(height: 1).padding(.vertical, 5).padding(.horizontal, 10) }
-                    else if entry.enabled {
-                        Row { choose(entry) } label: {
+                    if entry.separator {
+                        Rectangle().fill(ink("outline_variant")).frame(height: 1).padding(.vertical, 5).padding(.horizontal, 10)
+                    } else if entry.enabled {
+                        Row {
+                            choose(entry)
+                        } label: {
                             HStack {
-                                Text(entry.title).lineLimit(1); Spacer()
+                                Text(entry.title).lineLimit(1)
+                                Spacer()
                                 if entry.checked { Symbol(name: "checkmark", size: 11) }
                                 if entry.opens { Symbol(name: open[entry.id] == nil ? "chevron.right" : "chevron.down", size: 10) }
                             }
                         }
                         if let inner = open[entry.id] { AnyView(Entries(entries: inner)).padding(.leading, 14) }
-                    } else { Text(entry.title).foregroundStyle(ink("on_surface_variant").opacity(0.8)).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 5) }
+                    } else {
+                        Text(entry.title).foregroundStyle(ink("on_surface_variant").opacity(0.8)).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 5)
+                    }
                 }
             }
         }
         private func choose(_ entry: MenuEntry) {
-            guard entry.opens else { Details.dismiss(); entry.element.press(); return }
-            if open[entry.id] != nil { open[entry.id] = nil; return }
-            DispatchQueue.global(qos: .userInitiated).async { let inner = entry.element.menu; DispatchQueue.main.async { open[entry.id] = inner } }
+            guard entry.opens else {
+                Details.dismiss()
+                entry.element.press()
+                return
+            }
+            if open[entry.id] != nil {
+                open[entry.id] = nil
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let inner = entry.element.menu
+                DispatchQueue.main.async { open[entry.id] = inner }
+            }
         }
     }
 }

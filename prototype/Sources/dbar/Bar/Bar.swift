@@ -12,7 +12,8 @@ final class Bar: NSView {
     override var isFlipped: Bool { true }
 
     init(screen: NSScreen, config: Config, theme: Theme, problem: String?) {
-        self.screen = screen; position = config.str("bar", "position")
+        self.screen = screen
+        position = config.str("bar", "position")
         let vertical = ["left", "right"].contains(position)
         look = Look(config: config, theme: theme, vertical: vertical, thickness: max(10, config.num("bar", "thickness")) + (vertical ? 6 : 0))
         home = Self.frame(on: screen, position, look)
@@ -21,9 +22,12 @@ final class Bar: NSView {
         lanes = (lane("left"), lane("center"), (problem == nil ? [] : [WidgetGroup(nil, ["error"], look)]) + lane("right"))
         panel = Panel(contentRect: home, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init(frame: NSRect(origin: .zero, size: home.size))
-        setUpPanel(); addBackground(); groups.forEach(addSubview)
+        setUpPanel()
+        addBackground()
+        groups.forEach(addSubview)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-        panel.contentView = self; place(animated: false)
+        panel.contentView = self
+        place(animated: false)
         if hidesItself { panel.setFrame(away, display: false) }
         panel.orderFrontRegardless()
     }
@@ -31,10 +35,13 @@ final class Bar: NSView {
 
     private final class Panel: NSPanel {
         override var canBecomeKey: Bool { false }
-        override func constrainFrameRect(_ frame: NSRect, to: NSScreen?) -> NSRect { frame }        // macOS would push it below the menu bar
+        override func constrainFrameRect(_ frame: NSRect, to: NSScreen?) -> NSRect { frame }  // macOS would push it below the menu bar
     }
     private static func frame(on screen: NSScreen, _ position: String, _ look: Look) -> NSRect {
-        let all = screen.frame, thick = look.thickness, away = look.config.num("bar", "margin"), ends = look.config.num("bar", "margin_ends")
+        let all = screen.frame
+        let thick = look.thickness
+        let away = look.config.num("bar", "margin")
+        let ends = look.config.num("bar", "margin_ends")
         let long = max(thick, (look.vertical ? all.height - screen.safeAreaInsets.top : all.width) - 2 * ends)
         switch position {
         case "bottom": return NSRect(x: all.minX + ends, y: all.minY + away, width: long, height: thick)
@@ -45,29 +52,53 @@ final class Bar: NSView {
     }
     private func setUpPanel() {
         let config = look.config
-        panel.title = "dbar"; panel.isOpaque = false; panel.backgroundColor = .clear; panel.hidesOnDeactivate = false
-        panel.hasShadow = config.flag("bar", "shadow"); panel.alphaValue = config.num("bar", "opacity")
+        panel.title = "dbar"
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hidesOnDeactivate = false
+        panel.hasShadow = config.flag("bar", "shadow")
+        panel.alphaValue = config.num("bar", "opacity")
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, config.flag("bar", "fullscreen") ? .fullScreenAuxiliary : .fullScreenNone]
         Rehearsal.hide(panel)
     }
     private func addBackground() {
-        let config = look.config, radius = config.num("bar", "radius"), corners = config.str("bar", "corners")
+        let config = look.config
+        let radius = config.num("bar", "radius")
+        let corners = config.str("bar", "corners")
         func layered(_ view: NSView) -> CALayer {
-            view.frame = bounds; view.autoresizingMask = [.width, .height]; view.wantsLayer = true; addSubview(view)
-            view.layer!.cornerRadius = radius; view.layer!.maskedCorners = Theme.corners(corners, flipped: view.isFlipped); return view.layer!
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+            view.wantsLayer = true
+            addSubview(view)
+            view.layer!.cornerRadius = radius
+            view.layer!.maskedCorners = Theme.corners(corners, flipped: view.isFlipped)
+            return view.layer!
         }
         if config.flag("bar", "blur") {
-            let glass = NSVisualEffectView(); glass.material = .hudWindow; glass.state = .active
+            let glass = NSVisualEffectView()
+            glass.material = .hudWindow
+            glass.state = .active
             layered(glass).masksToBounds = true
         }
-        let back = layered(NSView()), edge = look.theme.color(config.str("bar", "border"))
+        let back = layered(NSView())
+        let edge = look.theme.color(config.str("bar", "border"))
         back.backgroundColor = look.theme.color(config.str("bar", "background"), config.num("bar", "background_opacity")).cgColor
-        if edge.alphaComponent > 0 { back.borderColor = edge.cgColor; back.borderWidth = config.num("bar", "border_width") }
+        if edge.alphaComponent > 0 {
+            back.borderColor = edge.cgColor
+            back.borderWidth = config.num("bar", "border_width")
+        }
     }
     func remove() {
-        slide?.invalidate(); warm?.invalidate()
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; panel.animator().alphaValue = 0 }) { [panel] in panel.orderOut(nil); panel.contentView = nil }
+        slide?.invalidate()
+        warm?.invalidate()
+        NSAnimationContext.runAnimationGroup({
+            $0.duration = 0.25
+            panel.animator().alphaValue = 0
+        }) { [panel] in
+            panel.orderOut(nil)
+            panel.contentView = nil
+        }
     }
 
     // MARK: layout
@@ -76,7 +107,8 @@ final class Bar: NSView {
         var moved = false
         for widget in widgets where widget.kind.needs.contains(where: { $0 === source }) {
             let before = widget.length
-            widget.refresh(); moved = moved || widget.length != before
+            widget.refresh()
+            moved = moved || widget.length != before
         }
         if moved { place(animated: true) }
     }
@@ -90,43 +122,78 @@ final class Bar: NSView {
                 group.arrange(animated: animated)
             }
         }
-        guard animated else { apply(); return }
-        NSAnimationContext.runAnimationGroup { $0.duration = Double(look.config.num("bar", "animation")); $0.timingFunction = CAMediaTimingFunction(name: .easeOut); apply() }
+        guard animated else {
+            apply()
+            return
+        }
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = Double(look.config.num("bar", "animation"))
+            $0.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            apply()
+        }
     }
     /// Where every group starts. Long text gives way before anything can run under the notch or into its neighbour.
     private func plan() -> [(group: WidgetGroup, at: CGFloat)] {
-        let gap = look.config.num("bar", "gap"), pad = look.config.num("bar", "padding"), total = look.vertical ? bounds.height : bounds.width
-        func span(_ lane: [WidgetGroup]) -> CGFloat { let sizes = lane.map(\.size).filter { $0 > 0 }; return sizes.reduce(0, +) + gap * CGFloat(max(0, sizes.count - 1)) }
+        let gap = look.config.num("bar", "gap")
+        let pad = look.config.num("bar", "padding")
+        let total = look.vertical ? bounds.height : bounds.width
+        func span(_ lane: [WidgetGroup]) -> CGFloat {
+            let sizes = lane.map(\.size).filter { $0 > 0 }
+            return sizes.reduce(0, +) + gap * CGFloat(max(0, sizes.count - 1))
+        }
         func squeeze(_ lane: [WidgetGroup], into room: CGFloat, fromEnd: Bool = false) {
-            let widgets = lane.flatMap(\.widgets), workspaces = widgets.compactMap { $0 as? WorkspacesWidget }
-            widgets.forEach { $0.limit = nil; $0.crowded = false }; workspaces.forEach { $0.compact = false }
-            for widget in widgets where widget.kind.stretches { let over = span(lane) - room; if over > 0 { widget.limit = max(44, widget.length - over) } }
+            let widgets = lane.flatMap(\.widgets)
+            let workspaces = widgets.compactMap { $0 as? WorkspacesWidget }
+            widgets.forEach {
+                $0.limit = nil
+                $0.crowded = false
+            }
+            workspaces.forEach { $0.compact = false }
+            for widget in widgets where widget.kind.stretches {
+                let over = span(lane) - room
+                if over > 0 { widget.limit = max(44, widget.length - over) }
+            }
             if span(lane) > room { workspaces.forEach { $0.compact = true } }
             // Still too much: those furthest from where the lane begins are left out, which beats lying on top of each other.
             for widget in fromEnd ? widgets : widgets.reversed() where span(lane) > room { widget.crowded = widget.length > 0 }
         }
         func row(_ lane: [WidgetGroup], from start: CGFloat) -> [(WidgetGroup, CGFloat)] {
             var at = start
-            return lane.map { group in defer { if group.size > 0 { at += group.size + gap } }; return (group, at) }
+            return lane.map { group in
+                defer { if group.size > 0 { at += group.size + gap } }
+                return (group, at)
+            }
         }
         // Beside a notch the middle shares its half with the right side, which comes first.
         if let notch { squeeze(lanes.right, into: total - pad - notch.upperBound, fromEnd: true) }
         squeeze(lanes.center, into: notch.map { max(0, min(total / 3, total - pad - gap - $0.upperBound - span(lanes.right))) } ?? total / 3)
-        let middle = span(lanes.center), start: CGFloat, leftEnd: CGFloat, rightStart: CGFloat
-        if let notch {                                                              // the middle moves beside the notch
-            start = notch.upperBound; leftEnd = notch.lowerBound; rightStart = notch.upperBound + (middle > 0 ? middle + gap : 0)
+        let middle = span(lanes.center)
+        let start: CGFloat
+        let leftEnd: CGFloat
+        let rightStart: CGFloat
+        if let notch {  // the middle moves beside the notch
+            start = notch.upperBound
+            leftEnd = notch.lowerBound
+            rightStart = notch.upperBound + (middle > 0 ? middle + gap : 0)
         } else if middle > 0 {
-            start = (total - middle) / 2; leftEnd = start - gap; rightStart = start + middle + gap
-        } else {                                                                    // each side may use what the other leaves
-            start = total / 2; squeeze(lanes.right, into: total - 2 * pad - gap - min(span(lanes.left), total / 2), fromEnd: true)
-            leftEnd = total - pad - span(lanes.right) - gap; rightStart = pad + min(span(lanes.left), leftEnd - pad) + gap
+            start = (total - middle) / 2
+            leftEnd = start - gap
+            rightStart = start + middle + gap
+        } else {  // each side may use what the other leaves
+            start = total / 2
+            squeeze(lanes.right, into: total - 2 * pad - gap - min(span(lanes.left), total / 2), fromEnd: true)
+            leftEnd = total - pad - span(lanes.right) - gap
+            rightStart = pad + min(span(lanes.left), leftEnd - pad) + gap
         }
-        squeeze(lanes.left, into: leftEnd - pad); squeeze(lanes.right, into: total - pad - rightStart, fromEnd: true)
+        squeeze(lanes.left, into: leftEnd - pad)
+        squeeze(lanes.right, into: total - pad - rightStart, fromEnd: true)
         return row(lanes.left, from: pad) + row(lanes.center, from: start) + row(lanes.right, from: total - pad - span(lanes.right))
     }
     /// The part of the bar behind the camera notch.
     private var notch: ClosedRange<CGFloat>? {
-        guard position == "top", let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, look.config.num("bar", "margin") < screen.safeAreaInsets.top else { return nil }
+        guard position == "top", let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
+            look.config.num("bar", "margin") < screen.safeAreaInsets.top
+        else { return nil }
         return (left.maxX - home.minX - 6)...(right.minX - home.minX + 6)
     }
 
@@ -147,9 +214,13 @@ final class Bar: NSView {
         slide?.invalidate()
         slide = .scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             guard let self else { return }
-            if !on, BarApp.shared.panels.isOpen || panel.frame.contains(NSEvent.mouseLocation) { show(false, after: 0.5); return }
+            if !on, BarApp.shared.panels.isOpen || panel.frame.contains(NSEvent.mouseLocation) {
+                show(false, after: 0.5)
+                return
+            }
             NSAnimationContext.runAnimationGroup {
-                $0.duration = Double(self.look.config.num("bar", "animation")); $0.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                $0.duration = Double(self.look.config.num("bar", "animation"))
+                $0.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 self.panel.animator().setFrame(on ? self.home : self.away, display: true)
             }
         }
@@ -159,10 +230,14 @@ final class Bar: NSView {
     override func mouseEntered(with event: NSEvent) {
         show(true, after: 0.05)
         // A pointer that stays is likely to click, so the panel program gets ready.
-        warm?.invalidate(); warm = .scheduledTimer(withTimeInterval: 0.06, repeats: false) { _ in BarApp.shared.panels.prepare() }
+        warm?.invalidate()
+        warm = .scheduledTimer(withTimeInterval: 0.06, repeats: false) { _ in BarApp.shared.panels.prepare() }
         if MenuBarIconsSource.shared.running { MenuBarIconsSource.shared.look() }
     }
-    override func mouseExited(with event: NSEvent) { show(false, after: 0.5); warm?.invalidate() }
+    override func mouseExited(with event: NSEvent) {
+        show(false, after: 0.5)
+        warm?.invalidate()
+    }
     override func mouseUp(with event: NSEvent) { BarApp.shared.panels.close() }
     override func rightMouseDown(with event: NSEvent) { NSMenu.popUpContextMenu(BarMenu.make(), with: event, for: self) }
 

@@ -16,7 +16,12 @@ final class MusicSource: Source {
 
     /// An app's bundle identifier, or `any`.
     var player = MusicSource.spotify {
-        didSet { if running, player != oldValue { stop(); start() } }
+        didSet {
+            if running, player != oldValue {
+                stop()
+                start()
+            }
+        }
     }
     /// How large to keep the cover, in pixels. A bar needs far less than a panel.
     var artSize = 64
@@ -25,10 +30,15 @@ final class MusicSource: Source {
     private lazy var stream = Adapter.stream { [weak self] in self?.accept($0) }
 
     override func start() {
-        guard player != Self.any else { stream.start(); return }
+        guard player != Self.any else {
+            stream.start()
+            return
+        }
         if player == Self.spotify {
-            announcements = DistributedNotificationCenter.default().addObserver(forName: .init("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main) { [weak self] _ in
-                for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }      // the cover arrives a little later
+            announcements = DistributedNotificationCenter.default().addObserver(
+                forName: .init("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
+            ) { [weak self] _ in
+                for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }  // the cover arrives a little later
             }
         }
         quits = WorkspaceWatch(NSWorkspace.didTerminateApplicationNotification) { [weak self] app in
@@ -37,8 +47,11 @@ final class MusicSource: Source {
         read()
     }
     override func stop() {
-        stream.stop(); quits = nil; song = nil
-        if let token = announcements { DistributedNotificationCenter.default().removeObserver(token) }; announcements = nil
+        stream.stop()
+        quits = nil
+        song = nil
+        if let token = announcements { DistributedNotificationCenter.default().removeObserver(token) }
+        announcements = nil
     }
 
     // MARK: controls
@@ -61,13 +74,17 @@ final class MusicSource: Source {
     }
     private func read(_ facts: Table) -> Song {
         func text(_ key: String) -> String? { facts[key] as? String }
-        var new = Song(title: text("title") ?? "", artist: text("artist") ?? "", album: text("album") ?? "",
-                       app: text("parentApplicationBundleIdentifier") ?? text("bundleIdentifier") ?? "",
-                       playing: facts["playing"] as? Bool ?? false, length: facts["duration"] as? Double ?? 0)
+        var new = Song(
+            title: text("title") ?? "", artist: text("artist") ?? "", album: text("album") ?? "",
+            app: text("parentApplicationBundleIdentifier") ?? text("bundleIdentifier") ?? "",
+            playing: facts["playing"] as? Bool ?? false, length: facts["duration"] as? Double ?? 0)
         new.elapsed = facts["elapsedTime"] as? Double ?? 0
         if let at = text("timestamp").flatMap(ISO8601DateFormatter().date) { new.measured = at }
-        if let art = text("artworkData").flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }) { new.art = NSImage.thumbnail(art, pixels: artSize) }
-        else if let old = song, old.title == new.title, old.artist == new.artist { new.art = old.art }
+        if let art = text("artworkData").flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }) {
+            new.art = NSImage.thumbnail(art, pixels: artSize)
+        } else if let old = song, old.title == new.title, old.artist == new.artist {
+            new.art = old.art
+        }
         return new
     }
 
@@ -91,9 +108,12 @@ final class MusicSource: Source {
 extension NSImage {
     /// Decodes only as many pixels as needed, so a large cover never sits in memory.
     static func thumbnail(_ data: Data, pixels: Int) -> NSImage? {
-        let wanted: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: pixels, kCGImageSourceShouldCacheImmediately: true]
+        let wanted: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: pixels, kCGImageSourceShouldCacheImmediately: true,
+        ]
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, wanted as CFDictionary) else { return nil }
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, wanted as CFDictionary)
+        else { return nil }
         return NSImage(cgImage: image, size: NSSize(width: image.width / 2, height: image.height / 2))
     }
 }

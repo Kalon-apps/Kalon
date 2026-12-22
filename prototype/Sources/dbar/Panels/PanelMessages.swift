@@ -2,7 +2,12 @@ import Foundation
 
 /// What the bar tells the panel program, one line of JSON each.
 enum PanelOrder: Codable {
-    case open(PanelRequest), close, feed(widget: String, panel: Data), notes(NoteSource.State), toast(Note, Place), held([String])
+    case open(PanelRequest)
+    case close
+    case feed(widget: String, panel: Data)
+    case notes(NoteSource.State)
+    case toast(Note, Place)
+    case held([String])
     /// Where the bar is, so nothing covers it.
     struct Place: Codable { let bar: CGRect, edge: String }
 }
@@ -10,8 +15,16 @@ enum PanelOrder: Codable {
 /// What the panel program tells the bar.
 enum PanelReply: Codable {
     case closed
-    case openPanel(String, widget: String?), openMenu(String), openSettings(String)
-    case send(String, value: SentValue?, widget: String), change(String), command(String, widget: String?), bar(String), volume(String, Float), note(NoteAct, String?), held(HeldAct)
+    case openPanel(String, widget: String?)
+    case openMenu(String)
+    case openSettings(String)
+    case send(String, value: SentValue?, widget: String)
+    case change(String)
+    case command(String, widget: String?)
+    case bar(String)
+    case volume(String, Float)
+    case note(NoteAct, String?)
+    case held(HeldAct)
 }
 
 /// Which panel, and where it belongs.

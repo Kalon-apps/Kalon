@@ -11,28 +11,43 @@ struct Shortcut: Identifiable {
     static func find(_ name: String) -> Shortcut? { all.first { $0.id == name } }
     static let all = [
         Shortcut(id: "wifi", title: "Wi-Fi", action: "wifi.toggle", page: "wifi", needs: [WifiSource.shared]) {
-            let now = WifiSource.shared.wifi; return (now.on ? "wifi" : "wifi.slash", !now.on ? "Off" : now.name ?? (now.connected ? "Connected" : "Not connected"), now.on)
+            let now = WifiSource.shared.wifi
+            return (now.on ? "wifi" : "wifi.slash", !now.on ? "Off" : now.name ?? (now.connected ? "Connected" : "Not connected"), now.on)
         },
         Shortcut(id: "bluetooth", title: "Bluetooth", action: "bluetooth.toggle", page: "bluetooth", needs: [BluetoothSource.shared]) {
-            let now = BluetoothSource.shared; return ("bluetooth", now.on ? now.devices.first(where: \.connected)?.name ?? "On" : "Off", now.on)
+            let now = BluetoothSource.shared
+            return ("bluetooth", now.on ? now.devices.first(where: \.connected)?.name ?? "On" : "Off", now.on)
         },
         plain("dark_mode", "Dark mode", "circle.lefthalf.filled", page: "screen", [ScreenSource.shared]) { ScreenSource.shared.dark },
         plain("night_light", "Night Shift", "moon.fill", page: "screen", [ScreenSource.shared]) { ScreenSource.shared.warm ?? false },
         plain("awake", "Keep awake", "cup.and.saucer.fill", page: "battery", [AwakeSource.shared]) { AwakeSource.shared.on },
-        Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input]) { SoundSource.input.muted ? ("mic.slash.fill", "Muted", false) : ("mic.fill", "On", true) },
-        Shortcut(id: "sound", title: "Sound", action: "volume.mute", page: "sound", needs: [SoundSource.output]) { SoundSource.output.muted ? ("speaker.slash.fill", "Muted", false) : ("speaker.wave.2.fill", "On", true) },
-        Shortcut(id: "music", title: "Music", action: "music.toggle", page: "music", needs: [MusicSource.shared]) { let on = MusicSource.shared.song?.playing == true; return (on ? "pause.fill" : "play.fill", on ? "Playing" : "Paused", on) },
-        Shortcut(id: "quiet", title: "Do not disturb", action: "notifications.quiet", page: "notifications", needs: [NoteSource.shared]) { let on = NoteSource.shared.quiet; return (on ? "bell.slash.fill" : "bell.fill", on ? "On" : "Off", on) },
+        Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input]) {
+            SoundSource.input.muted ? ("mic.slash.fill", "Muted", false) : ("mic.fill", "On", true)
+        },
+        Shortcut(id: "sound", title: "Sound", action: "volume.mute", page: "sound", needs: [SoundSource.output]) {
+            SoundSource.output.muted ? ("speaker.slash.fill", "Muted", false) : ("speaker.wave.2.fill", "On", true)
+        },
+        Shortcut(id: "music", title: "Music", action: "music.toggle", page: "music", needs: [MusicSource.shared]) {
+            let on = MusicSource.shared.song?.playing == true
+            return (on ? "pause.fill" : "play.fill", on ? "Playing" : "Paused", on)
+        },
+        Shortcut(id: "quiet", title: "Do not disturb", action: "notifications.quiet", page: "notifications", needs: [NoteSource.shared]) {
+            let on = NoteSource.shared.quiet
+            return (on ? "bell.slash.fill" : "bell.fill", on ? "On" : "Off", on)
+        },
         button("screenshot", "Screenshot", "Picture or video", "camera.viewfinder", "screenshot.open"),
         button("lock", "Lock", "Lock the screen", "lock.fill", "session.lock"),
         button("session", "Session", "Sleep, restart…", "power", "panel.session"),
         button("launcher", "Launcher", "Search anything", "magnifyingglass", "raymarch.open"),
-        button("settings", "Settings", "Change the bar", "gearshape.fill", "settings.open")]
+        button("settings", "Settings", "Change the bar", "gearshape.fill", "settings.open"),
+    ]
 
     private static func plain(_ id: String, _ title: String, _ icon: String, page: String, _ needs: [Source], _ on: @escaping () -> Bool) -> Shortcut {
         Shortcut(id: id, title: title, action: id + ".toggle", page: page, needs: needs) { (icon, on() ? "On" : "Off", on()) }
     }
-    private static func button(_ id: String, _ title: String, _ detail: String, _ icon: String, _ action: String) -> Shortcut { Shortcut(id: id, title: title, action: action) { (icon, detail, false) } }
+    private static func button(_ id: String, _ title: String, _ detail: String, _ icon: String, _ action: String) -> Shortcut {
+        Shortcut(id: id, title: title, action: action) { (icon, detail, false) }
+    }
 }
 
 struct Shortcuts: View {
@@ -48,18 +63,31 @@ private struct ShortcutButton: View {
     @State private var over = false
     var body: some View {
         let now = item.state()
-        Button { Actions.perform(item.action) } label: {
+        Button {
+            Actions.perform(item.action)
+        } label: {
             HStack(spacing: 9) {
                 mark(now).frame(width: labels ? 22 : nil)
-                if labels { VStack(alignment: .leading, spacing: 1) { Text(item.title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.85); Text(now.detail).font(face(11)).opacity(0.75).lineLimit(1) }; Spacer(minLength: 0) }
+                if labels {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(now.detail).font(face(11)).opacity(0.75).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
             }.padding(.horizontal, labels ? 10 : 0).frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
         }.buttonStyle(.plain).foregroundStyle(ink(now.on ? "on_primary" : "on_surface"))
             .background(ink(now.on ? "primary" : over ? "on_surface/0.12" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: 13)).onHover { over = $0 }
             .overlay { if let page = item.page { RightClick { go(page) } } }
-            .help(labels ? "" : "\(item.title): \(now.detail)").accessibilityLabel(item.title).accessibilityValue(now.detail).accessibilityAddTraits(now.on ? .isSelected : [])
+            .help(labels ? "" : "\(item.title): \(now.detail)").accessibilityLabel(item.title).accessibilityValue(now.detail).accessibilityAddTraits(
+                now.on ? .isSelected : [])
     }
     @ViewBuilder private func mark(_ now: (icon: String, detail: String, on: Bool)) -> some View {
-        if now.icon == "bluetooth" { Image(nsImage: Icons.bluetooth(16, Skin.theme.color(now.on ? "on_primary" : "on_surface"))) } else { Symbol(name: now.icon, size: 16) }
+        if now.icon == "bluetooth" {
+            Image(nsImage: Icons.bluetooth(16, Skin.theme.color(now.on ? "on_primary" : "on_surface")))
+        } else {
+            Symbol(name: now.icon, size: 16)
+        }
     }
 }
 

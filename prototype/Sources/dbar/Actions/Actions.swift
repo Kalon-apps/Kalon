@@ -21,7 +21,8 @@ enum Actions {
         let parts = action.split(separator: ".", maxSplits: 1).map(String.init)
         guard byName[action] == nil, action != "none", !action.isEmpty else { return true }
         guard parts.count == 2 else { return false }
-        return ["panel", "settings", "send", "tray", "keys", "link"].contains(parts[0]) || (parts[0] == "workspace" && Int(parts[1]) != nil) || (parts[0] == "bar" && BarChange(parts[1]) != nil)
+        return ["panel", "settings", "send", "tray", "keys", "link"].contains(parts[0]) || (parts[0] == "workspace" && Int(parts[1]) != nil)
+            || (parts[0] == "bar" && BarChange(parts[1]) != nil)
     }
     /// "muisc.next" is meant for dbar and not for the shell, so it deserves a word instead of silence.
     static func looksMisspelt(_ action: String) -> Bool { action.range(of: #"^[a-z]+\.[a-z_]+$"#, options: .regularExpression) != nil && !isNamed(action) }
@@ -35,19 +36,29 @@ enum Actions {
     @discardableResult
     static func perform(_ action: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
         if action.isEmpty || action == "none" { return true }
-        if let known = byName[action] { known.run(); return true }
-        let parts = action.split(separator: ".", maxSplits: 1).map(String.init), rest = parts.count > 1 ? parts[1] : ""
+        if let known = byName[action] {
+            known.run()
+            return true
+        }
+        let parts = action.split(separator: ".", maxSplits: 1).map(String.init)
+        let rest = parts.count > 1 ? parts[1] : ""
         switch parts[0] {
         case "panel": Bridges.current.openPanel(rest, from: view, widget: widget)
         case "settings": Bridges.current.openSettings(rest)
         case "workspace" where Int(rest) != nil: WorkspaceSource.go("anywhere", rest)
         case "send": if let widget { Bridges.current.send(rest, value, to: widget) }
         case "bar" where BarChange(rest) != nil: Bridges.current.change(BarChange(rest)!)
-        case "link": if !openLink(rest) { NSLog("dbar: refused the link “\(rest)”"); return false }
+        case "link":
+            if !openLink(rest) {
+                NSLog("dbar: refused the link “\(rest)”")
+                return false
+            }
         case "tray": Bridges.current.openMenu(of: rest)
         case "keys" where origin == .person: Keys.press(rest)
         case _ where origin == .person: Bridges.current.runCommand(action, for: widget)
-        default: NSLog("dbar: refused “\(action)”, which came from an extension or another program"); return false
+        default:
+            NSLog("dbar: refused “\(action)”, which came from an extension or another program")
+            return false
         }
         return true
     }
@@ -55,7 +66,9 @@ enum Actions {
 
 /// One of the few settings that may be changed by name, such as "position.left". Only values that exist are accepted.
 enum BarChange: Equatable {
-    case position(String), look(String), colors(String)
+    case position(String)
+    case look(String)
+    case colors(String)
     init?(_ words: String) {
         let parts = words.split(separator: ".", maxSplits: 1).map(String.init)
         guard parts.count == 2, !parts[1].contains("/") else { return nil }
@@ -67,7 +80,11 @@ enum BarChange: Equatable {
         }
     }
     var words: String {
-        switch self { case .position(let name): "position.\(name)"; case .look(let name): "look.\(name)"; case .colors(let name): "colors.\(name)" }
+        switch self {
+        case .position(let name): "position.\(name)"
+        case .look(let name): "look.\(name)"
+        case .colors(let name): "colors.\(name)"
+        }
     }
 }
 
@@ -85,7 +102,10 @@ protocol Bridge {
     func held(_ act: HeldAct)
 }
 /// What goes with a message to an extension: where a slider stands, or what was typed.
-enum SentValue: Codable, Equatable { case number(Double), text(String) }
+enum SentValue: Codable, Equatable {
+    case number(Double)
+    case text(String)
+}
 enum BarOrder: String { case toggle, reload, config, quit, awake }
 enum Bridges { static var current: Bridge = NoBridge() }
 

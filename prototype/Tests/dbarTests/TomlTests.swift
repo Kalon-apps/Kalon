@@ -1,16 +1,18 @@
 import Testing
+
 @testable import dbar
 
 @MainActor @Suite struct TomlReading {
     @Test func readsEveryKindOfText() throws {
-        let table = try Toml.parse(#"""
-        a = "tab\t quote\" slash\\ icon\uf0e7 \U0001F600"
-        b = 'no \escapes'
-        c = """
-        two
-        lines"""
-        d = '''raw \n'''
-        """# + "\n")
+        let table = try Toml.parse(
+            #"""
+            a = "tab\t quote\" slash\\ icon\uf0e7 \U0001F600"
+            b = 'no \escapes'
+            c = """
+            two
+            lines"""
+            d = '''raw \n'''
+            """# + "\n")
         #expect(table["a"] as? String == "tab\t quote\" slash\\ icon\u{f0e7} 😀")
         #expect(table["b"] as? String == #"no \escapes"#)
         #expect(table["c"] as? String == "two\nlines")
@@ -26,15 +28,22 @@ import Testing
         #expect(table.get(["a", "b"]) as? Double == 1 && table.get(["x", "y", "z", "q", "r"]) is [Any])
         #expect((table["many"] as? [Table])?.count == 2)
     }
-    @Test(arguments: ["a = 1\na = 2", "[a]\n[a]", "a = nan", "a = inf", "a = \"x", "a = yes", "a =", "[a", "a = [1, 2", "a = \"\\q\"", "a = 1 b = 2", "a = 1\n[a]\nb = 1", "= 1", "a.b = 1\n[a]\nc = 2"])
+    @Test(arguments: [
+        "a = 1\na = 2", "[a]\n[a]", "a = nan", "a = inf", "a = \"x", "a = yes", "a =", "[a", "a = [1, 2", "a = \"\\q\"", "a = 1 b = 2", "a = 1\n[a]\nb = 1",
+        "= 1", "a.b = 1\n[a]\nc = 2",
+    ])
     func refusesMistakes(_ text: String) { #expect(throws: TomlError.self) { try Toml.parse(text) } }
     @Test func namesTheLineOfAMistake() {
-        do { _ = try Toml.parse("a = 1\n\n# note\nb = oops\n"); Issue.record("accepted") } catch { #expect((error as? TomlError)?.line == 4) }
+        do {
+            _ = try Toml.parse("a = 1\n\n# note\nb = oops\n")
+            Issue.record("accepted")
+        } catch { #expect((error as? TomlError)?.line == 4) }
     }
 }
 
 @MainActor @Suite struct TomlEditing {
-    let text = "# top note\n[bar]\nposition = \"top\"   # which edge # really\nleft = [\n  \"clock\", # first\n  # about music\n  \"music\"\n]\n\n[widget.tray.icons]\n\"CC Switch\" = \"a.b\"\n\n# about style\n[style]\nsize = 13\n"
+    let text =
+        "# top note\n[bar]\nposition = \"top\"   # which edge # really\nleft = [\n  \"clock\", # first\n  # about music\n  \"music\"\n]\n\n[widget.tray.icons]\n\"CC Switch\" = \"a.b\"\n\n# about style\n[style]\nsize = 13\n"
     private func value(_ text: String, _ path: String...) -> Any? { (try? Toml.parse(text))?.get(path) }
 
     @Test func aChangeTouchesOnlyItsOwnValue() {
@@ -88,16 +97,21 @@ import Testing
     @Test func thousandsOfRandomEdits() throws {
         var random = Repeatable(seed: 7)
         let starts = [text, "[widget]\nclock = { size = 12, color = \"primary\" }\n", "bar.gap = 3\n[widget]\nclock.size = 12\n", ""]
-        let tables = [["bar"], ["style"], ["widget", "clock"], ["widget", "tray", "icons"], ["widget", "clock", "focused"]], keys = ["gap", "size", "color", "CC Switch"]
+        let tables = [["bar"], ["style"], ["widget", "clock"], ["widget", "tray", "icons"], ["widget", "clock", "focused"]]
+        let keys = ["gap", "size", "color", "CC Switch"]
         for start in starts {
             var now = start
             for step in 0..<800 {
-                let table = tables.randomElement(using: &random)!, key = keys.randomElement(using: &random)!
+                let table = tables.randomElement(using: &random)!
+                let key = keys.randomElement(using: &random)!
                 let value: Any? = [1.5, "text # \"x\"", true, ["a", "b"] as [Any], nil, nil][Int.random(in: 0..<6, using: &random)]
-                var want = try Toml.parse(now); let new = TomlEdit.set(now, table, key, value)
+                var want = try Toml.parse(now)
+                let new = TomlEdit.set(now, table, key, value)
                 if let value { want.set(table + [key], value) } else { want = want.without(table + [key]) }
                 let got = try Toml.parse(new)
-                #expect(TomlEdit.literal(got.withoutEmpties) == TomlEdit.literal(want.withoutEmpties), "step \(step): \(table).\(key) = \(String(describing: value))\n\(now)")
+                #expect(
+                    TomlEdit.literal(got.withoutEmpties) == TomlEdit.literal(want.withoutEmpties),
+                    "step \(step): \(table).\(key) = \(String(describing: value))\n\(now)")
                 now = new
             }
         }
@@ -107,7 +121,13 @@ import Testing
 struct Repeatable: RandomNumberGenerator {
     var state: UInt64
     init(seed: UInt64) { state = seed }
-    mutating func next() -> UInt64 { state &+= 0x9E37_79B9_7F4A_7C15; var z = state; z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9; z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB; return z ^ (z >> 31) }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
 }
 extension Table {
     func without(_ path: [String]) -> Table {
@@ -118,8 +138,12 @@ extension Table {
     var withoutEmpties: Table {
         var copy = Table()
         for (key, value) in self {
-            guard let inner = value as? Table else { copy[key] = value; continue }
-            let small = inner.withoutEmpties; if !small.isEmpty { copy[key] = small }
+            guard let inner = value as? Table else {
+                copy[key] = value
+                continue
+            }
+            let small = inner.withoutEmpties
+            if !small.isEmpty { copy[key] = small }
         }
         return copy
     }

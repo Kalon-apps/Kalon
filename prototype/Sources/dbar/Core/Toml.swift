@@ -25,34 +25,53 @@ struct Toml {
 
     init(_ text: String) throws {
         bytes = Array(text.utf8)
-        var section: [String] = [], item: Table?, start = 0
+        var section: [String] = []
+        var item: Table?
+        var start = 0
         func close() {
             guard let done = item else { return }
-            root.set(section, (root.get(section) as? [Any] ?? []) + [done]); item = nil
+            root.set(section, (root.get(section) as? [Any] ?? []) + [done])
+            item = nil
         }
         while true {
-            skip(lines: true); start = at
-            guard let next = peek else { close(); return }
+            skip(lines: true)
+            start = at
+            guard let next = peek else {
+                close()
+                return
+            }
             if next == Self.open {
-                close(); at += 1
-                let repeats = peek == Self.open; if repeats { at += 1 }
-                section = try keyPath(); try expect(Self.shut); if repeats { try expect(Self.shut) }
+                close()
+                at += 1
+                let repeats = peek == Self.open
+                if repeats { at += 1 }
+                section = try keyPath()
+                try expect(Self.shut)
+                if repeats { try expect(Self.shut) }
                 sections.append(Section(path: section, line: start..<at, repeats: repeats))
-                if repeats { item = [:] } else {
+                if repeats {
+                    item = [:]
+                } else {
                     guard defined.insert(section).inserted, !closed.contains(section) else { throw fail("[\(section.joined(separator: "."))] is there twice") }
                     guard root.get(section) == nil || root.get(section) is Table else { throw fail("“\(section.joined(separator: "."))” is already a setting") }
                     if root.get(section) == nil { root.set(section, Table()) }
                 }
             } else {
-                let key = try keyPath(); try expect(UInt8(ascii: "=")); skip()
-                let mark = entries.count, from = at, full = section + key
+                let key = try keyPath()
+                try expect(UInt8(ascii: "="))
+                skip()
+                let mark = entries.count
+                let from = at
+                let full = section + key
                 let value = try value(at: item == nil ? full : nil)
                 if item != nil {
                     guard item!.get(key) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
                     item!.set(key, value)
                 } else {
                     guard root.get(full) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
-                    for depth in 1..<max(1, full.count) where !(root.get(Array(full.prefix(depth))) is Table?) { throw fail("“\(full.prefix(depth).joined(separator: "."))” is not a section") }
+                    for depth in 1..<max(1, full.count) where !(root.get(Array(full.prefix(depth))) is Table?) {
+                        throw fail("“\(full.prefix(depth).joined(separator: "."))” is not a section")
+                    }
                     root.set(full, value)
                     for depth in section.count + 1..<max(section.count + 1, full.count) { closed.insert(Array(full.prefix(depth))) }
                     entries.insert(Entry(path: full, section: sections.count - 1, value: from..<at, statement: start..<at, inside: false), at: mark)
@@ -64,19 +83,24 @@ struct Toml {
     }
 
     // MARK: characters
-    private static let newline = UInt8(ascii: "\n"), open = UInt8(ascii: "["), shut = UInt8(ascii: "]"), quote = UInt8(ascii: "\""), tick = UInt8(ascii: "'"), slash = UInt8(ascii: "\\")
+    private static let newline = UInt8(ascii: "\n"), open = UInt8(ascii: "["), shut = UInt8(ascii: "]"), quote = UInt8(ascii: "\""), tick = UInt8(ascii: "'"),
+        slash = UInt8(ascii: "\\")
     private var peek: UInt8? { at < bytes.count ? bytes[at] : nil }
     private func fail(_ message: String) -> TomlError { TomlError(line: line, message: message) }
     private func starts(_ three: UInt8) -> Bool { at + 2 < bytes.count && bytes[at] == three && bytes[at + 1] == three && bytes[at + 2] == three }
     private mutating func expect(_ byte: UInt8) throws {
-        skip(); guard peek == byte else { throw fail("“\(Character(Unicode.Scalar(byte)))” is missing") }
+        skip()
+        guard peek == byte else { throw fail("“\(Character(Unicode.Scalar(byte)))” is missing") }
         at += 1
     }
     private mutating func skip(lines: Bool = false) {
         while let next = peek {
             switch next {
             case UInt8(ascii: "#"): while let c = peek, c != Self.newline { at += 1 }
-            case Self.newline: guard lines else { return }; line += 1; at += 1
+            case Self.newline:
+                guard lines else { return }
+                line += 1
+                at += 1
             case UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\r"): at += 1
             default: return
             }
@@ -88,13 +112,19 @@ struct Toml {
         var path: [String] = []
         while true {
             skip()
-            if peek == Self.quote || peek == Self.tick { path.append(try string()) } else {
+            if peek == Self.quote || peek == Self.tick {
+                path.append(try string())
+            } else {
                 let from = at
-                while let c = peek, c == UInt8(ascii: "_") || c == UInt8(ascii: "-") || c >= 128 || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(c) || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(c | 32) { at += 1 }
+                while let c = peek,
+                    c == UInt8(ascii: "_") || c == UInt8(ascii: "-") || c >= 128 || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(c)
+                        || (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(c | 32)
+                { at += 1 }
                 guard at > from else { throw fail("a name is missing") }
                 path.append(String(decoding: bytes[from..<at], as: UTF8.self))
             }
-            skip(); guard peek == UInt8(ascii: ".") else { return path }
+            skip()
+            guard peek == UInt8(ascii: ".") else { return path }
             at += 1
         }
     }
@@ -109,22 +139,40 @@ struct Toml {
         }
     }
     private mutating func list() throws -> [Any] {
-        at += 1; var items: [Any] = []
+        at += 1
+        var items: [Any] = []
         while true {
-            skip(lines: true); if peek == Self.shut { at += 1; return items }
-            items.append(try value(at: nil)); skip(lines: true)
+            skip(lines: true)
+            if peek == Self.shut {
+                at += 1
+                return items
+            }
+            items.append(try value(at: nil))
+            skip(lines: true)
             if peek == UInt8(ascii: ",") { at += 1 } else if peek != Self.shut { throw fail("“,” or “]” is missing") }
         }
     }
     private mutating func inlineTable(_ path: [String]?) throws -> Table {
-        at += 1; var table = Table()
+        at += 1
+        var table = Table()
         while true {
-            skip(lines: true); if peek == UInt8(ascii: "}") { at += 1; return table }
-            let start = at, key = try keyPath(); try expect(UInt8(ascii: "=")); skip()
-            let mark = entries.count, from = at, value = try value(at: path.map { $0 + key })
+            skip(lines: true)
+            if peek == UInt8(ascii: "}") {
+                at += 1
+                return table
+            }
+            let start = at
+            let key = try keyPath()
+            try expect(UInt8(ascii: "="))
+            skip()
+            let mark = entries.count
+            let from = at
+            let value = try value(at: path.map { $0 + key })
             guard table.get(key) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
             table.set(key, value)
-            if let path { entries.insert(Entry(path: path + key, section: sections.count - 1, value: from..<at, statement: start..<at, inside: true), at: mark) }
+            if let path {
+                entries.insert(Entry(path: path + key, section: sections.count - 1, value: from..<at, statement: start..<at, inside: true), at: mark)
+            }
             skip(lines: true)
             if peek == UInt8(ascii: ",") { at += 1 } else if peek != UInt8(ascii: "}") { throw fail("“,” or “}” is missing") }
         }
@@ -136,22 +184,40 @@ struct Toml {
         if word == "true" { return true }
         if word == "false" { return false }
         let plain = word.replacingOccurrences(of: "_", with: "")
-        for (mark, base) in [("0x", 16), ("0o", 8), ("0b", 2)] where plain.hasPrefix(mark) { if let whole = Int(plain.dropFirst(2), radix: base) { return Double(whole) } }
-        if let first = plain.utf8.first, "+-.0123456789".utf8.contains(first), let number = Double(plain), number.isFinite, !plain.lowercased().hasPrefix("0x") { return number }
+        for (mark, base) in [("0x", 16), ("0o", 8), ("0b", 2)] where plain.hasPrefix(mark) {
+            if let whole = Int(plain.dropFirst(2), radix: base) { return Double(whole) }
+        }
+        if let first = plain.utf8.first, "+-.0123456789".utf8.contains(first), let number = Double(plain), number.isFinite, !plain.lowercased().hasPrefix("0x")
+        {
+            return number
+        }
         if word.range(of: #"^\d{4}-\d\d-\d\d|^\d\d:\d\d"#, options: .regularExpression) != nil { return word }
-        throw fail(["nan", "inf"].contains(plain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "+-"))) ? "“\(word)” is not a usable number" : "“\(word)” needs quotes")
+        throw fail(
+            ["nan", "inf"].contains(plain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "+-")))
+                ? "“\(word)” is not a usable number" : "“\(word)” needs quotes")
     }
     private mutating func string() throws -> String {
-        let mark = bytes[at], long = starts(mark); at += long ? 3 : 1
+        let mark = bytes[at]
+        let long = starts(mark)
+        at += long ? 3 : 1
         var out: [UInt8] = []
-        if long, peek == Self.newline { at += 1; line += 1 }
+        if long, peek == Self.newline {
+            at += 1
+            line += 1
+        }
         while let c = peek {
             if long ? starts(mark) : c == mark {
                 at += long ? 3 : 1
-                while long, peek == mark { out.append(mark); at += 1 }                          // """" ends with one quote of its own
+                while long, peek == mark {
+                    out.append(mark)
+                    at += 1
+                }  // """" ends with one quote of its own
                 return String(decoding: out, as: UTF8.self)
             }
-            if c == Self.newline { guard long else { break }; line += 1 }
+            if c == Self.newline {
+                guard long else { break }
+                line += 1
+            }
             at += 1
             if c == Self.slash, mark == Self.quote { try escape(into: &out) } else { out.append(c) }
         }
@@ -170,10 +236,17 @@ struct Toml {
         case Self.quote, Self.slash: out.append(c)
         case UInt8(ascii: "u"), UInt8(ascii: "U"):
             let length = c == UInt8(ascii: "u") ? 4 : 8
-            guard at + length <= bytes.count, let code = UInt32(String(decoding: bytes[at..<at + length], as: UTF8.self), radix: 16), let scalar = Unicode.Scalar(code) else { throw fail("“\\u” needs four characters of a code after it, such as \\uf0e7") }
-            out += Array(String(scalar).utf8); at += length
-        case UInt8(ascii: " "), UInt8(ascii: "\t"), Self.newline:                                // a line that goes on below
-            at -= 1; while let next = peek, " \t\r\n".utf8.contains(next) { if next == Self.newline { line += 1 }; at += 1 }
+            guard at + length <= bytes.count, let code = UInt32(String(decoding: bytes[at..<at + length], as: UTF8.self), radix: 16),
+                let scalar = Unicode.Scalar(code)
+            else { throw fail("“\\u” needs four characters of a code after it, such as \\uf0e7") }
+            out += Array(String(scalar).utf8)
+            at += length
+        case UInt8(ascii: " "), UInt8(ascii: "\t"), Self.newline:  // a line that goes on below
+            at -= 1
+            while let next = peek, " \t\r\n".utf8.contains(next) {
+                if next == Self.newline { line += 1 }
+                at += 1
+            }
         default: throw fail("“\\\(Character(Unicode.Scalar(c)))” means nothing. Write \\\\ for a backslash")
         }
     }
@@ -186,8 +259,13 @@ extension Dictionary where Key == String, Value == Any {
     }
     mutating func set(_ path: [String], _ value: Any) {
         guard let first = path.first else { return }
-        if path.count == 1 { self[first] = value; return }
-        var inner = self[first] as? Table ?? Table(); inner.set(Array(path.dropFirst()), value); self[first] = inner
+        if path.count == 1 {
+            self[first] = value
+            return
+        }
+        var inner = self[first] as? Table ?? Table()
+        inner.set(Array(path.dropFirst()), value)
+        self[first] = inner
     }
     func merged(over base: Table) -> Table {
         base.merging(self) { below, above in

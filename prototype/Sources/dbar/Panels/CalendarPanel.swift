@@ -28,19 +28,25 @@ enum CalendarPanel: PanelKind {
                     step("chevron.right", 12, "Next month") { offset += 1 }
                 }
                 Grid(horizontalSpacing: 2, verticalSpacing: 2) {
-                    GridRow { ForEach(Array(weekdays.enumerated()), id: \.offset) { Text($1).font(face(11, .medium)).foregroundStyle(ink("on_surface_variant")).frame(height: 20) } }
+                    GridRow {
+                        ForEach(Array(weekdays.enumerated()), id: \.offset) {
+                            Text($1).font(face(11, .medium)).foregroundStyle(ink("on_surface_variant")).frame(height: 20)
+                        }
+                    }
                     ForEach(0..<6, id: \.self) { week in GridRow { ForEach(days[week * 7..<week * 7 + 7], id: \.self, content: day) } }
                 }
             }
         }
         private func day(_ day: Date) -> some View {
-            let today = calendar.isDateInToday(day), inside = calendar.isDate(day, equalTo: first, toGranularity: .month)
+            let today = calendar.isDateInToday(day)
+            let inside = calendar.isDate(day, equalTo: first, toGranularity: .month)
             return Text("\(calendar.component(.day, from: day))").monospacedDigit().fontWeight(today ? .bold : .regular).frame(width: 32, height: 28)
                 .foregroundStyle(today ? ink("on_primary") : ink("on_surface").opacity(inside ? 1 : 0.3))
                 .background(today ? ink("primary") : .clear, in: RoundedRectangle(cornerRadius: 8))
         }
         private func step(_ icon: String, _ size: CGFloat, _ label: String, _ action: @escaping () -> Void) -> some View {
-            Button(action: action) { Symbol(name: icon, size: size).frame(width: 24, height: 24).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(label)
+            Button(action: action) { Symbol(name: icon, size: size).frame(width: 24, height: 24).contentShape(Rectangle()) }.buttonStyle(.plain)
+                .accessibilityLabel(label)
         }
     }
 }
