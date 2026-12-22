@@ -9,10 +9,15 @@ struct MenuBarIcon: Identifiable {
     /// Some apps show words instead of a picture.
     var words: String?
     var picture: NSImage?
+    /// When the app was last updated.
+    var updated: Date?
 
     /// An app that adds or removes an icon moves its others along. The number of them is therefore part of the name,
     /// or the picture kept for one would turn up on another.
     static func name(_ bundle: String, _ index: Int, of count: Int) -> String { "\(bundle)#\(index)" + (count > 1 ? " of \(count)" : "") }
+    var isAlone: Bool { id == Self.name(bundle, index, of: 1) }
+    /// The same icon after an update of its app is worth a new picture.
+    var edition: String { "\(id) \(updated?.timeIntervalSince1970 ?? 0)" }
     /// Whether its words are news, such as a temperature, rather than a fixed name.
     func saysMore(than old: MenuBarIcon) -> Bool { id == old.id && words != nil && old.words != nil && words != old.words }
 }
@@ -82,7 +87,10 @@ final class MenuBarIconsSource: Source {
     }
     private func show(_ found: [MenuBarIcon]) {
         guard running else { return }
-        live.formUnion(found.filter { new in icons.contains { new.saysMore(than: $0) } }.map(\.id))
+        for icon in found where !live.contains(icon.id) && icons.contains(where: { icon.saysMore(than: $0) }) {
+            live.insert(icon.id)
+            MenuBarArt.forget(icon)  // or the next start would show those words
+        }
         icons = found.map { icon in
             var icon = icon
             icon.picture = live.contains(icon.id) && icon.words != nil ? nil : MenuBarArt.picture(of: icon) ?? icon.picture
@@ -90,12 +98,14 @@ final class MenuBarIconsSource: Source {
         }
         changed()
         // Once for each new icon: some can never be copied, for example those macOS hides behind the notch.
-        let new = icons.filter { !MenuBarArt.copied($0) && !uncopied.contains($0.id) }
+        let new = lasting.filter { !MenuBarArt.copied($0) && !uncopied.contains($0.edition) }
         if !new.isEmpty {
-            uncopied.formUnion(new.map(\.id))
+            uncopied.formUnion(new.map(\.edition))
             peek(after: 1.5)
         }
     }
+    /// Those of which a picture stays true for a while.
+    private var lasting: [MenuBarIcon] { icons.filter { !live.contains($0.id) } }
     /// `nil` when the app is too busy to answer. Its icons then stay as they are.
     private static func icons(of app: NSRunningApplication) -> [(CGFloat, MenuBarIcon)]? {
         let element = AXUIElementCreateApplication(app.processIdentifier)
@@ -108,6 +118,7 @@ final class MenuBarIconsSource: Source {
         case .failure: return nil
         }
         let name = app.localizedName ?? ""
+        let updated = app.bundleURL.flatMap(MenuBarArt.updated)
         let all = bar.icons
         return all.enumerated().compactMap { index, item in
             let middle = item.middle
@@ -116,7 +127,7 @@ final class MenuBarIconsSource: Source {
             let said = [item.text("AXHelp"), item.text("AXDescription")].compactMap { $0 }.first { !$0.isEmpty }
             var icon = MenuBarIcon(
                 id: MenuBarIcon.name(bundle, index, of: all.count), name: name, bundle: bundle, pid: app.processIdentifier, index: index, element: item,
-                hint: said.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name)
+                hint: said.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name, updated: updated)
             if !title.isEmpty {
                 if let symbol = NSImage(systemSymbolName: title, accessibilityDescription: nil) {
                     icon.picture = symbol
@@ -132,7 +143,7 @@ final class MenuBarIconsSource: Source {
     /// While macOS shows its own menu bar, every icon there is the real thing, in the state it has right now. Keeps a copy of each.
     private func copyFromScreen() {
         guard !icons.isEmpty, CGPreflightScreenCaptureAccess() else { return }
-        let icons = icons
+        let icons = lasting
         queue.asyncAfter(deadline: .now() + 0.7) { [weak self] in
             let first = MenuBarArt.windows()
             guard !first.isEmpty else { return }
@@ -158,7 +169,7 @@ final class MenuBarIconsSource: Source {
             }
             tries = 0
             peeked = Date()
-            let icons = icons
+            let icons = lasting
             queue.async { [weak self] in
                 if Self.keep(MenuBarPeek.look(), as: icons) { DispatchQueue.main.async { self?.redraw() } }
             }
@@ -171,8 +182,7 @@ final class MenuBarIconsSource: Source {
     private static func keep(_ found: [(window: MenuBarArt.Window, picture: CGImage)], as icons: [MenuBarIcon]) -> Bool {
         let windows = found.map(\.window)
         let new = icons.filter { icon in
-            let alone = icons.filter { $0.bundle == icon.bundle }.count == 1
-            guard let window = MenuBarArt.window(of: icon, middle: icon.element.middle, among: windows, alone: alone) else { return false }
+            guard let window = MenuBarArt.window(of: icon, middle: icon.element.middle, among: windows, alone: icon.isAlone) else { return false }
             return found.first { $0.window == window }.map { MenuBarArt.keep($0.picture, for: icon) } ?? false
         }
         return !new.isEmpty

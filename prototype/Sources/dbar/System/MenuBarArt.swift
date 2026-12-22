@@ -11,7 +11,15 @@ enum MenuBarArt {
 
     /// A copy of the real icon if there ever was one, or else the drawing found inside the app.
     static func picture(of icon: MenuBarIcon) -> NSImage? { saved(copy(icon)) ?? (icon.index == 0 ? saved(file(icon.bundle)) : nil) }
-    static func copied(_ icon: MenuBarIcon) -> Bool { FileManager.default.fileExists(atPath: copy(icon).path) }
+    /// Whether there is a copy from after the app's last update.
+    static func copied(_ icon: MenuBarIcon) -> Bool { isGood(date(copy(icon), .contentModificationDateKey), for: icon.updated) }
+    static func isGood(_ copied: Date?, for updated: Date?) -> Bool { copied.map { $0 >= updated ?? .distantPast } ?? false }
+    static func forget(_ icon: MenuBarIcon) { try? FileManager.default.removeItem(at: copy(icon)) }
+    /// When this app came onto this Mac. The date inside an app is from when it was made.
+    static func updated(_ app: URL) -> Date? { date(app.appendingPathComponent("Contents/Info.plist"), .attributeModificationDateKey) }
+    private static func date(_ url: URL, _ kind: URLResourceKey) -> Date? {
+        (try? url.resourceValues(forKeys: [kind]))?.allValues[kind] as? Date
+    }
     private static func copy(_ icon: MenuBarIcon) -> URL { file("\(icon.id).copy") }
     private static func saved(_ url: URL) -> NSImage? {
         guard let data = try? Data(contentsOf: url), !data.isEmpty, let picture = NSBitmapImageRep(data: data)?.cgImage else { return nil }
@@ -20,11 +28,9 @@ enum MenuBarArt {
     /// Apps without a saved picture, or updated since it was saved. An empty file means: looked, found nothing.
     static func missing(_ icons: [MenuBarIcon], among apps: [NSRunningApplication]) -> [URL] {
         let wanted = Set(icons.filter { $0.picture == nil }.map(\.bundle))
-        func date(_ url: URL) -> Date? { (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
         return apps.compactMap { app in
             guard let id = app.bundleIdentifier, wanted.contains(id), let url = app.bundleURL else { return nil }
-            guard let drawn = date(file(id)), let changed = date(url.appendingPathComponent("Contents/Info.plist")) else { return url }
-            return drawn < changed ? url : nil
+            return isGood(date(file(id), .contentModificationDateKey), for: updated(url)) ? nil : url
         }
     }
     static func draw(_ apps: [URL], done: @escaping () -> Void) {
@@ -89,10 +95,15 @@ enum MenuBarArt {
     struct Window: Equatable { let number: Int, name: String, frame: CGRect }
     /// The windows of the macOS menu bar icons on show now.
     static func windows() -> [Window] {
-        (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [Table] ?? []).compactMap { window in
+        windows(CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [Table] ?? [], on: CGDisplayBounds(CGMainDisplayID()))
+    }
+    /// Another screen shows the same icons again, perhaps at another size.
+    static func windows(_ all: [Table], on screen: CGRect) -> [Window] {
+        all.compactMap { window in
             guard window[kCGWindowLayer as String] as? Int == 25, let number = window[kCGWindowNumber as String] as? Int,
                 let box = window[kCGWindowBounds as String] as? NSDictionary,
-                let frame = CGRect(dictionaryRepresentation: box), frame.minY == 0, frame.width > 0, frame.width < 400
+                let frame = CGRect(dictionaryRepresentation: box), frame.minY == screen.minY, frame.width > 0, frame.width < 400,
+                screen.minX <= frame.midX, frame.midX < screen.maxX
             else { return nil }
             return Window(number: number, name: window[kCGWindowName as String] as? String ?? "", frame: frame)
         }
@@ -110,7 +121,7 @@ enum MenuBarArt {
     }
     /// Saves the icon's picture. `false` when there is nothing in it or nothing new.
     static func keep(_ picture: CGImage, for icon: MenuBarIcon) -> Bool {
-        guard let picture = Pixels(picture)?.strengthened().flatMap(trimmed),
+        guard let picture = trimmed(picture),
             let data = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])
         else { return false }
         guard (try? Data(contentsOf: copy(icon))) != data else { return false }
@@ -134,12 +145,14 @@ enum MenuBarArt {
     private static let captureList = PrivateCall.function(library, "SLSHWCaptureWindowList", as: Capture.self)
     /// All of them at once, which is as quick as one: macOS gives a single picture with every window at its place.
     static func capture(_ windows: [Window]) -> [(window: Window, picture: CGImage)] {
+        guard !windows.isEmpty else { return [] }
         let numbers = windows.map { UInt32($0.number) }
         let unclippedAtFullSize: UInt32 = 1 << 11 | 1 << 8
         guard let all = (captureList?(me, numbers, Int32(numbers.count), unclippedAtFullSize)?.takeRetainedValue() as? [CGImage])?.first else { return [] }
         return cut(all, windows)
     }
     static func cut(_ all: CGImage, _ windows: [Window]) -> [(window: Window, picture: CGImage)] {
+        let all = Pixels(all)?.strengthened() ?? all
         let whole = windows.map(\.frame).reduce(CGRect.null) { $0.union($1) }
         let scale = CGFloat(all.width) / whole.width
         return windows.compactMap { window in

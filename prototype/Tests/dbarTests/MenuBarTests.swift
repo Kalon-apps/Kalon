@@ -57,6 +57,34 @@ import Testing
         #expect(found.map(\.window) == [right, left] && found.map { $0.picture.width } == [20, 20])
         #expect(Pixels(found[0].picture)!.alpha(10, 10) == 255 && Pixels(found[1].picture)!.alpha(10, 10) == 0)
     }
+    /// An app greys its icon to say "off". The strength of a copy is measured over all icons together, or every grey one would look on.
+    @Test func aGreyIconStaysGrey() {
+        let faint = draw(40) {
+            $0.setAlpha(0.1)
+            $0.setFillColor(CGColor(gray: 0, alpha: 1))
+            $0.fill(CGRect(x: 0, y: 0, width: 20, height: 40))
+            $0.setFillColor(CGColor(gray: 0, alpha: 0.4))
+            $0.fill(CGRect(x: 20, y: 0, width: 20, height: 40))
+        }
+        let windows = [0.0, 10].map { MenuBarArt.Window(number: Int($0), name: "a", frame: CGRect(x: $0, y: 0, width: 10, height: 20)) }
+        let found = MenuBarArt.cut(faint, windows).map { Int(Pixels($0.picture)!.alpha(10, 10)) }
+        #expect(found[0] == 255 && abs(found[1] - 102) < 12, "\(found)")
+    }
+    @Test func onlyTheMainScreensIconsCount() {
+        func window(_ x: Double, _ y: Double = 0, layer: Int = 25) -> Table {
+            [
+                kCGWindowLayer as String: layer, kCGWindowNumber as String: Int(x), kCGWindowName as String: "a",
+                kCGWindowBounds as String: ["X": x, "Y": y, "Width": 30.0, "Height": 24.0] as NSDictionary,
+            ]
+        }
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 600)
+        #expect(MenuBarArt.windows([window(900), window(1900), window(-50), window(800, 40), window(700, layer: 3)], on: screen).map(\.number) == [900])
+        #expect(MenuBarArt.capture([]).isEmpty)
+    }
+    @Test func anUpdatedAppGetsANewPicture() {
+        let old = Date(timeIntervalSince1970: 100), new = Date(timeIntervalSince1970: 200)
+        #expect(MenuBarArt.isGood(new, for: old) && !MenuBarArt.isGood(old, for: new) && !MenuBarArt.isGood(nil, for: old) && MenuBarArt.isGood(old, for: nil))
+    }
     @Test func aPlainIconKeepsItsShape() {
         let picture = draw {
             $0.setFillColor(CGColor(gray: 0, alpha: 1))
@@ -79,6 +107,9 @@ import Testing
     }
     @Test func aSecondIconIsNotMistakenForTheFirst() {
         #expect(MenuBarIcon.name("a.b", 0, of: 1) == "a.b#0" && MenuBarIcon.name("a.b", 0, of: 2) != MenuBarIcon.name("a.b", 0, of: 1))
+        let two = MenuBarIcon(id: MenuBarIcon.name("a", 0, of: 2), name: "", bundle: "a", pid: 1, index: 0, element: AXUIElementCreateSystemWide(), hint: "")
+        let one = MenuBarIcon(id: MenuBarIcon.name("a", 0, of: 1), name: "", bundle: "a", pid: 1, index: 0, element: AXUIElementCreateSystemWide(), hint: "")
+        #expect(one.isAlone && !two.isAlone)
     }
     @Test func wordsThatChangeAreWorthReading() {
         func icon(_ words: String?) -> MenuBarIcon {
