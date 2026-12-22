@@ -10,8 +10,9 @@ local names = {@PALETTES@}
 -- A few letters are enough, as long as they fit only one name.
 local hit, count = nil, 0
 for _, n in ipairs(names) do
-  if n == typed then hit, count = n, 1; break end
-  if typed ~= "" and n:sub(1, #typed) == typed then hit, count = n, count + 1 end
+  local plain = n:lower():gsub("%s+", "-")
+  if plain == typed then hit, count = n, 1; break end
+  if typed ~= "" and plain:sub(1, #typed) == typed then hit, count = n, count + 1 end
 end
 if count ~= 1 then return "Choose one of: " .. table.concat(names, ", ") end
 raymarch.exec({"@DBAR@", "do", "bar.colors." .. hit})

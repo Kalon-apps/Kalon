@@ -224,7 +224,9 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var pickedColours: Data?
     func pick(_ u: URL) {
         picked = u; pickedColours = nil
-        run("/bin/sh", ["-c", config.str("wallpaper", "preview"), "dbar", u.path]) { [weak self] d in if self?.picked == u, !d.isEmpty { self?.pickedColours = d } }
+        let command = config.str("wallpaper", "preview"), style = WallpaperColors.Style(rawValue: config.str("theme", "style")) ?? .soft
+        if command.isEmpty { DispatchQueue.global(qos: .userInitiated).async { [weak self] in let colors = WallpaperColors.palette(of: u, style); DispatchQueue.main.async { if self?.picked == u { self?.pickedColours = colors } } }; return }
+        run("/bin/sh", ["-c", command, "dbar", u.path]) { [weak self] d in if self?.picked == u, !d.isEmpty { self?.pickedColours = d } }
     }
     func apply(wallpaper u: URL) {
         let command = config.str("wallpaper", "command")

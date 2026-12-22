@@ -3,7 +3,7 @@ import AppKit
 /// The bar as a program: reads the settings, keeps one bar on each screen, and starts again when something changed.
 final class BarApp: NSObject, NSApplicationDelegate {
     static var shared: BarApp!
-    let file: SettingsFile, panels = PanelClient()
+    let file: SettingsFile, panels = PanelClient(), themer = Themer()
     private(set) var bars: [Bar] = [], problem: String?
     private(set) var config: Config, theme: Theme
     private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = false, shown = Data()
@@ -60,7 +60,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         if hidden { bars.forEach { $0.panel.orderOut(nil) } }
         old.forEach { $0.remove() }
         PopUps.shared.use(config, theme); Notifications.shared.use(config)
-        listen(); PopUps.shared.settle(); Feeders.shared.use(config, restart: restart)
+        listen(); PopUps.shared.settle(); Feeders.shared.use(config, restart: restart); themer.use(config, file.url)
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []

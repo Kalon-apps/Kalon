@@ -1,16 +1,18 @@
 import AppKit
 
-/// Reads palettes made for dbar or Noctalia (old and new format) and fills in the colours they leave out.
+/// Reads palettes made for dbar, Noctalia (old and new format) or matugen and fills in the colours they leave out.
 enum Palette {
     static let inks = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
 
     /// nil when the file is not a palette.
     static func read(_ data: Data) -> Table? {
         guard data.count < 1_000_000, let j = try? JSONSerialization.jsonObject(with: data) as? Table else { return nil }
-        let d = side(j["dark"], dark: true), l = side(j["light"], dark: false)
+        let d = side(j["dark"] ?? matugen(j, "dark"), dark: true), l = side(j["light"] ?? matugen(j, "light"), dark: false)
         guard let a = d ?? l, let b = l ?? d else { return nil }
         return ["dark": a, "light": b]
     }
+    /// matugen's own list has the sides inside each colour.
+    private static func matugen(_ all: Table, _ side: String) -> Table? { (all["colors"] as? Table)?.compactMapValues { let one = ($0 as? Table)?[side]; return one as? String ?? (one as? Table)?["color"] } }
     private static func side(_ v: Any?, dark: Bool) -> [String: String]? {
         guard let t = v as? Table else { return nil }
         var o: [String: String] = [:]
@@ -76,7 +78,8 @@ extension SettingsModel {
         while have.contains(name.lowercased()) { name = "\(base) \(n)"; n += 1 }
         let to = dir.appendingPathComponent("palettes/\(name).json")
         do { try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true); try out.write(to: to, options: .atomic) } catch { note = "Could not save the palette: \(error.localizedDescription)"; return nil }
-        use(palette: name); return name
+        use(palette: name); if Raymarch.connected(store) { raymarch(true) }                 // the launcher's list has them too
+        return name
     }
     func choosePalette() {
         let o = NSOpenPanel(); o.allowedContentTypes = [.json]; o.allowsMultipleSelection = true; o.message = "Choose a palette made for dbar or Noctalia"

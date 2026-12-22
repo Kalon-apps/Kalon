@@ -18,6 +18,7 @@ switch words.first {
 case "do", "push", "notify": Command.send(words); exit(0)
 case "--mixer": Mixer.main()
 case "draw-icons": MenuBarArt.drawAll(Array(words.dropFirst())); exit(0)
+case "theme": if let home = option("--home") { HomeFolder.path = home }; ThemeJob.main(settingsFile, wallpaper: option("--wallpaper"))
 case "settings-list": print(SettingsList.reference(), terminator: ""); exit(0)
 case "raymarch" where isSettingsApp && words.count == 2:
     let model = SettingsModel(file: URL(fileURLWithPath: "/dev/null/none")); model.raymarch(words[1] == "on")

@@ -942,11 +942,36 @@ default = "wallpaper"
 hidden = true
 [[setting]]
 in = ["theme"]
-key = "colors"
-name = "Colour file"
-help = "The file your wallpaper theming tool writes."
+key = "style"
+words = "scheme vivid saturation pastel material"
+name = "Colours of the wallpaper"
+help = "Faithful stays closest to the picture."
+type = "choice"
+options = ["soft", "vivid", "faithful", "gray"]
+default = "soft"
+[[setting]]
+in = ["theme"]
+key = "apps"
+type = "list"
+default = []
+hidden = true
+[[setting]]
+in = ["theme"]
+key = "command"
+words = "hook script after"
+name = "Also run when the colours change"
+help = "A command of yours. It gets the colour file as $1, and dark or light as $2."
 type = "text"
 default = ""
+advanced = true
+[[setting]]
+in = ["theme"]
+key = "colors"
+name = "Colour file"
+help = "Empty: dbar reads the wallpaper itself. Otherwise the file your own tool writes, such as matugen."
+type = "text"
+default = ""
+advanced = true
 [[setting]]
 in = ["wallpaper"]
 key = "folder"
@@ -958,16 +983,18 @@ default = "~/Pictures/wallpapers"
 in = ["wallpaper"]
 key = "command"
 name = "Command that applies a wallpaper"
-help = "It gets the image as its last word. Leave it empty to only change the wallpaper."
+help = "For a tool of your own. It gets the image as its last word. Empty: dbar does it."
 type = "text"
 default = ""
+advanced = true
 [[setting]]
 in = ["wallpaper"]
 key = "preview"
 name = "Command that reads a picture's colours"
-help = "It gets the image as $1 and prints matugen's colours."
+help = "For a tool of your own. It gets the image as $1 and prints colours the way matugen does. Empty: dbar does it."
 type = "text"
-default = "matugen image \"$1\" --json hex --dry-run -t scheme-tonal-spot --source-color-index 0 -q"
+default = ""
+advanced = true
 [[setting]]
 in = ["wallpaper"]
 key = "apps"
