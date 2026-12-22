@@ -33,4 +33,17 @@ import Testing
             #expect(try boxes(position, left: left, center: center, right: right).count > 3)
         }
     }
+    /// The words about a mistake may shrink to their icon, but never go away.
+    @Test(arguments: ["top", "left"]) func aMistakeStaysInSight(_ position: String) throws {
+        Rehearsal.unseen = true
+        let home = Home()
+        let names = (0..<30).map { "right\($0)" }
+        var text = "[bar]\nposition = \"\(position)\"\nright = \(TomlEdit.literal(names as [Any]))\n"
+        for name in names { text += "[widget.\(name)]\ntype = \"text\"\ntext = \"Some words here\"\n" }
+        let config = try home.config(text)
+        let problem = "Settings line 12: this word is not a setting that exists, look here"
+        let bar = Bar(screen: try #require(NSScreen.screens.first), config: config, theme: Theme(config: config), problem: problem)
+        defer { bar.remove() }
+        #expect(bar.widget("error")?.crowded == false && (bar.widget("error")?.length ?? 0) > 0)
+    }
 }

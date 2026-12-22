@@ -36,6 +36,12 @@ final class Notebook: Bridge {
         Actions.perform(words, by: .stranger)
         #expect(notes.said.isEmpty, "\(notes.said)")
     }
+    /// Looks at the marks only: a test that really asked could shut this Mac down.
+    @Test func onlyThePersonEndsTheSession() {
+        #expect(Actions.all.filter(\.personal).map(\.name).sorted() == ["bar.quit", "session.logout", "session.restart", "session.shutdown", "session.sleep"])
+        #expect(!Actions.perform("bar.quit", by: .stranger) && notes.said.isEmpty)
+        #expect(Actions.perform("bar.quit", by: .person) && notes.said == ["bar quit"])
+    }
     @Test func strangersMayUseNamedActionsAndTheirOwnMessages() {
         Actions.perform("panel.control", by: .stranger)
         #expect(notes.said == ["panel control"])

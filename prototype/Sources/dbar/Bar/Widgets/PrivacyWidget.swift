@@ -8,11 +8,10 @@ enum PrivacyKind: WidgetKind {
         let now = PrivacySource.shared
         let watch = style.option("watch", "both")
         let hidesIdle = style.option("hide_idle", true)
-        now.watchesScreen = style.option("screen", false)
         let sensors: [(icon: String, on: Bool, wanted: Bool, says: String)] = [
             ("mic.fill", !now.listening.isEmpty, watch != "camera", "Microphone: " + now.listening.joined(separator: ", ")),
             ("video.fill", now.camera, watch != "microphone", "Camera: " + (now.watching.isEmpty ? "in use" : now.watching.joined(separator: ", "))),
-            ("rectangle.inset.filled.and.person.filled", !now.recording.isEmpty, now.watchesScreen, "Screen: " + now.recording.joined(separator: ", ")),
+            ("rectangle.inset.filled.and.person.filled", !now.recording.isEmpty, style.option("screen", false), "Screen: " + now.recording.joined(separator: ", ")),
         ]
         let shown = sensors.filter { $0.wanted && ($0.on || !hidesIdle) }
         let active = shown.filter(\.on)

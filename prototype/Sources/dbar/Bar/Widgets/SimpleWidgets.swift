@@ -67,9 +67,9 @@ enum ExtensionKind: WidgetKind {
 
 /// A mistake in the settings file. The bar adds this by itself.
 enum ProblemKind: WidgetKind {
-    static let name = "error", clicks = ["click": "bar.config"]
+    static let name = "error", clicks = ["click": "bar.config"], stretches = true
+    static var problem = ""
     static func content(_ style: Style) -> WidgetContent? {
-        let problem = BarApp.shared.problem ?? ""
         return WidgetContent(icon: "exclamationmark.triangle.fill", text: style.vertical ? "" : problem, color: "error", hint: problem)
     }
 }

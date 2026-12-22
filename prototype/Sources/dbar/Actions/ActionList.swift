@@ -62,10 +62,10 @@ extension Actions {
 
     static let session = [
         Action(name: "session.lock", title: "Lock the screen") { Session.lock() },
-        Action(name: "session.sleep", title: "Put the Mac to sleep") { Session.sleep() },
-        Action(name: "session.logout", title: "Log out") { Session.ask(.logOut) },
-        Action(name: "session.restart", title: "Restart") { Session.ask(.restart) },
-        Action(name: "session.shutdown", title: "Shut down") { Session.ask(.shutDown) },
+        Action(name: "session.sleep", title: "Put the Mac to sleep", personal: true) { Session.sleep() },
+        Action(name: "session.logout", title: "Log out", personal: true) { Session.ask(.logOut) },
+        Action(name: "session.restart", title: "Restart", personal: true) { Session.ask(.restart) },
+        Action(name: "session.shutdown", title: "Shut down", personal: true) { Session.ask(.shutDown) },
     ]
 
     static let system = [
@@ -73,7 +73,7 @@ extension Actions {
         Action(name: "bar.toggle", title: "Hide or show the bar") { Bridges.current.bar(.toggle) },
         Action(name: "bar.reload", title: "Reload the bar", listed: false) { Bridges.current.bar(.reload) },
         Action(name: "bar.config", title: "Edit the settings file", listed: false) { Bridges.current.bar(.config) },
-        Action(name: "bar.quit", title: "Quit dbar", listed: false) { Bridges.current.bar(.quit) },
+        Action(name: "bar.quit", title: "Quit dbar", listed: false, personal: true) { Bridges.current.bar(.quit) },
     ]
 
     private static func page(_ name: String, _ title: String, _ id: String) -> Action {

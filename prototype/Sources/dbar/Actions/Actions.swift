@@ -5,6 +5,8 @@ struct Action {
     let name: String, title: String
     /// Shown as a choice in the settings app.
     var listed = true
+    /// Never for an extension or another program, because work could be lost.
+    var personal = false
     let run: () -> Void
 }
 
@@ -37,6 +39,10 @@ enum Actions {
     static func perform(_ action: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
         if action.isEmpty || action == "none" { return true }
         if let known = byName[action] {
+            if known.personal, origin != .person {
+                NSLog("dbar: refused “\(action)”, which only you may do")
+                return false
+            }
             known.run()
             return true
         }

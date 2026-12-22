@@ -21,7 +21,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             }
         }
         MusicSource.shared.artSize = 240
-        PrivacySource.shared.watchesScreen = (try? Config(file: file))?.own("privacy", "screen") as? Bool ?? false
+        MusicSource.shared.player = settings.player
+        PrivacySource.shared.watchesScreen = settings.watchesScreen
         music = Keep([MusicSource.shared])  // the only source that needs a moment
         restSoon()
     }
@@ -44,13 +45,13 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// While the file has a mistake in it, the last good one still counts, just like in the bar.
+    private var settings: Config { (try? Config(file: file)) ?? Skin.config ?? Config(user: [:], dir: file.url.deletingLastPathComponent()) }
+
     // MARK: one panel at a time
     private func open(_ request: PanelRequest) {
         close(tell: false)
-        guard let config = try? Config(file: file) else {
-            reply(.closed)
-            return
-        }
+        let config = settings
         Skin.use(config)
         if let feed = request.feed { FeedModel.shared.load(feed) }
         let kind = PanelKinds.find(request.kind)
@@ -66,8 +67,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         }
     }
     private func toast(_ note: Note, _ place: PanelOrder.Place) {
-        guard let config = try? Config(file: file) else { return }
-        if window == nil { Skin.use(config) }
+        if window == nil { Skin.use(settings) }
         rest?.invalidate()
         Toasts.shared.empty = { [weak self] in self?.restSoon() }
         Toasts.shared.show(note, at: place) { [weak self] in self?.reply(.note($0, $1)) }

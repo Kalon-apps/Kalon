@@ -38,6 +38,9 @@ final class AppleBanners {
         putBack()
     }
     private func attach() {
+        if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
+        observer = nil
+        moved = []
         guard let process = NSRunningApplication.runningApplications(withBundleIdentifier: Self.program).first else { return }
         let app = AXUIElementCreateApplication(process.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 0.5)
@@ -66,10 +69,10 @@ final class AppleBanners {
         for window in app.list("AXWindows") {
             let banners = Self.banners(in: window, depth: 0)
             // The same window also holds the Notification Centre the person opens. That one stays where it is.
-            guard !banners.isEmpty, !Self.isTheCenter(window, depth: 0) else {
-                if banners.isEmpty { continue }
-                putBack()
-                return
+            if banners.isEmpty, window.position.x < Self.away { continue }
+            if banners.isEmpty || Self.isTheCenter(window, depth: 0) {
+                bringBack(window)
+                continue
             }
             let notes = banners.compactMap(Self.read)
             if notes.contains(where: { leave.contains($0.note.app) }) {
@@ -88,9 +91,17 @@ final class AppleBanners {
     }
     private func hide(_ window: AXUIElement) {
         let place = window.position
-        guard place.x < 20_000 else { return }
+        guard place.x < Self.away else { return }
         if !moved.contains(where: { CFEqual($0.0, window) }) { moved.append((window, place)) }
         window.move(to: CGPoint(x: 30_000, y: place.y))
+    }
+    /// Further right than any screen.
+    private static let away: CGFloat = 20_000
+    /// Also after a dbar that ended without tidying up.
+    private func bringBack(_ window: AXUIElement) {
+        guard window.position.x >= Self.away else { return }
+        window.move(to: moved.first { CFEqual($0.0, window) }?.1 ?? CGPoint(x: 0, y: window.position.y))
+        moved.removeAll { CFEqual($0.0, window) }
     }
     private func putBack() {
         for (window, place) in moved { window.move(to: place) }

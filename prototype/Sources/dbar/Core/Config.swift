@@ -70,6 +70,12 @@ struct Config {
     }
     /// "margin" sets both sides; "margin_before" and "margin_after" set one.
     static func edge(_ get: (String) -> Any?, _ k: String, _ side: String) -> CGFloat { CGFloat(get("\(k)_\(side)") as? Double ?? get(k) as? Double ?? 0) }
+    /// The app whose music is shown, by its identifier, or "any".
+    var player: String {
+        let name = own("music", "player") as? String ?? "spotify"
+        return name == "spotify" ? MusicSource.spotify : name
+    }
+    var watchesScreen: Bool { widgets.contains { type($0) == "privacy" && own($0, "screen") as? Bool == true } }
     func own(_ w: String, _ k: String) -> Any? { root.get(["widget", w, k]) }
     func snum(_ w: String, _ k: String, _ s: String? = nil) -> CGFloat { CGFloat(style(w, k, s) as? Double ?? 0) }
     func sstr(_ w: String, _ k: String, _ s: String? = nil) -> String { style(w, k, s) as? String ?? "" }

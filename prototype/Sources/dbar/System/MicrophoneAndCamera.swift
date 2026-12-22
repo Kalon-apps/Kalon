@@ -5,7 +5,8 @@ import CoreMediaIO
 /// Which apps use the microphone, the camera and, when asked for, the screen. None of this needs a permission.
 ///
 /// The sound system tells who records. For the camera it only says "on", so the app's name comes from a line macOS writes
-/// in its log for its own indicator. Screen recording has no event at all, so only that keeps a small log reader running.
+/// in its log for its own indicator. A small log reader runs only while the camera is on,
+/// or all the time for those who want to see screen recording, which has no event at all.
 final class PrivacySource: Source {
     static let shared = PrivacySource()
     @Published private(set) var listening: [String] = []
@@ -13,11 +14,11 @@ final class PrivacySource: Source {
     /// The apps behind the camera. Empty for a moment after it turns on, while macOS is being asked.
     @Published private(set) var watching: [String] = []
     @Published private(set) var recording: [String] = []
-    var watchesScreen = false { didSet { if running, watchesScreen != oldValue { followScreen() } } }
+    var watchesScreen = false { didSet { if running, watchesScreen != oldValue { followLog(since: "2h") } } }
 
     private var system: [AudioListener] = [], devices: [AudioListener] = [], apps: [AudioListener] = [], again: DispatchWorkItem?
     private let cameras = CameraWatch()
-    private var screen: LineProcess?
+    private var log: LineProcess?, logged: [String: [String]]?
 
     override func start() {
         system = [
@@ -27,8 +28,7 @@ final class PrivacySource: Source {
         cameras.start { [weak self] in self?.soon() }
         followApps()
         followDevices()
-        followScreen()
-        if camera { nameCamera(since: "2h") }
+        followLog(since: "2h")
     }
     override func stop() {
         system = []
@@ -36,8 +36,8 @@ final class PrivacySource: Source {
         apps = []
         cameras.stop()
         again?.cancel()
-        screen?.stop()
-        screen = nil
+        log?.stop()
+        log = nil
         watching = []
         recording = []
     }
@@ -67,44 +67,48 @@ final class PrivacySource: Source {
         guard running else { return }
         let now = (Self.listeners(), cameras.busy)
         guard now != (listening, camera) else { return }
-        if now.1 != camera {
-            watching = []
-            if now.1 { nameCamera(since: "10s") }
-        }
+        let switched = now.1 != camera
         (listening, camera) = now
+        if switched { followLog(since: "10s") }
         changed()
     }
 
     // MARK: names from macOS's log
-    private func nameCamera(since: String) {
-        // macOS writes its line a moment after the camera starts.
+    /// Follows the log while there is a reason to, so an app that takes over the camera is named too.
+    private func followLog(since: String) {
+        guard camera || watchesScreen else {
+            log?.stop()
+            log = nil
+            logged = nil
+            name()
+            return
+        }
+        name()
+        guard log == nil else { return }
+        log = LineProcess(.init(program: "/usr/bin/log", arguments: ["stream", "--style", "ndjson", "--predicate", ActivityLog.query])) { [weak self] line in
+            if let now = ActivityLog.read(line) { self?.hear(now) }
+        }
+        log?.start()
+        // What was written before that started, or while it did.
         for wait in [0.6, 2.5] {
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-                guard let self, running, camera, watching.isEmpty else { return }
+                guard let self, log != nil, logged == nil else { return }
                 run("/usr/bin/log", ["show", "--last", since, "--style", "ndjson", "--predicate", ActivityLog.query], limit: 20) { [weak self] data in
-                    guard let self, running, camera, let names = data.split(separator: 10).compactMap({ ActivityLog.read(Data($0)) }).last?["cam"],
-                        !names.isEmpty
-                    else { return }
-                    watching = names
-                    changed()
+                    guard let self, log != nil, logged == nil else { return }
+                    if let last = data.split(separator: 10).compactMap({ ActivityLog.read(Data($0)) }).last { hear(last) }
                 }
             }
         }
     }
-    private func followScreen() {
-        screen?.stop()
-        screen = nil
-        recording = []
-        guard watchesScreen else { return }
-        screen = LineProcess(.init(program: "/usr/bin/log", arguments: ["stream", "--style", "ndjson", "--predicate", ActivityLog.query])) { [weak self] line in
-            guard let self, let now = ActivityLog.read(line) else { return }
-            let names = now["scr"] ?? []
-            if names != recording {
-                recording = names
-                changed()
-            }
-        }
-        screen?.start()
+    private func hear(_ now: [String: [String]]) {
+        logged = now
+        name()
+    }
+    private func name() {
+        let new = (camera ? logged?["cam"] ?? [] : [], watchesScreen ? logged?["scr"] ?? [] : [])
+        guard new != (watching, recording) else { return }
+        (watching, recording) = new
+        changed()
     }
 
     private static func listeners() -> [String] {
@@ -125,7 +129,8 @@ enum ActivityLog {
     /// The names of the apps by sensor: "mic", "cam", "scr" or "loc".
     static func read(_ line: Data, name: (String) -> String = AppName.of(bundle:)) -> [String: [String]]? {
         guard let entry = try? JSONSerialization.jsonObject(with: line) as? Table, let text = entry["eventMessage"] as? String,
-            let start = text.firstIndex(of: "["), let list = try? JSONSerialization.jsonObject(with: Data(text[start...].utf8)) as? [String]
+            let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "]"), start < end,
+            let list = try? JSONSerialization.jsonObject(with: Data(text[start...end].utf8)) as? [String]
         else { return nil }
         return list.reduce(into: [:]) { found, item in
             let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
@@ -192,8 +197,8 @@ final class CameraWatch {
         CMIOObjectGetPropertyDataSize(everything, &address, 0, nil, &size)
         guard size > 0 else { return [] }
         var ids = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
-        CMIOObjectGetPropertyData(everything, &address, 0, nil, size, &used, &ids)
-        return ids
+        guard CMIOObjectGetPropertyData(everything, &address, 0, nil, size, &used, &ids) == noErr else { return [] }
+        return Array(ids.prefix(Int(used) / MemoryLayout<CMIOObjectID>.size))  // one may have gone in between
     }
     private static func address(_ selector: Int) -> CMIOObjectPropertyAddress {
         CMIOObjectPropertyAddress(

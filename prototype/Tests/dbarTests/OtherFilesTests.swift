@@ -47,6 +47,13 @@ import Testing
     private let new = Data(
         ##"{"version":2,"dark":{"primary":"#abc","surface":"#111111","on_surface":"#eeeeee","error":"red; rm -rf"},"light":{"primary":"#123456","surface":"#fafafa","on_surface":"#222222"}}"##
             .utf8)
+    /// Before any wallpaper was read there must be a colour for everything the program asks for.
+    @Test(arguments: ["light", "dark"]) func everyRoleHasAColour(_ mode: String) throws {
+        let theme = Theme(config: try Home().config("[theme]\nmode = \"\(mode)\"\nsource = \"none there\"\n"))
+        for role in ["secondary", "tertiary", "inverse_primary", "outline", "on_error", "surface_variant", "inverse_surface", "primary_container"] {
+            #expect(theme.roles[role] != nil, "\(role)")
+        }
+    }
     @Test func bothOfNoctaliasFormats() {
         let first = Palette.read(old)?["dark"] as? [String: String] ?? [:]
         let dark = Palette.read(new)?["dark"] as? [String: String] ?? [:]

@@ -99,6 +99,7 @@ import Testing
             #"{"eventMessage":"Active activity attributions changed to [\"cam:us.zoom.xos\", \"mic:us.zoom.xos\", \"mic:com.obs\", \"mic:us.zoom.xos\"]"}"#.utf8
         )
         #expect(ActivityLog.read(line) { $0 } == ["cam": ["us.zoom.xos"], "mic": ["us.zoom.xos", "com.obs"]])
+        #expect(ActivityLog.read(Data(#"{"eventMessage":"Active activity attributions changed to [\"cam:a.b\"] (now)"}"#.utf8)) { $0 } == ["cam": ["a.b"]])
         #expect(ActivityLog.read(Data(#"{"eventMessage":"Active activity attributions changed to []"}"#.utf8)) == [:])
         #expect(ActivityLog.read(Data(#"{"count":0,"finished":1}"#.utf8)) == nil && ActivityLog.read(Data("Filtering".utf8)) == nil)
     }

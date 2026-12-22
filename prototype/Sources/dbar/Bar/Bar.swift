@@ -18,6 +18,7 @@ final class Bar: NSView {
         look = Look(config: config, theme: theme, vertical: vertical, thickness: max(10, config.num("bar", "thickness")) + (vertical ? 6 : 0))
         home = Self.frame(on: screen, position, look)
         let look = look
+        ProblemKind.problem = problem ?? ""
         func lane(_ side: String) -> [WidgetGroup] { config.groups(side).map { WidgetGroup($0.name, $0.widgets, look) } }
         lanes = (lane("left"), lane("center"), (problem == nil ? [] : [WidgetGroup(nil, ["error"], look)]) + lane("right"))
         panel = Panel(contentRect: home, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -155,7 +156,9 @@ final class Bar: NSView {
             }
             if span(lane) > room { workspaces.forEach { $0.compact = true } }
             // Still too much: those furthest from where the lane begins are left out, which beats lying on top of each other.
-            for widget in fromEnd ? widgets : widgets.reversed() where span(lane) > room { widget.crowded = widget.length > 0 }
+            for widget in fromEnd ? widgets : widgets.reversed() where span(lane) > room {
+                widget.crowded = widget.length > 0 && widget.kind != ProblemKind.self  // the one thing that must be seen
+            }
         }
         func row(_ lane: [WidgetGroup], from start: CGFloat) -> [(WidgetGroup, CGFloat)] {
             var at = start

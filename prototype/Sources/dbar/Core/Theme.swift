@@ -26,7 +26,7 @@ struct Theme {
                 "surface": "#f7f6f3", "surface_container": "#eceae5", "surface_container_high": "#e2e0da", "on_surface": "#1b1b1f",
                 "on_surface_variant": "#5c5c66", "outline_variant": "#d5d3cd", "primary": "#4a56a6", "on_primary": "#ffffff", "error": "#ba1a1a",
             ]
-        for (k, v) in fallback { roles[k] = Theme.hex(v) }
+        for (k, v) in Palette.complete(fallback, dark: dark) { roles[k] = Theme.hex(v) }
         guard let data = given ?? (try? Data(contentsOf: file ?? Theme.file(config))),
             let side = Palette.read(data)?[dark ? "dark" : "light"] as? [String: String]
         else { return }
