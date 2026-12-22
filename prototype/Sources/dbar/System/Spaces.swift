@@ -16,10 +16,9 @@ final class Spaces: WorkspaceKeeper {
 
     func start(_ heard: @escaping ([Workspace]) -> Void) {
         self.heard = heard
-        // Windows that open or close say nothing, but an app that starts, ends or comes to the front does.
+        // Windows that open or close say nothing, but an app that comes to the front or ends does.
         watch = WorkspaceWatch(
-            NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification,
-            NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification
+            NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification, NSWorkspace.didTerminateApplicationNotification
         ) { [weak self] _ in self?.look() }
         look()
     }
@@ -43,6 +42,12 @@ final class Spaces: WorkspaceKeeper {
         }.enumerated().map { index, space in
             Workspace(number: index + 1, name: "\(index + 1)", focused: space.1, windows: windows[space.0] ?? 0)
         }
+    }
+
+    /// Whether an app fills the whole main screen right now.
+    static var fullScreen: Bool {
+        let all = displays?(me)?.takeRetainedValue() as? [Table] ?? []
+        return (all.first?["Current Space"] as? Table)?["type"] as? Int != 0
     }
 
     private static func windows() -> [Int: Int] {

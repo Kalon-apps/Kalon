@@ -811,6 +811,15 @@ type = "switch"
 default = true
 [[setting]]
 in = ["widget.tray"]
+key = "real_icons"
+words = "copy screen recording permission live"
+name = "Copy the real icons"
+help = "Without it, dbar looks for a picture inside each app. Needs the Screen Recording permission, and macOS shows its recording dot when a new icon is copied."
+type = "switch"
+default = true
+advanced = true
+[[setting]]
+in = ["widget.tray"]
 key = "gap"
 words = "spacing gap"
 name = "Space between icons"

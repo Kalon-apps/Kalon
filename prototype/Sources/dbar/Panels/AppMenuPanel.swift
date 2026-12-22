@@ -22,7 +22,7 @@ enum AppMenuPanel: PanelKind {
             DispatchQueue.global(qos: .userInitiated).async {
                 let app = AXUIElementCreateApplication(menu.pid)
                 AXUIElementSetMessagingTimeout(app, 1)
-                let items = app.child("AXExtrasMenuBar")?.children ?? []
+                let items = app.child("AXExtrasMenuBar")?.icons ?? []
                 guard items.indices.contains(menu.index) else {
                     DispatchQueue.main.async(execute: Self.dismiss)
                     return
@@ -35,29 +35,36 @@ enum AppMenuPanel: PanelKind {
         static func dismiss() { (NSApp.delegate as? PanelApp)?.close() }
     }
 
-    /// Some apps have no menu but a small window of their own. macOS would open it below its hidden menu bar, so it is moved below the bar's icon.
+    /// Some apps have no menu but a small window or a bubble of their own. macOS would open it below its hidden menu bar, so it is moved below the bar's icon.
     private enum AppWindow {
+        /// Everything of the app that may just have opened. A bubble is not among its windows but hangs on its menu bar.
+        private static func places(_ app: AXUIElement) -> [AXUIElement] {
+            app.list("AXWindows").filter { $0.text("AXSubrole") != "AXStandardWindow" }
+                + (app.child("AXExtrasMenuBar")?.children.filter { $0.text("AXRole") == "AXPopover" } ?? [])
+        }
         static func open(_ item: AXUIElement, of app: AXUIElement, below request: PanelRequest) {
             guard !Rehearsal.quiet, request.edge == "top" else {
                 item.press()
                 return
             }
-            let before = app.list("AXWindows").map(\.position)
+            let before = places(app).map(\.position)
             item.press()
             for _ in 0..<25 {
                 usleep(30_000)
-                guard
-                    let new = app.list("AXWindows").first(where: { window in
-                        window.text("AXSubrole") != "AXStandardWindow" && window.position.y < 80 && !before.contains(window.position)
-                    })
-                else { continue }
-                // Screen height is measured from the top here and from the bottom in the request.
-                let bottom = (NSScreen.screens.first?.frame.maxY ?? 0) - request.bar.minY
-                let screen = NSScreen.screens.first { $0.frame.intersects(request.bar) }?.frame ?? .infinite
-                let x = min(max(request.anchor.midX - new.size.width / 2, screen.minX + 8), screen.maxX - new.size.width - 8)
-                new.move(to: CGPoint(x: x, y: bottom + 4))
+                guard let new = places(app).first(where: { $0.position.y < 80 && !before.contains($0.position) }) else { continue }
+                place(new, below: request)
+                usleep(300_000)  // it may have grown while it appeared
+                place(new, below: request)
                 return
             }
+        }
+        private static func place(_ window: AXUIElement, below request: PanelRequest) {
+            // Screen height is measured from the top here and from the bottom in the request.
+            let bottom = (NSScreen.screens.first?.frame.maxY ?? 0) - request.bar.minY
+            let screen = NSScreen.screens.first { $0.frame.intersects(request.bar) }?.frame ?? .infinite
+            let width = window.size.width
+            let spot = CGPoint(x: min(max(request.anchor.midX - width / 2, screen.minX + 8), screen.maxX - width - 8), y: bottom + 4)
+            if window.position != spot { window.move(to: spot) }
         }
     }
 

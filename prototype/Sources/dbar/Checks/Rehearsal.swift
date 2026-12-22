@@ -11,7 +11,7 @@ enum Rehearsal {
     static let banners = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] == "banners"
     static func hide(_ window: NSWindow) {
         guard unseen else { return }
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)  // below the wallpaper
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         window.ignoresMouseEvents = true
     }

@@ -25,23 +25,55 @@ final class Pixels {
         return (Double(data[at]) * 0.21 + Double(data[at + 1]) * 0.72 + Double(data[at + 2]) * 0.07) / alpha
     }
 
-    /// Everything in one colour. When the solid parts have two clearly different brightnesses, the rarer one becomes a hole.
-    func shape() -> CGImage? {
-        let solid = stride(from: 0, to: width * height * 4, by: 4).filter { data[$0 + 3] > 160 }.map(light)
-        let sorted = solid.sorted()
-        let low = sorted.isEmpty ? 0 : sorted[sorted.count / 50]
-        let high = sorted.isEmpty ? 0 : sorted[sorted.count - 1 - sorted.count / 50]
-        let spread = high - low
-        let body = solid.reduce(0, +) / Double(max(1, solid.count)) > (low + high) / 2 ? high : low
-        for at in stride(from: 0, to: width * height * 4, by: 4) {
-            let own = Double(data[at + 3])
-            let kept = spread > 0.3 ? own * max(0, min(1, 1.15 - abs(light(at) - body) / spread * 1.3)) : own
-            data[at] = 0
-            data[at + 1] = 0
-            data[at + 2] = 0
-            data[at + 3] = UInt8(kept)
-        }
+    /// Gives a picture that was copied from something almost transparent its full strength back.
+    func strengthened() -> CGImage? {
+        let all = stride(from: 0, to: width * height * 4, by: 4)
+        let top = Int(all.map { data[$0 + 3] }.max() ?? 0)
+        guard top > 8, top < 250 else { return context.makeImage() }
+        for at in 0..<width * height * 4 { data[at] = UInt8(min(255, Int(data[at]) * 255 / top)) }
         return context.makeImage()
+    }
+
+    /// Everything in one colour. Where a solid part has two clearly different brightnesses, the rarer one becomes a hole.
+    /// Each part counts by itself, so a dark mark beside a bright badge stays.
+    func shape() -> CGImage? {
+        for part in parts() {
+            let solid = part.filter { data[$0 + 3] > 160 }.map(light)
+            let sorted = solid.sorted()
+            let low = sorted.isEmpty ? 0 : sorted[sorted.count / 50]
+            let high = sorted.isEmpty ? 0 : sorted[sorted.count - 1 - sorted.count / 50]
+            let spread = high - low
+            // White on yellow differs little, but has nothing in between. A soft shadow has.
+            let between = solid.count { $0 > low + spread * 0.3 && $0 < high - spread * 0.3 }
+            guard spread > 0.3 || (spread > 0.12 && between * 6 < solid.count) else { continue }
+            let body = solid.reduce(0, +) / Double(max(1, solid.count)) > (low + high) / 2 ? high : low
+            for at in part { data[at + 3] = UInt8(Double(data[at + 3]) * max(0, min(1, 1.15 - abs(light(at) - body) / spread * 1.3))) }
+        }
+        for at in stride(from: 0, to: width * height * 4, by: 4) { (data[at], data[at + 1], data[at + 2]) = (0, 0, 0) }
+        return context.makeImage()
+    }
+    /// The pixels of everything that hangs together.
+    private func parts() -> [[Int]] {
+        var seen = [Bool](repeating: false, count: width * height)
+        var parts: [[Int]] = []
+        for start in seen.indices where !seen[start] && data[start * 4 + 3] > 24 {
+            var part = [start]
+            var next = 0
+            seen[start] = true
+            while next < part.count {
+                let (x, y) = (part[next] % width, part[next] / width)
+                next += 1
+                for (x, y) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where x >= 0 && y >= 0 && x < width && y < height {
+                    let at = y * width + x
+                    if !seen[at], data[at * 4 + 3] > 24 {
+                        seen[at] = true
+                        part.append(at)
+                    }
+                }
+            }
+            parts.append(part.map { $0 * 4 })
+        }
+        return parts
     }
     /// Black, white or grey: such an icon takes the colour of the bar it is in.
     var isColourless: Bool {

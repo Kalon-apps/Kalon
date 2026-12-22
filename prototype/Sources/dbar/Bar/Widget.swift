@@ -32,16 +32,29 @@ class Widget: NSView {
         perform(action("click"))
         return true
     }
-    override func accessibilityChildren() -> [Any]? { parts.map { Part($0.name, $0.box, $0.press, in: self) } }
+    override func accessibilityChildren() -> [Any]? {
+        let new = parts
+        if new.map(\.name) != spokenParts.map(\.name) { spokenParts = new.map { Part($0.name, in: self) } }
+        for (part, now) in zip(spokenParts, new) { part.update(now.box, now.press) }
+        return spokenParts
+    }
+    /// macOS asks about them later and does not keep them itself.
+    private var spokenParts: [Part] = []
     private final class Part: NSAccessibilityElement {
-        private let press: () -> Void
-        init(_ name: String, _ box: NSRect, _ press: @escaping () -> Void, in widget: Widget) {
-            self.press = press
+        let name: String
+        private weak var widget: Widget?
+        private var press: () -> Void = {}
+        init(_ name: String, in widget: Widget) {
+            self.name = name
+            self.widget = widget
             super.init()
             setAccessibilityRole(.button)
             setAccessibilityLabel(name)
             setAccessibilityParent(widget)
-            setAccessibilityFrame(widget.window?.convertToScreen(widget.convert(box, to: nil)) ?? .zero)
+        }
+        func update(_ box: NSRect, _ press: @escaping () -> Void) {
+            self.press = press
+            if let widget { setAccessibilityFrame(widget.window?.convertToScreen(widget.convert(box, to: nil)) ?? .zero) }
         }
         override func accessibilityPerformPress() -> Bool {
             press()

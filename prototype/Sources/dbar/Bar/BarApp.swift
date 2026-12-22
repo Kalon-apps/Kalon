@@ -84,6 +84,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         ClockSource.shared.showsSeconds = config.widgets.contains { widget in
             config.type(widget) == "clock" && ["format", "vertical_format"].contains { (config.own(widget, $0) as? String ?? "").contains("s") }
         }
+        MenuBarIconsSource.shared.peeks = config.own("tray", "real_icons") as? Bool ?? true
         let player = config.own("music", "player") as? String ?? "spotify"
         MusicSource.shared.player = player == "spotify" ? MusicSource.spotify : player
         if ["match_colors", "match_shape"].contains(where: { config.root.get(["launcher", $0]) as? Bool == true }), !Rehearsal.quiet {

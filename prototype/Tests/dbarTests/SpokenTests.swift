@@ -24,6 +24,27 @@ import Testing
         defer { Bridges.current = before }
         #expect(hello.accessibilityPerformPress() && notes.said == ["bar toggle"])
     }
+    private final class Pair: Widget {
+        var pressed = "", names = ["Mail", "Music"]
+        override var parts: [(name: String, box: NSRect, press: () -> Void)] {
+            names.map { name in (name, NSRect(x: 0, y: 0, width: 10, height: 10), { [weak self] in self?.pressed = name }) }
+        }
+    }
+    /// macOS keeps no hold of the parts inside a widget, so the widget has to.
+    @Test func partsStayAliveAndTheSame() throws {
+        let home = Home()
+        let config = try home.config("[bar]\nleft = [\"clock\"]\n")
+        let bar = Bar(screen: try #require(NSScreen.screens.first), config: config, theme: Theme(config: config), problem: nil)
+        defer { bar.remove() }
+        let clock = try #require(bar.widget("clock"))
+        let pair = Pair(clock.style, clock.kind)
+        weak var mail: NSAccessibilityElement?
+        autoreleasepool { mail = pair.accessibilityChildren()?.first as? NSAccessibilityElement }
+        #expect(mail?.accessibilityLabel() == "Mail" && mail === pair.accessibilityChildren()?.first as? NSAccessibilityElement)
+        #expect(mail?.accessibilityPerformPress() == true && pair.pressed == "Mail")
+        pair.names = ["Notes"]
+        #expect((pair.accessibilityChildren() as? [NSAccessibilityElement])?.map { $0.accessibilityLabel() } == ["Notes"])
+    }
     @Test func aLookCannotStartAtLogin() {
         #expect(
             (SettingsList.appearance(["bar": ["start_at_login": true, "thickness": 30.0] as Table], in: Home().folder)["bar"] as? Table)?.keys.sorted() == [

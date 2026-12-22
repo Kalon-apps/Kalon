@@ -30,6 +30,7 @@ final class PanelClient {
         var request = request("menu", nil, view, box)
         request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name)
         toggle(request)
+        MenuBarIconsSource.shared.peek(after: 5, rest: 60)  // what was chosen there often changes the icon
     }
     func close() {
         if isOpen {

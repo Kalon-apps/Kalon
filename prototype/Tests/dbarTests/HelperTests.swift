@@ -34,6 +34,27 @@ private func running(_ mark: String) -> Int {
         run("/no/such/program", []) { got = String(decoding: $0, as: UTF8.self) }
         #expect(got == "")
     }
+    /// Most menu bar apps have no Dock icon, and macOS does not announce those.
+    @Test func appsWithoutADockIconAreNoticed() async throws {
+        let home = Home("")
+        let app = home.folder.appendingPathComponent("Quiet.app/Contents")
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: Project.folder.appendingPathComponent(".build/debug/dbar"), to: app.appendingPathComponent("MacOS/Quiet"))
+        let info: NSDictionary = ["CFBundleIdentifier": "dev.dbar.quiet", "CFBundleExecutable": "Quiet", "CFBundlePackageType": "APPL", "LSUIElement": true]
+        try info.write(to: app.appendingPathComponent("Info.plist"))
+        var started: [String] = [], ended: [String] = []
+        let watch = AppWatch(started: { started += $0.compactMap(\.bundleIdentifier) }, ended: { ended += $0.compactMap(\.bundleIdentifier) })
+        let process = Process(), input = Pipe()
+        process.executableURL = app.appendingPathComponent("MacOS/Quiet")
+        process.arguments = ["--panels", "--config", home.file.path]
+        process.standardInput = input
+        process.environment = ["DBAR_HOME": home.folder.path, "DBAR_REHEARSAL": "1", "HOME": home.folder.path]
+        try process.run()
+        #expect(await wait { started.contains("dev.dbar.quiet") })
+        process.terminate()
+        #expect(await wait { ended.contains("dev.dbar.quiet") })
+        withExtendedLifetime(watch) {}
+    }
     @Test func aHangingCommandIsStoppedWithItsChildren() async {
         var done = false
         run("/bin/sh", ["-c", "sleep 61.234 & sleep 61.234"], limit: 0.4) { _ in done = true }

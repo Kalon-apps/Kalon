@@ -11,6 +11,7 @@ enum MenuBarArt {
 
     /// A copy of the real icon if there ever was one, or else the drawing found inside the app.
     static func picture(of icon: MenuBarIcon) -> NSImage? { saved(copy(icon)) ?? (icon.index == 0 ? saved(file(icon.bundle)) : nil) }
+    static func copied(_ icon: MenuBarIcon) -> Bool { FileManager.default.fileExists(atPath: copy(icon).path) }
     private static func copy(_ icon: MenuBarIcon) -> URL { file("\(icon.id).copy") }
     private static func saved(_ url: URL) -> NSImage? {
         guard let data = try? Data(contentsOf: url), !data.isEmpty, let picture = NSBitmapImageRep(data: data)?.cgImage else { return nil }
@@ -96,14 +97,20 @@ enum MenuBarArt {
             return Window(number: number, name: window[kCGWindowName as String] as? String ?? "", frame: frame)
         }
     }
+    /// Also while it slides in or out.
+    static var barIsOnScreen: Bool {
+        (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [Table] ?? []).contains {
+            $0[kCGWindowLayer as String] as? Int == 24 && $0[kCGWindowName as String] as? String == "Menubar"
+        }
+    }
     /// macOS names many of these windows after the app. The others are found by where they are.
     static func window(of icon: MenuBarIcon, middle: CGFloat, among windows: [Window], alone: Bool) -> Window? {
         if alone, let named = windows.first(where: { $0.name == icon.bundle }) { return named }
         return windows.filter { abs($0.frame.midX - middle) < 4 }.min { abs($0.frame.midX - middle) < abs($1.frame.midX - middle) }
     }
     /// Saves the icon's picture. `false` when there is nothing in it or nothing new.
-    static func keep(_ window: Window, for icon: MenuBarIcon) -> Bool {
-        guard let picture = capture(UInt32(window.number)).flatMap({ trimmed($0) }),
+    static func keep(_ picture: CGImage, for icon: MenuBarIcon) -> Bool {
+        guard let picture = Pixels(picture)?.strengthened().flatMap(trimmed),
             let data = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])
         else { return false }
         guard (try? Data(contentsOf: copy(icon))) != data else { return false }
@@ -121,14 +128,23 @@ enum MenuBarArt {
         }
         return box.flatMap { picture.cropping(to: CGRect(x: $0.left, y: $0.top, width: $0.right - $0.left + 1, height: $0.bottom - $0.top + 1)) }
     }
-    private static let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
-    private static func capture(_ window: UInt32) -> CGImage? {
-        guard let f = dlsym(library, "SLSHWCaptureWindowList"), let c = dlsym(library, "SLSMainConnectionID") else { return nil }
-        var id = window
-        let connection = unsafeBitCast(c, to: (@convention(c) () -> Int32).self)()
-        return
-            (unsafeBitCast(f, to: (@convention(c) (Int32, UnsafePointer<UInt32>, Int32, UInt32) -> Unmanaged<CFArray>?).self)(
-                connection, &id, 1, 1 << 11 | 1 << 8)?
-            .takeRetainedValue() as? [CGImage])?.first
+    private typealias Capture = @convention(c) (Int32, UnsafePointer<UInt32>, Int32, UInt32) -> Unmanaged<CFArray>?
+    private static let library = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
+    private static let me = PrivateCall.function(library, "SLSMainConnectionID", as: (@convention(c) () -> Int32).self)?() ?? 0
+    private static let captureList = PrivateCall.function(library, "SLSHWCaptureWindowList", as: Capture.self)
+    /// All of them at once, which is as quick as one: macOS gives a single picture with every window at its place.
+    static func capture(_ windows: [Window]) -> [(window: Window, picture: CGImage)] {
+        let numbers = windows.map { UInt32($0.number) }
+        let unclippedAtFullSize: UInt32 = 1 << 11 | 1 << 8
+        guard let all = (captureList?(me, numbers, Int32(numbers.count), unclippedAtFullSize)?.takeRetainedValue() as? [CGImage])?.first else { return [] }
+        return cut(all, windows)
+    }
+    static func cut(_ all: CGImage, _ windows: [Window]) -> [(window: Window, picture: CGImage)] {
+        let whole = windows.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        let scale = CGFloat(all.width) / whole.width
+        return windows.compactMap { window in
+            let box = window.frame.offsetBy(dx: -whole.minX, dy: -whole.minY)
+            return all.cropping(to: CGRect(x: box.minX * scale, y: box.minY * scale, width: box.width * scale, height: box.height * scale)).map { (window, $0) }
+        }
     }
 }

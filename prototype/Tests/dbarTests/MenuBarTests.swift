@@ -21,6 +21,42 @@ import Testing
         let shape = Pixels(Pixels(picture)!.shape()!)!
         #expect(shape.alpha(3, 3) > 200 && shape.alpha(20, 20) < 60)
     }
+    /// OmniWM: a black star, and beside it a yellow badge with a number.
+    @Test func aDarkMarkBesideABrightBadgeStays() {
+        let picture = draw {
+            $0.setFillColor(CGColor(gray: 0, alpha: 1))
+            $0.fill(CGRect(x: 2, y: 15, width: 8, height: 10))
+            $0.setFillColor(CGColor(red: 1, green: 0.8, blue: 0.2, alpha: 1))
+            $0.fill(CGRect(x: 14, y: 5, width: 24, height: 30))
+            $0.setFillColor(CGColor(gray: 1, alpha: 1))
+            $0.fill(CGRect(x: 24, y: 15, width: 4, height: 10))
+        }
+        let shape = Pixels(Pixels(picture)!.shape()!)!
+        #expect(shape.alpha(5, 20) > 200 && shape.alpha(17, 20) > 200 && shape.alpha(26, 20) < 60)
+    }
+    @Test func aFaintCopyGetsItsStrengthBack() {
+        let faint = draw {
+            $0.setAlpha(0.1)
+            $0.setFillColor(CGColor(gray: 0, alpha: 1))
+            $0.fill(CGRect(x: 5, y: 5, width: 10, height: 10))
+            $0.setFillColor(CGColor(gray: 0, alpha: 0.4))
+            $0.fill(CGRect(x: 25, y: 5, width: 10, height: 10))
+        }
+        let strong = Pixels(Pixels(faint)!.strengthened()!)!
+        #expect(strong.alpha(10, 30) == 255 && abs(Int(strong.alpha(30, 30)) - 102) < 12 && strong.alpha(20, 20) == 0)
+        #expect(Pixels(Pixels(draw { _ in })!.strengthened()!)?.alpha(20, 20) == 0)  // nothing there stays nothing
+    }
+    @Test func oneCopyIsCutIntoItsIcons() {
+        let all = draw(40) {
+            $0.setFillColor(CGColor(gray: 0, alpha: 1))
+            $0.fill(CGRect(x: 20, y: 0, width: 20, height: 40))
+        }
+        let left = MenuBarArt.Window(number: 1, name: "a", frame: CGRect(x: 500, y: 0, width: 10, height: 20))
+        let right = MenuBarArt.Window(number: 2, name: "b", frame: CGRect(x: 510, y: 0, width: 10, height: 20))
+        let found = MenuBarArt.cut(all, [right, left])
+        #expect(found.map(\.window) == [right, left] && found.map { $0.picture.width } == [20, 20])
+        #expect(Pixels(found[0].picture)!.alpha(10, 10) == 255 && Pixels(found[1].picture)!.alpha(10, 10) == 0)
+    }
     @Test func aPlainIconKeepsItsShape() {
         let picture = draw {
             $0.setFillColor(CGColor(gray: 0, alpha: 1))

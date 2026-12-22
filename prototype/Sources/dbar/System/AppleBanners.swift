@@ -19,14 +19,14 @@ final class AppleBanners {
     }
     private static let program = "com.apple.notificationcenterui",
         kinds: Set = ["AXNotificationCenterBanner", "AXNotificationCenterAlert", "AXNotificationCenterBannerStack", "AXNotificationCenterAlertStack"]
-    private var observer: AXObserver?, app: AXUIElement?, launch: WorkspaceWatch?, heard: (Banner) -> Void = { _ in }, leave: Set<String> = []
+    private var observer: AXObserver?, app: AXUIElement?, launch: AppWatch?, heard: (Banner) -> Void = { _ in }, leave: Set<String> = []
     private var seen: [String] = [], moved: [(AXUIElement, CGPoint)] = [], look: DispatchWorkItem?
 
     func start(leaving leave: Set<String>, _ heard: @escaping (Banner) -> Void) {
         self.leave = leave
         self.heard = heard
         guard observer == nil, AXIsProcessTrusted() else { return }
-        launch = WorkspaceWatch(NSWorkspace.didLaunchApplicationNotification) { [weak self] in if $0?.bundleIdentifier == Self.program { self?.attach() } }
+        launch = AppWatch(started: { [weak self] in if $0.contains(where: { $0.bundleIdentifier == Self.program }) { self?.attach() } })
         attach()
     }
     func stop() {

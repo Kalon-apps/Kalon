@@ -47,6 +47,9 @@ extension AXUIElement {
         DispatchQueue.global(qos: .userInitiated).async { AXUIElementPerformAction(self, kAXPressAction as CFString) }
     }
 
+    /// The icons in the part of the menu bar on the right. A bubble that an icon opened hangs there as well, and is no icon.
+    var icons: [AXUIElement] { children.filter { $0.text("AXRole") == "AXMenuBarItem" } }
+
     /// The entries of a menu bar item or a submenu, read without opening it.
     var menu: [MenuEntry] {
         children.flatMap(\.children).map { item in

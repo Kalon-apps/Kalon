@@ -16,7 +16,10 @@ struct MenuBarIcon: Identifiable {
 final class MenuBarIconsSource: Source {
     static let shared = MenuBarIconsSource()
     @Published private(set) var icons: [MenuBarIcon] = []
-    private var watch: WorkspaceWatch?, drawing: Set<String> = [], last = Date.distantPast
+    /// The person may not want it.
+    var peeks = true
+    private var watch: AppWatch?, peeking: DispatchWorkItem?, peeked = Date.distantPast, tries = 0, uncopied: Set<String> = []
+    private var drawing: Set<String> = [], last = Date.distantPast
     private let queue = DispatchQueue(label: "menu bar icons", qos: .utility)
 
     /// Reading other apps' menu bar items needs the Accessibility permission.
@@ -24,14 +27,15 @@ final class MenuBarIconsSource: Source {
     func ask() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }
 
     override func start() {
-        watch = WorkspaceWatch(NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification) { [weak self] _ in
-            self?.read()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.read() }  // many apps add their icon late
-        }
+        watch = AppWatch(
+            started: { [weak self] _ in for delay in [0.5, 3, 12] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.read() } } },  // many add their icon late
+            ended: { [weak self] _ in self?.read() })
         read()
     }
     override func stop() {
         watch = nil
+        peeking?.cancel()
+        peeking = nil
         icons = []
     }
     /// Apps also add, remove and change icons without telling anyone. Someone who looks at the bar should see the truth.
@@ -76,6 +80,12 @@ final class MenuBarIconsSource: Source {
             return icon
         }
         changed()
+        // Once for each new icon: some can never be copied, for example those macOS hides behind the notch.
+        let new = icons.filter { !MenuBarArt.copied($0) && !uncopied.contains($0.id) }
+        if !new.isEmpty {
+            uncopied.formUnion(new.map(\.id))
+            peek(after: 1.5)
+        }
     }
     /// `nil` when the app is too busy to answer. Its icons then stay as they are.
     private static func icons(of app: NSRunningApplication) -> [(CGFloat, MenuBarIcon)]? {
@@ -89,7 +99,7 @@ final class MenuBarIconsSource: Source {
         case .failure: return nil
         }
         let name = app.localizedName ?? ""
-        return bar.children.enumerated().compactMap { index, item in
+        return bar.icons.enumerated().compactMap { index, item in
             let middle = item.middle
             guard middle > 0 || item.size.width > 0 else { return nil }  // hidden by its app
             let title = item.text("AXTitle") ?? ""
@@ -108,6 +118,7 @@ final class MenuBarIconsSource: Source {
         }
     }
 
+    // MARK: the real pictures
     /// While macOS shows its own menu bar, every icon there is the real thing, in the state it has right now. Keeps a copy of each.
     private func copyFromScreen() {
         guard !icons.isEmpty, CGPreflightScreenCaptureAccess() else { return }
@@ -117,12 +128,43 @@ final class MenuBarIconsSource: Source {
             guard !first.isEmpty else { return }
             Thread.sleep(forTimeInterval: 0.25)
             guard MenuBarArt.windows() == first else { return }  // still sliding in or out
-            let new = icons.filter { icon in
-                MenuBarArt.window(of: icon, middle: icon.element.middle, among: first, alone: icons.filter { $0.bundle == icon.bundle }.count == 1).map {
-                    MenuBarArt.keep($0, for: icon)
-                } ?? false
-            }
-            if !new.isEmpty { DispatchQueue.main.async { if let self { self.show(self.icons) } } }
+            if Self.keep(MenuBarArt.capture(first), as: icons) { DispatchQueue.main.async { self?.redraw() } }
         }
+    }
+    /// Copies the icons while the menu bar is hidden, as soon as that disturbs nobody. `rest` is how long the last copies stay good.
+    /// Only for a reason: macOS shows its recording dot for half a minute each time, as it should.
+    func peek(after delay: Double, rest: Double = 0) {
+        guard peeks, peeking == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            peeking = nil
+            guard running, !icons.isEmpty, Date().timeIntervalSince(peeked) > rest else { return }
+            guard MenuBarPeek.allowed else {
+                if tries < 5, CGPreflightScreenCaptureAccess() {
+                    tries += 1
+                    peek(after: 6, rest: rest)
+                }
+                return
+            }
+            tries = 0
+            peeked = Date()
+            let icons = icons
+            queue.async { [weak self] in
+                if Self.keep(MenuBarPeek.look(), as: icons) { DispatchQueue.main.async { self?.redraw() } }
+            }
+        }
+        peeking = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+    private func redraw() { show(icons) }
+    /// `true` when at least one picture is new.
+    private static func keep(_ found: [(window: MenuBarArt.Window, picture: CGImage)], as icons: [MenuBarIcon]) -> Bool {
+        let windows = found.map(\.window)
+        let new = icons.filter { icon in
+            let alone = icons.filter { $0.bundle == icon.bundle }.count == 1
+            guard let window = MenuBarArt.window(of: icon, middle: icon.element.middle, among: windows, alone: alone) else { return false }
+            return found.first { $0.window == window }.map { MenuBarArt.keep($0.picture, for: icon) } ?? false
+        }
+        return !new.isEmpty
     }
 }

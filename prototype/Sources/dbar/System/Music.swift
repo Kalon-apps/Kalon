@@ -26,7 +26,7 @@ final class MusicSource: Source {
     /// How large to keep the cover, in pixels. A bar needs far less than a panel.
     var artSize = 64
 
-    private var announcements: NSObjectProtocol?, quits: WorkspaceWatch?
+    private var announcements: NSObjectProtocol?, quits: AppWatch?
     private lazy var stream = Adapter.stream { [weak self] in self?.accept($0) }
 
     override func start() {
@@ -41,9 +41,7 @@ final class MusicSource: Source {
                 for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }  // the cover arrives a little later
             }
         }
-        quits = WorkspaceWatch(NSWorkspace.didTerminateApplicationNotification) { [weak self] app in
-            if app?.bundleIdentifier == self?.player { self?.accept([:]) }
-        }
+        quits = AppWatch(ended: { [weak self] in if let self, $0.contains(where: { $0.bundleIdentifier == self.player }) { accept([:]) } })
         read()
     }
     override func stop() {
