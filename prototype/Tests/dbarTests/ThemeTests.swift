@@ -128,6 +128,41 @@ extension UsingTheHomeFolder {
             #expect(
                 themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
         }
+        /// Many keep such files in a dotfiles folder, with a link to them.
+        @Test func aThemeThatIsALinkIsNotWrittenThrough() throws {
+            defer { finish() }
+            let app = try theme()
+            home.write("my own", to: "dotfiles/theme")
+            home.write("", to: "app/themes/other")
+            let place = home.folder.appendingPathComponent("app/themes/dbar").path
+            try FileManager.default.createSymbolicLink(atPath: place, withDestinationPath: "../../dotfiles/theme")
+            let themes = AppThemes(all: [app], template: template)
+            #expect(themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && home.text("dotfiles/theme") == "my own")
+            #expect(themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
+            #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: place)) == "../../dotfiles/theme")
+        }
+        @Test(arguments: ["[ui]\ntheme = { light = \"a\", dark = \"b\" }\n", "[ui.theme]\nlight = \"a\"\n"])
+        func aSettingThatIsMoreThanANameIsLeftAlone(_ text: String) throws {
+            defer { finish() }
+            let app = try theme()
+            home.write(text, to: "app/more.toml")
+            let themes = AppThemes(all: [app], template: template)
+            #expect(themes.apply(["x"]).count == 1 && home.text("app/more.toml") == text && home.text("app/config") == "theme = old\nsize = 1\n")
+            #expect(home.text("app/themes/dbar") == nil && AppThemes.active == [])
+        }
+        @Test func whatFailedOnceIsTriedAgain() throws {
+            defer { finish() }
+            let app = try theme()
+            home.write("my own", to: "app/themes/dbar")
+            let themes = AppThemes(all: [app], template: template)
+            func lock(_ mode: Int) throws { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: home.folder.appendingPathComponent("app").path) }
+            try lock(0o500)  // its settings can be read but not changed
+            #expect(themes.apply(["x"]).count == 1)
+            try lock(0o700)
+            #expect(AppThemes.active == [] && home.text("app/themes/dbar") == "my own" && home.text("app/config") == "theme = old\nsize = 1\n")
+            #expect(themes.apply(["x"]) == [] && home.text("app/config") == "theme = dbar\nsize = 1\n")
+            #expect(themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
+        }
         @Test func aBrokenTemplateLeavesTheAppAlone() throws {
             defer { finish() }
             let app = try theme()

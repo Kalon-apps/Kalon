@@ -99,7 +99,7 @@ struct AppThemes {
         var before = Self.read()
         for theme in all where before[theme.id] != nil && !chosen.contains(theme.id) {
             do {
-                try takeOut(theme, before[theme.id]!)
+                try takeOut(theme, before[theme.id]!, files: theme.files)
                 before[theme.id] = nil
                 try Self.write(before)
                 refresh(theme)
@@ -107,18 +107,16 @@ struct AppThemes {
         }
         for theme in all where chosen.contains(theme.id) && theme.present {
             do {
-                var changed = false
-                for file in theme.files {
-                    if before[theme.id] == nil { try keep(file) }
-                    if try save(template.fill(theme.text(file)), to: file.to) { changed = true }
-                }
+                let texts = try theme.files.map { try template.fill(theme.text($0)) }
                 if before[theme.id] == nil {
-                    before[theme.id] = try remember(theme)
-                    try Self.write(before)
-                    try switchOn(theme)
-                    changed = true
+                    before[theme.id] = try putIn(theme, texts) { note in
+                        before[theme.id] = note
+                        try Self.write(before)
+                    }
+                    refresh(theme)
+                } else if try zip(theme.files, texts).map({ try save($1, to: $0.to) }).contains(true) {
+                    refresh(theme)
                 }
-                if changed { refresh(theme) }
             } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
         }
         return problems
@@ -130,12 +128,35 @@ struct AppThemes {
         return text != old
     }
 
-    /// A theme of the person's own that is already in that place waits beside it.
+    /// All of it or nothing: whatever fails on the way, the app is left as it was and can be tried again.
+    private func putIn(_ theme: AppTheme, _ texts: [String], note: (Before?) throws -> Void) throws -> Before {
+        let before = try remember(theme)
+        try note(before)
+        var done: [AppTheme.File] = []
+        do {
+            for (file, text) in zip(theme.files, texts) {
+                try keep(file)
+                done.append(file)
+                _ = try save(text, to: file.to)
+            }
+            try switchOn(theme)
+            return before
+        } catch {
+            try? takeOut(theme, before, files: done)
+            try? note(nil)
+            throw error
+        }
+    }
+    /// A theme of the person's own that is already in that place waits beside it. A link is moved as it is, so what it leads to is never written.
     private func keep(_ file: AppTheme.File) throws {
         let place = HomeFolder.full(file.to)
         let spare = Self.spare(place)
         let files = FileManager.default
-        if files.fileExists(atPath: place.path), !files.fileExists(atPath: spare.path) { try files.copyItem(at: place, to: spare) }
+        let isThere = (try? files.attributesOfItem(atPath: place.path)) != nil
+        if isThere, !files.fileExists(atPath: spare.path) { try files.moveItem(at: place, to: spare) }
+        if (try? files.destinationOfSymbolicLink(atPath: place.path)) != nil {
+            throw Template.Problem(what: "\(spare.lastPathComponent) is in the way. Move it somewhere else first.")
+        }
     }
     private static func spare(_ place: URL) -> URL { place.deletingLastPathComponent().appendingPathComponent(place.lastPathComponent + ".before-dbar") }
 
@@ -146,7 +167,12 @@ struct AppThemes {
             before.line = try SettingsFile(HomeFolder.full(line.file)).read().components(separatedBy: "\n").last { Self.replaces(line, $0) }
         }
         before.values = try theme.values.map { value in
-            try Toml.parse(SettingsFile(HomeFolder.full(value.file)).read()).get(value.table + [value.key]) as? String
+            let old = try Toml.parse(SettingsFile(HomeFolder.full(value.file)).read()).get(value.table + [value.key])
+            // Only a name can be put back exactly as it was.
+            guard old == nil || old is String else {
+                throw Template.Problem(what: "Its “\(value.key)” in \(value.file) is more than a name, so it was left alone. Set it to “\(value.value)” there.")
+            }
+            return old as? String
         }
         return before
     }
@@ -177,7 +203,7 @@ struct AppThemes {
         return lines.joined(separator: "\n")
     }
     /// Only what dbar put there is changed back: a choice made since then stays.
-    private func takeOut(_ theme: AppTheme, _ before: Before) throws {
+    private func takeOut(_ theme: AppTheme, _ before: Before, files gone: [AppTheme.File]) throws {
         if let line = theme.line { try SettingsFile(HomeFolder.full(line.file)).edit { Self.remove(line, from: $0, before: before.line) } }
         for (index, value) in theme.values.enumerated() {
             let file = SettingsFile(HomeFolder.full(value.file))
@@ -186,7 +212,7 @@ struct AppThemes {
                 try file.write(TomlEdit.set(text, value.table, value.key, before.values.indices.contains(index) ? before.values[index] : nil), over: text)
             }
         }
-        for file in theme.files {
+        for file in gone {
             let place = HomeFolder.full(file.to)
             let spare = Self.spare(place)
             let files = FileManager.default
