@@ -21,6 +21,7 @@ import Testing
         let list = Spaces.list(displays, windows: [5: 3, 40: 1])
         #expect(list.map(\.number) == [1, 2, 3] && list.map(\.windows) == [3, 0, 0] && list.map(\.focused) == [false, true, true])
         #expect(Spaces.list([], windows: [:]).isEmpty)
+        #expect(!Spaces.fullScreen(displays) && !Spaces.fullScreen([]) && Spaces.fullScreen([["Current Space": space(40, 4)]]))
     }
     @Test func thisMacsOwnSpaces() async {
         let spaces = Spaces()

@@ -45,10 +45,9 @@ final class Spaces: WorkspaceKeeper {
     }
 
     /// Whether an app fills the whole main screen right now.
-    static var fullScreen: Bool {
-        let all = displays?(me)?.takeRetainedValue() as? [Table] ?? []
-        return (all.first?["Current Space"] as? Table)?["type"] as? Int != 0
-    }
+    static var fullScreen: Bool { fullScreen(displays?(me)?.takeRetainedValue() as? [Table] ?? []) }
+    /// No answer from macOS counts as no.
+    static func fullScreen(_ displays: [Table]) -> Bool { ((displays.first?["Current Space"] as? Table)?["type"] as? Int ?? 0) != 0 }
 
     private static func windows() -> [Int: Int] {
         let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [Table] ?? []
