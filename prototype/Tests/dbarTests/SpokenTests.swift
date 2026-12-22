@@ -15,4 +15,7 @@ import Testing
         #expect(hello.accessibilityPerformPress() && notes.said == ["bar toggle"])
     }
     @Test func aLookCannotStartAtLogin() { #expect((SettingsList.appearance(["bar": ["start_at_login": true, "thickness": 30.0] as Table], in: Home().folder)["bar"] as? Table)?.keys.sorted() == ["thickness"]) }
+    @Test func startingIsNotPartOfTheLook() {
+        #expect(SettingsList.starting.map(\.key) == ["start_at_login"]); #expect(!SettingsList.look.contains { $0.key == "start_at_login" } && SettingsList.look.count > 8)
+    }
 }

@@ -13,6 +13,10 @@ import Testing
         #expect(!files(folder).isEmpty)
         for file in files(folder) { #expect(try !String(contentsOf: file, encoding: .utf8).contains("import SwiftUI"), "\(file.lastPathComponent)") }
     }
+    /// Swift 6.3 mixes up the closures of `static let a = x { … }, b = y { … }` and uses the first for both.
+    @Test func noTwoClosuresInOneSharedDeclaration() throws {
+        for file in files("") { for (index, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n").enumerated() where line.range(of: #"^    (private |fileprivate )?(static |lazy )*(let|var) [^{]*\{.*\}[^{]*, \w+(: [^=]+)? = [^{]*\{"#, options: .regularExpression) != nil { Issue.record("\(file.lastPathComponent):\(index + 1)") } }
+    }
     @Test func namesAreUnique() {
         #expect(Set(WidgetKinds.all.map { $0.name }).count == WidgetKinds.all.count && Set(PanelKinds.all.map { $0.name }).count == PanelKinds.all.count)
     }
