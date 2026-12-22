@@ -1,5 +1,12 @@
 import Foundation
 
+enum JSON {
+    /// Foundation ends the whole program over a number it cannot write, so this looks first.
+    static func data(_ value: Any, _ options: JSONSerialization.WritingOptions = []) -> Data? {
+        JSONSerialization.isValidJSONObject(value) ? try? JSONSerialization.data(withJSONObject: value, options: options) : nil
+    }
+}
+
 /// What a script, an extension or another program says one widget should show.
 struct Feed {
     var text = "", icon: String?, color: String?, panel: [Table] = []
@@ -23,7 +30,7 @@ struct Feed {
         text = json["text"] as? String ?? ""
         icon = json["icon"] as? String
         color = (json["color"] as? String).flatMap { Theme.isColor($0) ? $0 : nil }
-        panel = Array((json["panel"] as? [Table] ?? []).prefix(60))
+        panel = Array((json["panel"] as? [Table] ?? []).prefix(60)).filter(JSONSerialization.isValidJSONObject)
         shorten()
     }
     private mutating func shorten() { if text.count > 300 { text = text.prefix(300) + "…" } }

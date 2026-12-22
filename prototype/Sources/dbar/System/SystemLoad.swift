@@ -10,6 +10,8 @@ final class SystemSource: Source {
     @Published private(set) var load = Load()
     /// The last minute, oldest first.
     @Published private(set) var history: [Load] = []
+    /// Asked for once: each time counts as one more hold on it.
+    private static let host = mach_host_self()
     static let memory = ProcessInfo.processInfo.physicalMemory
     private var timer: Timer?, ticks: (busy: UInt64, all: UInt64)?, traffic: (at: Date, down: UInt64, up: UInt64)?
 
@@ -62,7 +64,7 @@ final class SystemSource: Source {
         var info = host_cpu_load_info()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &count) }
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count) }
         }
         guard result == KERN_SUCCESS else { return nil }
         let (user, system, idle, nice) = info.cpu_ticks
@@ -74,7 +76,7 @@ final class SystemSource: Source {
         var info = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count) }
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(host, HOST_VM_INFO64, $0, &count) }
         }
         guard result == KERN_SUCCESS else { return nil }
         let apps = UInt64(info.internal_page_count) - min(UInt64(info.internal_page_count), UInt64(info.purgeable_count))

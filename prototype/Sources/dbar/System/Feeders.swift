@@ -126,7 +126,7 @@ final class ExtensionFeeder: Feeder {
         self.ext = ext
         var values = Table()
         for setting in ext.settings { values[setting.key] = config.own(ext.id, setting.key) ?? setting.fallback }
-        settings = (try? JSONSerialization.data(withJSONObject: values, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        settings = JSON.data(values, .sortedKeys).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         recipe = ([ext.dir.path, ext.version, settings, "\(ext.missing == nil)", ext.stamp] + ext.permissions).joined(separator: "\n")
     }
     func start() {
@@ -168,7 +168,7 @@ final class ExtensionFeeder: Feeder {
     func send(_ name: String, _ value: Any?) {
         var message: Table = ["name": name]
         message["value"] = value
-        if let line = try? JSONSerialization.data(withJSONObject: message) { process.send(line) }
+        if let line = JSON.data(message) { process.send(line) }
     }
 
     private func makeProcess() -> LineProcess {

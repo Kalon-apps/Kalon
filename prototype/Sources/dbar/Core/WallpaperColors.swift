@@ -13,7 +13,7 @@ enum WallpaperColors {
         guard let pixels = pixels(picture) else { return nil }
         let source = strongest(pixels)
         let all = ["dark": side(source, style, dark: true), "light": side(source, style, dark: false)]
-        return try? JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted, .sortedKeys])
+        return JSON.data(all, [.prettyPrinted, .sortedKeys])
     }
 
     // MARK: the picture

@@ -133,7 +133,7 @@ enum Palette {
 extension SettingsModel {
     /// Adds a palette and uses it. The name of one you already have is never taken over.
     @discardableResult func add(palette data: Data, named raw: String) -> String? {
-        guard let p = Palette.read(data), let out = try? JSONSerialization.data(withJSONObject: p, options: [.prettyPrinted, .sortedKeys]) else {
+        guard let p = Palette.read(data), let out = JSON.data(p, [.prettyPrinted, .sortedKeys]) else {
             note = "“\(raw)” is not a palette dbar can read."
             return nil
         }

@@ -19,7 +19,7 @@ final class PanelClient {
         var request = request(kind, widget, view, view?.bounds)
         if kind == "script" {
             guard let feed = FeedSource.shared.feeds[widget ?? ""], !feed.panel.isEmpty else { return }
-            request.feed = try? JSONSerialization.data(withJSONObject: feed.panel)
+            request.feed = JSON.data(feed.panel)
             request.trusted = feed.trusted
         }
         toggle(request)
@@ -45,7 +45,7 @@ final class PanelClient {
 
     /// Keeps an open script panel up to date.
     func feed(_ widget: String, _ feed: Feed) {
-        guard open?.kind == "script", open?.widget == widget, let data = try? JSONSerialization.data(withJSONObject: feed.panel) else { return }
+        guard open?.kind == "script", open?.widget == widget, let data = JSON.data(feed.panel) else { return }
         tell(.feed(widget: widget, panel: data))
     }
 

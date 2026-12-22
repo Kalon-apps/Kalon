@@ -33,6 +33,11 @@ import Testing
             #expect(try boxes(position, left: left, center: center, right: right).count > 3)
         }
     }
+    /// JSON can say "-1e999", which becomes endless. Writing that again ends a program at once, and this one is the bar.
+    @Test func anEndlessNumberDoesNotEndTheBar() {
+        let feed = Feed(Data(#"{"text":"a","panel":[{"type":"progress","value":-1e999},{"type":"text","text":"b"}]}"#.utf8))
+        #expect(feed.text == "a" && feed.panel.count == 1 && JSON.data(feed.panel) != nil && JSON.data(["x": -Double.infinity]) == nil)
+    }
     @Test func aFieldKeepsItsNameWhenRowsArriveAbove() {
         let field: Table = ["type": "input", "action": "send.add"]
         let few = FeedPanel.named([["type": "text", "text": "A"], field])
