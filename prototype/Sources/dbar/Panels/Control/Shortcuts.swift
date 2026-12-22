@@ -22,10 +22,10 @@ struct Shortcut: Identifiable {
         plain("night_light", "Night Shift", "moon.fill", page: "screen", [ScreenSource.shared]) { ScreenSource.shared.warm ?? false },
         plain("awake", "Keep awake", "cup.and.saucer.fill", page: "battery", [AwakeSource.shared]) { AwakeSource.shared.on },
         Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input]) {
-            SoundSource.input.muted ? ("mic.slash.fill", "Muted", false) : ("mic.fill", "On", true)
+            SoundSource.input.muted ? ("mic.slash.fill", "Muted", true) : ("mic.fill", "Ready", false)
         },
         Shortcut(id: "sound", title: "Sound", action: "volume.mute", page: "sound", needs: [SoundSource.output]) {
-            SoundSource.output.muted ? ("speaker.slash.fill", "Muted", false) : ("speaker.wave.2.fill", "On", true)
+            SoundSource.output.muted ? ("speaker.slash.fill", "Muted", true) : ("speaker.wave.2.fill", "On", false)
         },
         Shortcut(id: "music", title: "Music", action: "music.toggle", page: "music", needs: [MusicSource.shared]) {
             let on = MusicSource.shared.song?.playing == true

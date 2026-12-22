@@ -25,6 +25,12 @@ import Testing
         #expect(Project.ready)
         for setting in SettingsList.all { if let value = setting.fallback { #expect(setting.problem(value) == nil, "\(setting.key) = \(value)") } }
     }
+    /// The icons of other apps and the workspaces use a click themselves, so the settings app must not offer to change it.
+    @Test func onlyWhatWorksIsOffered() {
+        func keys(_ type: String) -> Set<String> { Set(SettingsList.shared(with: type).map(\.key)) }
+        #expect(!keys("tray").contains("click") && !keys("tray").contains("right_click") && keys("tray").contains("scroll_up"))
+        #expect(!keys("workspaces").contains("click") && keys("workspaces").contains("right_click") && keys("clock").contains("click"))
+    }
     @Test func everyStoreLookIsClean() throws {
         let home = Home()
         for file in try FileManager.default.contentsOfDirectory(at: Project.store.appendingPathComponent("looks"), includingPropertiesForKeys: nil) {

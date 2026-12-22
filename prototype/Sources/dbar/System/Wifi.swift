@@ -60,15 +60,15 @@ final class WifiSource: Source {
             if let password {
                 do {
                     guard let network = try radio.scanForNetworks(withName: name).first else { throw CocoaError(.fileNoSuchFile) }
-                    try radio.associate(to: network, password: password)
-                } catch { problem = "Could not join \(name). Is the password right?" }
+                    try radio.associate(to: network, password: password.isEmpty ? nil : password)
+                } catch { problem = "Could not join \(name)." + (password.isEmpty ? "" : " Is the password right?") }
             } else {
                 let join = Process()
                 let said = Pipe()
                 join.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
                 join.arguments = ["-setairportnetwork", device, name]
                 join.standardOutput = said
-                if (try? join.run()) != nil, !said.fileHandleForReading.readDataToEndOfFile().isEmpty { problem = "Could not join \(name)" }  // it only speaks when it fails
+                if (try? join.run()) != nil, !said.fileHandleForReading.readDataToEndOfFile().isEmpty { problem = "Could not join \(name)." }  // it only speaks when it fails
             }
             DispatchQueue.main.async {
                 self.looking = false
@@ -79,6 +79,7 @@ final class WifiSource: Source {
     }
     /// macOS reveals the network's name only to apps that may know where you are.
     func askForName() { ear.ask() }
+    var mayKnowNames: Bool { ear.allowed }
 
     private func read() {
         guard let now = client.interface() else { return }
@@ -99,6 +100,7 @@ final class WifiSource: Source {
             location.delegate = self
         }
         private func pass() { DispatchQueue.main.async(execute: heard) }
+        var allowed: Bool { location.authorizationStatus == .authorizedAlways }
         func ask() {
             if location.authorizationStatus == .notDetermined {
                 location.requestWhenInUseAuthorization()

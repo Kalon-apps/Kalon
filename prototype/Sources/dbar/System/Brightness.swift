@@ -13,7 +13,7 @@ final class BrightnessSource: Source {
     private static let watch = call("DisplayServicesRegisterForBrightnessChangeNotifications", as: (@convention(c) (UInt32, UInt32, Heard) -> Int32).self)
     private static let unwatch = call("DisplayServicesUnregisterForBrightnessChangeNotifications", as: (@convention(c) (UInt32, UInt32) -> Int32).self)
 
-    private var watched: CGDirectDisplayID?
+    private var watched: CGDirectDisplayID?, screens: NSObjectProtocol?
     private var screen: CGDirectDisplayID {
         let all = NSScreen.screens.compactMap { $0.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID }
         return all.first { CGDisplayIsBuiltin($0) != 0 } ?? CGMainDisplayID()
@@ -22,12 +22,20 @@ final class BrightnessSource: Source {
     override func start() {
         let screen = screen
         watched = screen
+        // Another screen may be the one from now on, and one that comes back forgets who was listening.
+        screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) {
+            [weak self] _ in
+            self?.stop()
+            self?.start()
+        }
         _ = Self.watch?(screen, screen) { _, _, _, _, _ in DispatchQueue.main.async { BrightnessSource.shared.read() } }
         read()
     }
     override func stop() {
         if let screen = watched { _ = Self.unwatch?(screen, screen) }
         watched = nil
+        if let old = screens { NotificationCenter.default.removeObserver(old) }
+        screens = nil
     }
 
     /// Never fully dark: a black screen looks like a broken one.

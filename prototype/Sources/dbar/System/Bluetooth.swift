@@ -8,6 +8,10 @@ final class BluetoothSource: Source {
     @Published private(set) var on = false
     /// Paired devices, connected ones first.
     @Published private(set) var devices: [BluetoothDevice] = []
+    /// Being connected or let go right now. Headphones take a few seconds.
+    @Published private(set) var busy: Set<String> = []
+    /// The one that did not answer.
+    @Published private(set) var silent: String?
     private lazy var ear = Ear { [weak self] in self?.read() }
 
     override func start() {
@@ -23,10 +27,15 @@ final class BluetoothSource: Source {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read() }  // the radio takes a moment and does not report back
     }
     func toggle(device id: String) {
+        guard busy.insert(id).inserted else { return }
+        silent = nil
         DispatchQueue.global().async {
-            guard let device = IOBluetoothDevice(addressString: id) else { return }
-            _ = device.isConnected() ? device.closeConnection() : device.openConnection()
-            DispatchQueue.main.async { self.read() }
+            let result = IOBluetoothDevice(addressString: id).map { $0.isConnected() ? $0.closeConnection() : $0.openConnection() }
+            DispatchQueue.main.async {
+                self.busy.remove(id)
+                if result != kIOReturnSuccess { self.silent = id }
+                self.read()
+            }
         }
     }
 

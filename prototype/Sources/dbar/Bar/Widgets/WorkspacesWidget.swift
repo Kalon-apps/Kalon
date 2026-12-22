@@ -37,7 +37,7 @@ final class WorkspacesWidget: Widget {
         let hidesEmpty = compact || style.option("hide_empty", false)
         let gap: Any? = style.option("gap")
         shown = WorkspaceSource.shared.list.filter { !hidesEmpty || $0.windows > 0 || $0.focused }
-        var at = style.edge("padding_outer", "start")
+        var at = CGFloat(0)
         cells = []
         for (index, workspace) in shown.enumerated() {
             if index > 0 { at += Config.space(gap, index - 1) }
@@ -47,7 +47,7 @@ final class WorkspacesWidget: Widget {
             cells.append(style.vertical ? NSRect(x: across, y: at, width: high, height: wide) : NSRect(x: at, y: across, width: wide, height: high))
             at += wide
         }
-        total = shown.isEmpty ? 0 : at + style.edge("padding_outer", "end")
+        total = shown.isEmpty ? 0 : at
         labels.needsDisplay = true
         slide(animated: placed)
     }

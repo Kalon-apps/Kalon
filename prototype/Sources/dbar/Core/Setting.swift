@@ -2,12 +2,13 @@ import Foundation
 
 /// One setting: what it is called, what it accepts, where it may be used. Read from Resources/settings.toml or an extension's own file.
 struct Setting: Identifiable {
-    let key: String, places: [String], name: String, help: String, words: String, type: String, section: String, options: [String]
+    let key: String, places: [String], without: [String], name: String, help: String, words: String, type: String, section: String, options: [String]
     let min: Double, max: Double, step: Double, fallback: Any?, hidden: Bool, advanced: Bool
     var id: String { places.joined() + key }
     init(_ t: Table) {
         key = t["key"] as? String ?? ""
         places = (t["in"] as? [Any] ?? []).compactMap { $0 as? String }
+        without = (t["not"] as? [Any] ?? []).compactMap { $0 as? String }
         name = t["name"] as? String ?? key
         help = t["help"] as? String ?? ""
         words = t["words"] as? String ?? ""
@@ -36,10 +37,10 @@ enum SettingsList {
     /// How the bar looks, and when it starts, are on different pages.
     static let look = of("bar").filter { $0.section != "Starting" }
     static let starting = of("bar").filter { $0.section == "Starting" }  // on its own line: Swift 6.3 gives two closures in one declaration the same code
-    /// Shared widget settings, without those this kind of widget describes in its own way.
+    /// Shared widget settings, without those this kind of widget describes in its own way or has no use for.
     static func shared(with type: String) -> [Setting] {
         let own = Set(of("widget." + type).map(\.key))
-        return of("widget").filter { !own.contains($0.key) }
+        return of("widget").filter { !own.contains($0.key) && !$0.without.contains(type) }
     }
 
     /// The starting value of everything. Shared settings start in [style]; the rest where they belong.

@@ -46,7 +46,7 @@ enum BluetoothPanel: PanelKind {
                                 Circle().fill(ink(device.connected ? "primary" : "on_surface/0.2")).frame(width: 7, height: 7)
                                 Text(device.name).lineLimit(1)
                                 Spacer()
-                                Text(device.battery.map { "\($0)%" } ?? (device.connected ? "Connected" : "")).foregroundStyle(ink("on_surface_variant"))
+                                Text(state(device)).foregroundStyle(ink("on_surface_variant"))
                             }
                         }
                     }
@@ -57,6 +57,11 @@ enum BluetoothPanel: PanelKind {
                 }
                 if link { LinkRow("Bluetooth settings…", "bluetooth.settings") }
             }
+        }
+        private func state(_ device: BluetoothDevice) -> String {
+            if source.busy.contains(device.id) { return device.connected ? "Letting go…" : "Connecting…" }
+            if source.silent == device.id { return "No answer" }
+            return device.battery.map { "\($0)%" } ?? (device.connected ? "Connected" : "")
         }
     }
 }

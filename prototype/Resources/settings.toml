@@ -1,4 +1,5 @@
 # The one list of settings. The bar's defaults, the check for misspelt names and every control in the settings app come from here.
+# not: widget types that have no use for it.
 # in: where the setting may be used. bar, style, group, widget, state, panel, theme, wallpaper, or one widget type (widget.clock).
 
 [[setting]]
@@ -604,6 +605,7 @@ type = "switch"
 default = true
 [[setting]]
 in = ["widget"]
+not = ["tray", "workspaces"]
 section = "Clicks"
 key = "click"
 words = "action button mouse"
@@ -611,6 +613,7 @@ name = "Click"
 type = "action"
 [[setting]]
 in = ["widget"]
+not = ["tray"]
 section = "Clicks"
 key = "right_click"
 words = "action button mouse"

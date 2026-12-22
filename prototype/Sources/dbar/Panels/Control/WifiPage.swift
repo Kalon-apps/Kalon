@@ -20,7 +20,9 @@ struct WifiPage: View {
                         row(network)
                         if asking == network.name { field(network) }
                     }
-                    if source.around.isEmpty, !source.looking {
+                    if source.around.isEmpty, !source.looking, source.mayKnowNames {
+                        Text("No network within reach").foregroundStyle(ink("on_surface_variant"))
+                    } else if source.around.isEmpty, !source.looking {
                         Text("macOS shows the names of networks only to apps that may know where you are.").font(face(11)).foregroundStyle(
                             ink("on_surface_variant")
                         ).fixedSize(horizontal: false, vertical: true)

@@ -29,10 +29,11 @@ struct HomePage: View {
 
     /// Who is using this Mac, and the ways out.
     private struct Me: View {
+        @ObservedObject private var person = Person.shared
         var body: some View {
             HStack(spacing: 12) {
                 Group {
-                    if let picture = Person.picture {
+                    if let picture = person.picture {
                         Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
                     } else {
                         ZStack {
@@ -149,32 +150,28 @@ struct HomePage: View {
     }
 }
 
-/// The picture of the person's macOS account.
-private enum Person {
-    static let picture: NSImage? = {
-        let find = Process()
-        let out = Pipe()
-        find.executableURL = URL(fileURLWithPath: "/usr/bin/dscl")
-        find.arguments = [".", "-read", "/Users/" + NSUserName(), "JPEGPhoto"]
-        find.standardOutput = out
-        find.standardError = FileHandle.nullDevice
-        guard (try? find.run()) != nil else { return nil }
-        let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").dropFirst().joined()
-        var bytes = Data()
-        var half: UInt8?
-        for letter in text.utf8 {
-            guard let digit = Character(UnicodeScalar(letter)).hexDigitValue else { continue }
-            if let first = half {
-                bytes.append(first << 4 | UInt8(digit))
-                half = nil
-            } else {
-                half = UInt8(digit)
+/// The picture of the person's macOS account. Asked for once, and never waited for.
+private final class Person: ObservableObject {
+    static let shared = Person()
+    @Published private(set) var picture: NSImage?
+    private init() {
+        run("/usr/bin/dscl", [".", "-read", "/Users/" + NSUserName(), "JPEGPhoto"]) { [weak self] said in
+            DispatchQueue.global().async {
+                let small = Self.bytes(said).flatMap { NSImage.thumbnail($0, pixels: 96) }
+                DispatchQueue.main.async { self?.picture = small }
             }
         }
-        guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
-            let small = CGImageSourceCreateThumbnailAtIndex(
-                source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 96] as CFDictionary)
-        else { return nil }
-        return NSImage(cgImage: small, size: NSSize(width: 48, height: 48))
-    }()
+    }
+    /// It is written as "JPEGPhoto:", and then as pairs of digits.
+    private static func bytes(_ said: Data) -> Data? {
+        guard let start = said.firstIndex(of: 10) else { return nil }
+        var bytes = Data(capacity: said.count / 2)
+        var half: UInt8?
+        for letter in said[start...] {
+            guard let digit = Character(UnicodeScalar(letter)).hexDigitValue else { continue }
+            if let first = half { bytes.append(first << 4 | UInt8(digit)) }
+            half = half == nil ? UInt8(digit) : nil
+        }
+        return bytes
+    }
 }
