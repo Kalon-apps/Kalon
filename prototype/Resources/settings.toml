@@ -1161,6 +1161,15 @@ name = "Use the bar's colours"
 help = "The launcher follows your wallpaper or palette, like the bar."
 type = "switch"
 default = false
+[[setting]]
+in = ["launcher"]
+section = "Together"
+key = "match_shape"
+words = "font corners border round blur"
+name = "Use the shape of the bar's panels"
+help = "Their font, corners, border and blur."
+type = "switch"
+default = false
 
 # The control center. The names in `options` are the pages, cards and buttons that exist.
 [[setting]]

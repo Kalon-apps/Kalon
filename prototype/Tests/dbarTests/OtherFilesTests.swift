@@ -99,9 +99,16 @@ import Testing
             #expect(text() == before && model.note != nil)
         }
         #expect(home.text("raymarch/config.toml.before-dbar") == real)
-        Launcher.paint(Theme(config: model.config))
+        Launcher.paint(Theme(config: model.config), model.config)
+        model.launcher.read()
+        #expect(model.launcher.table.get(["appearance", "accent"]) as? String != Launcher.hex("primary", Theme(config: model.config)))  // only when asked
+        home.write("[launcher]\nmatch_colors = true\nmatch_shape = true\n[panel]\nradius = 11\nbackground_opacity = 0.5\n")
+        model.redraw()
+        Launcher.paint(Theme(config: model.config), model.config)
         model.launcher.read()
         #expect(model.launcher.table.get(["appearance", "accent"]) as? String == Launcher.hex("primary", Theme(config: model.config)))
+        #expect(model.launcher.table.get(["appearance", "corner_radius"]) as? Double == 11)
+        #expect((model.launcher.table.get(["appearance", "background"]) as? String)?.hasSuffix("80") == true)
     }
     @Test func coloursSurviveTheTrip() {
         let theme = Theme(config: Config(user: [:], dir: home.folder))

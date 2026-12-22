@@ -42,6 +42,7 @@ struct LauncherPage: View {
         } else {
             let on = Raymarch.connected(m.store)
             let match = m.config.root.get(["launcher", "match_colors"]) as? Bool ?? false
+            let shaped = m.config.root.get(["launcher", "match_shape"]) as? Bool ?? false
             Card(title: "The bar and the launcher together") {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -52,7 +53,7 @@ struct LauncherPage: View {
                     Switch(on: on) { m.raymarch(!on) }
                 }.padding(.leading, 14).padding(.trailing, 48).padding(.vertical, 10)
                 line
-                SettingRow(m: m, s: SettingsList.of("launcher").first { $0.key == "match_colors" }!, t: .pair)
+                SettingRows(m: m, list: SettingsList.of("launcher").filter { $0.key.hasPrefix("match_") }, t: .pair)
             }
             Segments(options: ["look", "search", "shortcuts", "features"], value: m.launcherPart) { m.launcherPart = $0 }
             switch m.launcherPart {
@@ -62,7 +63,7 @@ struct LauncherPage: View {
             case "shortcuts": shortcuts
             case "features": features
             default:
-                cards(["appearance"], hide: match ? Set(Launcher.match.map(\.0)) : [])
+                cards(["appearance"], hide: Set(match ? Launcher.match.map(\.0) : []).union(shaped ? Launcher.shape : []))
                 if match {
                     Text("The colours follow the bar. Turn that off above to choose them here.").font(.system(size: 12)).foregroundStyle(
                         ink("on_surface_variant"))

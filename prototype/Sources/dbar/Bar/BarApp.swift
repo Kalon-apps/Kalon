@@ -86,9 +86,10 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
         let player = config.own("music", "player") as? String ?? "spotify"
         MusicSource.shared.player = player == "spotify" ? MusicSource.spotify : player
-        if config.root.get(["launcher", "match_colors"]) as? Bool == true {
+        if ["match_colors", "match_shape"].contains(where: { config.root.get(["launcher", $0]) as? Bool == true }), !Rehearsal.quiet {
             let theme = theme
-            DispatchQueue.global(qos: .utility).async { Launcher.paint(theme) }
+            let config = config
+            DispatchQueue.global(qos: .utility).async { Launcher.paint(theme, config) }
         }
 
         let old = bars

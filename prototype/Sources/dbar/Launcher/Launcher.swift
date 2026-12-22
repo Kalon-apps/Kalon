@@ -123,19 +123,32 @@ final class Launcher {
         ("working", "primary"), ("self_modify", "tertiary"), ("finished_agent", "on_surface_variant"), ("blocked_agent", "error"),
         ("selection", "outline_variant"), ("border", "outline"),
     ]
-    /// Gives the launcher the bar's colours. Writes only when something is different.
-    static func paint(_ theme: Theme) {
-        let l = Launcher()
-        guard l.table["appearance"] is Table else { return }
-        var new = l.text
-        for (k, role) in match {
-            guard let c = theme.roles[role] ?? theme.roles[role == "outline" ? "outline_variant" : "primary"],
-                let old = l.table.get(["appearance", k]) as? String
-            else { continue }
-            let h = hex(c)
-            if h != old.lowercased() { new = TomlEdit.set(new, ["appearance"], k, h) }
+    static let shape: Set = ["corner_radius", "border_width", "glass", "font"]
+    /// Gives the launcher the bar's colours, the shape and font of its panels, or both. Writes only when something is different.
+    static func paint(_ theme: Theme, _ config: Config) {
+        let launcher = Launcher()
+        guard launcher.table["appearance"] is Table else { return }
+        var text = launcher.text
+        func put(_ key: String, _ value: Any) {
+            guard let old = launcher.table.get(["appearance", key]), "\(old)".lowercased() != "\(value)" else { return }
+            text = TomlEdit.set(text, ["appearance"], key, value)
         }
-        if new != l.text { try? l.write(new) }
+        let shaped = config.root.get(["launcher", "match_shape"]) as? Bool == true
+        if config.root.get(["launcher", "match_colors"]) as? Bool == true {
+            for (key, role) in match {
+                guard let color = theme.roles[role] ?? theme.roles[role == "outline" ? "outline_variant" : "primary"] else { continue }
+                let opacity = shaped && key == "background" ? config.num("panel", "background_opacity") : 1
+                put(key, hex(color) + (opacity < 1 ? String(format: "%02x", Int((opacity * 255).rounded())) : ""))
+            }
+        }
+        if shaped {
+            put("corner_radius", Double(config.num("panel", "radius")))
+            put("border_width", Double(config.num("panel", "border_width")))
+            put("glass", config.flag("panel", "blur"))
+            let family = config.root.get(["panel", "font"]) as? String ?? config.str("style", "font")
+            put("font", ["system", "mono", "rounded"].contains(family) ? "" : face(family))
+        }
+        if text != launcher.text { try? launcher.write(text) }
     }
     private static func hex(_ c: NSColor) -> String {
         let c = c.usingColorSpace(.sRGB) ?? .black
