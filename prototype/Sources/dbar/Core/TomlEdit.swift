@@ -28,11 +28,15 @@ enum TomlEdit {
         // Into a { } that is there already, or where a table's other settings stand.
         if let around = file.entries.last(where: { full.starts(with: $0.path) }) {
             let words = path(full.dropFirst(around.path.count)) + " = " + literal(value)
-            let end = around.value.upperBound - 1
-            let empty = bytes[around.value.lowerBound + 1..<end].allSatisfy { " \t\n\r".utf8.contains($0) }
-            var spot = end
-            while spot > around.value.lowerBound + 1, bytes[spot - 1] == 32 { spot -= 1 }
-            bytes.replaceSubrange(spot..<end, with: Array(((empty ? " " : ", ") + words + " ").utf8))
+            guard bytes[around.value.lowerBound] == UInt8(ascii: "{") else {  // a plain value where a table belongs
+                bytes.replaceSubrange(around.value, with: Array("{ \(words) }".utf8))
+                return String(decoding: bytes, as: UTF8.self)
+            }
+            // Behind the last one there, or in front when there is none. A comma or a note may follow it.
+            let last = file.entries.filter { $0.inside && around.value.contains($0.statement.lowerBound) }.map(\.statement.upperBound).max()
+            let new = last == nil ? " \(words)" + (bytes[around.value.lowerBound + 1] == UInt8(ascii: "}") ? " " : "") : ", \(words)"
+            let spot = last ?? around.value.lowerBound + 1
+            bytes.insert(contentsOf: Array(new.utf8), at: spot)
             return String(decoding: bytes, as: UTF8.self)
         }
         func insert(_ words: String, inSection index: Int) -> String {
@@ -163,16 +167,17 @@ enum TomlEdit {
     private static func removeInside(_ bytes: inout [UInt8], _ entry: Toml.Entry) {
         var from = entry.statement.lowerBound
         var to = entry.statement.upperBound
-        while to < bytes.count, bytes[to] == 32 { to += 1 }
+        func blank(_ place: Int) -> Bool { " \t\r\n".utf8.contains(bytes[place]) }
+        while to < bytes.count, blank(to) { to += 1 }
         if to < bytes.count, bytes[to] == UInt8(ascii: ",") {
             to += 1
             while to < bytes.count, bytes[to] == 32 { to += 1 }
         } else {  // the last one takes the comma before it
+            to = entry.statement.upperBound
             var back = from
-            while back > 0, bytes[back - 1] == 32 { back -= 1 }
+            while back > 0, blank(back - 1) { back -= 1 }
             if back > 0, bytes[back - 1] == UInt8(ascii: ",") {
                 from = back - 1
-                to = entry.statement.upperBound
             }
         }
         bytes.removeSubrange(from..<to)

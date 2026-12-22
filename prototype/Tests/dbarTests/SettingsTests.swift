@@ -116,6 +116,20 @@ import Testing
             model.config.style("workspaces", "background", "empty") == nil && model.config.style("workspaces", "background", "focused") as? String == "primary")
         #expect(model.problem == nil && home.text()!.contains("# mine") && home.text()!.contains("# near the corner"))
     }
+    @Test func aLookShowsAsItIsMeant() throws {
+        try FileManager.default.copyItem(at: Project.store.appendingPathComponent("looks"), to: home.folder.appendingPathComponent("looks"))
+        let model = SettingsModel(file: home.file)
+        model.set(.bar, "thickness", 50.0)
+        model.set(.style, "background", "error")
+        model.set(.style, "font", "Menlo")
+        model.set(.bar, "position", "left")
+        let mine = home.text()
+        model.use(look: "islands")
+        #expect(model.config.num("bar", "thickness") == 38 && model.config.root.get(["style", "background"]) as? String == "surface")
+        #expect(model.config.root.get(["style", "font"]) as? String == "Menlo" && model.config.str("bar", "position") == "left" && model.note != nil)
+        model.undo()
+        #expect(home.text() == mine)
+    }
     @Test func addingIsOneStep() {
         let model = SettingsModel(file: home.file)
         let start = home.text()

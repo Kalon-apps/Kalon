@@ -26,12 +26,17 @@ struct Toml {
     init(_ text: String) throws {
         bytes = Array(text.utf8)
         var section: [String] = []
+        // The [[section]] being read, and where in it: [[a]] and then [a.b] is a part of that one a.
         var item: Table?
+        var list: [String] = []
+        var part: [String] = []
+        var lists: Set<[String]> = []
         var start = 0
         func close() {
             guard let done = item else { return }
-            root.set(section, (root.get(section) as? [Any] ?? []) + [done])
+            root.set(list, (root.get(list) as? [Any] ?? []) + [done])
             item = nil
+            part = []
         }
         while true {
             skip(lines: true)
@@ -41,15 +46,30 @@ struct Toml {
                 return
             }
             if next == Self.open {
-                close()
                 at += 1
                 let repeats = peek == Self.open
                 if repeats { at += 1 }
                 section = try keyPath()
                 try expect(Self.shut)
                 if repeats { try expect(Self.shut) }
-                sections.append(Section(path: section, line: start..<at, repeats: repeats))
-                if repeats {
+                let within = !repeats && item != nil && section.count > list.count && section.starts(with: list)
+                if !within { close() }
+                sections.append(Section(path: section, line: start..<at, repeats: repeats || within))
+                func named(_ path: [String]) -> String { "“" + path.joined(separator: ".") + "”" }
+                for depth in 1..<max(1, section.count) where !within && !(root.get(Array(section.prefix(depth))) is Table?) {
+                    throw fail("\(named(Array(section.prefix(depth)))) is already a setting")
+                }
+                if within {
+                    part = Array(section.dropFirst(list.count))
+                    guard item!.get(part) == nil else { throw fail("\(named(section)) is there twice") }
+                    for depth in 1..<max(1, part.count) where !(item!.get(Array(part.prefix(depth))) is Table?) {
+                        throw fail("\(named(section)) is not a section")
+                    }
+                    item!.set(part, Table())
+                } else if repeats {
+                    guard root.get(section) == nil || lists.contains(section) else { throw fail("\(named(section)) is already a setting") }
+                    lists.insert(section)
+                    list = section
                     item = [:]
                 } else {
                     guard defined.insert(section).inserted, !closed.contains(section) else { throw fail("[\(section.joined(separator: "."))] is there twice") }
@@ -65,8 +85,8 @@ struct Toml {
                 let full = section + key
                 let value = try value(at: item == nil ? full : nil)
                 if item != nil {
-                    guard item!.get(key) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
-                    item!.set(key, value)
+                    guard item!.get(part + key) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
+                    item!.set(part + key, value)
                 } else {
                     guard root.get(full) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
                     for depth in 1..<max(1, full.count) where !(root.get(Array(full.prefix(depth))) is Table?) {
@@ -201,6 +221,7 @@ struct Toml {
         let long = starts(mark)
         at += long ? 3 : 1
         var out: [UInt8] = []
+        if long, peek == UInt8(ascii: "\r") { at += 1 }
         if long, peek == Self.newline {
             at += 1
             line += 1

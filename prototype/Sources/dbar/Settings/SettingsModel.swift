@@ -132,6 +132,7 @@ final class SettingsModel: ObservableObject {
             _ = try Toml.parse(old)  // a broken file is for its owner to mend first
             let new = change(old)
             guard new != old else { return }
+            _ = try Toml.parse(new)  // and never one of our own making
             try file.write(new, over: old)
             if lastEdit?.path == path, Date().timeIntervalSince(lastEdit!.at) < 1, case .file(let first, _)? = history.last {
                 history[history.count - 1] = .file(before: first, after: new)  // a whole drag is one undo step
@@ -323,7 +324,19 @@ final class SettingsModel: ObservableObject {
     /// Copies a look or palette from the store if it is not here yet, then uses it.
     func use(look n: String) {
         fetch("looks/\(n).toml")
-        set(.bar, "look", n)
+        let mine = shaped()
+        edit(["bar", "look"]) { text in
+            mine.reduce(TomlEdit.set(text, ["bar"], "look", n)) { TomlEdit.set($0, [$1.section], $1.key, nil) }
+        }
+        if !mine.isEmpty { note = "Your own changes to the shape and colours were taken out, so that this look shows as it is meant. Undo brings them back." }
+    }
+    /// What the person set themselves although it is a look's business: anything that some look decides. Fonts and sizes of text stay theirs.
+    private func shaped() -> [(section: String, key: String)] {
+        let looks = names("looks", "toml").compactMap { try? Toml.parse(String(contentsOf: found("looks/\($0).toml"), encoding: .utf8)) }
+        return ["bar", "style", "panel"].flatMap { section in
+            let decided = Set(looks.flatMap { ($0[section] as? Table ?? [:]).keys })
+            return (config.user[section] as? Table ?? [:]).keys.filter { decided.contains($0) && !["font", "size"].contains($0) }.sorted().map { (section, $0) }
+        }
     }
     func use(palette n: String) {
         if n != "wallpaper" { fetch("palettes/\(n).json") }

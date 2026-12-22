@@ -23,9 +23,10 @@ enum Raymarch {
     static func connect(store: URL, bar: String, looks: [String], palettes: [String]) throws {
         let to = home.appendingPathComponent("commands")
         try FileManager.default.createDirectory(at: to, withIntermediateDirectories: true)
-        func list(_ l: [String]) -> String { l.map { "\"\($0)\"" }.joined(separator: ", ") }
+        func safe(_ text: String) -> String { text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") }
+        func list(_ l: [String]) -> String { l.map { "\"\(safe($0))\"" }.joined(separator: ", ") }
         for f in files(store) {
-            let s = try String(contentsOf: f, encoding: .utf8).replacingOccurrences(of: "@DBAR@", with: bar).replacingOccurrences(
+            let s = try String(contentsOf: f, encoding: .utf8).replacingOccurrences(of: "@DBAR@", with: safe(bar)).replacingOccurrences(
                 of: "@EDGES@", with: list(["top", "bottom", "left", "right"])
             )
             .replacingOccurrences(of: "@LOOKS@", with: list(looks)).replacingOccurrences(of: "@PALETTES@", with: list(["wallpaper"] + palettes))

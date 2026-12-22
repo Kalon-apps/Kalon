@@ -33,6 +33,18 @@ import Testing
         "= 1", "a.b = 1\n[a]\nc = 2",
     ])
     func refusesMistakes(_ text: String) { #expect(throws: TomlError.self) { try Toml.parse(text) } }
+    @Test func partsOfARepeatedSection() throws {
+        let all = try Toml.parse("[[a]]\nn = 1\n[a.b]\nx = 2\n[a.b.c]\ny = 3\n[[a]]\nn = 4\n[a.b]\nx = 5\n[z]\nn = 6\n")
+        let items = try #require(all["a"] as? [Table])
+        #expect(items.count == 2 && items[0].get(["b", "x"]) as? Double == 2 && items[0].get(["b", "c", "y"]) as? Double == 3)
+        #expect(items[1]["n"] as? Double == 4 && items[1].get(["b", "x"]) as? Double == 5 && all.get(["z", "n"]) as? Double == 6)
+        #expect(throws: TomlError.self) { try Toml.parse("[[a]]\nb = 1\n[a.b]\nx = 2\n") }
+        #expect(throws: TomlError.self) { try Toml.parse("a = [1]\n[a.b]\nx = 2\n") }
+        #expect(throws: TomlError.self) { try Toml.parse("a = 1\n[[a]]\nx = 2\n") }
+    }
+    @Test func linesFromWindows() throws {
+        #expect(try Toml.parse("a = \"\"\"\r\nhi\"\"\"\r\nb = 2\r\n")["a"] as? String == "hi")
+    }
     @Test func namesTheLineOfAMistake() {
         do {
             _ = try Toml.parse("a = 1\n\n# note\nb = oops\n")
@@ -88,6 +100,16 @@ import Testing
         let many = "[bar]\ngap = 1\n[[rule]]\nname = \"a\"\n[[rule]]\nname = \"b\"\n"
         #expect(value(TomlEdit.set(many, ["bar"], "gap", 2.0), "bar", "gap") as? Double == 2)
         #expect((value(TomlEdit.set(many, ["bar"], "gap", 2.0), "rule") as? [Any])?.count == 2)
+    }
+    /// Every one of these once gave a file that could no longer be read, or lost something.
+    @Test(arguments: [
+        ("[a]\nx = 5\n", ["a", "x"], "b"), ("a = {\n  x = 1,\n}\n", ["a"], "b"), ("a = {\tx = 1\t}\n", ["a"], "b"), ("a = { x = 1 # note\n}\n", ["a"], "b"),
+        ("a = { x = 1, # note\n}\n", ["a"], "b"), ("a = {\n}\n", ["a"], "b"),
+    ]) func aChangeNeverBreaksTheFile(_ text: String, _ table: [String], _ key: String) throws {
+        let new = try Toml.parse(TomlEdit.set(text, table, key, 2.0))
+        #expect(new.get(table + [key]) as? Double == 2)
+        let gone = try Toml.parse(TomlEdit.set(TomlEdit.set(text, table, key, 2.0), table, key, nil))
+        #expect(gone.get(table + [key]) == nil && (table == ["a", "x"] || text.contains("{\n}") || gone.get(["a", "x"]) as? Double == 1))
     }
     @Test func aBrokenFileIsLeftAlone() { #expect(TomlEdit.set("[bar\ngap = 1", ["bar"], "gap", 2.0) == "[bar\ngap = 1") }
     @Test(arguments: ["a\"b\\c\nd", "\u{1b}[31m", "\u{f0e7}", "tab\tend", "#not a note", ""])
