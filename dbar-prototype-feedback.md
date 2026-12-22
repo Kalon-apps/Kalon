@@ -92,3 +92,20 @@ Measured: three extensions together use about 4 MB and 0.01 s of processor time 
 Notifications: a test banner could be read after 0.3 s and offers close and show. Hiding Apple's banner is not tried yet.
 Next, in this order (proposed): notifications, volume and brightness pop-ups with a session menu, extension downloads, then the rest of Noctalia's list.
 
+
+## Round 6: the real product, built overnight (2026-12-23)
+
+What the owner asked for:
+- Build the actual product from the prototype, without a restart. Beautiful, solid engineering and the lowest idle memory.
+- As few settings as possible on screen, yet everything can be changed, as in Noctalia and Vim.
+- A polished control center with its own settings page, volume for each app, and a choice of speaker and microphone.
+- All of Noctalia's themes, lyrics, and the ten most wanted bar extensions.
+- Extra care for other apps' menu bar icons and for microphone and camera use, because no other bar gets them right.
+- Left out on purpose: dock, desktop widgets, lock screen, window management.
+
+Built and what is still open: see `dbar-overnight-build-report.pdf`.
+
+Lessons:
+- Opening every panel hundreds of times found a crash that no single test did.
+- Memory that macOS does not take back by itself can be handed back when a panel closes. In the bar this made no difference; in the panel program it kept 34 MB instead of 50.
+- macOS draws ordinary menu bar icons at 85% strength. A copy must be measured against the others, or a greyed icon looks active.
