@@ -19,6 +19,27 @@ class Widget: NSView {
     /// The pointer arrived or left.
     func pointedChanged() {}
 
+    // MARK: for people who listen to the screen
+    /// What VoiceOver says after the widget's name.
+    var spoken: String { "" }
+    /// Things inside that can be pressed one by one, such as workspaces.
+    var parts: [(name: String, box: NSRect, press: () -> Void)] { [] }
+    override func isAccessibilityElement() -> Bool { length > 0 && !isHidden }
+    override func accessibilityRole() -> NSAccessibility.Role? { parts.isEmpty ? .button : .group }
+    override func accessibilityLabel() -> String? { name.replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression).capitalized }
+    override func accessibilityValue() -> Any? { spoken }
+    override func accessibilityPerformPress() -> Bool { perform(action("click")); return true }
+    override func accessibilityChildren() -> [Any]? { parts.map { Part($0.name, $0.box, $0.press, in: self) } }
+    private final class Part: NSAccessibilityElement {
+        private let press: () -> Void
+        init(_ name: String, _ box: NSRect, _ press: @escaping () -> Void, in widget: Widget) {
+            self.press = press; super.init()
+            setAccessibilityRole(.button); setAccessibilityLabel(name); setAccessibilityParent(widget)
+            setAccessibilityFrame(widget.window?.convertToScreen(widget.convert(box, to: nil)) ?? .zero)
+        }
+        override func accessibilityPerformPress() -> Bool { press(); return true }
+    }
+
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for: NSEvent?) -> Bool { true }
 

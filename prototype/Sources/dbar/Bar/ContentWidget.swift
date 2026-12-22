@@ -15,6 +15,7 @@ final class ContentWidget: Widget {
     private var padding: CGFloat { style.edge("padding", "start") + style.edge("padding", "end") }
     private var gap: CGFloat { icon != nil && text.length > 0 ? (style.vertical ? 2 : style.number("icon_gap")) : 0 }
 
+    override var spoken: String { kind.content(style).map { content in content.hint ?? [content.text, content.detail].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "" }
     override func refresh() {
         icon = nil; text = NSAttributedString(); defer { needsDisplay = true; textSize = measure() }
         guard let content = kind.content(style) else { return }

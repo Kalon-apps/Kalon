@@ -21,6 +21,8 @@ enum SettingsList {
         do { return (try Toml.parse(s)["setting"] as? [Table] ?? []).map(Setting.init) } catch { NSLog("dbar: settings list: \(error)"); return [] }
     }()
     static func of(_ place: String) -> [Setting] { all.filter { $0.places.contains(place) } }
+    /// How the bar looks, and when it starts, are on different pages.
+    static let look = of("bar").filter { $0.section != "Starting" }, starting = of("bar").filter { $0.section == "Starting" }
     /// Shared widget settings, without those this kind of widget describes in its own way.
     static func shared(with type: String) -> [Setting] { let own = Set(of("widget." + type).map(\.key)); return of("widget").filter { !own.contains($0.key) } }
 

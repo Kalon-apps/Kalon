@@ -17,12 +17,12 @@ struct LookPage: View {
             switch m.lookPart {
             case "panels": SettingCards(m: m, list: SettingsList.of("panel"), t: .panel)
             case "text and boxes": SettingCards(m: m, list: SettingsList.of("style"), t: .style)
-            default: SettingCards(m: m, list: SettingsList.of("bar"), t: .bar)
+            default: SettingCards(m: m, list: SettingsList.look, t: .bar)
             }
         } else {
-            Card { line(SettingsList.of("bar"), .bar) }
+            Card { line(SettingsList.look, .bar) }
             Card { line(SettingsList.of("style"), .style) }
-            EverythingButton(more: ["bar", "style", "panel"].flatMap(SettingsList.of).filter { !$0.hidden && $0.advanced }.count)
+            EverythingButton(more: (SettingsList.look + SettingsList.of("style") + SettingsList.of("panel")).filter { !$0.hidden && $0.advanced }.count)
         }
     }
     /// Only the settings most people touch, and those changed already.

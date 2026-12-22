@@ -3,7 +3,7 @@ import Testing
 @testable import dbar
 
 /// Writes down what an action asked for instead of doing it.
-private final class Notebook: Bridge {
+final class Notebook: Bridge {
     var said: [String] = []
     func openPanel(_ kind: String, from _: NSView?, widget: String?) { said.append("panel \(kind)") }
     func openMenu(of app: String) { said.append("menu \(app)") }

@@ -33,7 +33,7 @@ extension SettingsModel {
             items = items.enumerated().sorted { ($1.element.2, $0.offset) < ($0.element.2, $1.offset) }.map(\.element)
             if let i = out.firstIndex(where: { $0.open == open }) { out[i].items += items; out[i].best = max(out[i].best, items[0].2) } else { out.append((place, open, items[0].2, items)) }
         }
-        look(SettingsList.of("bar"), .bar, "Whole bar", "look.bar"); look(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes"); look(SettingsList.of("panel"), .panel, "Panels", "look.panels")
+        look(SettingsList.look, .bar, "Whole bar", "look.bar"); look(SettingsList.starting, .bar, "Starting", "bar"); look(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes"); look(SettingsList.of("panel"), .panel, "Panels", "look.panels")
         look(SettingsList.of("control"), .control, "Control center", "control"); look(SettingsList.of("weather"), .weather, "Weather", "control.weather")
         look(SettingsList.of("notifications"), .notifications, "Notifications", "notifications"); look(SettingsList.of("popups"), .popups, "Pop-ups", "notifications.popups")
         look(SettingsList.of("shelf"), .shelf, "Notch shelf", "extensions")

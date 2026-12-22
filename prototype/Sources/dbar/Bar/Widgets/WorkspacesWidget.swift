@@ -91,6 +91,10 @@ final class WorkspacesWidget: Widget {
         }
     }
 
+    override var spoken: String { shown.first(where: \.focused)?.name ?? "" }
+    override var parts: [(name: String, box: NSRect, press: () -> Void)] {
+        zip(shown, cells).map { workspace, cell in ("Workspace \(workspace.name), \(workspace.state)", cell, { [weak self] in self?.perform("workspace.\(workspace.number)") }) }
+    }
     override func mouseUp(with event: NSEvent) {
         let spot = convert(event.locationInWindow, from: nil)
         func distance(_ cell: NSRect) -> CGFloat { style.vertical ? abs(cell.midY - spot.y) : abs(cell.midX - spot.x) }

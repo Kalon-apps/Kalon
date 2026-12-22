@@ -18,6 +18,14 @@ default = "flat"
 hidden = true
 [[setting]]
 in = ["bar"]
+section = "Starting"
+key = "start_at_login"
+words = "boot autostart launch login open startup"
+name = "Start when you log in"
+type = "switch"
+default = false
+[[setting]]
+in = ["bar"]
 key = "left"
 type = "layout"
 default = ["clock", "workspaces", "music"]

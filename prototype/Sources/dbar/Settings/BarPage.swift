@@ -32,6 +32,7 @@ struct BarPage: View {
                     if m.available.isEmpty { Text("Everything is in the bar.").foregroundStyle(ink("on_surface_variant")) } }.padding(14).frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
             }
         }
+        SettingCards(m: m, list: SettingsList.starting, t: .bar, title: "Starting")
     }
 }
 /// An area that accepts a dragged widget or group.

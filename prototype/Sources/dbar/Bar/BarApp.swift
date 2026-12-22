@@ -61,7 +61,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         if hidden { bars.forEach { $0.panel.orderOut(nil) } }
         old.forEach { $0.remove() }
         PopUps.shared.use(config, theme); Notifications.shared.use(config)
-        listen(); PopUps.shared.settle(); Feeders.shared.use(config, restart: restart); themer.use(config, file.url); shelf.use(config, theme)
+        listen(); PopUps.shared.settle(); Feeders.shared.use(config, restart: restart); themer.use(config, file.url); shelf.use(config, theme); LoginItem.use(config.flag("bar", "start_at_login"))
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []

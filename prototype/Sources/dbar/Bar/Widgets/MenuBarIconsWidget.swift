@@ -50,6 +50,9 @@ final class MenuBarIconsWidget: Widget {
         for (index, item) in items.enumerated() { item.picture.draw(upright: box(index).centered(item.picture.size)) }
     }
 
+    override var parts: [(name: String, box: NSRect, press: () -> Void)] { source.allowed ? items.indices.map { index in (items[index].icon.name, box(index), { [weak self] in self?.open(index) }) } : [] }
+    override func accessibilityLabel() -> String? { source.allowed ? "Menu bar icons" : "Menu bar icons, need your permission" }
+    override func accessibilityPerformPress() -> Bool { if !source.allowed { source.ask() }; return true }
     override func mouseUp(with event: NSEvent) {
         guard source.allowed else { source.ask(); return }
         let spot = convert(event.locationInWindow, from: nil)

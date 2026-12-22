@@ -4,7 +4,7 @@ import SwiftUI
 final class PanelApp: NSObject, NSApplicationDelegate {
     private static let patience = 45.0
     private let file: SettingsFile, input = FileHandle.standardInput
-    private var shows = "", window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?
+    private var shows = "", window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?, escape: EscapeKey?
 
     init(file: URL) { self.file = SettingsFile(file); super.init(); Bridges.current = self }
 
@@ -47,7 +47,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         keep = Keep(kind?.needs ?? [])
         WeatherSource.shared.town = config.str("weather", "town"); WeatherSource.shared.fahrenheit = config.str("weather", "units") == "fahrenheit"
         shows = request.kind; window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
-        rest?.invalidate()
+        rest?.invalidate(); escape = EscapeKey { [weak self] in self?.close() }
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }                    // the bar decides about its own clicks
         }
@@ -61,7 +61,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     func close(tell: Bool = true) {
         guard let old = window else { return }
         window = nil; old.fadeOut()
-        if let clicks { NSEvent.removeMonitor(clicks) }; clicks = nil
+        if let clicks { NSEvent.removeMonitor(clicks) }; clicks = nil; escape = nil
         keep = nil
         if tell { reply(.closed) }
         restSoon()
