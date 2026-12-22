@@ -110,7 +110,9 @@ final class SystemSource: Source {
                 guard head.ifm_msglen > 0 else { break }
                 if Int32(head.ifm_type) == RTM_IFINFO2, at + MemoryLayout<if_msghdr2>.size <= size {
                     let info = bytes.loadUnaligned(fromByteOffset: at, as: if_msghdr2.self)
-                    if info.ifm_data.ifi_type == UInt8(IFT_ETHER) {
+                    var name = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
+                    // Cables and Wi-Fi. What a virtual machine or a VPN sends passes through one of those as well.
+                    if info.ifm_data.ifi_type == UInt8(IFT_ETHER), if_indextoname(UInt32(info.ifm_index), &name) != nil, String(cString: name).hasPrefix("en") {
                         down += info.ifm_data.ifi_ibytes
                         up += info.ifm_data.ifi_obytes
                     }

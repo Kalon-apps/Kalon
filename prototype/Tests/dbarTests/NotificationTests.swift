@@ -13,6 +13,9 @@ import Testing
     }
 
     /// The names inside both windows, as macOS 26 gave them for a real banner and for the opened Notification Centre.
+    @Test func aMomentMayHavePartsOfASecond() {
+        #expect(MusicSource.time("2026-01-01T00:00:00Z") == MusicSource.time("2026-01-01T00:00:00.000Z") && MusicSource.time("now") == nil)
+    }
     @Test func aBannerIsNotTheNotificationCentre() {
         let banner = ["381941CE-9BC6-4C3D-BFC4-879BD3644651", "title", "subtitle", "body", "widgets-overlay-view"]
         let center = ["AXNotificationListItems", "title", "body", "widget-editor-button", "xmark", "widgets-overlay-view"]

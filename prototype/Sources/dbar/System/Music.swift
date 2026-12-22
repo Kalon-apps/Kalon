@@ -30,7 +30,7 @@ final class MusicSource: Source {
     private lazy var stream = Adapter.stream { [weak self] facts in
         guard let self else { return }
         let app = facts["parentApplicationBundleIdentifier"] as? String ?? facts["bundleIdentifier"] as? String
-        if player == Self.any || app == player || facts["title"] == nil { accept(facts) }  // another app's song is nobody's business
+        if player == Self.any || app == player || app == nil { accept(facts) }  // another app's song is nobody's business
     }
     /// Players that tell everyone about each change. The others need a helper that keeps listening.
     private static let announcements = [spotify: "com.spotify.client.PlaybackStateChanged", "com.apple.Music": "com.apple.Music.playerInfo"]
@@ -77,6 +77,13 @@ final class MusicSource: Source {
         song = facts["title"] is String ? read(facts) : nil
         changed()
     }
+    /// With or without parts of a second.
+    static func time(_ text: String) -> Date? {
+        let reader = ISO8601DateFormatter()
+        if let whole = reader.date(from: text) { return whole }
+        reader.formatOptions.insert(.withFractionalSeconds)
+        return reader.date(from: text)
+    }
     private func read(_ facts: Table) -> Song {
         func text(_ key: String) -> String? { facts[key] as? String }
         var new = Song(
@@ -84,7 +91,7 @@ final class MusicSource: Source {
             app: text("parentApplicationBundleIdentifier") ?? text("bundleIdentifier") ?? "",
             playing: facts["playing"] as? Bool ?? false, length: facts["duration"] as? Double ?? 0)
         new.elapsed = facts["elapsedTime"] as? Double ?? 0
-        if let at = text("timestamp").flatMap(ISO8601DateFormatter().date) { new.measured = at }
+        if let at = text("timestamp").flatMap(Self.time) { new.measured = at }
         if let art = text("artworkData").flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }) {
             new.art = NSImage.thumbnail(art, pixels: artSize)
         } else if let old = song, old.title == new.title, old.artist == new.artist {
