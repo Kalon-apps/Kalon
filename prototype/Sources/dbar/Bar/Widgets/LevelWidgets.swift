@@ -20,7 +20,8 @@ enum BrightnessKind: WidgetKind {
     static let clicks = ["click": "panel.brightness", "scroll_up": "brightness.up", "scroll_down": "brightness.down"]
 
     static func content(_ style: Style) -> WidgetContent? {
-        let percent = Int((BrightnessSource.shared.level * 100).rounded())
+        guard let level = BrightnessSource.shared.level else { return nil }
+        let percent = Int((level * 100).rounded())
         return WidgetContent(icon: percent < 35 ? "sun.min.fill" : "sun.max.fill", text: "\(percent)\(style.vertical ? "" : "%")", value: percent)
     }
 }

@@ -3,7 +3,8 @@ import AppKit
 /// Brightness of the built-in screen. Apple offers no official way, so this uses the system's own private one.
 final class BrightnessSource: Source {
     static let shared = BrightnessSource()
-    @Published private(set) var level: Float = 0
+    /// nil when macOS lets nobody dim this screen, such as most screens of other brands.
+    @Published private(set) var level: Float?
 
     private typealias Heard = @convention(c) (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void
     private static let library = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
@@ -43,17 +44,12 @@ final class BrightnessSource: Source {
         _ = Self.put?(screen, max(0.02, min(1, new)))
         read()
     }
-    func nudge(_ step: Float) { set(level + step) }
-
-    /// Whether macOS lets this screen be dimmed.
-    var works: Bool {
-        var now = Float(0)
-        return Self.get?(screen, &now) == 0
-    }
+    func nudge(_ step: Float) { if let level { set(level + step) } }
 
     private func read() {
-        var new = Float(0)
-        guard Self.get?(screen, &new) == 0, new != level else { return }
+        var now = Float(0)
+        let new = Self.get?(screen, &now) == 0 ? now : nil
+        guard new != level else { return }
         level = new
         changed()
     }

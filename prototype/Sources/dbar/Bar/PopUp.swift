@@ -50,7 +50,7 @@ final class PopUps {
             if key == .mute { sound.toggleMute() } else { sound.nudge(key == .volumeUp ? step : -step) }
             DispatchQueue.main.async { PopUpKind.find("volume")?.content().map { self.show($0) } }  // also at the very end of the scale, where nothing changes
         case .brightnessUp, .brightnessDown:
-            guard names.contains("brightness"), screen.works else { return false }
+            guard names.contains("brightness"), screen.level != nil else { return false }
             screen.nudge(key == .brightnessUp ? step : -step)
             DispatchQueue.main.async { PopUpKind.find("brightness")?.content().map { self.show($0) } }
         }
@@ -76,7 +76,7 @@ struct PopUpKind {
             }
         },
         PopUpKind(name: "brightness", title: "Brightness", icon: "sun.max", source: BrightnessSource.shared) {
-            PopUpContent(icon: "sun.max.fill", level: Double(BrightnessSource.shared.level))
+            BrightnessSource.shared.level.map { PopUpContent(icon: "sun.max.fill", level: Double($0)) }
         },
         PopUpKind(name: "microphone", title: "Microphone muted", icon: "mic.slash", source: SoundSource.input) {
             SoundSource.input.muted ? PopUpContent(icon: "mic.slash.fill", words: "Microphone off") : PopUpContent(icon: "mic.fill", words: "Microphone on")

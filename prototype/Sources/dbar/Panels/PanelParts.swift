@@ -102,5 +102,11 @@ struct OutputLevel: View {
 }
 struct BrightnessLevel: View {
     @ObservedObject var screen = BrightnessSource.shared
-    var body: some View { LevelRow(title: "Brightness", icon: "sun.max.fill", level: Double(screen.level), fact: nil) { screen.set(Float($0)) } }
+    var body: some View {
+        if let level = screen.level {
+            LevelRow(title: "Brightness", icon: "sun.max.fill", level: Double(level), fact: nil) { screen.set(Float($0)) }
+        } else {
+            Text("This screen is dimmed with its own buttons.").foregroundStyle(ink("on_surface_variant"))
+        }
+    }
 }

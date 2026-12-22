@@ -114,7 +114,9 @@ struct ScreenPage: View {
     @ObservedObject var brightness = BrightnessSource.shared
     @ObservedObject var screen = ScreenSource.shared
     var body: some View {
-        PanelCard { Pill(icon: "sun.max.fill", value: Double(brightness.level), label: "Brightness") { brightness.set(Float($0)) } }
+        if let level = brightness.level {
+            PanelCard { Pill(icon: "sun.max.fill", value: Double(level), label: "Brightness") { brightness.set(Float($0)) } }
+        }
         PanelCard {
             VStack(spacing: 14) {
                 SwitchRow(icon: "circle.lefthalf.filled", title: "Dark mode", on: screen.dark) { Actions.perform("dark_mode.toggle") }

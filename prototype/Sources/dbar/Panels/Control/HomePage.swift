@@ -65,7 +65,7 @@ struct HomePage: View {
                         press: sound.toggleMute
                     ) { sound.set(Float($0)) }
                 }
-                Pill(icon: "sun.max.fill", value: Double(screen.level), label: "Brightness") { screen.set(Float($0)) }
+                if let level = screen.level { Pill(icon: "sun.max.fill", value: Double(level), label: "Brightness") { screen.set(Float($0)) } }
             }
         }
     }
