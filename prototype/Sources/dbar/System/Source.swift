@@ -22,3 +22,19 @@ class Source: ObservableObject {
     final func changed() { Source.heard(self) }
     static var heard: (Source) -> Void = { _ in }
 }
+
+/// Keeps sources running for as long as it exists. Several may keep the same source; it stops when the last lets go.
+final class Keep {
+    private static var users: [ObjectIdentifier: Int] = [:]
+    private let sources: [Source]
+    init(_ sources: [Source]) {
+        self.sources = sources
+        for source in sources { Self.users[ObjectIdentifier(source), default: 0] += 1; source.turn(on: true) }
+    }
+    deinit {
+        for source in sources {
+            let left = Self.users[ObjectIdentifier(source), default: 1] - 1; Self.users[ObjectIdentifier(source)] = left
+            if left == 0 { source.turn(on: false) }
+        }
+    }
+}

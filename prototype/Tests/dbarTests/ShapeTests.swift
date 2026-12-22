@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import dbar
 
-@Suite struct Shape {
+@MainActor @Suite struct Shape {
     private func files(_ folder: String) -> [URL] {
         (FileManager.default.enumerator(at: Project.folder.appendingPathComponent("Sources/dbar/" + folder), includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "swift" }
     }

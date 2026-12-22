@@ -10,11 +10,12 @@ final class PanelWindow: NSPanel {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         title = "dbar panel"; isOpaque = false; backgroundColor = .clear; hidesOnDeactivate = false; level = .popUpMenu
         hasShadow = Skin.config.flag("panel", "shadow"); collectionBehavior = [.canJoinAllSpaces, .ignoresCycle, .fullScreenAuxiliary]
-        Rehearsal.hide(self)
+        becomesKeyOnlyIfNeeded = true; Rehearsal.hide(self)
         let host = Host(rootView: AnyView(content.modifier(PanelSurface()).fixedSize().onGeometryChange(for: CGSize.self, of: \.size) { [weak self] in self?.fit($0) }))
         contentView = host; fit(host.fittingSize); fadeIn()
     }
-    override var canBecomeKey: Bool { false }
+    /// Only a text field makes it take the keyboard, so typing elsewhere goes on undisturbed.
+    override var canBecomeKey: Bool { true }
     override func constrainFrameRect(_ frame: NSRect, to: NSScreen?) -> NSRect { frame }
     private final class Host: NSHostingView<AnyView> { override func acceptsFirstMouse(for: NSEvent?) -> Bool { true } }
 

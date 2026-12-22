@@ -1,0 +1,69 @@
+import CoreAudio
+import Foundation
+import Testing
+@testable import dbar
+
+@MainActor @Suite struct ControlCenter {
+    init() { #expect(Project.ready) }
+    private func setting(_ key: String) -> Setting { SettingsList.of("control").first { $0.key == key }! }
+
+    @Test func theSettingsListAndTheCodeNameTheSameThings() {
+        #expect(Set(setting("pages").options) == Set(ControlPage.all.map(\.id)).subtracting(["home"]))
+        #expect(Set(setting("shortcuts").options) == Set(Shortcut.all.map(\.id)))
+        #expect(setting("cards").options.allSatisfy { HomeCard(rawValue: $0) != nil })
+        for shortcut in Shortcut.all { #expect(Actions.isNamed(shortcut.action)); if let page = shortcut.page { #expect(ControlPage.find(page) != nil) } }
+        for page in ControlPage.all { if let settings = page.settings { #expect(Actions.isNamed(settings)) } }
+    }
+    @Test func theOrderIsThePersonsAndUnknownNamesAreExplained() {
+        let folder = URL(fileURLWithPath: "/nowhere")
+        let good = ControlPanel.Choice(Config(user: ["control": ["pages": ["system", "sound"], "cards": [Any]()] as Table], dir: folder))
+        #expect(good.pages.map(\.id) == ["system", "sound"] && good.cards.isEmpty)
+        let bad = Config(user: ["control": ["pages": ["sond"]] as Table], dir: folder)
+        #expect(bad.problems.count == 1 && bad.problems[0].contains("sond")); #expect(ControlPanel.Choice(bad).pages.count >= 8)
+    }
+    @Test func aPageCanBeOpenedDirectly() {
+        #expect(PanelKinds.find("control.sound")?.name == "control" && PanelKinds.find("nothing") == nil)
+        #expect(PanelRequest(kind: "control.sound", anchor: .zero, bar: .zero, edge: "top").page == "sound")
+    }
+    @Test func aSourceStopsWhenTheLastOneLetsGo() {
+        final class Quiet: Source {}
+        let source = Quiet(); var first: Keep? = Keep([source]), second: Keep? = Keep([source])
+        first = nil; #expect(source.running); second = nil; #expect(!source.running); _ = (first, second)
+    }
+}
+
+@MainActor @Suite struct AppSound {
+    /// Two seconds' worth of a steady tone, two channels side by side.
+    private func pass(_ gain: Gain, channels: Int = 2, extra: Bool = false) -> [Float] {
+        let frames = 64; var app = [Float](repeating: 0.5, count: frames * 2), voice = [Float](repeating: 0.9, count: frames), out = [Float](repeating: 7, count: frames * channels)
+        app.withUnsafeMutableBytes { app in voice.withUnsafeMutableBytes { voice in out.withUnsafeMutableBytes { out in
+            let input = AudioBufferList.allocate(maximumBuffers: extra ? 2 : 1), output = AudioBufferList.allocate(maximumBuffers: 1)
+            if extra { input[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(voice.count), mData: voice.baseAddress) }
+            input[extra ? 1 : 0] = AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(app.count), mData: app.baseAddress)
+            output[0] = AudioBuffer(mNumberChannels: UInt32(channels), mDataByteSize: UInt32(out.count), mData: out.baseAddress)
+            gain.pass(input.unsafePointer, output.unsafeMutablePointer); free(input.unsafeMutablePointer); free(output.unsafeMutablePointer)
+        } } }
+        return out
+    }
+    @Test func soundComesOutAtTheChosenLevel() { #expect(pass(Gain(0.5)).allSatisfy { abs($0 - 0.25) < 0.0001 }); #expect(pass(Gain(0)).allSatisfy { $0 == 0 }) }
+    @Test func aChangeSlidesInsteadOfJumping() {
+        let gain = Gain(1); gain.wanted.pointee = 0; let first = pass(gain)
+        #expect(first[0] == 0.5 && first[126] < 0.02); for index in stride(from: 2, to: 128, by: 2) { #expect(first[index - 2] - first[index] < 0.01 && first[index] <= first[index - 2]) }
+        #expect(pass(gain).allSatisfy { $0 == 0 })
+    }
+    @Test func aHeadsetsOwnMicrophoneIsNotPlayedBack() { #expect(pass(Gain(1), extra: true).allSatisfy { $0 == 0.5 }) }
+    @Test func devicesWithMoreSpeakersGetSilenceOnTheRest() { let out = pass(Gain(1), channels: 4); #expect(out[0] == 0.5 && out[1] == 0.5 && out[2] == 0 && out[3] == 0) }
+}
+
+@MainActor @Suite struct WeatherReading {
+    @Test func readsAnAnswer() throws {
+        let answer: Table = ["current": ["temperature_2m": 7.6, "apparent_temperature": 5, "weather_code": 61, "is_day": 0, "wind_speed_10m": 12.2, "relative_humidity_2m": 81] as Table,
+                             "daily": ["time": [1000, 87400], "weather_code": [3, 0], "temperature_2m_max": [9, 11.5], "temperature_2m_min": [2, 3], "precipitation_probability_max": [40, NSNull()]] as Table,
+                             "utc_offset_seconds": 19800, "hourly": ["time": [1000, 4600, 8200], "temperature_2m": [7, 8, 9], "weather_code": [0, 1, 2], "is_day": [0, 1, 1]] as Table]
+        let weather = try #require(WeatherSource.read(JSONSerialization.data(withJSONObject: answer), place: "Town", asked: "town/c", now: Date(timeIntervalSince1970: 2000)))
+        #expect(weather.degrees == 7.6 && weather.code == 61 && !weather.isDay && weather.days.count == 2 && weather.days[1].rain == 0 && weather.hours.map(\.degrees) == [8, 9])
+        #expect(weather.says(Date(timeIntervalSince1970: 0), .dateTime.hour(.twoDigits(amPM: .omitted)).minute()).contains("5"))
+        #expect(Weather.look(61).icon == "cloud.rain.fill" && Weather.look(0, day: false).icon == "moon.stars.fill")
+    }
+    @Test func aBrokenAnswerIsNoWeather() { #expect(WeatherSource.read(Data("{}".utf8), place: "", asked: "") == nil && WeatherSource.read(Data("<html>".utf8), place: "", asked: "") == nil) }
+}

@@ -4,7 +4,7 @@ import AppKit
 extension Actions {
     static let panels = [("calendar", "Open the calendar"), ("control", "Open the control center"), ("music", "Open the music panel"), ("wifi", "Open the Wi-Fi panel"),
                          ("bluetooth", "Open the Bluetooth panel"), ("volume", "Open the volume panel"), ("brightness", "Open the brightness panel"),
-                         ("microphone", "Open the microphone panel"), ("battery", "Open the battery panel"), ("script", "Open its own panel")]
+                         ("microphone", "Open the microphone panel"), ("battery", "Open the battery panel"), ("session", "Open the session menu"), ("control.sound", "Open the sound page"), ("control.system", "Open the system page"), ("control.weather", "Open the weather page"), ("script", "Open its own panel")]
 
     static let music = [
         Action(name: "music.toggle", title: "Play or pause") { MusicSource.shared.toggle() },
@@ -30,10 +30,26 @@ extension Actions {
         Action(name: "bluetooth.toggle", title: "Bluetooth on or off") { BluetoothSource.shared.fresh { $0.toggle() } },
         page("microphone.access", "Choose who may use the microphone", "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"),
         page("camera.access", "Choose who may use the camera", "com.apple.settings.PrivacySecurity.extension?Privacy_Camera"),
+        page("app_volume.access", "Allow a volume for each app", "com.apple.settings.PrivacySecurity.extension?Privacy_AudioCapture"),
+        page("screen.settings", "Open display settings", "com.apple.Displays-Settings.extension"),
         page("wifi.settings", "Open Wi-Fi settings", "com.apple.wifi-settings-extension"),
         page("bluetooth.settings", "Open Bluetooth settings", "com.apple.BluetoothSettings"),
         page("battery.settings", "Open battery settings", "com.apple.Battery-Settings.extension"),
         page("volume.settings", "Open sound settings", "com.apple.Sound-Settings.extension")]
+
+    static let screen = [
+        Action(name: "dark_mode.toggle", title: "Dark mode on or off") { ScreenSource.shared.toggleDark() },
+        Action(name: "night_light.toggle", title: "Night Shift on or off") { ScreenSource.shared.toggleWarm() },
+        Action(name: "true_tone.toggle", title: "True Tone on or off") { ScreenSource.shared.toggleTrueTone() },
+        Action(name: "awake.toggle", title: "Keep the Mac awake") { Bridges.current.bar(.awake) },
+        Action(name: "screenshot.open", title: "Take a screenshot or recording") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")) }]
+
+    static let session = [
+        Action(name: "session.lock", title: "Lock the screen") { Session.lock() },
+        Action(name: "session.sleep", title: "Put the Mac to sleep") { Session.sleep() },
+        Action(name: "session.logout", title: "Log out") { Session.ask(.logOut) },
+        Action(name: "session.restart", title: "Restart") { Session.ask(.restart) },
+        Action(name: "session.shutdown", title: "Shut down") { Session.ask(.shutDown) }]
 
     static let system = [
         Action(name: "raymarch.open", title: "Open the launcher") { if let keys = Raymarch.hotkey { Keys.press(keys) } },

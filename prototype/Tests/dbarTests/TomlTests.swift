@@ -1,7 +1,7 @@
 import Testing
 @testable import dbar
 
-@Suite struct TomlReading {
+@MainActor @Suite struct TomlReading {
     @Test func readsEveryKindOfText() throws {
         let table = try Toml.parse(#"""
         a = "tab\t quote\" slash\\ icon\uf0e7 \U0001F600"
@@ -33,7 +33,7 @@ import Testing
     }
 }
 
-@Suite struct TomlEditing {
+@MainActor @Suite struct TomlEditing {
     let text = "# top note\n[bar]\nposition = \"top\"   # which edge # really\nleft = [\n  \"clock\", # first\n  # about music\n  \"music\"\n]\n\n[widget.tray.icons]\n\"CC Switch\" = \"a.b\"\n\n# about style\n[style]\nsize = 13\n"
     private func value(_ text: String, _ path: String...) -> Any? { (try? Toml.parse(text))?.get(path) }
 

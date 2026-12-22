@@ -103,10 +103,13 @@ enum ActivityLog {
 
 /// What people call an app. A helper inside an app is named after the app.
 enum AppName {
-    static func of(_ pid: pid_t) -> String {
+    static func of(_ pid: pid_t) -> String { program(pid).map(of(path:)) ?? "" }
+    private static func program(_ pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-        return of(path: NSRunningApplication(processIdentifier: pid)?.bundleURL?.path ?? (proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""))
+        return NSRunningApplication(processIdentifier: pid)?.bundleURL?.path ?? (proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : nil)
     }
+    /// The app a program belongs to. nil for one outside any app.
+    static func path(_ pid: pid_t) -> String? { program(pid).flatMap { path in path.range(of: ".app").map { String(path[..<$0.upperBound]) } } }
     static func of(bundle: String) -> String {
         if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first, let url = app.bundleURL { return of(path: url.path) }
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) { return of(path: url.path) }

@@ -7,10 +7,10 @@ struct SettingRow: View {
     var body: some View {
         let own = m.own(t, s.key), value = own ?? m.inherited(t, s)
         // Side by side where there is room, otherwise the control goes under its name.
-        ViewThatFits(in: .horizontal) {
+        if s.type == "arrange" { VStack(alignment: .leading, spacing: 11) { HStack { label; Spacer(); reset(own) }; ArrangeControl(setting: s, value: (value as? [Any] ?? []).compactMap { $0 as? String }) { put($0 as [Any]) } }.padding(14) } else { ViewThatFits(in: .horizontal) {
             HStack(spacing: 14) { label.frame(minWidth: 150, idealWidth: 170, maxWidth: .infinity, alignment: .leading); end(own, value) }
             VStack(alignment: .leading, spacing: 8) { label.frame(maxWidth: .infinity, alignment: .leading); HStack { Spacer(minLength: 0); end(own, value) } }
-        }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 44)
+        }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 44) }
     }
     /// An opacity without a background to fade cannot do anything: say so instead of sitting there.
     private var idle: Bool {
@@ -27,9 +27,13 @@ struct SettingRow: View {
     private func end(_ own: Any?, _ value: Any?) -> some View {
         HStack(spacing: 10) {
             control(value).opacity(idle ? 0.3 : own == nil && inherits ? 0.62 : 1).allowsHitTesting(!idle)
-            Button { m.set(t, s.key, ours ? s.fallback : nil) } label: { Symbol(name: "arrow.uturn.backward", size: 11).frame(width: 20, height: 20).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(ink("primary")).opacity(back(own) ? 1 : 0).disabled(!back(own)).help(inherits ? "Use the shared setting again" : "Back to the look's own value")
+            reset(own)
         }
+    }
+    /// The arrow that takes this one setting back.
+    private func reset(_ own: Any?) -> some View {
+        Button { m.set(t, s.key, ours ? s.fallback : nil) } label: { Symbol(name: "arrow.uturn.backward", size: 11).frame(width: 20, height: 20).contentShape(Rectangle()) }
+            .buttonStyle(.plain).foregroundStyle(ink("primary")).opacity(back(own) ? 1 : 0).disabled(!back(own)).help(inherits ? "Use the shared setting again" : "Back to the look's own value")
     }
     private var ours: Bool { if case .launcher = t { true } else { false } }
     /// The launcher's file spells everything out, so there the arrow shows only when a value differs from its start value.
@@ -189,23 +193,74 @@ struct Card<C: View>: View {
         }
     }
 }
-/// Rows for every visible setting of a place, under their section titles. Built entirely from the settings list.
+/// One row for each setting, with a thin line between.
+struct SettingRows: View {
+    @ObservedObject var m: SettingsModel
+    let list: [Setting], t: Target
+    var body: some View {
+        ForEach(Array(list.enumerated()), id: \.element.key) { index, setting in
+            if index > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }
+            SettingRow(m: m, s: setting, t: t).id("\(t)\(setting.key)")
+        }
+    }
+}
+/// The one switch between the everyday settings and all of them. It counts for every page.
+struct EverythingButton: View {
+    let more: Int
+    @AppStorage("everything") private var everything = false
+    var body: some View {
+        if more > 0 || everything {
+            Button { everything.toggle() } label: { HStack(spacing: 7) { Symbol(name: everything ? "chevron.up" : "chevron.down", size: 10); Text(everything ? "Show fewer settings" : "Show every setting (\(more) more)") }.padding(.vertical, 4).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(ink("primary")).padding(.leading, 4)
+        }
+    }
+}
+/// The settings of one place, under their section titles. Built entirely from the settings list.
 struct SettingCards: View {
     @ObservedObject var m: SettingsModel
     let list: [Setting], t: Target; var title = ""
+    /// When given, only these count as everyday settings here.
+    var basics: Set<String>?
     @AppStorage("everything") private var everything = false
     var body: some View {
         // The everyday ones first. The rest unfold, and anything you have already changed always shows.
-        let all = list.filter { !$0.hidden }, shown = all.filter { everything || !$0.advanced || m.own(t, $0.key) != nil }, sections = shown.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        ForEach(sections, id: \.self) { sec in
-            Card(title: sec.isEmpty ? title : sec) {
-                let rows = shown.filter { $0.section == sec }
-                ForEach(Array(rows.enumerated()), id: \.element.key) { i, s in
-                    if i > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }
-                    SettingRow(m: m, s: s, t: t).id("\(t)\(s.key)")
+        let all = list.filter { !$0.hidden }, shown = all.filter { everything || (basics?.contains($0.key) ?? !$0.advanced) || m.own(t, $0.key) != nil }
+        ForEach(shown.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { section in
+            Card(title: section.isEmpty ? title : section) { SettingRows(m: m, list: shown.filter { $0.section == section }, t: t) }
+        }
+        EverythingButton(more: all.count - shown.count)
+    }
+}
+
+/// Which things show, and in what order. Click to switch one on or off, drag to move it.
+struct ArrangeControl: View {
+    let setting: Setting, value: [String], put: ([String]) -> Void
+    var body: some View {
+        Flow(spacing: 7) {
+            ForEach(value, id: \.self) { name in
+                chip(name, on: true).draggable("a:" + name).dropDestination(for: String.self) { items, _ in
+                    guard let item = items.first, item.hasPrefix("a:"), item != "a:" + name else { return false }
+                    let moved = String(item.dropFirst(2)), from = value.firstIndex(of: moved), to = value.firstIndex(of: name)!
+                    var new = value.filter { $0 != moved }
+                    // Dropped on something further along, it goes behind it; otherwise in front.
+                    new.insert(moved, at: new.firstIndex(of: name)! + (from.map { $0 < to } == true ? 1 : 0)); withAnimation(.snappy) { put(new) }; return true
                 }
             }
+            ForEach(setting.options.filter { !value.contains($0) }, id: \.self) { chip($0, on: false) }
         }
-        if all.contains(where: \.advanced) { Button { everything.toggle() } label: { HStack(spacing: 7) { Symbol(name: everything ? "chevron.up" : "chevron.down", size: 10); Text(everything ? "Show fewer settings" : "Show every setting (\(all.count - shown.count) more)") }.padding(.vertical, 4).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(ink("primary")).padding(.leading, 4) }
+    }
+    private func chip(_ name: String, on: Bool) -> some View {
+        let about = Self.about(setting.key, name)
+        return Button { withAnimation(.snappy) { put(on ? value.filter { $0 != name } : value + [name]) } } label: {
+            HStack(spacing: 7) { Symbol(name: about.icon, size: 11).frame(width: 16); Text(about.title); Symbol(name: on ? "xmark" : "plus", size: 8).opacity(0.6) }.font(.system(size: 12, weight: on ? .medium : .regular)).padding(.horizontal, 11).frame(height: 30).contentShape(Capsule())
+        }.buttonStyle(.plain).foregroundStyle(ink(on ? "on_surface" : "on_surface_variant")).background(ink(on ? "on_surface/0.1" : "none"), in: Capsule()).overlay(Capsule().strokeBorder(ink(on ? "none" : "outline_variant"), style: StrokeStyle(lineWidth: 1, dash: on ? [] : [3, 3])))
+            .help(on ? "Take out \(about.title)" : "Add \(about.title)")
+    }
+    static func about(_ key: String, _ name: String) -> (title: String, icon: String) {
+        switch key {
+        case "pages": ControlPage.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
+        case "shortcuts": Shortcut.find(name).map { ($0.title, $0.state().icon) } ?? (name, "questionmark")
+        default: HomeCard(rawValue: name).map(\.about) ?? (name, "questionmark")
+        }
     }
 }

@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import dbar
 
-@Suite struct AppIcons {
+@MainActor @Suite struct AppIcons {
     private func draw(_ size: Int = 40, _ paint: (CGContext) -> Void) -> CGImage {
         let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         paint(context); return context.makeImage()!
@@ -31,7 +31,7 @@ import Testing
     }
 }
 
-@Suite struct WhoIsListening {
+@MainActor @Suite struct WhoIsListening {
     @Test func readsMacOSsOwnLine() {
         let line = Data(#"{"eventMessage":"Active activity attributions changed to [\"cam:us.zoom.xos\", \"mic:us.zoom.xos\", \"mic:com.obs\", \"mic:us.zoom.xos\"]"}"#.utf8)
         #expect(ActivityLog.read(line) { $0 } == ["cam": ["us.zoom.xos"], "mic": ["us.zoom.xos", "com.obs"]])

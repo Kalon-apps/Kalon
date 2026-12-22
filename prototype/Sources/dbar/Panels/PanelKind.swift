@@ -17,6 +17,7 @@ extension PanelKind {
 
 enum PanelKinds {
     static let all: [any PanelKind.Type] = [ControlPanel.self, CalendarPanel.self, MusicPanel.self, VolumePanel.self, MicrophonePanel.self, BrightnessPanel.self,
-                                            WifiPanel.self, BluetoothPanel.self, BatteryPanel.self, FeedPanel.self, AppMenuPanel.self]
-    static func find(_ name: String) -> (any PanelKind.Type)? { all.first { $0.name == name } }
+                                            WifiPanel.self, BluetoothPanel.self, BatteryPanel.self, SessionPanel.self, FeedPanel.self, AppMenuPanel.self]
+    /// "control.sound" is the control center, opened on its sound page.
+    static func find(_ name: String) -> (any PanelKind.Type)? { all.first { $0.name == name.split(separator: ".").first.map(String.init) } }
 }

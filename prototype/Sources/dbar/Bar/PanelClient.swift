@@ -63,6 +63,7 @@ final class PanelClient {
         case .change(let words): BarChange(words).map(app.change)
         case .command(let command, let widget): app.runCommand(command, for: widget)
         case .bar(let order): BarOrder(rawValue: order).map(app.bar)
+        case .volume(let name, let level): app.set(volume: level, of: name)
         }
     }
 }

@@ -4,6 +4,7 @@ enum WifiPanel: PanelKind {
     static let name = "wifi", needs: [Source] = [WifiSource.shared]
     static func view(_: PanelRequest) -> some View { Details() }
     struct Details: View {
+        var link = true
         @ObservedObject var source = WifiSource.shared
         private var strength: String { switch source.wifi.signal { case (-55)...: "Excellent"; case (-67)...: "Good"; case (-75)...: "Fair"; default: "Weak" } }
         var body: some View {
@@ -13,7 +14,7 @@ enum WifiPanel: PanelKind {
                     if let name = source.wifi.name { Fact("Network", name) } else { LinkRow("Show network name…") { source.askForName() } }
                     Fact("Signal", strength); Fact("Speed", "\(Int(source.wifi.speed)) Mbps")
                 }
-                LinkRow("Wi-Fi settings…", "wifi.settings")
+                if link { LinkRow("Wi-Fi settings…", "wifi.settings") }
             }
         }
     }
@@ -49,6 +50,7 @@ enum BatteryPanel: PanelKind {
     static let name = "battery", needs: [Source] = [BatterySource.shared], width: CGFloat? = 240
     static func view(_: PanelRequest) -> some View { Details() }
     struct Details: View {
+        var link = true
         @ObservedObject var source = BatterySource.shared
         var body: some View {
             if let now = source.battery {
@@ -56,7 +58,7 @@ enum BatteryPanel: PanelKind {
                     Heading("Battery", "\(now.percent)%")
                     Slide(value: Double(now.percent) / 100) { _ in }.allowsHitTesting(false)
                     Fact(state(now), now.minutes.map { "\($0 / 60)h \($0 % 60)m \(now.charging ? "to full" : "left")" } ?? "")
-                    LinkRow("Battery settings…", "battery.settings")
+                    if link { LinkRow("Battery settings…", "battery.settings") }
                 }
             } else { Text("This Mac has no battery").foregroundStyle(ink("on_surface_variant")) }
         }

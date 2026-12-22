@@ -35,6 +35,8 @@ fi
 plist "$bar" dev.dbar.prototype dbar '<key>LSUIElement</key><true/>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Shows your Bluetooth devices in the bar.</string>
 <key>NSLocationWhenInUseUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>
+<key>NSAudioCaptureUsageDescription</key><string>macOS counts changing the volume of one app as recording it. dbar keeps and sends nothing.</string>
+<key>NSAppleEventsUsageDescription</key><string>Lets the session menu ask macOS to log out, restart or shut down.</string>
 <key>NSLocationUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>'
 plist "$app" dev.dbar.settings "dbar Settings" ''
 codesign -s - -f --deep "$bar" 2>/dev/null; codesign -s - -f --deep "$app" 2>/dev/null

@@ -92,6 +92,7 @@ name = "Space at both ends"
 type = "number"
 max = 40
 default = 8
+advanced = true
 [[setting]]
 in = ["bar"]
 section = "Size and place"
@@ -101,6 +102,7 @@ name = "Space between widgets"
 type = "number"
 max = 30
 default = 2
+advanced = true
 [[setting]]
 in = ["bar"]
 section = "Surface"
@@ -108,6 +110,7 @@ key = "background"
 name = "Background"
 type = "color"
 default = "surface"
+advanced = true
 [[setting]]
 in = ["bar"]
 key = "opacity"
@@ -148,6 +151,7 @@ words = "outline line stroke"
 name = "Border"
 type = "color"
 default = "none"
+advanced = true
 [[setting]]
 in = ["bar"]
 section = "Surface"
@@ -167,6 +171,7 @@ words = "depth"
 name = "Shadow"
 type = "switch"
 default = false
+advanced = true
 [[setting]]
 in = ["bar"]
 section = "Movement"
@@ -178,6 +183,7 @@ type = "number"
 max = 0.6
 step = 0.02
 default = 0.22
+advanced = true
 [[setting]]
 in = ["bar"]
 key = "auto_hide"
@@ -233,6 +239,7 @@ name = "Text weight"
 type = "choice"
 options = ["light", "regular", "medium", "semibold", "bold"]
 default = "medium"
+advanced = true
 [[setting]]
 in = ["style", "group", "widget", "state"]
 section = "Text"
@@ -241,6 +248,7 @@ words = "font"
 name = "Text colour"
 type = "color"
 default = "on_surface"
+advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
 section = "Text"
@@ -301,6 +309,7 @@ section = "Icons"
 key = "icon_color"
 name = "Icon colour"
 type = "color"
+advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
 section = "Icons"
@@ -319,6 +328,7 @@ section = "Icons"
 type = "choice"
 options = ["before", "after"]
 default = "before"
+advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
 section = "Box"
@@ -328,6 +338,7 @@ name = "Space inside"
 type = "number"
 max = 30
 default = 8
+advanced = true
 [[setting]]
 in = ["group", "widget"]
 section = "Box"
@@ -345,6 +356,7 @@ help = "Normally follows the bar's thickness."
 type = "number"
 min = 10
 max = 56
+advanced = true
 [[setting]]
 in = ["style"]
 section = "Box"
@@ -364,6 +376,7 @@ name = "Rounded corners"
 type = "number"
 max = 24
 default = 7
+advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
 key = "corners"
@@ -381,6 +394,7 @@ key = "background"
 name = "Background"
 type = "color"
 default = "none"
+advanced = true
 [[setting]]
 in = ["style", "group", "widget", "state"]
 key = "background_opacity"
@@ -392,6 +406,7 @@ type = "number"
 max = 1
 step = 0.05
 default = 1
+advanced = true
 [[setting]]
 in = ["style", "group", "widget", "state"]
 section = "Box"
@@ -400,6 +415,7 @@ words = "outline line stroke"
 name = "Border"
 type = "color"
 default = "none"
+advanced = true
 [[setting]]
 in = ["style", "group", "widget", "state"]
 section = "Box"
@@ -838,6 +854,7 @@ words = "typeface family text"
 name = "Font"
 help = "Normally the bar's font."
 type = "font"
+advanced = true
 [[setting]]
 in = ["panel"]
 section = "Panels"
@@ -849,6 +866,7 @@ min = 10
 max = 18
 step = 0.5
 default = 13
+advanced = true
 [[setting]]
 in = ["panel"]
 section = "Panels"
@@ -856,6 +874,7 @@ key = "background"
 name = "Background"
 type = "color"
 default = "surface"
+advanced = true
 [[setting]]
 in = ["panel"]
 section = "Panels"
@@ -864,6 +883,7 @@ words = "outline line stroke"
 name = "Border"
 type = "color"
 default = "outline_variant"
+advanced = true
 [[setting]]
 in = ["panel"]
 section = "Panels"
@@ -884,6 +904,7 @@ name = "Rounded corners"
 type = "number"
 max = 30
 default = 14
+advanced = true
 [[setting]]
 in = ["panel"]
 section = "Panels"
@@ -894,6 +915,7 @@ type = "number"
 min = 6
 max = 30
 default = 14
+advanced = true
 [[setting]]
 in = ["panel"]
 section = "Panels"
@@ -902,6 +924,7 @@ name = "Distance from the bar"
 type = "number"
 max = 30
 default = 8
+advanced = true
 
 [[setting]]
 in = ["theme"]
@@ -1076,6 +1099,7 @@ min = 0
 max = 1
 step = 0.05
 default = 1
+advanced = true
 [[setting]]
 in = ["panel"]
 key = "blur"
@@ -1084,6 +1108,7 @@ name = "Blur what is behind"
 section = "Panels"
 type = "switch"
 default = false
+advanced = true
 [[setting]]
 in = ["panel"]
 key = "shadow"
@@ -1092,6 +1117,7 @@ name = "Shadow"
 section = "Panels"
 type = "switch"
 default = true
+advanced = true
 [[setting]]
 in = ["launcher"]
 section = "Together"
@@ -1100,3 +1126,82 @@ name = "Use the bar's colours"
 help = "The launcher follows your wallpaper or palette, like the bar."
 type = "switch"
 default = false
+
+# The control center. The names in `options` are the pages, cards and buttons that exist.
+[[setting]]
+in = ["control"]
+section = "First page"
+key = "cards"
+words = "home order avatar weather music brightness volume"
+name = "What it shows"
+help = "Drag to change the order."
+type = "arrange"
+options = ["me", "shortcuts", "levels", "music", "day"]
+default = ["me", "shortcuts", "levels", "music", "day"]
+[[setting]]
+in = ["control"]
+section = "First page"
+key = "shortcuts"
+words = "buttons toggles tiles quick settings dark mode night shift awake caffeine"
+name = "Buttons"
+help = "A right click on one opens its page."
+type = "arrange"
+options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone", "sound", "music", "screenshot", "lock", "session", "launcher", "settings"]
+default = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone"]
+[[setting]]
+in = ["control"]
+section = "First page"
+key = "labels"
+name = "Words on the buttons"
+type = "switch"
+default = true
+advanced = true
+[[setting]]
+in = ["control"]
+section = "Pages"
+key = "pages"
+words = "tabs sidebar sections hide"
+name = "Other pages"
+help = "Taken out here, a page can still be opened by a click on its widget."
+type = "arrange"
+options = ["sound", "screen", "wifi", "bluetooth", "music", "calendar", "weather", "system", "battery"]
+default = ["sound", "screen", "wifi", "bluetooth", "music", "calendar", "weather", "system", "battery"]
+[[setting]]
+in = ["control"]
+section = "Pages"
+key = "sidebar"
+words = "tabs navigation"
+name = "Page list"
+help = "Full has names, compact only symbols."
+type = "choice"
+options = ["full", "compact", "none"]
+default = "compact"
+[[setting]]
+in = ["control"]
+section = "Pages"
+key = "width"
+words = "size wide"
+name = "Width"
+type = "number"
+min = 380
+max = 720
+step = 10
+default = 440
+advanced = true
+
+[[setting]]
+in = ["weather"]
+key = "town"
+words = "city place location forecast temperature"
+name = "Your town"
+help = "Asked from open-meteo.com. Leave it empty and nothing is sent."
+type = "text"
+default = ""
+[[setting]]
+in = ["weather"]
+key = "units"
+words = "temperature degrees"
+name = "Temperature in"
+type = "choice"
+options = ["celsius", "fahrenheit"]
+default = "celsius"

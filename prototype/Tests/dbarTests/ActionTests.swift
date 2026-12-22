@@ -12,9 +12,10 @@ private final class Notebook: Bridge {
     func change(_ change: BarChange) { said.append("change \(change.words)") }
     func runCommand(_ command: String, for widget: String?) { said.append("run \(command)") }
     func bar(_ order: BarOrder) { said.append("bar \(order.rawValue)") }
+    func set(volume: Float, of app: String) { said.append("volume \(volume) of \(app)") }
 }
 
-@Suite(.serialized) struct Permissions {
+@MainActor @Suite(.serialized) struct Permissions {
     private let notes = Notebook()
     init() { Bridges.current = notes }
 

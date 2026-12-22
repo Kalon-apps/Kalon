@@ -2,10 +2,10 @@ import SwiftUI
 
 /// Where a setting is being edited.
 enum Target: Hashable {
-    case bar, style, panel, theme, wallpaper, pair, launcher([String]), group(String), widget(String), state(String, String)
+    case bar, style, panel, control, weather, theme, wallpaper, pair, launcher([String]), group(String), widget(String), state(String, String)
     var path: [String] {
         switch self {
-        case .bar: ["bar"]; case .style: ["style"]; case .panel: ["panel"]; case .theme: ["theme"]; case .wallpaper: ["wallpaper"]
+        case .bar: ["bar"]; case .style: ["style"]; case .panel: ["panel"]; case .control: ["control"]; case .weather: ["weather"]; case .theme: ["theme"]; case .wallpaper: ["wallpaper"]
         case .pair: ["launcher"]; case .launcher(let p): ["launcher"] + p
         case .group(let g): ["group", g]; case .widget(let w): ["widget", w]; case .state(let w, let s): ["widget", w, s]
         }
@@ -18,8 +18,9 @@ final class SettingsModel: ObservableObject {
     let file: SettingsFile
     @Published private(set) var config: Config
     @Published private(set) var problem: String?
-    @Published var page = "layout"
-    @Published var widget = "clock"
+    @Published var page = "bar"
+    /// The widget or group being changed, such as "widget.clock". nil shows the whole bar.
+    @Published var widget: String?
     @Published var note: String?
     @Published var query = ""
     @Published var searching = 0             // goes up when ⌘F is pressed
@@ -149,11 +150,11 @@ final class SettingsModel: ObservableObject {
         var n = 1; let used = config.user["widget"] as? Table ?? [:]; while used["\(type)-\(n)"] != nil { n += 1 }
         let name = "\(type)-\(n)", left = (config.root.get(["bar", "left"]) as? [Any] ?? []) + [name]
         edit(["add", name]) { TomlEdit.set(TomlEdit.set($0, ["widget", name], "type", type), ["bar"], "left", left) }
-        widget = "widget." + name; page = "widgets"
+        open("widget." + name)
     }
     /// Only for the ones made with add.
     func canDelete(_ w: String) -> Bool { config.user.get(["widget", w, "type"]) != nil }
-    func delete(_ w: String) { if config.widgets.contains(w) { move("w:" + w, to: .out) }; edit(["delete", w]) { TomlEdit.remove($0, ["widget", w]) }; widget = "clock" }
+    func delete(_ w: String) { if config.widgets.contains(w) { move("w:" + w, to: .out) }; edit(["delete", w]) { TomlEdit.remove($0, ["widget", w]) }; widget = nil }
     /// Puts a widget into a new group where it stands.
     func group(_ w: String) {
         var l = lanes(), n = 1; let used = Set((config.root["group"] as? Table ?? [:]).keys); while used.contains("group-\(n)") { n += 1 }

@@ -6,10 +6,12 @@ enum MusicPanel: PanelKind {
     static func view(_: PanelRequest) -> some View { Details() }
 
     struct Details: View {
+        /// A big cover above everything, for where there is room.
+        var large = false
         @ObservedObject var source = MusicSource.shared
         var body: some View {
             if let song = source.song {
-                VStack(spacing: 12) { heading(song); if song.length > 0 { progress(song) }; buttons(song) }
+                VStack(spacing: 12) { if large { sleeve(song) } else { heading(song) }; if song.length > 0 { progress(song) }; buttons(song) }
             } else { Text("Nothing is playing").foregroundStyle(ink("on_surface_variant")) }
         }
         private func heading(_ song: Song) -> some View {
@@ -22,10 +24,16 @@ enum MusicPanel: PanelKind {
                 Spacer(minLength: 0)
             }
         }
-        private func cover(_ art: NSImage?) -> some View {
+        private func sleeve(_ song: Song) -> some View {
+            VStack(spacing: 12) {
+                Button { source.openApp() } label: { cover(song.art, 200) }.buttonStyle(.plain).accessibilityLabel("Open the player")
+                VStack(spacing: 3) { Text(song.title).font(face(16, .bold)).lineLimit(2).multilineTextAlignment(.center); Text(song.artist).foregroundStyle(ink("on_surface_variant")).lineLimit(1) }
+            }.frame(maxWidth: .infinity)
+        }
+        private func cover(_ art: NSImage?, _ size: CGFloat = 64) -> some View {
             Group {
                 if let art { Image(nsImage: art).resizable().aspectRatio(contentMode: .fill) } else { ZStack { ink("on_surface/0.08"); Symbol(name: "music.note", size: 22) } }
-            }.frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 9))
+            }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size > 100 ? 14 : 9))
         }
         private func progress(_ song: Song) -> some View {
             TimelineView(.periodic(from: .now, by: 1)) { tick in

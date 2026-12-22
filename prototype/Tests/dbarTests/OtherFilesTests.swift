@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import dbar
 
-@Suite struct AppsThatFollowTheWallpaper {
+@MainActor @Suite struct AppsThatFollowTheWallpaper {
     private let sample = "# note\n[config]\n\n[templates.kitty]\noutput_path = \"~/k\"\n\n# a hook, after an empty line\npost_hook = \"x\"\n[templates.kitty-dark]\noutput_path = \"~/kd\"\n\n# about Claude\n[templates.claude-caelestia]\noutput_path = \"~/c.json\"\n\n[templates.claude-theme-dark]\noutput_path = \"~/t\"\n"
     private func names(_ text: String) -> [String] { ((try? Toml.parse(text))?["templates"] as? Table)?.keys.sorted() ?? [] }
 
@@ -30,7 +30,7 @@ import Testing
     }
 }
 
-@Suite struct Palettes {
+@MainActor @Suite struct Palettes {
     private let old = Data(##"{"dark":{"mPrimary":"#A7C080","mSurface":"#232A2E","mOnSurface":"#d3c6aa","mSurfaceVariant":"#2D353B","mOutline":"#7A8478","terminal":{"normal":{"red":"#e67e80"},"selectionBg":"#445566"}}}"##.utf8)
     private let new = Data(##"{"version":2,"dark":{"primary":"#abc","surface":"#111111","on_surface":"#eeeeee","error":"red; rm -rf"},"light":{"primary":"#123456","surface":"#fafafa","on_surface":"#222222"}}"##.utf8)
     @Test func bothOfNoctaliasFormats() {

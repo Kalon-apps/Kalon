@@ -34,6 +34,7 @@ extension SettingsModel {
             if let i = out.firstIndex(where: { $0.open == open }) { out[i].items += items; out[i].best = max(out[i].best, items[0].2) } else { out.append((place, open, items[0].2, items)) }
         }
         look(SettingsList.of("bar"), .bar, "Whole bar", "look.bar"); look(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes"); look(SettingsList.of("panel"), .panel, "Panels", "look.panels")
+        look(SettingsList.of("control"), .control, "Control center", "control"); look(SettingsList.of("weather"), .weather, "Weather", "control.weather")
         look(SettingsList.of("theme"), .theme, "Colours", "colors"); look(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
         look(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
         if Raymarch.installed { for (path, part) in [(["appearance"], "look"), ([], "search"), (["search"], "search")] { look(SettingsList.launcher.filter { $0.places == [(["launcher"] + path).joined(separator: ".")] }, .launcher(path), "Launcher", "launcher." + part) } }
@@ -56,9 +57,16 @@ extension SettingsModel {
         let sorted = out.enumerated().sorted { ($1.element.best, $0.offset) < ($0.element.best, $1.offset) }.map(\.element)
         return (Array(jumps.prefix(8)), sorted.prefix(12).map { r in Found(place: r.place, open: r.open, items: r.items.prefix(8).map { (s: $0.0, t: $0.1) }) })
     }
-    func open(_ to: String) {
-        query = ""; let p = to.split(separator: ".", maxSplits: 1).map(String.init)
-        if p.count == 2, p[0] == "look" { lookPart = p[1]; page = "look" } else if p.count == 2, p[0] == "launcher" { launcherPart = p[1]; page = "launcher" } else if p.count == 2, p[0] == "widget" || p[0] == "group" { widget = p[0] + "." + (["focused", "occupied", "empty"].contains(p[1].split(separator: ".").last.map(String.init) ?? "") ? p[1].split(separator: ".").dropLast().joined(separator: ".") : p[1]); page = "widgets" } else { page = p[0] }
+    /// "look", "look.panels", "widget.weather", "widget.workspaces.empty", "group.system"
+    func open(_ place: String) {
+        let parts = place.split(separator: ".").map(String.init); guard let first = parts.first else { return }
+        query = ""; widget = nil
+        switch first {
+        case "widget", "group": page = "bar"; if parts.count > 1 { widget = first + "." + parts[1] }
+        case "look": page = first; if parts.count > 1 { lookPart = parts[1]; UserDefaults.standard.set(true, forKey: "everything") }
+        case "launcher": page = first; if parts.count > 1 { launcherPart = parts[1] }
+        default: page = Page.all.contains { $0.id == first } ? first : "bar"
+        }
     }
 }
 

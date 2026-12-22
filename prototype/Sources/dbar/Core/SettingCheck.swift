@@ -11,6 +11,9 @@ extension Setting {
         case "color": return (value as? String).map(Theme.isColor) == true ? nil : "needs a colour such as \"primary\", \"primary/0.5\", \"#ff8800\" or \"none\""
         case "duration": return value is Double || (value as? String)?.range(of: #"^\d+(\.\d+)?[smh]?$"#, options: .regularExpression) != nil ? nil : "needs a time such as \"10s\", \"5m\" or \"1h\""
         case "list": return (value as? [Any])?.allSatisfy { $0 is String } == true ? nil : "needs a list of names"
+        case "arrange":
+            guard let names = value as? [Any] else { return "needs a list of names" }
+            return names.first { !(($0 as? String).map(options.contains) ?? false) }.map { "has no “\($0)”. It can hold " + options.joined(separator: ", ") }
         case "layout": return (value as? [Any])?.allSatisfy { $0 is String || ($0 as? [Any])?.allSatisfy { $0 is String } == true || $0 is Table } == true ? nil : "needs a list of widget names"
         case "icons": return (value as? Table)?.values.allSatisfy { $0 is String } == true ? nil : "needs names with an icon each"
         case "action": return (value as? String).map { !Actions.looksMisspelt($0) } == true ? nil : "is not something dbar can do. Commands of your own need a path or a space, such as \"open -a Notes\""
@@ -26,7 +29,7 @@ extension Setting {
 }
 
 extension SettingsList {
-    static let sections = ["bar", "style", "panel", "theme", "wallpaper", "launcher"]
+    static let sections = ["bar", "style", "panel", "control", "weather", "theme", "wallpaper", "launcher"]
 
     /// Everything the bar understands, and what is wrong with the rest, the closest real name included.
     static func check(_ user: Table, in folder: URL) -> (good: Table, problems: [String]) {

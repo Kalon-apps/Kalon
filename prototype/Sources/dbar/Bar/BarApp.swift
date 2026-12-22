@@ -18,7 +18,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         Source.heard = { [weak self] source in self?.bars.forEach { $0.refresh(source) } }
         FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
-        reload()
+        reload(); AppVolumes.shared.start()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.reload(force: true) }
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in self?.reload(force: true) }
         DistributedNotificationCenter.default().addObserver(forName: .init("dbar.approved"), object: nil, queue: .main) { [weak self] _ in self?.reload(force: true) }
@@ -29,7 +29,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
             source.setEventHandler { NSApp.terminate(nil) }; source.resume(); signals.append(source)
         }
     }
-    func applicationWillTerminate(_: Notification) { panels.quit(); Feeders.shared.stop(); running.forEach { $0.turn(on: false) } }
+    func applicationWillTerminate(_: Notification) { panels.quit(); AppVolumes.shared.stop(); Feeders.shared.stop(); running.forEach { $0.turn(on: false) } }
 
     // MARK: settings
     /// Reads settings and colours again, and does nothing when neither changed. A mistake keeps the last working bar and says where it is.
@@ -103,6 +103,7 @@ extension BarApp: Bridge {
         case .colors(let name): if name == "wallpaper" || Shelf.take("palettes/\(name).json", into: config.dir) { write("theme", "source", name) }
         }
     }
+    func set(volume: Float, of app: String) { AppVolumes.shared.set(app, volume) }
     func bar(_ order: BarOrder) {
         switch order {
         case .toggle:
@@ -111,6 +112,7 @@ extension BarApp: Bridge {
         case .reload: reload(restart: true)
         case .config: NSWorkspace.shared.open(file.url)
         case .quit: NSApp.terminate(nil)
+        case .awake: AwakeSource.toggle()
         }
     }
 }

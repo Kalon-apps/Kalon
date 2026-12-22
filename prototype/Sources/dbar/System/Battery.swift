@@ -20,6 +20,16 @@ final class BatterySource: Source {
     }
     override func stop() { if let loop { CFRunLoopRemoveSource(CFRunLoopGetMain(), loop, .commonModes) }; loop = nil }
 
+    static var present: Bool { health != nil }
+    /// How much of its first capacity is left, and how often it was filled.
+    static let health: (percent: Int, cycles: Int)? = {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery")); guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        func number(_ name: String) -> Int? { IORegistryEntryCreateCFProperty(service, name as CFString, nil, 0)?.takeRetainedValue() as? Int }
+        guard let cycles = number("CycleCount"), let design = number("DesignCapacity"), design > 0, let full = number("NominalChargeCapacity") ?? number("AppleRawMaxCapacity") else { return nil }
+        return (min(100, full * 100 / design), cycles)
+    }()
+
     private func read() {
         let blob = IOPSCopyPowerSourcesInfo().takeRetainedValue(), list = IOPSCopyPowerSourcesList(blob).takeRetainedValue() as [CFTypeRef]
         let new = list.lazy.compactMap { IOPSGetPowerSourceDescription(blob, $0)?.takeUnretainedValue() as? Table }

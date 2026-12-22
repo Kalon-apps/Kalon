@@ -27,7 +27,7 @@ enum SettingsList {
     /// The starting value of everything. Shared settings start in [style]; the rest where they belong.
     static let defaults: Table = {
         var t = Table()
-        for s in all { if let v = s.fallback { for p in s.places.contains("style") ? ["style"] : s.places where p.contains(".") || ["style", "bar", "panel", "theme", "wallpaper", "launcher"].contains(p) { t.set(p.components(separatedBy: ".") + [s.key], v) } } }
+        for s in all { if let v = s.fallback { for p in s.places.contains("style") ? ["style"] : s.places where p.contains(".") || sections.contains(p) { t.set(p.components(separatedBy: ".") + [s.key], v) } } }
         return t
     }()
 
@@ -44,12 +44,12 @@ enum SettingsList {
         var out = "# Every setting, for reference. Written by build.sh from the settings list; the bar does not read it.\n# Most specific wins: a widget's state > the widget > its group > [style] > the look file.\n"
         let titles = [("bar", "[bar]"), ("style", "[style]   # all of these also work in [group.NAME] and [widget.NAME]"), ("group", "[group.NAME]"), ("widget", "[widget.NAME]")]
             + ["workspaces", "clock", "music", "volume", "brightness", "wifi", "tray", "battery", "bluetooth", "privacy", "spacer", "text", "script"].map { ("widget.\($0)", $0 == "script" ? "[widget.YOUR_OWN]" : "[widget.\($0)]") }
-            + [("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("theme", "[theme]"), ("wallpaper", "[wallpaper]"), ("launcher", "[launcher]")]
+            + [("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("control", "[control]"), ("weather", "[weather]"), ("theme", "[theme]"), ("wallpaper", "[wallpaper]"), ("launcher", "[launcher]")]
         for (place, title) in titles {
             out += "\n\(title)\n"
             for s in of(place) where s.name != s.key || place == "bar" {
                 if ["group", "widget", "state"].contains(place), s.places.contains("style") { continue }
-                let sample: Any = s.fallback ?? (["number", "spacing"].contains(s.type) ? s.min : s.type == "switch" ? false : ["list", "layout"].contains(s.type) ? [Any]() as Any : (s.options.first ?? "") as Any)
+                let sample: Any = s.fallback ?? (["number", "spacing"].contains(s.type) ? s.min : s.type == "switch" ? false : ["list", "layout", "arrange"].contains(s.type) ? [Any]() as Any : (s.options.first ?? "") as Any)
                 let line = "\(s.key) = \(TomlEdit.literal(sample))"
                 let notes = [s.name == s.key ? "" : s.name, s.options.isEmpty ? "" : s.options.joined(separator: ", "), s.help].filter { !$0.isEmpty }.joined(separator: ". ")
                 out += line.padding(toLength: Swift.max(34, line.count + 2), withPad: " ", startingAt: 0) + "# \(notes)\n"

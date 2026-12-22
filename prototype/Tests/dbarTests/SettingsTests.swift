@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import dbar
 
-@Suite struct Checking {
+@MainActor @Suite struct Checking {
     @Test func aWrongValueIsLeftOutAndNamed() throws {
         let home = Home()
         for (wrong, words) in [("[bar]\nthickness = \"32\"", "needs a number"), ("[bar]\nthickness = 99999", "between"), ("[bar]\nposition = \"middle\"", "can be"), ("[style]\nforeground = \"#ggg\"", "colour"), ("[bar]\nleft = \"clock\"", "list"), ("[bar]\nblur = 1", "true or false")] {
@@ -47,7 +47,7 @@ import Testing
     }
 }
 
-@Suite(.serialized) struct Editing {
+@MainActor @Suite(.serialized) struct Editing {
     let home = Home("# mine\n[bar]\nleft = [\"clock\", \"music\"]   # near the corner\ncenter = []\nright = [\"sys\", \"battery\"]\n[group.sys]\nwidgets = [\"volume\", \"wifi\"]\ngap = 3\n")
     private func side(_ model: SettingsModel, _ name: String) -> String { (model.config.root.get(["bar", name]) as? [String] ?? []).joined(separator: " ") }
     private func inside(_ model: SettingsModel, _ group: String) -> String { (model.config.root.get(["group", group, "widgets"]) as? [String] ?? []).joined(separator: " ") }
@@ -113,7 +113,7 @@ import Testing
     }
 }
 
-@Suite struct Searching {
+@MainActor @Suite struct Searching {
     @Test(arguments: [("transparency", "Whole bar/Bar opacity"), ("clock format", "Clock/Format"), ("clock color", "Clock/Text colour"), ("bold", "Text and boxes/Text weight"), ("timezone", "Clock/Time zone"), ("thicknes", "Whole bar/Thickness"), ("thikness", "Whole bar/Thickness"), ("dark", "Colours/Light or dark")])
     func findsSettings(_ words: String, _ wanted: String) {
         let model = SettingsModel(file: Home().file), first = model.find(words).found.first
@@ -122,11 +122,11 @@ import Testing
     @Test func nonsenseFindsNothing() {
         let model = SettingsModel(file: Home().file)
         for words in ["qqzzxx", "  "] { #expect(model.find(words).found.isEmpty && model.find(words).jumps.isEmpty) }
-        #expect(model.find("position").jumps.contains { $0.open == "layout" })
+        #expect(model.find("position").jumps.contains { $0.open == "bar" })
     }
     @Test func resultsOpenTheirPage() {
         let model = SettingsModel(file: Home().file)
-        for (place, page) in [("look.panels", "look"), ("widget.clock", "widgets"), ("widget.workspaces.focused", "widgets"), ("colors.wallpaper", "colors")] { model.query = "x"; model.open(place); #expect(model.page == page && model.query.isEmpty) }
+        for (place, page) in [("look.panels", "look"), ("widget.clock", "bar"), ("widget.workspaces.focused", "bar"), ("control", "control"), ("nonsense", "bar"), ("colors.wallpaper", "colors")] { model.query = "x"; model.open(place); #expect(model.page == page && model.query.isEmpty) }
         model.open("widget.workspaces.focused"); #expect(model.widget == "widget.workspaces")
     }
 }

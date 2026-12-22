@@ -4,7 +4,7 @@ import SwiftUI
 final class PanelApp: NSObject, NSApplicationDelegate {
     private static let patience = 45.0
     private let file: SettingsFile, input = FileHandle.standardInput
-    private var window: PanelWindow?, running: [Source] = [], buffer = Data(), rest: Timer?, clicks: Any?
+    private var window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?
 
     init(file: URL) { self.file = SettingsFile(file); super.init(); Bridges.current = self }
 
@@ -18,7 +18,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         }
         MusicSource.shared.artSize = 240
         PrivacySource.shared.watchesScreen = (try? Config(file: file))?.own("privacy", "screen") as? Bool ?? false
-        MusicSource.shared.turn(on: true)                                                       // the only source that needs a moment
+        music = Keep([MusicSource.shared])                                                      // the only source that needs a moment
         restSoon()
     }
     private func receive(_ data: Data) {
@@ -41,7 +41,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         Skin.use(config)
         if let feed = request.feed { FeedModel.shared.load(feed) }
         let kind = PanelKinds.find(request.kind)
-        running = kind?.needs ?? []; running.forEach { $0.turn(on: true) }
+        keep = Keep(kind?.needs ?? [])
+        WeatherSource.shared.town = config.str("weather", "town"); WeatherSource.shared.fahrenheit = config.str("weather", "units") == "fahrenheit"
         window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
         rest?.invalidate()
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
@@ -52,8 +53,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         guard let old = window else { return }
         window = nil; old.fadeOut()
         if let clicks { NSEvent.removeMonitor(clicks) }; clicks = nil
-        for source in running where source !== MusicSource.shared { source.turn(on: false) }
-        running = []
+        keep = nil
         if tell { reply(.closed) }
         restSoon()
     }
@@ -70,5 +70,6 @@ extension PanelApp: Bridge {
     func send(_ message: String, _ value: Double?, to widget: String) { reply(.send(message, value: value, widget: widget)) }
     func change(_ change: BarChange) { reply(.change(change.words)) }
     func runCommand(_ command: String, for widget: String?) { reply(.command(command, widget: widget)) }
-    func bar(_ order: BarOrder) { reply(.bar(order.rawValue)) }
+    func bar(_ order: BarOrder) { reply(.bar(order.rawValue)); if order == .awake { AwakeSource.shared.soon() } }
+    func set(volume: Float, of app: String) { reply(.volume(app, volume)) }
 }
