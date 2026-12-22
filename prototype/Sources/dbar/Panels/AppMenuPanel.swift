@@ -9,12 +9,11 @@ enum AppMenuPanel: PanelKind {
         let menu: PanelRequest.AppMenu?, request: PanelRequest
         @State private var entries: [MenuEntry]?
         var body: some View {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(menu?.name ?? "").font(face(11, .semibold)).foregroundStyle(ink("on_surface_variant")).padding(.horizontal, 10).padding(.bottom, 4)
-                    if let entries { Entries(entries: entries) }
-                }
-            }.scrollIndicators(.never).frame(maxHeight: 620).fixedSize(horizontal: false, vertical: true).padding(-6).onAppear(perform: read)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(menu?.name ?? "").font(face(11, .semibold)).foregroundStyle(ink("on_surface_variant")).padding(.horizontal, 10).padding(.bottom, 4)
+                if let entries { Entries(entries: entries) }
+            }
+            .scrollsWhenTall().padding(-6).onAppear(perform: read)
         }
         /// The other app answers when it can, so never while this one waits.
         private func read() {

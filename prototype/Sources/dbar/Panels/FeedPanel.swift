@@ -25,7 +25,7 @@ enum FeedPanel: PanelKind {
         let widget: String, origin: Actions.Origin
         @ObservedObject var model = FeedModel.shared
         var body: some View {
-            VStack(alignment: .leading, spacing: 8) { ForEach(FeedPanel.named(model.rows), id: \.name) { line($0.row) } }
+            VStack(alignment: .leading, spacing: 8) { ForEach(FeedPanel.named(model.rows), id: \.name) { line($0.row) } }.scrollsWhenTall()
         }
         @ViewBuilder private func line(_ row: Table) -> some View {
             let text = row["text"] as? String ?? ""

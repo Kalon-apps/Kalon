@@ -2,6 +2,13 @@ import SwiftUI
 
 /// Pieces that several panels are made of.
 
+extension View {
+    /// As tall as it needs to be, up to what fits below the bar of any Mac. Anything longer scrolls, and shows for a moment that it does.
+    func scrollsWhenTall() -> some View {
+        ScrollView { self }.scrollIndicatorsFlash(onAppear: true).frame(maxHeight: 620).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// A name on the left and a quieter fact on the right.
 struct Heading: View {
     let title: String, fact: String
