@@ -112,6 +112,7 @@ import Testing
         #expect(ActivityLog.read(Data(#"{"eventMessage":"Active activity attributions changed to []"}"#.utf8)) == [:])
         #expect(ActivityLog.read(Data(#"{"count":0,"finished":1}"#.utf8)) == nil && ActivityLog.read(Data("Filtering".utf8)) == nil)
     }
+    @Test func dbarsOwnHelpersAreNotSpies() { #expect(AppName.isOurs(getpid()) && !AppName.isOurs(getppid()) && !AppName.isOurs(1)) }
     @Test func helpersAreNamedAfterTheirApp() {
         #expect(
             AppName.of(path: "/Applications/Zoom.app/Contents/Frameworks/cpthost.app/Contents/MacOS/x") == "Zoom" && AppName.of(path: "/usr/bin/sox") == "sox")

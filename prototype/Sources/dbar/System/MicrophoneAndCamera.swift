@@ -116,7 +116,9 @@ final class PrivacySource: Source {
         for app in AudioObject.system.objects(.init(kAudioHardwarePropertyProcessObjectList)) where app.flag(.init(kAudioProcessPropertyIsRunningInput)) == true
         {
             if app.text(.init(kAudioProcessPropertyBundleID))?.lowercased().hasPrefix("com.apple.corespeech") == true { continue }  // always listening for "Hey Siri"
-            let name = AppName.of(app.get(.init(kAudioProcessPropertyPID), like: pid_t(0)) ?? 0)
+            let pid = app.get(.init(kAudioProcessPropertyPID), like: pid_t(0)) ?? 0
+            if AppName.isOurs(pid) { continue }  // the helper for the volume of single apps takes their sound, which counts as recording
+            let name = AppName.of(pid)
             if !name.isEmpty, !names.contains(name) { names.append(name) }
         }
         return names
@@ -148,6 +150,10 @@ enum AppName {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         return NSRunningApplication(processIdentifier: pid)?.bundleURL?.path
             ?? (proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : nil)
+    }
+    static func isOurs(_ pid: pid_t) -> Bool {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 && String(cString: buffer) == Bundle.main.executableURL?.real.path
     }
     /// The app a program belongs to. nil for one outside any app.
     static func path(_ pid: pid_t) -> String? { program(pid).flatMap { path in path.range(of: ".app").map { String(path[..<$0.upperBound]) } } }
