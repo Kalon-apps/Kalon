@@ -182,7 +182,9 @@ final class ExtensionFeeder: Feeder {
         let recipe = Child.Recipe(
             program: "/usr/bin/sandbox-exec", arguments: ["-p", ext.sandbox(host: host), host, ext.folder.appendingPathComponent("main.lua").path],
             environment: environment)
-        let process = LineProcess(recipe, log: ext.log) { FeedSource.shared.accept($0, trusted: false, for: id) }
+        // An address can carry away whatever the extension read, so links count as using the internet.
+        let links = !Set(ext.permissions).isDisjoint(with: ["network", "commands"])
+        let process = LineProcess(recipe, log: ext.log) { FeedSource.shared.accept($0, trusted: false, links: links, for: id) }
         process.failed = { [ext] in FeedSource.shared.accept(Self.apology(ext), for: id) }
         return process
     }

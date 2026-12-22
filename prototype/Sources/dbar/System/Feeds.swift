@@ -20,7 +20,7 @@ struct Feed {
         self.panel = panel
     }
     /// Plain text, or JSON: { "text", "icon", "color", "panel": [{ "type": "text | note | button | check | switch | input | slider | progress", ... }] }
-    init(_ data: Data, trusted: Bool = false) {
+    init(_ data: Data, trusted: Bool = false, links: Bool = true) {
         self.trusted = trusted
         let whole = try? JSONSerialization.jsonObject(with: data)
         if (whole as? [Any])?.isEmpty == true { return }  // how Lua writes a table with nothing in it
@@ -33,6 +33,7 @@ struct Feed {
         icon = json["icon"] as? String
         color = (json["color"] as? String).flatMap { Theme.isColor($0) ? $0 : nil }
         panel = Array((json["panel"] as? [Table] ?? []).prefix(60)).filter(JSONSerialization.isValidJSONObject)
+        if !links { panel.removeAll { ($0["action"] as? String)?.hasPrefix("link.") == true } }
         shorten()
     }
     private mutating func shorten() { if text.count > 300 { text = text.prefix(300) + "…" } }
@@ -57,13 +58,13 @@ final class FeedSource: Source {
     }
 
     /// For helpers that talk all the time: only the newest word counts, twenty times a second at most.
-    func accept(_ line: Data, trusted: Bool, for widget: String) {
+    func accept(_ line: Data, trusted: Bool, links: Bool = true, for widget: String) {
         let quiet = waiting[widget] == nil
-        waiting[widget] = (line, trusted)
+        waiting[widget] = line
         guard quiet else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            if let self, let (line, trusted) = waiting[widget] { accept(Feed(line, trusted: trusted), for: widget) }
+            if let self, let line = waiting[widget] { accept(Feed(line, trusted: trusted, links: links), for: widget) }
         }
     }
-    private var waiting: [String: (Data, Bool)] = [:]
+    private var waiting: [String: Data] = [:]
 }

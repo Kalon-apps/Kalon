@@ -193,6 +193,12 @@ private func running(_ mark: String) -> Int {
         let always = await show("dbar.every(0.05, function() error('no luck') end)", until: { !$0.panel.isEmpty })
         #expect(always?.color == "error" && always?.panel.contains { ($0["text"] as? String)?.contains("no luck") == true } == true)
     }
+    /// A link can carry anything that was read along to its address.
+    @Test func linksNeedTheInternet() async {
+        let link = "dbar.show { text = 'x', panel = { { type = 'button', text = 'A', action = 'link.https://a.example' }, { type = 'note', text = 'B' } } }"
+        #expect(await show(link, permissions: ["files"])?.panel.count == 1)
+        #expect(await show(link, permissions: ["network"])?.panel.count == 2)
+    }
     @Test func showingNothingShowsNothing() async {
         #expect(await show("dbar.show {}")?.text == "")
         #expect(Feed(Data("[]".utf8)).text == "" && Feed(Data("[1] of 2".utf8)).text == "[1] of 2")
@@ -261,6 +267,8 @@ private func running(_ mark: String) -> Int {
         let answers =
             #"dbar.http = function(u) if u:find('geocoding') then return '{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3}]}' end return '{"current":{"temperature_2m":21.4,"weather_code":3},"daily":{"time":["2026-06-01","2026-06-02"],"weather_code":[0,61],"temperature_2m_max":[25,20],"temperature_2m_min":[12,11]}}' end"#
         #expect(try await store("weather", answers, "dbar.settings.city = 'Paris'").text == "21°")
+        let page = "dbar.http = function() return '<html>Please sign in</html>' end"  // what a hotel's network answers to everything
+        #expect(try await store("weather", page, "dbar.settings.city = 'Paris'").text == "Offline")
     }
     @Test func lyricsFollowTheSong() async throws {
         let answers =
@@ -272,6 +280,13 @@ private func running(_ mark: String) -> Int {
         #expect(paused.text == "First" && words(paused).contains("♪ | \nLast"), "\(words(paused))")
         let playing = try await store("lyrics", answers, until: { $0.text == "Second" }) { $0.send("music", song(1.2, true)) }
         #expect(playing.text == "Second")  // moves on by itself
+        let chorus =
+            #"dbar.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00][00:03.00] Again\\n[00:02.00] Between"}' end end"#
+        #expect(try await store("lyrics", chorus, until: { $0.text == "Again" }) { $0.send("music", song(3.5, false)) }.text == "Again")
+        let page = try await store("lyrics", "dbar.http = function() return '<html>Please sign in</html>' end", until: { !$0.panel.isEmpty }) {
+            $0.send("music", song(1, true))
+        }
+        #expect(words(page).contains("No lyrics"))
         let none = try await store("lyrics", "dbar.http = function() end", until: { !$0.panel.isEmpty }) { $0.send("music", song(1, true)) }
         #expect(none.text.isEmpty && words(none).contains("No lyrics"))
         let other =
