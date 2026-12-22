@@ -13,17 +13,35 @@ enum MicrophonePanel: PanelKind {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Microphone").font(face(15, .semibold)); Spacer()
-                    Text(privacy.listening.isEmpty ? "Not in use" : "In use").foregroundStyle(ink(privacy.listening.isEmpty ? "on_surface_variant" : "error"))
-                }
+                Text("Microphone and camera").font(face(15, .semibold))
+                inUse
                 if let level = microphone.level {
                     LevelRow(title: "Level", icon: microphone.muted ? "mic.slash.fill" : "mic.fill", level: Double(level), fact: microphone.muted ? "Muted" : nil, press: microphone.toggleMute) { microphone.set(Float($0)) }
                 }
                 DeviceList(sound: .input, icon: "mic")
                 voiceOptions
-                LinkRow("Sound settings…", "volume.settings")
+                VStack(spacing: 0) {
+                    LinkRow("Who may use the microphone…", "microphone.access")
+                    LinkRow("Who may use the camera…", "camera.access")
+                }
             }.onAppear(perform: modes.refresh).onChange(of: users) { modes.refresh() }
+        }
+        /// One line for each app that is listening or watching right now.
+        @ViewBuilder private var inUse: some View {
+            let cameras = privacy.camera && privacy.watching.isEmpty ? ["An app"] : privacy.watching
+            if privacy.listening.isEmpty, !privacy.camera, privacy.recording.isEmpty { Text("No app is using them").foregroundStyle(ink("on_surface_variant")) } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(privacy.listening, id: \.self) { user($0, "mic.fill", "is listening") }
+                    ForEach(cameras, id: \.self) { user($0, "video.fill", "sees the camera") }
+                    ForEach(privacy.recording, id: \.self) { user($0, "rectangle.inset.filled.and.person.filled", "records the screen") }
+                }
+            }
+        }
+        private func user(_ app: String, _ icon: String, _ does: String) -> some View {
+            HStack(spacing: 9) {
+                Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(ink("error")).frame(width: 22)
+                Text(app).fontWeight(.semibold).lineLimit(1); Text(does).foregroundStyle(ink("on_surface_variant")).lineLimit(1)
+            }.accessibilityElement(children: .combine)
         }
         @ViewBuilder private var voiceOptions: some View {
             if modes.apps.isEmpty {

@@ -1006,6 +1006,15 @@ options = ["never", "nothing connected"]
 default = "never"
 [[setting]]
 in = ["widget.privacy"]
+key = "screen"
+words = "record share sharing capture"
+name = "Also show screen recording"
+help = "Keeps a small helper running (2 MB)."
+type = "switch"
+default = false
+
+[[setting]]
+in = ["widget.privacy"]
 key = "show_app"
 name = "Name the app using the microphone"
 type = "switch"

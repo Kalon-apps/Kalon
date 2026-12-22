@@ -17,21 +17,18 @@ enum Icons {
     static func tinted(_ i: NSImage, _ color: NSColor) -> NSImage {
         NSImage(size: i.size, flipped: false) { r in i.draw(in: r); color.set(); r.fill(using: .sourceIn); return true }
     }
-    static func gray(_ i: NSImage, size: CGFloat) -> NSImage {
-        let n = Int(size * 2)
-        var r = NSRect(x: 0, y: 0, width: n, height: n)
-        guard let cg = i.cgImage(forProposedRect: &r, context: nil, hints: nil),
-              let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return i }
-        c.interpolationQuality = .high; c.draw(cg, in: r)
-        let p = c.data!.assumingMemoryBound(to: UInt8.self)
-        for k in stride(from: 0, to: n * n * 4, by: 4) {
-            let l = UInt8((Int(p[k]) * 54 + Int(p[k + 1]) * 183 + Int(p[k + 2]) * 19) >> 8); p[k] = l; p[k + 1] = l; p[k + 2] = l
-        }
-        return NSImage(cgImage: c.makeImage()!, size: NSSize(width: size, height: size))
+    /// A picture in many colours as a single-colour shape. A mark on a filled background is cut out of it, so it stays readable.
+    static func shape(_ image: NSImage) -> NSImage {
+        guard let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil), let pixels = Pixels(picture) else { return image }
+        return pixels.shape().map { NSImage(cgImage: $0, size: image.size) } ?? image
     }
     static func fit(_ i: NSImage, height: CGFloat, width: CGFloat) -> NSImage {
         let k = min(height / i.size.height, width / i.size.width), c = i.copy() as! NSImage
         c.size = NSSize(width: i.size.width * k, height: i.size.height * k); return c
+    }
+    static func words(_ text: String, font: NSFont, color: NSColor) -> NSImage {
+        let words = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color]), size = words.size()
+        return NSImage(size: NSSize(width: ceil(size.width), height: ceil(size.height)), flipped: false) { words.draw(in: $0); return true }
     }
     /// Last resort for an app with no readable icon: its first letter in a thin rounded square.
     static func letter(_ name: String, size: CGFloat, color: NSColor) -> NSImage {

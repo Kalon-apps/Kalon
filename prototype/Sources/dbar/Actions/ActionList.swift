@@ -28,6 +28,8 @@ extension Actions {
     static let connections = [
         Action(name: "wifi.toggle", title: "Wi-Fi on or off") { WifiSource.shared.toggle() },
         Action(name: "bluetooth.toggle", title: "Bluetooth on or off") { BluetoothSource.shared.fresh { $0.toggle() } },
+        page("microphone.access", "Choose who may use the microphone", "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"),
+        page("camera.access", "Choose who may use the camera", "com.apple.settings.PrivacySecurity.extension?Privacy_Camera"),
         page("wifi.settings", "Open Wi-Fi settings", "com.apple.wifi-settings-extension"),
         page("bluetooth.settings", "Open Bluetooth settings", "com.apple.BluetoothSettings"),
         page("battery.settings", "Open battery settings", "com.apple.Battery-Settings.extension"),

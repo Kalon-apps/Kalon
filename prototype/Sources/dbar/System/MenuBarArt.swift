@@ -9,8 +9,11 @@ enum MenuBarArt {
     private static let height = 48                                               // pixels: sharp up to 24 points
     private static func file(_ bundle: String) -> URL { folder.appendingPathComponent(bundle.replacingOccurrences(of: "/", with: "_") + ".png") }
 
-    static func saved(_ bundle: String) -> NSImage? {
-        guard let data = try? Data(contentsOf: file(bundle)), !data.isEmpty, let bitmap = NSBitmapImageRep(data: data), let picture = bitmap.cgImage else { return nil }
+    /// A copy of the real icon if there ever was one, or else the drawing found inside the app.
+    static func picture(of icon: MenuBarIcon) -> NSImage? { saved(copy(icon)) ?? (icon.index == 0 ? saved(file(icon.bundle)) : nil) }
+    private static func copy(_ icon: MenuBarIcon) -> URL { file("\(icon.id).copy") }
+    private static func saved(_ url: URL) -> NSImage? {
+        guard let data = try? Data(contentsOf: url), !data.isEmpty, let picture = NSBitmapImageRep(data: data)?.cgImage else { return nil }
         return NSImage(cgImage: picture, size: NSSize(width: picture.width / 2, height: picture.height / 2))
     }
     /// Apps without a saved picture, or updated since it was saved. An empty file means: looked, found nothing.
@@ -73,26 +76,33 @@ enum MenuBarArt {
     }
 
     // MARK: copying from the screen
-    /// The windows of the macOS menu bar icons on show now, by window number.
-    static func windows() -> [Int: CGRect] {
-        var found: [Int: CGRect] = [:]
-        for window in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [Table] ?? [] where window[kCGWindowLayer as String] as? Int == 25 {
-            guard let id = window[kCGWindowNumber as String] as? Int, let box = window[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: box),
-                  frame.minY == 0, frame.width < 200 else { continue }
-            found[id] = frame
+    struct Window: Equatable { let number: Int, name: String, frame: CGRect }
+    /// The windows of the macOS menu bar icons on show now.
+    static func windows() -> [Window] {
+        (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [Table] ?? []).compactMap { window in
+            guard window[kCGWindowLayer as String] as? Int == 25, let number = window[kCGWindowNumber as String] as? Int, let box = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: box), frame.minY == 0, frame.width > 0, frame.width < 400 else { return nil }
+            return Window(number: number, name: window[kCGWindowName as String] as? String ?? "", frame: frame)
         }
-        return found
     }
-    static func copy(_ window: Int, width: CGFloat) -> NSImage? { capture(UInt32(window)).flatMap { trimmed($0, scale: CGFloat($0.width) / width) } }
+    /// macOS names many of these windows after the app. The others are found by where they are.
+    static func window(of icon: MenuBarIcon, middle: CGFloat, among windows: [Window], alone: Bool) -> Window? {
+        if alone, let named = windows.first(where: { $0.name == icon.bundle }) { return named }
+        return windows.filter { abs($0.frame.midX - middle) < 4 }.min { abs($0.frame.midX - middle) < abs($1.frame.midX - middle) }
+    }
+    /// Saves the icon's picture. `false` when there is nothing in it or nothing new.
+    static func keep(_ window: Window, for icon: MenuBarIcon) -> Bool {
+        guard let picture = capture(UInt32(window.number)).flatMap({ trimmed($0) }), let data = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:]) else { return false }
+        guard (try? Data(contentsOf: copy(icon))) != data else { return false }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return (try? data.write(to: copy(icon), options: .atomic)) != nil
+    }
     /// Cuts away the empty space around a copied icon.
-    private static func trimmed(_ cg: CGImage, scale: CGFloat) -> NSImage? {
-        let w = cg.width, h = cg.height
-        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-        let p = c.data!.assumingMemoryBound(to: UInt8.self); var x0 = w, x1 = -1, y0 = h, y1 = -1
-        for y in 0..<h { for x in 0..<w where p[(y * w + x) * 4 + 3] > 24 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
-        guard x1 >= x0, let cut = cg.cropping(to: CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)) else { return nil }
-        return NSImage(cgImage: cut, size: NSSize(width: CGFloat(cut.width) / scale, height: CGFloat(cut.height) / scale))
+    static func trimmed(_ picture: CGImage) -> CGImage? {
+        guard let pixels = Pixels(picture) else { return nil }
+        var box: (left: Int, right: Int, top: Int, bottom: Int)?
+        for y in 0..<pixels.height { for x in 0..<pixels.width where pixels.alpha(x, y) > 24 { box = box.map { (min($0.left, x), max($0.right, x), min($0.top, y), max($0.bottom, y)) } ?? (x, x, y, y) } }
+        return box.flatMap { picture.cropping(to: CGRect(x: $0.left, y: $0.top, width: $0.right - $0.left + 1, height: $0.bottom - $0.top + 1)) }
     }
     private static let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
     private static func capture(_ window: UInt32) -> CGImage? {

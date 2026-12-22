@@ -7,6 +7,17 @@ extension AXUIElement {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(self, name as CFString, &value) == .success ? value : nil
     }
+    /// Tells "it has none" (success with nothing) from "it did not answer".
+    func ask(_ name: String) -> Result<AXUIElement?, NoAnswer> {
+        var value: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(self, name as CFString, &value) {
+        case .success: return .success(value.flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil })
+        case .cannotComplete: return .failure(NoAnswer())
+        default: return .success(nil)
+        }
+    }
+    struct NoAnswer: Error {}
+
     func text(_ name: String) -> String? { value(name) as? String }
     func flag(_ name: String) -> Bool { value(name) as? Bool ?? false }
     func number(_ name: String) -> Int? { value(name) as? Int }
@@ -14,15 +25,23 @@ extension AXUIElement {
     func child(_ name: String) -> AXUIElement? { value(name).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil } }
     var children: [AXUIElement] { list("AXChildren") }
 
-    /// The middle, measured from the left of the screen.
-    var middle: CGFloat {
-        var at = CGPoint.zero, size = CGSize.zero
+    var position: CGPoint {
+        var at = CGPoint.zero
         if let v = value("AXPosition"), CFGetTypeID(v) == AXValueGetTypeID() { AXValueGetValue(v as! AXValue, .cgPoint, &at) }
+        return at
+    }
+    var size: CGSize {
+        var size = CGSize.zero
         if let v = value("AXSize"), CFGetTypeID(v) == AXValueGetTypeID() { AXValueGetValue(v as! AXValue, .cgSize, &size) }
-        return at.x + size.width / 2
+        return size
+    }
+    /// The middle, measured from the left of the screen.
+    var middle: CGFloat { position.x + size.width / 2 }
+    func move(to spot: CGPoint) {
+        var spot = spot; if let v = AXValueCreate(.cgPoint, &spot) { AXUIElementSetAttributeValue(self, kAXPositionAttribute as CFString, v) }
     }
     /// Waits for the other app, so never on the main queue.
-    func press() { DispatchQueue.global(qos: .userInitiated).async { AXUIElementPerformAction(self, kAXPressAction as CFString) } }
+    func press() { if Rehearsal.quiet { return }; DispatchQueue.global(qos: .userInitiated).async { AXUIElementPerformAction(self, kAXPressAction as CFString) } }
 
     /// The entries of a menu bar item or a submenu, read without opening it.
     var menu: [MenuEntry] {

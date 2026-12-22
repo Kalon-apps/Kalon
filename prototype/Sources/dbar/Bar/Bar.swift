@@ -156,7 +156,7 @@ final class Bar: NSView {
         show(true, after: 0.05)
         // A pointer that stays is likely to click, so the panel program gets ready.
         warm?.invalidate(); warm = .scheduledTimer(withTimeInterval: 0.06, repeats: false) { _ in BarApp.shared.panels.prepare() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { MenuBarIconsSource.shared.copyFromScreen() }
+        if MenuBarIconsSource.shared.running { MenuBarIconsSource.shared.look() }
     }
     override func mouseExited(with event: NSEvent) { show(false, after: 0.5); warm?.invalidate() }
     override func mouseUp(with event: NSEvent) { BarApp.shared.panels.close() }

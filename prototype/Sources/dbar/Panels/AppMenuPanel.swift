@@ -3,10 +3,10 @@ import SwiftUI
 /// Another app's own menu, drawn in the bar's colours.
 enum AppMenuPanel: PanelKind {
     static let name = "menu", width: CGFloat? = 250
-    static func view(_ request: PanelRequest) -> some View { Details(menu: request.menu) }
+    static func view(_ request: PanelRequest) -> some View { Details(menu: request.menu, request: request) }
 
     struct Details: View {
-        let menu: PanelRequest.AppMenu?
+        let menu: PanelRequest.AppMenu?, request: PanelRequest
         @State private var entries: [MenuEntry]?
         var body: some View {
             ScrollView {
@@ -24,12 +24,27 @@ enum AppMenuPanel: PanelKind {
                 let items = app.child("AXExtrasMenuBar")?.children ?? []
                 guard items.indices.contains(menu.index) else { DispatchQueue.main.async(execute: Self.dismiss); return }
                 let found = items[menu.index].menu
-                DispatchQueue.main.async {
-                    if found.isEmpty { Self.dismiss(); items[menu.index].press() } else { entries = found }       // no readable menu: the app opens its own window
-                }
+                DispatchQueue.main.async { if found.isEmpty { Self.dismiss() } else { entries = found } }
+                if found.isEmpty { AppWindow.open(items[menu.index], of: app, below: request) }
             }
         }
         static func dismiss() { (NSApp.delegate as? PanelApp)?.close() }
+    }
+
+    /// Some apps have no menu but a small window of their own. macOS would open it below its hidden menu bar, so it is moved below the bar's icon.
+    private enum AppWindow {
+        static func open(_ item: AXUIElement, of app: AXUIElement, below request: PanelRequest) {
+            guard !Rehearsal.quiet, request.edge == "top" else { item.press(); return }
+            let before = app.list("AXWindows").map(\.position); item.press()
+            for _ in 0..<25 {
+                usleep(30_000)
+                guard let new = app.list("AXWindows").first(where: { window in window.text("AXSubrole") != "AXStandardWindow" && window.position.y < 80 && !before.contains(window.position) }) else { continue }
+                // Screen height is measured from the top here and from the bottom in the request.
+                let bottom = (NSScreen.screens.first?.frame.maxY ?? 0) - request.bar.minY, screen = NSScreen.screens.first { $0.frame.intersects(request.bar) }?.frame ?? .infinite
+                let x = min(max(request.anchor.midX - new.size.width / 2, screen.minX + 8), screen.maxX - new.size.width - 8)
+                new.move(to: CGPoint(x: x, y: bottom + 4)); return
+            }
+        }
     }
 
     private struct Entries: View {

@@ -16,7 +16,7 @@ final class VoiceModes: ObservableObject {
 
     /// Reads once for each set of apps, so Apple's panel shows for a moment only when something is new.
     func refresh() {
-        let now = PrivacySource.shared, users = now.listening.joined(separator: "\n") + (now.camera ? "\ncamera" : "")
+        let now = PrivacySource.shared, users = (now.listening + (now.camera ? ["camera"] : [])).joined(separator: "\n")
         if users.isEmpty { apps = []; seen = ""; return }
         if users != seen || apps.isEmpty { seen = users; visit(nil) }
     }

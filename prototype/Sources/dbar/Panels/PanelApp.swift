@@ -17,6 +17,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             }
         }
         MusicSource.shared.artSize = 240
+        PrivacySource.shared.watchesScreen = (try? Config(file: file))?.own("privacy", "screen") as? Bool ?? false
         MusicSource.shared.turn(on: true)                                                       // the only source that needs a moment
         restSoon()
     }

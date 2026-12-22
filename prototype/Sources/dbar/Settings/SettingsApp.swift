@@ -8,7 +8,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     static func main(_ file: URL, page: String) -> Never {
         let m = SettingsModel(file: file); shared = SettingsApp(m); shared.go(page)
-        let app = NSApplication.shared; app.setActivationPolicy(.regular); app.delegate = shared; app.run(); exit(0)
+        let app = NSApplication.shared; app.setActivationPolicy(CommandLine.arguments.contains("--snapshot") ? .prohibited : .regular); app.delegate = shared; app.run(); exit(0)
     }
     /// "look", "widget.weather", ...
     func go(_ page: String) {
