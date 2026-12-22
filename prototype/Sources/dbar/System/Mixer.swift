@@ -118,6 +118,9 @@ final class Gain {
         for buffer in to { if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) } }
         // The device's own microphone, if it has one, comes first. The app is the last.
         guard let source = from.last, let samples = source.mData?.assumingMemoryBound(to: Float.self), source.mNumberChannels > 0 else { return }
+        // The app's sound always has two channels: side by side in one buffer, or in the last two.
+        let apart = source.mNumberChannels == 1 && from.count > 1 && from[from.count - 2].mNumberChannels == 1
+        let first = apart ? from[from.count - 2].mData?.assumingMemoryBound(to: Float.self) ?? samples : samples
         let wide = Int(source.mNumberChannels)
         let frames = Int(source.mDataByteSize) / 4 / wide
         let start = now.pointee
@@ -129,6 +132,7 @@ final class Gain {
             let room = min(frames, Int(buffer.mDataByteSize) / 4 / max(1, across))
             for side in 0..<across where channel + side < 2 {
                 let take = min(channel + side, wide - 1)
+                let samples = channel + side == 0 ? first : samples
                 // A sudden jump in level is heard as a click, so it slides there within one round.
                 for frame in 0..<room {
                     data[frame * across + side] = samples[frame * wide + take] * (start + (end - start) * Float(frame) / Float(max(1, room)))

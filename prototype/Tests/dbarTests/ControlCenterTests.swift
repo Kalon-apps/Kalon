@@ -96,6 +96,25 @@ import Testing
         for index in stride(from: 2, to: 128, by: 2) { #expect(first[index - 2] - first[index] < 0.01 && first[index] <= first[index - 2]) }
         #expect(pass(gain).allSatisfy { $0 == 0 })
     }
+    /// Some devices hand over left and right one after the other instead of side by side.
+    @Test func leftAndRightMayComeApart() {
+        var left = [Float](repeating: 0.2, count: 8), right = [Float](repeating: 0.6, count: 8), out = [Float](repeating: 7, count: 16)
+        left.withUnsafeMutableBytes { left in
+            right.withUnsafeMutableBytes { right in
+                out.withUnsafeMutableBytes { out in
+                    let input = AudioBufferList.allocate(maximumBuffers: 2)
+                    let output = AudioBufferList.allocate(maximumBuffers: 1)
+                    input[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: 32, mData: left.baseAddress)
+                    input[1] = AudioBuffer(mNumberChannels: 1, mDataByteSize: 32, mData: right.baseAddress)
+                    output[0] = AudioBuffer(mNumberChannels: 2, mDataByteSize: 64, mData: out.baseAddress)
+                    Gain(1).pass(input.unsafePointer, output.unsafeMutablePointer)
+                    free(input.unsafeMutablePointer)
+                    free(output.unsafeMutablePointer)
+                }
+            }
+        }
+        #expect(out[0] == 0.2 && out[1] == 0.6 && out[14] == 0.2)
+    }
     @Test func aHeadsetsOwnMicrophoneIsNotPlayedBack() { #expect(pass(Gain(1), extra: true).allSatisfy { $0 == 0.5 }) }
     @Test func devicesWithMoreSpeakersGetSilenceOnTheRest() {
         let out = pass(Gain(1), channels: 4)
