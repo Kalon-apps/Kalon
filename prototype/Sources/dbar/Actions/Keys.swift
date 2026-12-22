@@ -20,6 +20,9 @@ enum Keys {
         let parts = shortcut.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
         guard let key = parts.last, let code = codes[key] else { return }
         let flags = parts.dropLast().compactMap { modifiers[$0] }.reduce(into: CGEventFlags()) { $0.insert($1) }
+        post(code, flags)
+    }
+    static func post(_ code: CGKeyCode, _ flags: CGEventFlags) {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: down)
             event?.flags = flags

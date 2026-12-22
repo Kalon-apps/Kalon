@@ -45,7 +45,7 @@ enum Actions {
         switch parts[0] {
         case "panel": Bridges.current.openPanel(rest, from: view, widget: widget)
         case "settings": Bridges.current.openSettings(rest)
-        case "workspace" where Int(rest) != nil: WorkspaceSource.go("anywhere", rest)
+        case "workspace" where Int(rest) != nil: WorkspaceSource.go(.number(Int(rest)!))
         case "send": if let widget { Bridges.current.send(rest, value, to: widget) }
         case "bar" where BarChange(rest) != nil: Bridges.current.change(BarChange(rest)!)
         case "link":

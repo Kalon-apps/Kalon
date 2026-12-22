@@ -27,9 +27,9 @@ extension Actions {
     ]
 
     static let workspaces = [
-        Action(name: "workspace.next", title: "Next workspace") { WorkspaceSource.go("next") },
-        Action(name: "workspace.prev", title: "Previous workspace") { WorkspaceSource.go("prev") },
-        Action(name: "workspace.back", title: "Last used workspace") { WorkspaceSource.go("back-and-forth") },
+        Action(name: "workspace.next", title: "Next workspace") { WorkspaceSource.go(.next) },
+        Action(name: "workspace.prev", title: "Previous workspace") { WorkspaceSource.go(.previous) },
+        Action(name: "workspace.back", title: "Last used workspace") { WorkspaceSource.go(.back) },
     ]
 
     static let connections = [
