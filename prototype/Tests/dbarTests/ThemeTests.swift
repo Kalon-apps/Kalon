@@ -13,6 +13,11 @@ import Testing
             #expect(Palette.contrast(side[text]!, side[behind]!) >= least, "\(text) on \(behind), \(what)")
         }
     }
+    @Test(arguments: [("surface", 1.0, false, true), ("surface", 0.3, false, false), ("surface/0.3", 1, false, false), ("surface", 0.3, true, true), ("none", 1, false, true)])
+    func aShadowNeedsSomethingThatCastsIt(background: String, opacity: Double, blur: Bool, wanted: Bool) throws {
+        let config = try Home().config("[bar]\nshadow = true\nbackground = \"\(background)\"\nbackground_opacity = \(opacity)\nblur = \(blur)\n")
+        #expect(Theme(config: config).shadow("bar", config) == wanted)
+    }
     @Test func textCanBeReadWhateverThePicture() {
         for hue in stride(from: 0.0, to: 360, by: 20) {
             for style in WallpaperColors.Style.allCases {

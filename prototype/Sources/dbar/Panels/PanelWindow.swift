@@ -14,7 +14,7 @@ final class PanelWindow: NSPanel {
         backgroundColor = .clear
         hidesOnDeactivate = false
         level = .popUpMenu
-        hasShadow = Skin.config.flag("panel", "shadow")
+        hasShadow = Skin.theme.shadow("panel", Skin.config)
         collectionBehavior = [.canJoinAllSpaces, .ignoresCycle, .fullScreenAuxiliary]
         becomesKeyOnlyIfNeeded = true
         Rehearsal.hide(self)

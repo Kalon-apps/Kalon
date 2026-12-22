@@ -57,7 +57,7 @@ final class Bar: NSView {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false
-        panel.hasShadow = config.flag("bar", "shadow")
+        panel.hasShadow = look.theme.shadow("bar", config)
         panel.alphaValue = config.num("bar", "opacity")
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, config.flag("bar", "fullscreen") ? .fullScreenAuxiliary : .fullScreenNone]

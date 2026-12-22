@@ -54,6 +54,12 @@ struct Theme {
         let br: CACornerMask = flipped ? .layerMaxXMaxYCorner : .layerMaxXMinYCorner
         return ["top": [tl, tr], "bottom": [bl, br], "left": [tl, bl], "right": [tr, br]][v] ?? [tl, tr, bl, br]
     }
+    /// Whether the bar or a panel gets the shadow the person asked for. macOS draws it behind the whole window,
+    /// so under a surface that is hardly there it would show as grey dirt with a hard rim.
+    func shadow(_ place: String, _ config: Config) -> Bool {
+        let filled = color(config.str(place, "background"), config.num(place, "background_opacity")).alphaComponent
+        return config.flag(place, "shadow") && (filled == 0 || filled >= 0.5 || config.flag(place, "blur"))
+    }
     func color(_ spec: String, _ opacity: CGFloat) -> NSColor {
         let c = color(spec)
         return c.withAlphaComponent(c.alphaComponent * opacity)
