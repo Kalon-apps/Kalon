@@ -58,17 +58,19 @@ import Testing
         #expect(Pixels(found[0].picture)!.alpha(10, 10) == 255 && Pixels(found[1].picture)!.alpha(10, 10) == 0)
     }
     /// An app greys its icon to say "off". The strength of a copy is measured over all icons together, or every grey one would look on.
+    /// macOS draws ordinary icons not quite black either, and those should be as strong as dbar's own.
     @Test func aGreyIconStaysGrey() {
-        let faint = draw(40) {
+        let strengths = [1, 0.85, 0.4]
+        let faint = draw(30) {
             $0.setAlpha(0.1)
-            $0.setFillColor(CGColor(gray: 0, alpha: 1))
-            $0.fill(CGRect(x: 0, y: 0, width: 20, height: 40))
-            $0.setFillColor(CGColor(gray: 0, alpha: 0.4))
-            $0.fill(CGRect(x: 20, y: 0, width: 20, height: 40))
+            for (index, strength) in strengths.enumerated() {
+                $0.setFillColor(CGColor(gray: 0, alpha: strength))
+                $0.fill(CGRect(x: index * 10, y: 0, width: 10, height: 30))
+            }
         }
-        let windows = [0.0, 10].map { MenuBarArt.Window(number: Int($0), name: "a", frame: CGRect(x: $0, y: 0, width: 10, height: 20)) }
-        let found = MenuBarArt.cut(faint, windows).map { Int(Pixels($0.picture)!.alpha(10, 10)) }
-        #expect(found[0] == 255 && abs(found[1] - 102) < 12, "\(found)")
+        let windows = [0.0, 5, 10].map { MenuBarArt.Window(number: Int($0), name: "a", frame: CGRect(x: $0, y: 0, width: 5, height: 15)) }
+        let found = MenuBarArt.cut(faint, windows).map { Int(Pixels($0.picture)!.alpha(5, 5)) }
+        #expect(found[0] == 255 && found[1] == 255 && abs(found[2] - 102) < 12, "\(found)")
     }
     @Test func onlyTheMainScreensIconsCount() {
         func window(_ x: Double, _ y: Double = 0, layer: Int = 25) -> Table {

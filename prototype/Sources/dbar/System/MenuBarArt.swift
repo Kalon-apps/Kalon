@@ -157,7 +157,9 @@ enum MenuBarArt {
         let scale = CGFloat(all.width) / whole.width
         return windows.compactMap { window in
             let box = window.frame.offsetBy(dx: -whole.minX, dy: -whole.minY)
-            return all.cropping(to: CGRect(x: box.minX * scale, y: box.minY * scale, width: box.width * scale, height: box.height * scale)).map { (window, $0) }
+            let piece = all.cropping(to: CGRect(x: box.minX * scale, y: box.minY * scale, width: box.width * scale, height: box.height * scale))
+            // macOS draws an ordinary icon at 85%. One that is much weaker says "off" and should keep saying so.
+            return piece.map { (window, Pixels($0)?.strengthened(from: 180) ?? $0) }
         }
     }
 }

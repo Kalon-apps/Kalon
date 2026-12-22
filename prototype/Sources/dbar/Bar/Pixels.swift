@@ -25,11 +25,10 @@ final class Pixels {
         return (Double(data[at]) * 0.21 + Double(data[at + 1]) * 0.72 + Double(data[at + 2]) * 0.07) / alpha
     }
 
-    /// Gives a picture that was copied from something almost transparent its full strength back.
-    func strengthened() -> CGImage? {
-        let all = stride(from: 0, to: width * height * 4, by: 4)
-        let top = Int(all.map { data[$0 + 3] }.max() ?? 0)
-        guard top > 8, top < 250 else { return context.makeImage() }
+    /// Gives a picture that was copied from something almost transparent its full strength back. One weaker than `least` stays as it is.
+    func strengthened(from least: Int = 8) -> CGImage? {
+        let top = Int(stride(from: 3, to: width * height * 4, by: 4).map { data[$0] }.max() ?? 0)
+        guard top > least, top < 250 else { return context.makeImage() }
         for at in 0..<width * height * 4 { data[at] = UInt8(min(255, Int(data[at]) * 255 / top)) }
         return context.makeImage()
     }
