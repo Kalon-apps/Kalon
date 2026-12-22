@@ -34,7 +34,7 @@ final class PopUps {
             if let new, new != old, old != nil || kind.fromNothing, !BarApp.shared.panels.isOpen { show(new) }
         }
     }
-    func show(_ content: PopUpContent, on screen: NSScreen? = nil) {
+    func show(_ content: PopUpContent) {
         guard let config, let theme else { return }
         if window == nil { window = PopUpWindow(config, theme) { [weak self] in self?.window = nil } }
         window?.show(content, bar: BarApp.shared.bars.first)
@@ -170,12 +170,7 @@ private final class PopUpWindow: NSPanel {
             self.config = config
             self.theme = theme
             let name = config.root.get(["panel", "font"]) as? String ?? config.str("style", "font")
-            let size = config.num("panel", "size")
-            font =
-                NSFont(
-                    descriptor: NSFontDescriptor(fontAttributes: [.family: name, .traits: [NSFontDescriptor.TraitKey.weight: NSFont.Weight.semibold.rawValue]]),
-                    size: size
-                ).flatMap { ["system", "mono", "rounded"].contains(name) ? nil : $0 } ?? .monospacedDigitSystemFont(ofSize: size, weight: .semibold)
+            font = Config.font(name, config.num("panel", "size"), .semibold)
             super.init(frame: .zero)
         }
         required init?(coder: NSCoder) { nil }

@@ -67,8 +67,12 @@ enum Icons {
             return true
         }
     }
-    static func battery(_ percent: Int, charging: Bool, color: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 25, height: 12), flipped: false) { r in
+    /// Twelve points high at the usual icon size of 13.
+    static func battery(_ percent: Int, charging: Bool, size: CGFloat = 13, color: NSColor) -> NSImage {
+        let scale = size / 13
+        return NSImage(size: NSSize(width: 25 * scale, height: 12 * scale), flipped: false) { _ in
+            let r = NSRect(x: 0, y: 0, width: 25, height: 12)
+            NSGraphicsContext.current?.cgContext.scaleBy(x: scale, y: scale)
             let body = NSRect(x: 0.6, y: 0.6, width: 21.8, height: 10.8)
             let shell = NSBezierPath(roundedRect: body, xRadius: 3.6, yRadius: 3.6)
             color.withAlphaComponent(0.45).set()

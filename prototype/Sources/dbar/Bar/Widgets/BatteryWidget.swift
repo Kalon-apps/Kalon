@@ -18,7 +18,7 @@ enum BatteryKind: WidgetKind {
         if style.option("icon_style", "drawn") == "symbol" {
             content.icon = symbol(now)
         } else {
-            content.image = Icons.battery(now.percent, charging: now.plugged, color: style.paint(color ?? style.text("foreground")))
+            content.image = Icons.battery(now.percent, charging: now.plugged, size: style.number("icon_size"), color: style.paint(color ?? style.text("foreground")))
         }
         return content
     }

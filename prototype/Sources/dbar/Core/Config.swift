@@ -111,14 +111,19 @@ struct Config {
         let size = CGFloat(pick("size") as? Double ?? 13) * scale
         let weights: [String: NSFont.Weight] = ["light": .light, "regular": .regular, "medium": .medium, "semibold": .semibold, "bold": .bold]
         let weight = weights[pick("weight") as? String ?? ""] ?? .medium
-        let family = pick("font") as? String ?? "system"
-        if family == "system" { return .monospacedDigitSystemFont(ofSize: size, weight: weight) }
-        if family == "mono" { return .monospacedSystemFont(ofSize: size, weight: weight) }
-        if family == "rounded", let d = NSFont.systemFont(ofSize: size, weight: weight).fontDescriptor.withDesign(.rounded) {
-            return NSFont(descriptor: d, size: size)!
+        return Self.font(pick("font") as? String ?? "system", size, weight)
+    }
+    /// A font by the name of its family, or one of macOS's own: "system", "mono" or "rounded".
+    static func font(_ family: String, _ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+        let usual = NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+        switch family {
+        case "system": return usual
+        case "mono": return .monospacedSystemFont(ofSize: size, weight: weight)
+        case "rounded": return usual.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? usual
+        default:
+            let wish = NSFontDescriptor(fontAttributes: [.family: family, .traits: [NSFontDescriptor.TraitKey.weight: weight.rawValue]])
+            return NSFont(descriptor: wish, size: size) ?? usual
         }
-        let d = NSFontDescriptor(fontAttributes: [.family: family, .traits: [NSFontDescriptor.TraitKey.weight: weight.rawValue]])
-        return NSFont(descriptor: d, size: size) ?? .systemFont(ofSize: size, weight: weight)
     }
 
     static func seconds(_ v: Any?) -> Double {

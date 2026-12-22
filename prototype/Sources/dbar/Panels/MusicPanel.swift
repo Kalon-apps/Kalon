@@ -60,7 +60,7 @@ enum MusicPanel: PanelKind {
             }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size > 100 ? 14 : 9))
         }
         private func progress(_ song: Song) -> some View {
-            TimelineView(.periodic(from: .now, by: 1)) { tick in
+            TimelineView(.animation(minimumInterval: 1, paused: !song.playing)) { tick in
                 let now = song.position(at: tick.date)
                 VStack(spacing: 5) {
                     Slide(value: now / song.length, height: 5, live: false, label: "Position") { source.seek(to: $0 * song.length) }

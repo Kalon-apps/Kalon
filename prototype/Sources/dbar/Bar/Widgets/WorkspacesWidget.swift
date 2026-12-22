@@ -89,9 +89,10 @@ final class WorkspacesWidget: Widget {
         paintSeparators()
         let names: [Any] = style.option("labels", [])
         let labelled = style.option("label_on", "all")
-        for (workspace, cell) in zip(shown, cells) {
+        let highlighted = shown.firstIndex(where: \.focused)
+        for (index, (workspace, cell)) in zip(shown, cells).enumerated() {
             let state = workspace.state
-            if !workspace.focused { paintBox(cell, state) }
+            if index != highlighted { paintBox(cell, state) }  // each screen may have one of its own
             if dots || labelled == "none" || (labelled == "in use" && state == "empty") { continue }
             let label = names.indices.contains(workspace.number - 1) ? names[workspace.number - 1] as? String ?? workspace.name : workspace.name
             let text = NSAttributedString(

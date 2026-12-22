@@ -45,7 +45,7 @@ struct WifiPage: View {
             }
         } label: {
             HStack(spacing: 9) {
-                Image(systemName: "wifi", variableValue: Double(network.signal + 90) / 45).frame(width: 20)
+                Image(systemName: "wifi", variableValue: min(1, max(0, Double(network.signal + 90) / 45))).frame(width: 20)
                 Text(network.name).lineLimit(1)
                 Spacer()
                 if used {
