@@ -118,6 +118,9 @@ import Testing
         model.remove(Extension.installed("one-to-remove", home.folder)!)
         #expect(model.problem == nil && model.config.problems.isEmpty && !home.text()!.contains("one-to-remove"), "\(home.text() ?? "")")
     }
+    @Test func everyLookCanBeChosenBeforeAnyIsInstalled() {
+        #expect(Shelf.names("looks", "toml", in: [home.folder, Project.store]).contains("islands"))
+    }
     @Test func anUpdatedExtensionCountsAsAChange() throws {
         home.write("name = \"Test\"", to: "extensions/pal/extension.toml")
         home.write("-- one", to: "extensions/pal/main.lua")

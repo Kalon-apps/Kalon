@@ -351,15 +351,7 @@ final class SettingsModel: ObservableObject {
         set(.theme, "source", n)
     }
     private func fetch(_ p: String) { Shelf.take(p, into: dir) }
-    func names(_ folder: String, _ ext: String) -> [String] {
-        Set(
-            [dir, store].flatMap {
-                ((try? FileManager.default.contentsOfDirectory(atPath: $0.appendingPathComponent(folder).path)) ?? []).filter { $0.hasSuffix(".\(ext)") }.map {
-                    String($0.dropLast(ext.count + 1))
-                }
-            }
-        ).sorted()
-    }
+    func names(_ folder: String, _ ext: String) -> [String] { Shelf.names(folder, ext, in: [dir, store]) }
     func found(_ p: String) -> URL {
         let own = dir.appendingPathComponent(p)
         return FileManager.default.fileExists(atPath: own.path) ? own : store.appendingPathComponent(p)

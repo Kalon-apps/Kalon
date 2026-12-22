@@ -5,9 +5,7 @@ enum BarMenu {
     static func make() -> NSMenu {
         let menu = NSMenu()
         let config = BarApp.shared.config
-        let looks = ((try? FileManager.default.contentsOfDirectory(atPath: config.dir.appendingPathComponent("looks").path)) ?? []).filter {
-            $0.hasSuffix(".toml")
-        }.map { String($0.dropLast(5)) }.sorted()
+        let looks = Shelf.names("looks", "toml", in: [config.dir, Shelf.folder])
         menu.addItem(choices("Position", "position", ["top", "bottom", "left", "right"], config.str("bar", "position")))
         menu.addItem(choices("Look", "look", looks, config.str("bar", "look")))
         menu.addItem(.separator())
