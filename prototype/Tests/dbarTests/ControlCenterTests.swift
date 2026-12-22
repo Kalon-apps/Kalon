@@ -123,6 +123,13 @@ import Testing
 }
 
 @MainActor @Suite struct WeatherReading {
+    @Test func anErrorIsNoAnswer() throws {
+        func answer(_ status: Int) throws -> URLResponse {
+            try #require(HTTPURLResponse(url: URL(string: "https://a.example")!, statusCode: status, httpVersion: nil, headerFields: nil))
+        }
+        #expect(throws: Never.self) { try Net.check(answer(200)) }
+        #expect(throws: URLError.self) { try Net.check(answer(429)) }
+    }
     @Test func readsAnAnswer() throws {
         let answer: Table = [
             "current": ["temperature_2m": 7.6, "apparent_temperature": 5, "weather_code": 61, "is_day": 0, "wind_speed_10m": 12.2, "relative_humidity_2m": 81]

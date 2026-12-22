@@ -16,7 +16,7 @@ enum NoteAct: Codable, Equatable {
     case quiet(Bool)
 }
 
-/// The notifications of today, newest first. They live only in the bar's memory: nothing anyone writes to you is saved to disk.
+/// The latest notifications, newest first. They live only in the bar's memory: nothing anyone writes to you is saved to disk.
 final class NoteSource: Source {
     static let shared = NoteSource()
     static let most = 60

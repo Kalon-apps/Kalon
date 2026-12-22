@@ -118,6 +118,13 @@ import Testing
         model.remove(Extension.installed("one-to-remove", home.folder)!)
         #expect(model.problem == nil && model.config.problems.isEmpty && !home.text()!.contains("one-to-remove"), "\(home.text() ?? "")")
     }
+    @Test func aCommandKeepsItsBackslashes() throws {
+        let run = try #require(SettingsList.of("widget.script").first { $0.key == "run" })
+        let clock = try #require(SettingsList.of("widget.clock").first { $0.key == "vertical_format" })
+        let command = #"awk '{printf "%s\n", $1}' file"#
+        #expect(run.typed(run.shown(command)) == command)
+        #expect(clock.shown("HH\nmm") == "HH\\nmm" && clock.typed("HH\\nmm") == "HH\nmm")
+    }
     @Test func everyLookCanBeChosenBeforeAnyIsInstalled() {
         #expect(Shelf.names("looks", "toml", in: [home.folder, Project.store]).contains("islands"))
     }

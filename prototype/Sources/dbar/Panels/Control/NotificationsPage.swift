@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What came in today, by app.
+/// What came in, by app.
 struct NotificationsPage: View {
     @ObservedObject var source = NoteSource.shared
     @State private var open: Set<String> = []
@@ -17,7 +17,7 @@ struct NotificationsPage: View {
             PanelCard { Text("Nothing new.").foregroundStyle(ink("on_surface_variant")).frame(maxWidth: .infinity).padding(.vertical, 26) }
         } else {
             HStack {
-                Caption("\(source.notes.count) today")
+                Caption(source.notes.count == 1 ? "1 notification" : "\(source.notes.count) notifications")
                 Spacer()
                 Button("Clear all") { act(.clear) }.buttonStyle(.plain).font(face(11, .medium)).foregroundStyle(ink("primary"))
             }

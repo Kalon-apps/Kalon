@@ -85,7 +85,9 @@ final class WeatherSource: Source {
         func get(_ address: String, _ query: [String: String]) async throws -> Data {
             var parts = URLComponents(string: address)!
             parts.queryItems = query.map { URLQueryItem(name: $0, value: $1) }
-            return try await URLSession.shared.data(for: Net.request(parts.url!)).0
+            let (data, response) = try await URLSession.shared.data(for: Net.request(parts.url!))
+            try Net.check(response)
+            return data
         }
         let found = try JSONSerialization.jsonObject(with: await get("https://geocoding-api.open-meteo.com/v1/search", ["count": "1", "name": town])) as? Table
         guard let place = (found?["results"] as? [Table])?.first, let latitude = place["latitude"] as? Double, let longitude = place["longitude"] as? Double

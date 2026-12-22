@@ -107,7 +107,7 @@ struct SettingRow: View {
             }
         case "icons": IconsControl(value: v as? Table ?? [:], m: m, t: t, key: s.key)
         default:
-            Entry(value: (v as? String ?? "").replacingOccurrences(of: "\n", with: "\\n"), width: 260) { put($0.replacingOccurrences(of: "\\n", with: "\n")) }
+            Entry(value: s.shown(v as? String ?? ""), width: 260) { put(s.typed($0)) }
         }
     }
     /// "top_right" becomes "Top right".

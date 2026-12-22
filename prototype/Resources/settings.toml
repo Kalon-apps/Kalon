@@ -731,14 +731,14 @@ key = "format"
 words = "date hour seconds 12 24"
 name = "Format"
 help = "EEE = Tue, d = 22, MMM = Dec, HH:mm = 22:06. The part before | is quieter."
-type = "text"
+type = "format"
 default = "EEE d|HH:mm"
 [[setting]]
 in = ["widget.clock"]
 key = "vertical_format"
 name = "Format on a side bar"
 help = "Use \\n for a new line."
-type = "text"
+type = "format"
 default = "HH\nmm"
 advanced = true
 [[setting]]
@@ -1133,7 +1133,7 @@ default = 16
 in = ["widget.text"]
 key = "content"
 name = "Text"
-type = "text"
+type = "format"
 default = "Text"
 [[setting]]
 in = ["panel"]

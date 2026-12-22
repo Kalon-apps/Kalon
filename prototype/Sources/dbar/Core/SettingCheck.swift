@@ -31,6 +31,10 @@ extension Setting {
         default: return value is String ? nil : "needs text in quotes"
         }
     }
+    /// How a text stands in its field. Only a format may hold line breaks, written as \\n; in a command those two signs mean something else.
+    func shown(_ text: String) -> String { type == "format" ? text.replacingOccurrences(of: "\n", with: "\\n") : text }
+    func typed(_ text: String) -> String { type == "format" ? text.replacingOccurrences(of: "\\n", with: "\n") : text }
+
     /// The sliders stay in the sensible range. The file may go well past it, but not so far that nothing can be drawn.
     private var limit: ClosedRange<Double> { Swift.min(min, 0) * 4...Swift.max(max * 4, 1) }
     private static func fits(_ value: Any, _ limit: ClosedRange<Double>) -> Bool { (value as? Double).map { $0.isFinite && limit.contains($0) } ?? false }
