@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 
 /// One thing dbar can know about, such as the battery or the current song.
 ///
@@ -23,7 +24,7 @@ class Source: ObservableObject {
     static var heard: (Source) -> Void = { _ in }
 }
 
-/// Keeps sources running for as long as it exists. Several may keep the same source; it stops when the last lets go.
+/// Keeps sources running for as long as it exists. Several may keep the same source; it stops soon after the last lets go.
 final class Keep {
     private static var users: [ObjectIdentifier: Int] = [:]
     private let sources: [Source]
@@ -34,10 +35,13 @@ final class Keep {
             source.turn(on: true)
         }
     }
-    deinit {
+    /// A closing panel lets go while SwiftUI is still taking its views apart. A source that stops may have news,
+    /// and news for half a view ends the program. So it stops once that is over.
+    deinit { DispatchQueue.main.async { [sources] in Self.letGo(sources) } }
+    private static func letGo(_ sources: [Source]) {
         for source in sources {
-            let left = Self.users[ObjectIdentifier(source), default: 1] - 1
-            Self.users[ObjectIdentifier(source)] = left
+            let left = users[ObjectIdentifier(source), default: 1] - 1
+            users[ObjectIdentifier(source)] = left > 0 ? left : nil
             if left == 0 { source.turn(on: false) }
         }
     }

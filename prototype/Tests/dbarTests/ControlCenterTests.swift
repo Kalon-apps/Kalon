@@ -30,16 +30,34 @@ import Testing
         #expect(PanelKinds.find("control.sound")?.name == "control" && PanelKinds.find("nothing") == nil)
         #expect(PanelRequest(kind: "control.sound", anchor: .zero, bar: .zero, edge: "top").page == "sound")
     }
-    @Test func aSourceStopsWhenTheLastOneLetsGo() {
+    @Test func aSourceStopsWhenTheLastOneLetsGo() async {
         final class Quiet: Source {}
+        func turn() async { await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } } }
         let source = Quiet()
         var first: Keep? = Keep([source])
         var second: Keep? = Keep([source])
         first = nil
+        await turn()
         #expect(source.running)
         second = nil
+        // Not yet: a panel that closes lets go while SwiftUI takes its views apart, and news at that moment ends the program.
+        #expect(source.running)
+        await turn()
         #expect(!source.running)
         _ = (first, second)
+    }
+    @Test func goingFromOnePageToTheNextStartsNothingAgain() async {
+        final class Counts: Source {
+            var starts = 0
+            override func start() { starts += 1 }
+        }
+        let source = Counts()
+        var keep: Keep? = Keep([source])
+        keep = nil
+        keep = Keep([source])
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        #expect(source.starts == 1 && source.running)
+        _ = keep
     }
 }
 
