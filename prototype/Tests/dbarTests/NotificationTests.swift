@@ -16,6 +16,7 @@ import Testing
     @Test func aBannerIsNotTheNotificationCentre() {
         let banner = ["381941CE-9BC6-4C3D-BFC4-879BD3644651", "title", "subtitle", "body", "widgets-overlay-view"]
         let center = ["AXNotificationListItems", "title", "body", "widget-editor-button", "xmark", "widgets-overlay-view"]
+        #expect(!(banner + ["AXNotificationListItems"]).contains(where: AppleBanners.marksTheCenter))  // two at once stand in a list
         #expect(!banner.contains(where: AppleBanners.marksTheCenter) && center.contains(where: AppleBanners.marksTheCenter))
     }
     @Test func newOnesComeFirstAndOldOnesFallOut() {

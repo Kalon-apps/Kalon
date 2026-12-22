@@ -116,8 +116,9 @@ final class AppleBanners {
         if let name = element.text("AXIdentifier"), marksTheCenter(name) { return true }
         return depth <= 6 && element.children.contains { isTheCenter($0, depth: depth + 1) }
     }
-    /// Only the opened Notification Centre has a list and widgets. A banner's window has just an empty place for widgets.
-    static func marksTheCenter(_ name: String) -> Bool { name == "AXNotificationListItems" || (name.hasPrefix("widget") && name != "widgets-overlay-view") }
+    /// Only the opened Notification Centre has widgets, or at least the button to add them. Two banners at once also stand in a list,
+    /// and a banner's window has an empty place for widgets, so neither of those says anything.
+    static func marksTheCenter(_ name: String) -> Bool { name.hasPrefix("widget") && name != "widgets-overlay-view" }
     private static func read(_ element: AXUIElement) -> Banner? {
         var parts: [String: String] = [:]
         var loose: [String] = []
