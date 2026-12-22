@@ -50,6 +50,25 @@ final class Notebook: Bridge {
         Actions.perform("bar.position.left", by: .stranger)
         #expect(notes.said.last == "change position.left")
     }
+    @Test func aPressThatEndsElsewhereWasAChangeOfMind() throws {
+        let config = try Home().config("[bar]\nleft = [\"x\"]\n[widget.x]\ntype = \"text\"\ntext = \"Hello\"\nclick = \"panel.control\"\n")
+        let look = Look(config: config, theme: Theme(config: config), vertical: false, thickness: 30)
+        let widget = WidgetKinds.find("text").view(Style(name: "x", look: look))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 30), styleMask: .borderless, backing: .buffered, defer: true)
+        window.contentView?.addSubview(widget)
+        widget.frame = NSRect(x: 0, y: 0, width: 80, height: 30)
+        func release(_ x: CGFloat) throws {
+            widget.mouseUp(
+                with: try #require(
+                    NSEvent.mouseEvent(
+                        with: .leftMouseUp, location: NSPoint(x: x, y: 15), modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0,
+                        clickCount: 1, pressure: 0)))
+        }
+        try release(200)
+        #expect(notes.said.isEmpty)
+        try release(40)
+        #expect(notes.said == ["panel control"])
+    }
     @Test func aMisspeltActionIsNoticed() throws {
         #expect(try Home().config("[widget.clock]\nclick = \"muisc.next\"").problems.count == 1)
         #expect(try Home().config("[widget.clock]\nclick = \"music.next\"\nright_click = \"open -a Notes\"").problems.isEmpty)

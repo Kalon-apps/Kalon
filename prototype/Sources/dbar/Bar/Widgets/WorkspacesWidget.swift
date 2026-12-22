@@ -136,8 +136,7 @@ final class WorkspacesWidget: Widget {
             ("Workspace \(workspace.name), \(workspace.state)", cell, { [weak self] in self?.perform("workspace.\(workspace.number)") })
         }
     }
-    override func mouseUp(with event: NSEvent) {
-        let spot = convert(event.locationInWindow, from: nil)
+    override func clicked(at spot: NSPoint) {
         func distance(_ cell: NSRect) -> CGFloat { style.vertical ? abs(cell.midY - spot.y) : abs(cell.midX - spot.x) }
         if let nearest = zip(shown, cells).min(by: { distance($0.1) < distance($1.1) }) { perform("workspace.\(nearest.0.number)") }
     }

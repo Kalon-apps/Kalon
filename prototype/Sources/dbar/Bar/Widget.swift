@@ -127,10 +127,14 @@ class Widget: NSView {
         hoverTimer = nil
     }
     override func mouseDown(with event: NSEvent) { tint(1.9) }
+    /// A press that ends somewhere else was a change of mind.
     override func mouseUp(with event: NSEvent) {
+        let spot = convert(event.locationInWindow, from: nil)
+        guard bounds.contains(spot) else { return }
         tint(1)
-        perform(action("click"))
+        clicked(at: spot)
     }
+    func clicked(at spot: NSPoint) { perform(action("click")) }
     override func rightMouseDown(with event: NSEvent) { if let action = action("right_click") { perform(action) } else { super.rightMouseDown(with: event) } }
     override func otherMouseUp(with event: NSEvent) { perform(action("middle_click")) }
     /// How far to scroll for one step.
@@ -138,7 +142,8 @@ class Widget: NSView {
     override func scrollWheel(with event: NSEvent) {
         guard event.momentumPhase.isEmpty else { return }
         if event.phase == .began { scrolled = 0 }
-        scrolled += event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 12)
+        // Up is where the finger goes, also when macOS turns pages the "natural" way round.
+        scrolled += event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 12) * (event.isDirectionInvertedFromDevice ? -1 : 1)
         while abs(scrolled) >= scrollStep {
             perform(action(scrolled > 0 ? "scroll_up" : "scroll_down"))
             scrolled -= scrolled > 0 ? scrollStep : -scrollStep

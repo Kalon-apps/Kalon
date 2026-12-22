@@ -76,15 +76,14 @@ final class MenuBarIconsWidget: Widget {
         if !source.allowed { source.ask() }
         return true
     }
-    override func mouseUp(with event: NSEvent) {
+    override func clicked(at spot: NSPoint) {
         guard source.allowed else {
             source.ask()
             return
         }
-        let spot = convert(event.locationInWindow, from: nil)
         if let index = items.indices.first(where: { box($0).contains(spot) }) { open(index) }
     }
-    override func rightMouseDown(with event: NSEvent) { mouseUp(with: event) }
+    override func rightMouseDown(with event: NSEvent) { clicked(at: convert(event.locationInWindow, from: nil)) }
     func open(app: String) { if let index = items.firstIndex(where: { $0.icon.name == app }) { open(index) } }
     private func open(_ index: Int) { BarApp.shared.panels.openMenu(of: items[index].icon, from: self, box: box(index)) }
 }
