@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 ( cd Sources/dbar-lua && xxd -i prelude.lua > prelude.h )
 log=$(mktemp); if ! swift build -c release > "$log" 2>&1; then grep error: "$log" | sort -u; rm "$log"; echo "BUILD FAILED, nothing was changed"; exit 1; fi; rm "$log"
 bin=.build/release; v=vendor/mediaremote-adapter
+# Reads what is playing. BSD licence, always this exact version.
+[ -d $v ] || { git clone -q https://github.com/ungive/mediaremote-adapter $v && git -C $v checkout -q ca788dc4375c50433e64c7891a8002eda2018a3d; } || { echo "Could not download mediaremote-adapter"; exit 1; }
 plist() { # folder, identifier, name, extra
   cat > "$1/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>

@@ -95,6 +95,22 @@ enum SelfTest {
         check("imported palettes stay in their folder and never replace each other (\(p1 ?? "-"), \(p2 ?? "-"))", p1 == "My Theme" && p2 == "My Theme 2" && FileManager.default.fileExists(atPath: m.dir.appendingPathComponent("palettes/My Theme.json").path) && m.config.str("theme", "source") == "My Theme 2")
         m.use(palette: "wallpaper")
 
+        // The launcher's file. Only with a temporary settings folder, so your own is never touched.
+        if ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] != nil, Raymarch.installed {
+            let before = m.launcher.text, was = m.launcher.table; func at(_ p: String...) -> Any? { m.launcher.table.get(p) }
+            check("launcher: \(m.launcher.features.count) features, \(m.launcher.rest(["keybinds"]).count) keys, \(m.launcher.notes.count) explanations found", m.launcher.features.count > 10 && m.launcher.rest(["keybinds"]).count > 10)
+            let t0 = Date(); check("launcher: a change is saved and accepted", m.setLauncher(["appearance"], "corner_radius", 14.0) && at("appearance", "corner_radius") as? Double == 14); print("      took \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+            check("launcher: only that line changed", zip(before.components(separatedBy: "\n"), m.launcher.text.components(separatedBy: "\n")).filter { $0 != $1 }.count == 1)
+            m.undo(); check("launcher: undo gives back the exact file", m.launcher.text == before)
+            check("launcher: a setting above the first section", m.setLauncher([], "hotkey", "alt+space") && at("hotkey") as? String == "alt+space"); m.undo()
+            let bad = m.setLauncher([], "hotkey", "banana+nothing"); check("launcher: a wrong value is refused and put back", !bad && m.launcher.text == before && m.note != nil)
+            m.setLauncher(["extensions", "calculator"], "enabled", false); check("launcher: a feature can be switched off", at("extensions", "calculator", "enabled") as? Bool == false); m.undo()
+            Launcher.paint(Skin.theme); m.launcher.read(); check("launcher: takes the bar's colours, keeps the rest", at("appearance", "accent") as? String == Launcher.hex("primary") && TomlEdit.literal(at("search", "paths") ?? "") == TomlEdit.literal(was.get(["search", "paths"]) ?? "-") && Launcher.accepts() == true)
+            check("launcher: a spare copy of your file was kept", (try? String(contentsOf: Raymarch.home.appendingPathComponent("config.toml.before-dbar"), encoding: .utf8)) == before)
+            check("search finds launcher settings (got \(first("launcher width")))", first("launcher width").hasPrefix("Launcher/Width"))
+        }
+        check("see-through colours survive the trip to the launcher", Launcher.spec("#11223380") == "#112233/0.5" && Launcher.hex("#112233/0.5") == "#11223380" && Launcher.hex("none") == "#00000000")
+
         // Sliders: a drag of 40 small steps, sent to a real slider in an invisible window off the screen.
         func drag<V: View>(_ v: V, pause: Double = 0) {
             NSApplication.shared.setActivationPolicy(.accessory); NSApp.finishLaunching()

@@ -26,7 +26,7 @@ enum SettingsList {
     /// The starting value of everything. Shared settings start in [style]; the rest where they belong.
     static let defaults: Table = {
         var t = Table()
-        for s in all { if let v = s.fallback { for p in s.places.contains("style") ? ["style"] : s.places where p.contains(".") || ["style", "bar", "panel", "theme", "wallpaper"].contains(p) { t.set(p.components(separatedBy: ".") + [s.key], v) } } }
+        for s in all { if let v = s.fallback { for p in s.places.contains("style") ? ["style"] : s.places where p.contains(".") || ["style", "bar", "panel", "theme", "wallpaper", "launcher"].contains(p) { t.set(p.components(separatedBy: ".") + [s.key], v) } } }
         return t
     }()
 
@@ -42,7 +42,7 @@ enum SettingsList {
             }
         }
         func keys(_ p: String...) -> Set<String> { Set(all.filter { !$0.places.filter(p.contains).isEmpty }.map(\.key)) }
-        for p in ["bar", "style", "panel", "theme", "wallpaper"] { if let t = user[p] as? Table { check(t, keys(p), p) } }
+        for p in ["bar", "style", "panel", "theme", "wallpaper", "launcher"] { if let t = user[p] as? Table { check(t, keys(p), p) } }
         for (n, g) in user["group"] as? Table ?? [:] { check(g as? Table ?? [:], keys("group"), "group.\(n)") }
         for (n, w) in user["widget"] as? Table ?? [:] {
             let type = config.type(n), own = Set((Extension.installed(n, config.dir)?.settings ?? []).map(\.key))
@@ -50,7 +50,7 @@ enum SettingsList {
             if type == "workspaces" { for s in states { if let t = (w as? Table)?[s] as? Table { check(t, keys("state"), "widget.\(n).\(s)") } } }
         }
         for g in (user["group"] as? Table ?? [:]).keys.sorted() where Config.builtin.contains(g) || Extension.installed(g, config.dir) != nil { out.append("The group “\(g)” has the same name as a widget. Rename the group") }
-        for k in user.keys where !["bar", "style", "panel", "theme", "wallpaper", "group", "widget"].contains(k) { out.append("[\(k)] is not a section") }
+        for k in user.keys where !["bar", "style", "panel", "theme", "wallpaper", "launcher", "group", "widget"].contains(k) { out.append("[\(k)] is not a section") }
         return out
     }
     static func distance(_ a: String, _ b: String) -> Int {
@@ -64,7 +64,7 @@ enum SettingsList {
         var out = "# Every setting, for reference. Written by build.sh from the settings list; the bar does not read it.\n# Most specific wins: a widget's state > the widget > its group > [style] > the look file.\n"
         let titles = [("bar", "[bar]"), ("style", "[style]   # all of these also work in [group.NAME] and [widget.NAME]"), ("group", "[group.NAME]"), ("widget", "[widget.NAME]")]
             + ["workspaces", "clock", "music", "volume", "brightness", "wifi", "tray", "battery", "bluetooth", "privacy", "spacer", "text", "script"].map { ("widget.\($0)", $0 == "script" ? "[widget.YOUR_OWN]" : "[widget.\($0)]") }
-            + [("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("theme", "[theme]"), ("wallpaper", "[wallpaper]")]
+            + [("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("theme", "[theme]"), ("wallpaper", "[wallpaper]"), ("launcher", "[launcher]")]
         for (place, title) in titles {
             out += "\n\(title)\n"
             for s in of(place) where s.name != s.key || place == "bar" {
@@ -149,7 +149,9 @@ enum TomlEdit {
         }
         guard let value else { return text }
         let entry = "\(name(key)) = \(literal(value))"
-        if let h = heads.last(where: { $0.path == table }) {
+        if table.isEmpty {                                                       // before the first section
+            lines.insert(entry, at: all.last { $0.table.isEmpty }?.lines.upperBound ?? heads.first?.line ?? lines.count)
+        } else if let h = heads.last(where: { $0.path == table }) {
             let after = all.last { $0.table == table && $0.lines.lowerBound > h.line }?.lines.upperBound ?? h.line + 1
             lines.insert(entry, at: after)
         } else {

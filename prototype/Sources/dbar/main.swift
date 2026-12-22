@@ -45,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if problem == nil { problem = SettingsList.unknown(in: config.user, config: config).first }
         theme = Theme(config: config); panels.close()
+        if config.root.get(["launcher", "match_colors"]) as? Bool == true { let t = theme!; DispatchQueue.global(qos: .utility).async { Launcher.paint(t) } }
         ClockSource.showsSeconds = config.widgets.contains { config.type($0) == "clock" && (config.own($0, "format") as? String ?? "").contains("s") }
         let wanted = ["spotify": "com.spotify.client"][config.own("music", "player") as? String ?? "spotify"] ?? config.own("music", "player") as! String
         if wanted != MusicSource.player { Sources.shared.stopAll(); MusicSource.player = wanted }

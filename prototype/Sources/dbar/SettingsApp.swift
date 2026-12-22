@@ -13,7 +13,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// "look", "widget.weather", ...
     func go(_ page: String) {
         let p = page.split(separator: ".", maxSplits: 1).map(String.init); if p.first != "open" { m.query = "" }
-        if ["widget", "group"].contains(p.first), p.count == 2 { m.widget = page; m.page = "widgets" } else if Page.all.contains(where: { $0.id == p.first }) { m.page = p[0] }
+        if ["widget", "group"].contains(p.first), p.count == 2 { m.widget = page; m.page = "widgets" } else if p.first == "launcher" { if p.count == 2 { m.launcherPart = p[1] }; m.page = "launcher" } else if Page.all.contains(where: { $0.id == p.first }) { m.page = p[0] }
     }
     func applicationDidFinishLaunching(_: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -50,7 +50,8 @@ struct Page: Identifiable {
         Page(id: "look", name: "Look", icon: "paintbrush", about: "Applies to the whole bar. Any widget can still differ.", words: "theme style appearance bar"),
         Page(id: "widgets", name: "Widgets", icon: "slider.horizontal.3", about: "Each widget's own options, and where it differs from the rest.", words: "options"),
         Page(id: "colors", name: "Colours", icon: "photo.on.rectangle", about: "From your wallpaper, or a fixed palette.", words: "theme palette wallpaper background picture dark light ink"),
-        Page(id: "extensions", name: "Extensions", icon: "puzzlepiece.extension", about: "More widgets, made by anyone.", words: "plugins install raymarch store"),
+        Page(id: "launcher", name: "Launcher", icon: "command", about: "Set up raymarch from here. Changes apply at once.", words: "raymarch search hotkey shortcut keys apps"),
+        Page(id: "extensions", name: "Extensions", icon: "puzzlepiece.extension", about: "More widgets, made by anyone.", words: "plugins install store"),
     ]
 }
 
@@ -77,6 +78,7 @@ struct SettingsWindow: View {
                 case "widgets": WidgetsPage(m: m, narrow: narrow)
                 case "colors": scroll { ColorsPage(m: m) }
                 case "extensions": scroll { ExtensionsPage(m: m) }
+                case "launcher": scroll { LauncherPage(m: m) }.onAppear { m.launcher.read(); m.objectWillChange.send() }
                 default: scroll { LayoutPage(m: m) }
                 } }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -363,19 +365,6 @@ struct ExtensionsPage: View {
             if mine.isEmpty { Text("Nothing yet. Add one from below.").foregroundStyle(ink("on_surface_variant")).padding(16) }
         }
         if !more.isEmpty { Card(title: "Available") { ForEach(more) { e in line(e) { Button("Install…") { asking = e } } } } }
-        if Raymarch.installed {
-            let on = Raymarch.connected(m.store)
-            Card(title: "Works with") {
-                HStack(spacing: 12) {
-                    Symbol(name: "command", size: 16).frame(width: 38, height: 38).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 9))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("raymarch").fontWeight(.semibold)
-                        Text("Adds bar commands to the launcher: settings, position, look, colours, hide, control center. Any widget can open raymarch when clicked.").font(.system(size: 12)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(); Switch(on: on) { m.raymarch(!on) }
-                }.padding(14)
-            }
-        }
         Card(title: "Make your own") {
             VStack(alignment: .leading, spacing: 8) {
                 Text("An extension is a folder with two files: extension.toml says what it is, and main.lua says what it does. Its options appear here by themselves.").fixedSize(horizontal: false, vertical: true)

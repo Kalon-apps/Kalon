@@ -6,3 +6,5 @@ build/
 /launcher/
 # Personal settings
 /prototype/config/
+# Downloaded at a fixed version by build.sh
+/prototype/vendor/

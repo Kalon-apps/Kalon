@@ -61,6 +61,12 @@ final class Launcher {
         let v = [c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent].map { Int(($0 * 255).rounded()) }
         return "#" + (v[3] == 255 ? v.dropLast() : v[...]).map { String(format: "%02x", $0) }.joined()
     }
+    /// The plain face of a font family, by the name the launcher expects. Empty means the system font.
+    static func face(_ family: String?) -> String {
+        let all = family.flatMap { NSFontManager.shared.availableMembers(ofFontFamily: $0) } ?? []
+        func odd(_ m: [Any]) -> Int { abs((m[2] as? Int ?? 5) - 5) + ((m[3] as? Int ?? 0) & 3) * 9 }      // far from regular weight, italic or bold
+        return all.min { odd($0) < odd($1) }?.first as? String ?? ""
+    }
     static func spec(_ hex: String) -> String { guard hex.count == 9, let a = UInt8(hex.suffix(2), radix: 16) else { return hex }; return a == 0 ? "none" : hex.prefix(7) + "/" + TomlEdit.literal((Double(a) / 255 * 100).rounded() / 100) }
     static let match = [("background", "surface"), ("foreground", "on_surface"), ("dimmed", "on_surface_variant"), ("accent", "primary"), ("symbols", "on_surface_variant"), ("working", "primary"), ("self_modify", "tertiary"), ("finished_agent", "on_surface_variant"), ("blocked_agent", "error"), ("selection", "outline_variant"), ("border", "outline")]
     /// Gives the launcher the bar's colours. Writes only when something is different.

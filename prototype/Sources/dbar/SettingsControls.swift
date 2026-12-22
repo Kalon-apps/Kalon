@@ -27,16 +27,23 @@ struct SettingRow: View {
     private func end(_ own: Any?, _ value: Any?) -> some View {
         HStack(spacing: 10) {
             control(value).opacity(idle ? 0.3 : own == nil && inherits ? 0.62 : 1).allowsHitTesting(!idle)
-            Button { m.set(t, s.key, nil) } label: { Symbol(name: "arrow.uturn.backward", size: 11).frame(width: 20, height: 20).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(ink("primary")).opacity(own == nil ? 0 : 1).disabled(own == nil).help(inherits ? "Use the shared setting again" : "Back to the look's own value")
+            Button { m.set(t, s.key, ours ? s.fallback : nil) } label: { Symbol(name: "arrow.uturn.backward", size: 11).frame(width: 20, height: 20).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(ink("primary")).opacity(back(own) ? 1 : 0).disabled(!back(own)).help(inherits ? "Use the shared setting again" : "Back to the look's own value")
         }
     }
+    private var ours: Bool { if case .launcher = t { true } else { false } }
+    /// The launcher's file spells everything out, so there the arrow shows only when a value differs from its start value.
+    private func back(_ own: Any?) -> Bool { guard let own else { return false }; return !ours || s.fallback.map { TomlEdit.literal($0) != TomlEdit.literal(own) } ?? false }
     private var inherits: Bool { switch t { case .widget, .group, .state: true; default: false } }
     private func put(_ v: Any?) { m.set(t, s.key, v) }
 
     @ViewBuilder private func control(_ v: Any?) -> some View {
         switch s.type {
         case "switch": Switch(on: v as? Bool ?? false) { put(!(v as? Bool ?? false)) }
+        case "amount": Entry(value: (v as? Double).map(TomlEdit.literal) ?? "", width: 80) { if let n = Double($0) { put(n) } }
+        case "shortcut": ShortcutControl(value: v as? String ?? "") { put($0) }
+        case "hexcolor": ColorControl(value: Launcher.spec(v as? String ?? "")) { put(Launcher.hex($0)) }
+        case "fontname": FontControl(value: (v as? String).flatMap { NSFont(name: $0, size: 12)?.familyName } ?? "system") { put(Launcher.face($0)) }
         case "number", "spacing": NumberControl(value: v, s: s, put: put)
         case "choice": s.options.count <= 3 && s.options.joined().count < 24 ? AnyView(Segments(options: s.options, value: v as? String ?? "", put: put)) : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, $0.prefix(1).uppercased() + $0.dropFirst()) }))
         case "color": ColorControl(value: v as? String ?? "", put: put)

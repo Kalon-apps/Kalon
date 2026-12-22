@@ -35,6 +35,8 @@ extension SettingsModel {
         }
         look(SettingsList.of("bar"), .bar, "Whole bar", "look.bar"); look(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes"); look(SettingsList.of("panel"), .panel, "Panels", "look.panels")
         look(SettingsList.of("theme"), .theme, "Colours", "colors"); look(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
+        look(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
+        if Raymarch.installed { for (path, part) in [(["appearance"], "look"), ([], "search"), (["search"], "search")] { look(SettingsList.launcher.filter { $0.places == [(["launcher"] + path).joined(separator: ".")] }, .launcher(path), "Launcher", "launcher." + part) } }
         let l = lanes(), groups = Self.sides.flatMap { l[$0]!.compactMap(\.group) }, away = Set(available)
         for w in config.widgets + available {
             let type = config.type(w), a = Self.about(w, config).name, place = away.contains(w) ? a + " (not in the bar)" : a, open = "widget." + w
@@ -56,7 +58,7 @@ extension SettingsModel {
     }
     func open(_ to: String) {
         query = ""; let p = to.split(separator: ".", maxSplits: 1).map(String.init)
-        if p.count == 2, p[0] == "look" { lookPart = p[1]; page = "look" } else if p.count == 2, p[0] == "widget" || p[0] == "group" { widget = p[0] + "." + (["focused", "occupied", "empty"].contains(p[1].split(separator: ".").last.map(String.init) ?? "") ? p[1].split(separator: ".").dropLast().joined(separator: ".") : p[1]); page = "widgets" } else { page = p[0] }
+        if p.count == 2, p[0] == "look" { lookPart = p[1]; page = "look" } else if p.count == 2, p[0] == "launcher" { launcherPart = p[1]; page = "launcher" } else if p.count == 2, p[0] == "widget" || p[0] == "group" { widget = p[0] + "." + (["focused", "occupied", "empty"].contains(p[1].split(separator: ".").last.map(String.init) ?? "") ? p[1].split(separator: ".").dropLast().joined(separator: ".") : p[1]); page = "widgets" } else { page = p[0] }
     }
 }
 
@@ -86,7 +88,7 @@ struct ResultsPage: View {
         ForEach(r.found) { f in
             VStack(alignment: .leading, spacing: 8) {
                 Button { m.open(f.open) } label: { HStack(spacing: 5) { Text(f.place); Symbol(name: "chevron.right", size: 9) }.font(.system(size: 12, weight: .semibold)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4).contentShape(Rectangle()) }.buttonStyle(.plain).help("Open this page")
-                Card { ForEach(Array(f.items.enumerated()), id: \.element.s.id) { i, x in if i > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }; SettingRow(m: m, s: x.s, t: x.t) } }
+                Card { ForEach(Array(f.items.enumerated()), id: \.offset) { i, x in if i > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }; SettingRow(m: m, s: x.s, t: x.t) } }
             }
         }
         if r.jumps.isEmpty && r.found.isEmpty { VStack(spacing: 6) { Text("Nothing found for “\(m.query)”").fontWeight(.semibold); Text("Try a simpler word, such as colour, size or space.").foregroundStyle(ink("on_surface_variant")) }.frame(maxWidth: .infinity).padding(.top, 70) }
