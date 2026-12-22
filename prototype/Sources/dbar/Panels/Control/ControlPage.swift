@@ -21,10 +21,12 @@ struct ControlPage: Identifiable {
         },
         page("screen", "Screen", "sun.max.fill", settings: "screen.settings", needs: [BrightnessSource.shared, ScreenSource.shared]) { _, _ in ScreenPage() },
         page("wifi", "Wi-Fi", "wifi", settings: "wifi.settings", needs: [WifiSource.shared]) { _, _ in WifiPage() },
-        page("bluetooth", "Bluetooth", "bluetooth", settings: "bluetooth.settings", needs: [BluetoothSource.shared]) { _, _ in BluetoothPanel.Details() },
+        page("bluetooth", "Bluetooth", "bluetooth", settings: "bluetooth.settings", needs: [BluetoothSource.shared]) { _, _ in
+            PanelCard { BluetoothPanel.Details(link: false) }
+        },
         page("music", "Music", "music.note", needs: [MusicSource.shared]) { _, _ in PanelCard { MusicPanel.Details(large: true) } },
         page("notifications", "Notifications", "bell.fill") { _, _ in NotificationsPage() },
-        page("calendar", "Calendar", "calendar") { _, _ in PanelCard { CalendarPanel.Month().frame(maxWidth: .infinity) } },
+        page("calendar", "Calendar", "calendar") { _, _ in PanelCard { CalendarPanel.Month(wide: true) } },
         page("weather", "Weather", "cloud.sun.fill", needs: [WeatherSource.shared]) { _, _ in WeatherPage() },
         page("system", "System", "cpu", needs: [SystemSource.shared]) { _, _ in SystemPage() },
         page(

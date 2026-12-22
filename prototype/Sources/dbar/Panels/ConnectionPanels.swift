@@ -32,6 +32,7 @@ enum BluetoothPanel: PanelKind {
     static let name = "bluetooth", needs: [Source] = [BluetoothSource.shared], width: CGFloat? = 270
     static func view(_: PanelRequest) -> some View { Details() }
     struct Details: View {
+        var link = true
         @ObservedObject var source = BluetoothSource.shared
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
@@ -54,7 +55,7 @@ enum BluetoothPanel: PanelKind {
                     Text(source.on ? "No paired devices" : "Turn Bluetooth on to see your devices").foregroundStyle(ink("on_surface_variant")).padding(
                         .vertical, 6)
                 }
-                LinkRow("Bluetooth settings…", "bluetooth.settings")
+                if link { LinkRow("Bluetooth settings…", "bluetooth.settings") }
             }
         }
     }

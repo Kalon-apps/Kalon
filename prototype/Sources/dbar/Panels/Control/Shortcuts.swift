@@ -67,7 +67,7 @@ private struct ShortcutButton: View {
             Actions.perform(item.action)
         } label: {
             HStack(spacing: 9) {
-                mark(now).frame(width: labels ? 22 : nil)
+                Symbol(name: now.icon, size: 16).frame(width: labels ? 22 : nil)
                 if labels {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.85)
@@ -81,13 +81,6 @@ private struct ShortcutButton: View {
             .overlay { if let page = item.page { RightClick { go(page) } } }
             .help(labels ? "" : "\(item.title): \(now.detail)").accessibilityLabel(item.title).accessibilityValue(now.detail).accessibilityAddTraits(
                 now.on ? .isSelected : [])
-    }
-    @ViewBuilder private func mark(_ now: (icon: String, detail: String, on: Bool)) -> some View {
-        if now.icon == "bluetooth" {
-            Image(nsImage: Icons.bluetooth(16, Skin.theme.color(now.on ? "on_primary" : "on_surface")))
-        } else {
-            Symbol(name: now.icon, size: 16)
-        }
     }
 }
 

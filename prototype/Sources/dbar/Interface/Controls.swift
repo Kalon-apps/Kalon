@@ -18,7 +18,7 @@ struct Symbol: View {
     var size: CGFloat = 14
     var body: some View {
         if name == "bluetooth" {
-            Image(nsImage: Icons.bluetooth(size, Skin.theme.color("on_surface")))
+            Image(nsImage: Icons.bluetooth(size, .black)).renderingMode(.template)
         } else {
             Image(systemName: name).font(.system(size: size, weight: .medium))
         }
@@ -34,25 +34,6 @@ struct Row<L: View>: View {
             label.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 7).contentShape(Rectangle())
         }
         .buttonStyle(.plain).background(over ? ink("on_surface/0.09") : .clear, in: RoundedRectangle(cornerRadius: 8)).onHover { over = $0 }
-    }
-}
-
-struct Tile: View {
-    let icon: String, title: String, detail: String, on: Bool, action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                if icon == "bluetooth" { Image(nsImage: Icons.bluetooth(15, Skin.theme.color(on ? "on_primary" : "on_surface"))) } else { Symbol(name: icon) }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).fontWeight(.semibold)
-                    Text(detail).font(face(11)).opacity(0.75).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }.padding(10).frame(width: 136, height: 50).contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(ink(on ? "on_primary" : "on_surface")).background(
-            ink(on ? "primary" : "on_surface/0.08"), in: RoundedRectangle(cornerRadius: 11)
-        )
-        .accessibilityLabel(title).accessibilityValue(detail).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

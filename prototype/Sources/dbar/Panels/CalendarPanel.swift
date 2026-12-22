@@ -6,6 +6,8 @@ enum CalendarPanel: PanelKind {
     static func view(_: PanelRequest) -> some View { Month() }
 
     struct Month: View {
+        /// Uses all the room there is.
+        var wide = false
         @State private var offset = 0
         private let calendar = Calendar.current
         private var first: Date { calendar.date(byAdding: .month, value: offset, to: calendar.dateInterval(of: .month, for: Date())!.start)! }
@@ -30,7 +32,7 @@ enum CalendarPanel: PanelKind {
                 Grid(horizontalSpacing: 2, verticalSpacing: 2) {
                     GridRow {
                         ForEach(Array(weekdays.enumerated()), id: \.offset) {
-                            Text($1).font(face(11, .medium)).foregroundStyle(ink("on_surface_variant")).frame(height: 20)
+                            Text($1).font(face(11, .medium)).foregroundStyle(ink("on_surface_variant")).frame(maxWidth: wide ? .infinity : nil).frame(height: 20)
                         }
                     }
                     ForEach(0..<6, id: \.self) { week in GridRow { ForEach(days[week * 7..<week * 7 + 7], id: \.self, content: day) } }
@@ -40,7 +42,8 @@ enum CalendarPanel: PanelKind {
         private func day(_ day: Date) -> some View {
             let today = calendar.isDateInToday(day)
             let inside = calendar.isDate(day, equalTo: first, toGranularity: .month)
-            return Text("\(calendar.component(.day, from: day))").monospacedDigit().fontWeight(today ? .bold : .regular).frame(width: 32, height: 28)
+            return Text("\(calendar.component(.day, from: day))").monospacedDigit().fontWeight(today ? .bold : .regular)
+                .frame(minWidth: 32, maxWidth: wide ? .infinity : 32, minHeight: wide ? 34 : 28)
                 .foregroundStyle(today ? ink("on_primary") : ink("on_surface").opacity(inside ? 1 : 0.3))
                 .background(today ? ink("primary") : .clear, in: RoundedRectangle(cornerRadius: 8))
         }
