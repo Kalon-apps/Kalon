@@ -21,6 +21,11 @@ extension UsingTheHomeFolder {
             return board
         }
 
+        @Test func withoutANotchItHangsBelowTheBar() {
+            let screen = NSRect(x: 100, y: 0, width: 1000, height: 800)
+            #expect(NotchShelf.plain(screen, bar: nil) == NSRect(x: 570, y: 800, width: 60, height: 0))
+            #expect(NotchShelf.plain(screen, bar: NSRect(x: 110, y: 760, width: 980, height: 30)).maxY == 760)
+        }
         @Test func filesWaitAndSurviveARestart() {
             defer { done() }
             let one = home.file.path

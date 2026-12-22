@@ -429,20 +429,25 @@ struct ArrangeControl: View {
     var body: some View {
         Flow(spacing: 7) {
             ForEach(value, id: \.self) { name in
-                chip(name, on: true).draggable("a:" + name).dropDestination(for: String.self) { items, _ in
-                    guard let item = items.first, item.hasPrefix("a:"), item != "a:" + name else { return false }
-                    let moved = String(item.dropFirst(2))
-                    let from = value.firstIndex(of: moved)
-                    let to = value.firstIndex(of: name)!
-                    var new = value.filter { $0 != moved }
-                    // Dropped on something further along, it goes behind it; otherwise in front.
-                    new.insert(moved, at: new.firstIndex(of: name)! + (from.map { $0 < to } == true ? 1 : 0))
+                chip(name, on: true).draggable(mark + name).dropDestination(for: String.self) { items, _ in
+                    guard let item = items.first, item.hasPrefix(mark), let new = Self.moved(String(item.dropFirst(mark.count)), onto: name, in: value) else {
+                        return false
+                    }
                     withAnimation(.snappy) { put(new) }
                     return true
                 }
             }
             ForEach(setting.options.filter { !value.contains($0) }, id: \.self) { chip($0, on: false) }
         }
+    }
+    /// Says which list something was dragged from, because several stand on one page.
+    private var mark: String { setting.key + ":" }
+    /// Dropped on something further along, it goes behind it; otherwise in front. nil when nothing moves.
+    static func moved(_ item: String, onto other: String, in list: [String]) -> [String]? {
+        guard item != other, let from = list.firstIndex(of: item), let to = list.firstIndex(of: other) else { return nil }
+        var new = list
+        new.insert(new.remove(at: from), at: to)
+        return new
     }
     private func chip(_ name: String, on: Bool) -> some View {
         let about = Self.about(setting.key, name)

@@ -102,6 +102,17 @@ import Testing
         for _ in 0..<7 { model.undo() }
         #expect(home.text() == start && !model.canUndo)
     }
+    @Test func droppingMovesWithinOneListOnly() {
+        let list = ["a", "b", "c", "d"]
+        #expect(ArrangeControl.moved("a", onto: "c", in: list) == ["b", "c", "a", "d"])
+        #expect(ArrangeControl.moved("d", onto: "b", in: list) == ["a", "d", "b", "c"])
+        #expect(ArrangeControl.moved("a", onto: "a", in: list) == nil && ArrangeControl.moved("weather", onto: "a", in: list) == nil)
+    }
+    @Test func everyWidgetToPickHasANameAndAPicture() {
+        #expect(WidgetKinds.ready.count == 15 && Set(["tray", "privacy", "shelf"]).isSubset(of: WidgetKinds.ready))
+        let config = SettingsModel(file: home.file).config
+        for name in WidgetKinds.ready { #expect(SettingsModel.about(name, config).name != name, "\(name) needs a name in SettingsModel.about") }
+    }
     @Test func theMostSpecificSettingWins() {
         let model = SettingsModel(file: home.file)
         model.set(.widget("clock"), "size", 15.0)

@@ -42,5 +42,8 @@ enum WidgetKinds {
     static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
     /// Kinds that are a widget by themselves. The others need settings or an extension behind them.
     static let builtIn = Set(byName.keys).subtracting(["script", "extension"])
+    /// The ones to pick from, each there once. A space or a text is made anew every time instead.
+    static let ready = all.map { $0.name }
+        .filter { builtIn.contains($0) && !["spacer", "text", "error"].contains($0) }
     static func find(_ type: String) -> WidgetKind.Type { byName[type] ?? UnknownKind.self }
 }

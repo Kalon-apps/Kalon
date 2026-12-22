@@ -196,10 +196,7 @@ final class SettingsModel: ObservableObject {
         let custom = (config.user["widget"] as? Table ?? [:]).filter { ($0.value as? Table)?["run"] != nil || ($0.value as? Table)?["type"] != nil }.keys
             .sorted()
         return
-            ([
-                "clock", "workspaces", "music", "tray", "brightness", "volume", "wifi", "bluetooth", "battery", "control", "notifications", "shelf", "session",
-                "privacy", "app",
-            ] + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom).filter { !shown.contains($0) }
+            (WidgetKinds.ready + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom).filter { !shown.contains($0) }
     }
     enum Place: Equatable {
         case before(String)
