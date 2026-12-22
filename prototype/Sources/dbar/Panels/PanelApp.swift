@@ -21,8 +21,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             }
         }
         MusicSource.shared.artSize = 240
-        MusicSource.shared.player = settings.player
-        PrivacySource.shared.watchesScreen = settings.watchesScreen
+        use(settings)
         music = Keep([MusicSource.shared])  // the only source that needs a moment
         restSoon()
     }
@@ -48,15 +47,21 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     /// While the file has a mistake in it, the last good one still counts, just like in the bar.
     private var settings: Config { (try? Config(file: file)) ?? Skin.config ?? Config(user: [:], dir: file.url.deletingLastPathComponent()) }
 
+    private func use(_ config: Config) {
+        MusicSource.shared.player = config.player
+        PrivacySource.shared.watchesScreen = config.watchesScreen
+        WeatherSource.shared.use(town: config.str("weather", "town"), fahrenheit: config.str("weather", "units") == "fahrenheit")
+    }
+
     // MARK: one panel at a time
     private func open(_ request: PanelRequest) {
         close(tell: false)
         let config = settings
         Skin.use(config)
+        use(config)
         if let feed = request.feed { FeedModel.shared.load(feed) }
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
-        WeatherSource.shared.use(town: config.str("weather", "town"), fahrenheit: config.str("weather", "units") == "fahrenheit")
         shows = request.kind
         window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
         rest?.invalidate()
@@ -80,6 +85,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         escape = nil
         keep = nil
         if tell { reply(.closed) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }  // a panel's worth of memory goes back to macOS
         restSoon()
     }
     private func restSoon() {
