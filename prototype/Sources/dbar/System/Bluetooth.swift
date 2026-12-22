@@ -41,7 +41,9 @@ final class BluetoothSource: Source {
 
     private func read() {
         let nowOn = IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON
-        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).map { device in
+        let known = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
+        ear.follow(known)
+        let paired = known.map { device in
             BluetoothDevice(
                 id: device.addressString ?? device.name ?? "", name: device.name ?? "Unknown", connected: device.isConnected(), battery: Self.charge(device))
         }.sorted { ($0.connected ? 0 : 1, $0.name) < ($1.connected ? 0 : 1, $1.name) }
@@ -57,6 +59,14 @@ final class BluetoothSource: Source {
 
     private final class Ear: NSObject {
         private let heard: () -> Void
+        /// Also of what was connected before.
+        func follow(_ devices: [IOBluetoothDevice]) {
+            for device in devices where device.isConnected() {
+                if let id = device.addressString, departures[id] == nil {
+                    departures[id] = device.register(forDisconnectNotification: self, selector: #selector(left(_:device:)))
+                }
+            }
+        }
         private var arrivals: IOBluetoothUserNotification?, departures: [String: IOBluetoothUserNotification] = [:]
         init(_ heard: @escaping () -> Void) { self.heard = heard }
         func start() {
@@ -74,9 +84,7 @@ final class BluetoothSource: Source {
         }
         @objc private func power() { heard() }
         @objc private func arrived(_: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-            if let id = device.addressString, departures[id] == nil {
-                departures[id] = device.register(forDisconnectNotification: self, selector: #selector(left(_:device:)))
-            }
+            follow([device])
             heard()
         }
         @objc private func left(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
