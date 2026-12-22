@@ -1,7 +1,7 @@
 import AppKit
 
 /// For checking a copy of the bar without touching the running one: `--do "panel.control; wait; click clock 50 left"`.
-/// Steps run two seconds after the start and then every two seconds, in this copy only.
+/// Steps run two seconds after the start and then every two seconds, or DBAR_PACE seconds, in this copy only.
 enum Rehearsal {
     /// A copy that is being checked stays behind everything, so nobody at the computer is disturbed.
     static let quiet = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] != nil
@@ -17,8 +17,9 @@ enum Rehearsal {
     }
 
     static func play(_ script: String) {
+        let pace = ProcessInfo.processInfo.environment["DBAR_PACE"].flatMap(Double.init) ?? 2
         for (index, step) in script.components(separatedBy: ";").map({ $0.trimmingCharacters(in: .whitespaces) }).enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(index) * 2) { perform(step.components(separatedBy: " ")) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(index) * pace) { perform(step.components(separatedBy: " ")) }
         }
     }
     private static func perform(_ step: [String]) {

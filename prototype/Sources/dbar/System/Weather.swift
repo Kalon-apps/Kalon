@@ -36,11 +36,20 @@ final class WeatherSource: Source {
     static let shared = WeatherSource()
     @Published private(set) var weather: Weather?
     @Published private(set) var trouble: String?
-    var town = "", fahrenheit = false
+    private(set) var town = "", fahrenheit = false
     private var task: Task<Void, Never>?
     private static let file = URL.cachesDirectory.appendingPathComponent("dev.dbar/weather.json")
     private var asked: String { town.trimmingCharacters(in: .whitespaces) + (fahrenheit ? "/f" : "/c") }
 
+    func use(town: String, fahrenheit: Bool) {
+        guard town != self.town || fahrenheit != self.fahrenheit else { return }
+        self.town = town
+        self.fahrenheit = fahrenheit
+        trouble = nil
+        guard running else { return }
+        stop()
+        start()
+    }
     override func start() {
         guard !town.trimmingCharacters(in: .whitespaces).isEmpty else {
             weather = nil

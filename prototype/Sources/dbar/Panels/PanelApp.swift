@@ -56,8 +56,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         if let feed = request.feed { FeedModel.shared.load(feed) }
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
-        WeatherSource.shared.town = config.str("weather", "town")
-        WeatherSource.shared.fahrenheit = config.str("weather", "units") == "fahrenheit"
+        WeatherSource.shared.use(town: config.str("weather", "town"), fahrenheit: config.str("weather", "units") == "fahrenheit")
         shows = request.kind
         window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
         rest?.invalidate()
