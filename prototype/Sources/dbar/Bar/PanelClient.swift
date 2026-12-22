@@ -46,7 +46,7 @@ final class PanelClient {
     /// Keeps an open script panel up to date.
     func feed(_ widget: String, _ feed: Feed) {
         guard open?.kind == "script", open?.widget == widget, let data = JSON.data(feed.panel) else { return }
-        tell(.feed(widget: widget, panel: data))
+        tell(.feed(widget: widget, panel: data, trusted: feed.trusted))  // anyone may have changed it since it opened
     }
 
     func held() { if open?.kind == "shelf" { tell(.held(HeldFiles.shared.paths)) } }

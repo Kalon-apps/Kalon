@@ -40,6 +40,10 @@ import Testing
     }
     @Test func aFieldKeepsItsNameWhenRowsArriveAbove() {
         let field: Table = ["type": "input", "action": "send.add"]
+        FeedModel.shared.load(Data("[]".utf8), trusted: true)
+        #expect(FeedModel.shared.origin == .person)
+        FeedModel.shared.load(Data("[]".utf8), trusted: false)  // another program changed what an open panel shows
+        #expect(FeedModel.shared.origin == .stranger)
         let few = FeedPanel.named([["type": "text", "text": "A"], field])
         let more = FeedPanel.named([["type": "text", "text": "B"], ["type": "text", "text": "A"], field])
         #expect(few.last?.name == more.last?.name && Set(more.map(\.name)).count == 3)

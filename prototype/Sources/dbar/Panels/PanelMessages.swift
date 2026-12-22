@@ -4,7 +4,7 @@ import Foundation
 enum PanelOrder: Codable {
     case open(PanelRequest)
     case close
-    case feed(widget: String, panel: Data)
+    case feed(widget: String, panel: Data, trusted: Bool)
     case notes(NoteSource.State)
     case toast(Note, Place)
     case held([String])

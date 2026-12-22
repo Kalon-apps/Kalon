@@ -4,12 +4,17 @@ import SwiftUI
 final class FeedModel: ObservableObject {
     static let shared = FeedModel()
     @Published private(set) var rows: [Table] = []
-    func load(_ data: Data) { rows = Array((try? JSONSerialization.jsonObject(with: data) as? [Table] ?? [])?.prefix(60) ?? []) }
+    /// Whose rows these are, which decides what their buttons may do.
+    private(set) var origin = Actions.Origin.stranger
+    func load(_ data: Data, trusted: Bool) {
+        origin = trusted ? .person : .stranger
+        rows = Array((try? JSONSerialization.jsonObject(with: data) as? [Table] ?? [])?.prefix(60) ?? [])
+    }
 }
 
 enum FeedPanel: PanelKind {
     static let name = "script", width: CGFloat? = 300
-    static func view(_ request: PanelRequest) -> some View { Details(widget: request.widget, origin: request.trusted ? .person : .stranger) }
+    static func view(_ request: PanelRequest) -> some View { Details(widget: request.widget) }
 
     /// Each row by what it does, not by where it stands: a field keeps what is being typed when rows arrive above it.
     static func named(_ rows: [Table]) -> [(name: String, row: Table)] {
@@ -22,8 +27,9 @@ enum FeedPanel: PanelKind {
     }
 
     struct Details: View {
-        let widget: String, origin: Actions.Origin
+        let widget: String
         @ObservedObject var model = FeedModel.shared
+        private var origin: Actions.Origin { model.origin }
         var body: some View {
             VStack(alignment: .leading, spacing: 8) { ForEach(FeedPanel.named(model.rows), id: \.name) { line($0.row) } }.scrollsWhenTall()
         }

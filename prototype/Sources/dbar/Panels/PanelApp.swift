@@ -33,7 +33,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             switch Wire.read(PanelOrder.self, line) {
             case .open(let request): open(request)
             case .close: close(tell: false)
-            case .feed(_, let panel): FeedModel.shared.load(panel)
+            case .feed(_, let panel, let trusted): FeedModel.shared.load(panel, trusted: trusted)
             case .notes(let state): NoteSource.shared.load(state)
             case .toast(let note, let place): toast(note, place)
             case .held(let paths):
@@ -59,7 +59,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         let config = settings
         Skin.use(config)
         use(config)
-        if let feed = request.feed { FeedModel.shared.load(feed) }
+        if let feed = request.feed { FeedModel.shared.load(feed, trusted: request.trusted) }
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
         shows = request.kind
