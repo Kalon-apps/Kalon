@@ -291,6 +291,19 @@ private func running(_ mark: String) -> Int {
         let gap = (TimeZone(identifier: "Asia/Tokyo")!.secondsFromGMT() - TimeZone.current.secondsFromGMT())
         #expect(words(feed).contains(gap == 0 ? "same as here" : String(format: "%+g hours", Double(gap) / 3600)))
     }
+    /// One of these two has summer time on any day of the year.
+    @Test(arguments: ["Australia/Sydney", "Europe/London", "Asia/Kolkata", "America/St_Johns"]) func hereIsNeverAnHourOff(_ zone: String) throws {
+        let process = Process(), output = Pipe(), input = Pipe()
+        process.executableURL = Project.folder.appendingPathComponent(".build/debug/dbar-lua")
+        process.arguments = [Project.store.appendingPathComponent("extensions/world-clock/main.lua").path]
+        process.environment = ["TZ": zone, "DBAR_SETTINGS": "{\"places\":[\"Asia/Tokyo\",\"\(zone)\"]}"]
+        process.standardOutput = output
+        process.standardInput = input
+        try process.run()
+        defer { process.terminate() }
+        let feed = Feed(output.fileHandleForReading.availableData)
+        #expect(words(feed).contains("same as here"), "\(words(feed))")
+    }
     @Test func theOnesThatWatchTheMac() async throws {
         let busy: Table = [
             "processor": 0.95, "memory": 0.5, "memory_used": 12.0 * 1_073_741_824, "memory_total": 24.0 * 1_073_741_824, "disk": 0.4, "disk_free": 5e11,

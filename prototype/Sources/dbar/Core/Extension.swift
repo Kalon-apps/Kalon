@@ -71,7 +71,7 @@ struct Extension: Identifiable {
         var rules = ["(version 1)"]
         if permissions.contains("commands") {
             // Other programs need far too much to list, so here everything is allowed except what matters most.
-            rules += ["(allow default)", "(deny file-write*)", ##"(allow file-write* (regex #"/sh-thd[^/]*$"))"##]  // the temporary files a shell makes for text inside a script
+            rules += ["(allow default)", "(deny file-write*)", ##"(allow file-write* (regex #"^/private/(tmp|var/folders/[^/]+/[^/]+/T)/sh-thd[^/]*$"))"##]  // the temporary files a shell makes for text inside a script
             if !permissions.contains("files") { rules += ["(deny file-read-data (subpath \(Self.quoted(NSHomeDirectory()))) (subpath \"/Volumes\"))"] }
             if !permissions.contains("network") { rules.append("(deny network*)") }
         } else {

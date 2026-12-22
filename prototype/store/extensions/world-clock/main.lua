@@ -3,7 +3,8 @@ local function name(zone) return (zone:match("[^/]+$"):gsub("_", " ")) end
 
 local function show()
   local panel, short = {}, {}
-  local here = os.time() - os.time(os.date("!*t"))             -- seconds between here and Greenwich
+  local sign, hours, minutes = os.date("%z"):match("([+-])(%d%d)(%d%d)")
+  local here = (hours * 60 + minutes) * (sign == "-" and -60 or 60)     -- seconds between here and Greenwich, summer time included
   for i, zone in ipairs(dbar.settings.places or {}) do
     local time, offset = dbar.time(zone, clock)
     if not time then panel[#panel + 1] = { type = "note", text = "“" .. zone .. "” is not a time zone." } else

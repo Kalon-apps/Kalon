@@ -77,7 +77,7 @@ function dbar.on(name, f) handlers[name] = f end
 function dbar.run(command) local p = assert(io.popen(command)); local out = p:read("a"); p:close(); return out end
 --- Fetches a web address. Needs the "network" permission. Returns the text, or nil when offline.
 function dbar.http(url)
-  local out = dbar.run("/usr/bin/curl -sSfL --max-time 15 '" .. url:gsub("'", "%%27") .. "'")
+  local out = dbar.run("/usr/bin/curl -sSfL --proto =http,https --max-time 15 '" .. url:gsub("'", "%%27") .. "'")
   return out ~= "" and out or nil
 end
 function dbar.escape(s) return (s:gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end)) end

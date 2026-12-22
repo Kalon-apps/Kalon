@@ -1,4 +1,5 @@
 // Runs one extension: dbar-lua SCRIPT. It prints what to show, one JSON line at a time, and reads clicks from standard input.
+#include <errno.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +25,9 @@ static int l_wait(lua_State *L) {
         }
         struct pollfd p = { .fd = 0, .events = POLLIN };
         int ms = seconds < 0 ? -1 : seconds > 86400 ? 86400000 : (int)(seconds * 1000) + 1;
-        if (poll(&p, 1, ms) <= 0) { lua_pushnil(L); return 1; }
+        int ready = poll(&p, 1, ms);
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready <= 0) { lua_pushnil(L); return 1; }
         ssize_t got = used < sizeof buffer ? read(0, buffer + used, sizeof buffer - used) : 0;
         if (got <= 0) { lua_pushboolean(L, 0); return 1; }
         used += (size_t)got;
@@ -36,8 +39,9 @@ static int l_time(lua_State *L) {
     const char *zone = luaL_checkstring(L, 1), *format = luaL_checkstring(L, 2); char path[512], text[256];
     snprintf(path, sizeof path, "/usr/share/zoneinfo/%s", zone);
     if (!*zone || strstr(zone, "..") || access(path, R_OK)) { lua_pushnil(L); return 1; }
+    char *mine = getenv("TZ") ? strdup(getenv("TZ")) : NULL;
     setenv("TZ", zone, 1); tzset(); time_t at = time(NULL); struct tm there; localtime_r(&at, &there);
-    size_t n = strftime(text, sizeof text, format, &there); unsetenv("TZ"); tzset();
+    size_t n = strftime(text, sizeof text, format, &there); mine ? setenv("TZ", mine, 1) : unsetenv("TZ"); free(mine); tzset();
     lua_pushlstring(L, text, n); lua_pushinteger(L, there.tm_gmtoff); return 2;
 }
 
