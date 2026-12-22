@@ -1,0 +1,27 @@
+name = "Weather"
+version = "1.0.0"
+author = "dbar"
+description = "The temperature now, and the next days when you click."
+icon = "cloud.sun.fill"
+permissions = ["network"]
+
+[[setting]]
+key = "city"
+name = "City"
+help = "Sent to open-meteo.com to find the forecast."
+type = "text"
+default = ""
+[[setting]]
+key = "units"
+name = "Units"
+type = "choice"
+options = ["celsius", "fahrenheit"]
+default = "celsius"
+[[setting]]
+key = "minutes"
+name = "Update every (minutes)"
+type = "number"
+min = 10
+max = 180
+step = 5
+default = 30

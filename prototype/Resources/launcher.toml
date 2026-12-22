@@ -1,0 +1,257 @@
+# The launcher settings shown first, in our own words. Everything else in raymarch's file appears by itself under "Show every setting".
+[[setting]]
+in = ["launcher.appearance"]
+key = "width"
+name = "Width"
+type = "number"
+section = "Size and place"
+min = 400
+max = 1200
+step = 10
+default = 750
+words = "size"
+[[setting]]
+in = ["launcher.appearance"]
+key = "height"
+name = "Height"
+type = "number"
+section = "Size and place"
+min = 200
+max = 900
+step = 10
+default = 474
+words = "size"
+[[setting]]
+in = ["launcher.appearance"]
+key = "top_offset"
+name = "Distance from the top"
+type = "number"
+section = "Size and place"
+min = 0
+max = 500
+step = 1
+default = 137
+words = "position"
+[[setting]]
+in = ["launcher.appearance"]
+key = "row_height"
+name = "Row height"
+type = "number"
+section = "Size and place"
+min = 20
+max = 60
+step = 1
+default = 32
+words = "compact spacing"
+[[setting]]
+in = ["launcher.appearance"]
+key = "padding"
+name = "Space inside"
+type = "number"
+section = "Size and place"
+min = 0
+max = 40
+step = 1
+default = 12
+words = "spacing"
+[[setting]]
+in = ["launcher.appearance"]
+key = "font"
+name = "Font"
+type = "fontname"
+section = "Text"
+words = "typeface"
+[[setting]]
+in = ["launcher.appearance"]
+key = "font_size"
+name = "Text size"
+type = "number"
+section = "Text"
+min = 10
+max = 28
+step = 1
+default = 16
+[[setting]]
+in = ["launcher.appearance"]
+key = "placeholder"
+name = "Hint in the empty search field"
+type = "text"
+section = "Text"
+[[setting]]
+in = ["launcher.appearance"]
+key = "corner_radius"
+name = "Rounded corners"
+type = "number"
+section = "Window"
+min = 0
+max = 40
+step = 1
+default = 12
+words = "round radius"
+[[setting]]
+in = ["launcher.appearance"]
+key = "border_width"
+name = "Border width"
+type = "number"
+section = "Window"
+min = 0
+max = 6
+step = 0.5
+default = 1
+[[setting]]
+in = ["launcher.appearance"]
+key = "glass"
+name = "Glass behind the window"
+type = "switch"
+section = "Window"
+default = false
+words = "blur transparency transparent"
+[[setting]]
+in = ["launcher.appearance"]
+key = "show_icons"
+name = "Show app icons"
+type = "switch"
+section = "Window"
+default = true
+[[setting]]
+in = ["launcher.appearance"]
+key = "footer"
+name = "Bar along the bottom"
+type = "switch"
+section = "Window"
+help = "Shows messages and the actions shortcut."
+default = true
+[[setting]]
+in = ["launcher.appearance"]
+key = "eye"
+name = "The eye that follows the pointer"
+type = "switch"
+section = "Window"
+[[setting]]
+in = ["launcher.appearance"]
+key = "actions_menu"
+name = "Actions menu opens on the"
+type = "choice"
+section = "Window"
+options = ["left", "right"]
+default = "right"
+[[setting]]
+in = ["launcher.appearance"]
+key = "background"
+name = "Background"
+type = "hexcolor"
+section = "Colours"
+words = "colour theme"
+[[setting]]
+in = ["launcher.appearance"]
+key = "foreground"
+name = "Text"
+type = "hexcolor"
+section = "Colours"
+words = "colour theme"
+[[setting]]
+in = ["launcher.appearance"]
+key = "dimmed"
+name = "Quiet text"
+type = "hexcolor"
+section = "Colours"
+words = "colour theme"
+[[setting]]
+in = ["launcher.appearance"]
+key = "accent"
+name = "Accent"
+type = "hexcolor"
+section = "Colours"
+words = "colour theme"
+[[setting]]
+in = ["launcher.appearance"]
+key = "symbols"
+name = "Command symbols"
+type = "hexcolor"
+section = "Colours"
+words = "colour theme"
+[[setting]]
+in = ["launcher.appearance"]
+key = "selection"
+name = "Selected row"
+type = "hexcolor"
+section = "Colours"
+words = "colour theme"
+[[setting]]
+in = ["launcher.appearance"]
+key = "border"
+name = "Border"
+type = "hexcolor"
+section = "Colours"
+words = "colour theme"
+[[setting]]
+in = ["launcher"]
+key = "hotkey"
+name = "Open the launcher"
+type = "shortcut"
+section = "Opening"
+help = "Click, then press the keys."
+words = "shortcut key"
+[[setting]]
+in = ["launcher"]
+key = "launch_at_login"
+name = "Start when you log in"
+type = "switch"
+section = "Opening"
+words = "startup"
+[[setting]]
+in = ["launcher"]
+key = "close_on_focus_loss"
+name = "Close when you click elsewhere"
+type = "switch"
+section = "Opening"
+default = true
+[[setting]]
+in = ["launcher.search"]
+key = "expanded"
+name = "List every app before you type"
+type = "switch"
+section = "Results"
+[[setting]]
+in = ["launcher.search"]
+key = "rank_by_usage"
+name = "Put what you use most first"
+type = "switch"
+section = "Results"
+default = true
+words = "recent frequent"
+[[setting]]
+in = ["launcher.search"]
+key = "keep_query"
+name = "Remember the last search"
+type = "switch"
+section = "Results"
+default = false
+[[setting]]
+in = ["launcher.search"]
+key = "any_word_order"
+name = "Match words in any order"
+type = "switch"
+section = "Results"
+default = true
+[[setting]]
+in = ["launcher.search"]
+key = "paths"
+name = "Folders to look for apps in"
+type = "list"
+section = "Results"
+words = "applications"
+[[setting]]
+in = ["launcher.search"]
+key = "link_favicons"
+name = "Show website icons on saved links"
+type = "switch"
+section = "Saved links"
+default = true
+[[setting]]
+in = ["launcher.search"]
+key = "link_aliases"
+name = "Short names for saved links"
+type = "switch"
+section = "Saved links"
+default = true

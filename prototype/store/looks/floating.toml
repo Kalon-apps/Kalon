@@ -1,0 +1,14 @@
+# A rounded bar detached from the edge.
+[bar]
+thickness = 34
+margin = 6
+margin_ends = 12
+radius = 12
+background = "surface/0.92"
+border = "outline_variant"
+shadow = true
+gap = 2
+padding = 6
+[style]
+radius = 8
+inset = 5

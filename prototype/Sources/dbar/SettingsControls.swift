@@ -1,0 +1,205 @@
+import SwiftUI
+
+/// One setting on one line: its name, its control, and a way back to the shared value.
+struct SettingRow: View {
+    @ObservedObject var m: SettingsModel
+    let s: Setting, t: Target
+    var body: some View {
+        let own = m.own(t, s.key), value = own ?? m.inherited(t, s)
+        // Side by side where there is room, otherwise the control goes under its name.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { label.frame(minWidth: 150, idealWidth: 170, maxWidth: .infinity, alignment: .leading); end(own, value) }
+            VStack(alignment: .leading, spacing: 8) { label.frame(maxWidth: .infinity, alignment: .leading); HStack { Spacer(minLength: 0); end(own, value) } }
+        }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 44)
+    }
+    /// An opacity without a background to fade cannot do anything: say so instead of sitting there.
+    private var idle: Bool {
+        guard s.key == "background_opacity", t != .bar, let b = SettingsList.all.first(where: { $0.key == "background" && !$0.hidden && $0.places.contains("style") }) else { return false }
+        return ["none", ""].contains((t == .panel ? m.config.str("panel", "background") : (m.own(t, "background") ?? m.inherited(t, b)) as? String ?? "none"))
+    }
+    private var label: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(s.name)
+            if idle { Text("There is no box to fade yet. Choose a Background above first.").font(.system(size: 11)).foregroundStyle(ink("primary")).fixedSize(horizontal: false, vertical: true) }
+            else if !s.help.isEmpty { Text(s.help).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+    private func end(_ own: Any?, _ value: Any?) -> some View {
+        HStack(spacing: 10) {
+            control(value).opacity(idle ? 0.3 : own == nil && inherits ? 0.62 : 1).allowsHitTesting(!idle)
+            Button { m.set(t, s.key, nil) } label: { Symbol(name: "arrow.uturn.backward", size: 11).frame(width: 20, height: 20).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(ink("primary")).opacity(own == nil ? 0 : 1).disabled(own == nil).help(inherits ? "Use the shared setting again" : "Back to the look's own value")
+        }
+    }
+    private var inherits: Bool { switch t { case .widget, .group, .state: true; default: false } }
+    private func put(_ v: Any?) { m.set(t, s.key, v) }
+
+    @ViewBuilder private func control(_ v: Any?) -> some View {
+        switch s.type {
+        case "switch": Switch(on: v as? Bool ?? false) { put(!(v as? Bool ?? false)) }
+        case "number", "spacing": NumberControl(value: v, s: s, put: put)
+        case "choice": s.options.count <= 3 && s.options.joined().count < 24 ? AnyView(Segments(options: s.options, value: v as? String ?? "", put: put)) : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, $0.prefix(1).uppercased() + $0.dropFirst()) }))
+        case "color": ColorControl(value: v as? String ?? "", put: put)
+        case "font": FontControl(value: v as? String ?? "", put: put)
+        case "action": ActionControl(value: v as? String ?? "none", put: put)
+        case "symbol": HStack(spacing: 8) { if let n = v as? String { Symbol(name: n) }; Entry(value: v as? String ?? "", width: 180) { put($0.isEmpty ? nil : $0) } }
+        case "list": Entry(value: (v as? [Any] ?? []).compactMap { $0 as? String }.joined(separator: ", "), width: 260) { t in put(t.isEmpty ? nil : t.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } as [Any]) }
+        case "icons": IconsControl(value: v as? Table ?? [:], m: m, t: t, key: s.key)
+        default: Entry(value: (v as? String ?? "").replacingOccurrences(of: "\n", with: "\\n"), width: 260) { put($0.replacingOccurrences(of: "\\n", with: "\n")) }
+        }
+    }
+    private func menu(_ title: String, _ o: [(String, String)]) -> some View { Picked(title: title.prefix(1).uppercased() + title.dropFirst()) { ForEach(o, id: \.0) { i in Button(i.1) { put(i.0) } } } }
+}
+
+struct Picked<C: View>: View {
+    let title: String; var width: CGFloat = 170; @ViewBuilder let items: C
+    var body: some View {
+        Menu { items } label: { HStack { Text(title).lineLimit(1); Spacer(); Symbol(name: "chevron.up.chevron.down", size: 9) }.padding(.horizontal, 10).frame(width: width, height: 28).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle()) }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+    }
+}
+/// A text field that saves on Return or when you leave it.
+struct Entry: View {
+    let value: String; var width: CGFloat = 200; let put: (String) -> Void
+    @State private var draft = ""; @FocusState private var on: Bool
+    var body: some View {
+        TextField("", text: $draft).textFieldStyle(.plain).focused($on).padding(.horizontal, 9).frame(width: width, height: 28)
+            .background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 7)).overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(ink(on ? "primary" : "none"), lineWidth: 1.5))
+            .onAppear { draft = value }.onChange(of: value) { if !on { draft = $1 } }.onSubmit(save).onChange(of: on) { if !$1 { save() } }
+    }
+    private func save() { if draft != value { put(draft) } }
+}
+struct NumberControl: View {
+    let value: Any?, s: Setting, put: (Any?) -> Void
+    @State private var moving: Double?
+    private func step(_ p: Double) -> Double { ((s.min + p * (s.max - s.min)) / s.step).rounded() * s.step }
+    var body: some View {
+        let list = value as? [Any], n = value as? Double ?? list?.first as? Double
+        HStack(spacing: 10) {
+            Slide(value: ((n ?? s.min) - s.min) / max(0.001, s.max - s.min), height: 6, live: false, rest: 1, moving: { moving = $0.map(step) }) { put(step($0)) }.frame(width: 150).opacity(n == nil ? 0.4 : 1)
+            Entry(value: moving.map(TomlEdit.literal) ?? list?.compactMap { ($0 as? Double).map(TomlEdit.literal) }.joined(separator: ", ") ?? n.map(TomlEdit.literal) ?? "", width: s.type == "spacing" ? 110 : 56) { t in
+                let l = t.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+                if l.isEmpty { put(nil) } else if l.count == 1 || s.type != "spacing" { put(l[0]) } else { put(l as [Any]) }
+            }
+        }
+    }
+}
+struct Segments: View {
+    let options: [String], value: String, put: (String) -> Void
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { o in
+                Button { put(o) } label: { Text(o.prefix(1).uppercased() + o.dropFirst()).font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).frame(height: 24).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    .foregroundStyle(ink(o == value ? "on_primary" : "on_surface")).background(ink(o == value ? "primary" : "none"), in: RoundedRectangle(cornerRadius: 6))
+            }
+        }.padding(2).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+struct ColorControl: View {
+    let value: String, put: (String?) -> Void
+    @State private var open = false; @State private var moving: Double?
+    static let roles = [("surface", "Surface"), ("surface_container", "Raised"), ("surface_container_high", "Raised more"), ("on_surface", "Text"), ("on_surface_variant", "Quiet text"), ("outline_variant", "Outline"), ("primary", "Accent"), ("on_primary", "On accent"), ("tertiary", "Second accent"), ("error", "Warning")]
+    private var base: String { value.split(separator: "/").first.map(String.init) ?? "" }
+    private var alpha: Double { let p = value.split(separator: "/"); return p.count > 1 ? Double(p[1]) ?? 1 : 1 }
+    private func join(_ b: String, _ a: Double) -> String { a > 0.995 ? b : b + "/" + TomlEdit.literal((a * 100).rounded() / 100) }
+    var body: some View {
+        Button { open.toggle() } label: {
+            HStack(spacing: 8) {
+                swatch(value, 16); Text(value.isEmpty ? "Not set" : value == "none" ? "None" : (Self.roles.first { $0.0 == base }?.1 ?? base) + (alpha < 1 ? " \(Int(alpha * 100))%" : "")).lineLimit(1); Spacer(minLength: 0)
+            }.padding(.horizontal, 8).frame(width: 170, height: 28).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
+        }.buttonStyle(.plain).popover(isPresented: $open, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("From your theme").font(.system(size: 11, weight: .semibold)).foregroundStyle(ink("on_surface_variant"))
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(104), spacing: 6), count: 2), alignment: .leading, spacing: 4) {
+                    ForEach(Self.roles, id: \.0) { r in
+                        Button { put(join(r.0, alpha)) } label: { HStack(spacing: 7) { swatch(r.0, 18); Text(r.1).font(.system(size: 12)); Spacer(minLength: 0) }.padding(4).background(ink(base == r.0 ? "on_surface/0.1" : "none"), in: RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    }
+                }
+                HStack { Text("Opacity"); Slide(value: alpha, height: 6, live: false, rest: 1, moving: { moving = $0 }) { put(join(base.isEmpty || base == "none" ? "on_surface" : base, max(0.01, $0))) }; Text("\(Int((moving ?? alpha) * 100))%").monospacedDigit().frame(width: 38, alignment: .trailing) }
+                HStack { Text("Own colour"); Spacer(); Entry(value: base.hasPrefix("#") ? base : "", width: 90) { t in let h = t.hasPrefix("#") ? t : "#" + t; if Theme.hex(h) != nil, h.count == 7 { put(join(h, alpha)) } }; Button("None") { put("none"); open = false } }
+            }.font(.system(size: 12)).foregroundStyle(ink("on_surface")).padding(14).frame(width: 242).background(ink("surface"))
+        }
+    }
+    private func swatch(_ c: String, _ z: CGFloat) -> some View { RoundedRectangle(cornerRadius: 5).fill(ink(c)).frame(width: z, height: z).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(ink("on_surface/0.25"))) }
+}
+struct FontControl: View {
+    let value: String, put: (String?) -> Void
+    @State private var open = false; @State private var search = ""
+    static let families = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
+    var body: some View {
+        Button { open.toggle() } label: { HStack { Text(value.isEmpty ? "Same as the bar" : title(value)).lineLimit(1); Spacer(); Symbol(name: "chevron.up.chevron.down", size: 9) }.padding(.horizontal, 10).frame(width: 216, height: 28).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle()) }
+            .buttonStyle(.plain).popover(isPresented: $open, arrowEdge: .bottom) {
+                VStack(spacing: 8) {
+                    TextField("Search fonts", text: $search).textFieldStyle(.roundedBorder)
+                    ScrollView { LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach((["system", "mono", "rounded"] + Self.families).filter { search.isEmpty || title($0).localizedCaseInsensitiveContains(search) }, id: \.self) { f in
+                            Row { put(f); open = false } label: { HStack { Text(title(f)).font(["system", "mono", "rounded"].contains(f) ? .system(size: 13) : .custom(f, size: 13)).lineLimit(1); Spacer(); if f == value { Symbol(name: "checkmark", size: 10) } } }
+                        }
+                    } }
+                }.padding(10).frame(width: 300, height: 340).foregroundStyle(ink("on_surface")).background(ink("surface"))
+            }
+    }
+    private func title(_ f: String) -> String { ["system": "System", "mono": "System mono", "rounded": "System rounded"][f] ?? f }
+}
+struct ActionControl: View {
+    let value: String, put: (String?) -> Void
+    @State private var custom = false
+    var body: some View {
+        let known = (Actions.named + [("raymarch.open", "Open raymarch")]).first { $0.0 == value }
+        VStack(alignment: .trailing, spacing: 6) {
+            Picked(title: known?.1 ?? "Own command", width: 240) {
+                ForEach(Actions.named, id: \.0) { a in Button(a.1) { custom = false; put(a.0) } }
+                if Raymarch.installed { Button("Open raymarch") { custom = false; put("raymarch.open") } }
+                Divider(); Button("Own command…") { custom = true }
+            }
+            if custom || known == nil { Entry(value: known == nil ? value : "", width: 240) { if !$0.isEmpty { put($0) } } }
+        }
+    }
+}
+/// App name to symbol, one per line.
+struct IconsControl: View {
+    let value: Table; @ObservedObject var m: SettingsModel; let t: Target, key: String
+    @State private var app = ""; @State private var icon = ""
+    private var table: Target { if case .widget(let w) = t { return .state(w, key) }; return t }
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            ForEach(value.keys.sorted(), id: \.self) { k in
+                HStack { Text(k); Symbol(name: value[k] as? String ?? ""); Entry(value: value[k] as? String ?? "", width: 150) { m.set(table, k, $0.isEmpty ? nil : $0) }
+                    Button { m.set(table, k, nil) } label: { Symbol(name: "minus.circle", size: 12) }.buttonStyle(.plain) }
+            }
+            HStack {
+                TextField("App name", text: $app).frame(width: 110); TextField("SF Symbol", text: $icon).frame(width: 130)
+                Button("Add") { m.set(table, app, icon); app = ""; icon = "" }.disabled(app.isEmpty || NSImage(systemSymbolName: icon, accessibilityDescription: nil) == nil)
+            }.textFieldStyle(.roundedBorder).font(.system(size: 12))
+        }
+    }
+}
+struct Card<C: View>: View {
+    var title = ""; @ViewBuilder let content: C
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !title.isEmpty { Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4) }
+            VStack(alignment: .leading, spacing: 0) { content }.frame(maxWidth: .infinity, alignment: .leading).background(ink("on_surface/0.04"), in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+}
+/// Rows for every visible setting of a place, under their section titles. Built entirely from the settings list.
+struct SettingCards: View {
+    @ObservedObject var m: SettingsModel
+    let list: [Setting], t: Target; var title = ""
+    @AppStorage("everything") private var everything = false
+    var body: some View {
+        // The everyday ones first. The rest unfold, and anything you have already changed always shows.
+        let all = list.filter { !$0.hidden }, shown = all.filter { everything || !$0.advanced || m.own(t, $0.key) != nil }, sections = shown.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        ForEach(sections, id: \.self) { sec in
+            Card(title: sec.isEmpty ? title : sec) {
+                let rows = shown.filter { $0.section == sec }
+                ForEach(Array(rows.enumerated()), id: \.element.key) { i, s in
+                    if i > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }
+                    SettingRow(m: m, s: s, t: t).id("\(t)\(s.key)")
+                }
+            }
+        }
+        if all.contains(where: \.advanced) { Button { everything.toggle() } label: { HStack(spacing: 7) { Symbol(name: everything ? "chevron.up" : "chevron.down", size: 10); Text(everything ? "Show fewer settings" : "Show every setting (\(all.count - shown.count) more)") }.padding(.vertical, 4).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(ink("primary")).padding(.leading, 4) }
+    }
+}

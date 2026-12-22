@@ -1,0 +1,15 @@
+# Solid round islands with space between them.
+[bar]
+thickness = 38
+background = "none"
+gap = 10
+padding = 12
+[style]
+background = "surface"
+border = "outline_variant"
+radius = 17
+inset = 3
+padding = 11
+[panel]
+radius = 20
+distance = 6

@@ -1,0 +1,94 @@
+import SwiftUI
+
+/// Search over the settings list. A result is the setting itself, so it can be changed right there.
+struct Found: Identifiable { let place: String, open: String, items: [(s: Setting, t: Target)]; var id: String { open } }
+struct Jump: Identifiable { let name: String, icon: String, open: String; var id: String { open + name } }
+
+extension SettingsModel {
+    /// Lower case, one spelling, split into words.
+    static func words(_ s: String) -> [String] {
+        s.lowercased().folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: "color", with: "colour").replacingOccurrences(of: "center", with: "centre").replacingOccurrences(of: "grey", with: "gray")
+            .replacingOccurrences(of: "wi-fi", with: "wifi").components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+    }
+    func find(_ query: String) -> (jumps: [Jump], found: [Found]) {
+        let q = Self.words(query); guard !q.isEmpty else { return ([], []) }
+        let exact = search(q, loose: false); return exact.jumps.isEmpty && exact.found.isEmpty ? search(q, loose: true) : exact       // forgive a typing mistake only when nothing else fits
+    }
+    private func search(_ q: [String], loose: Bool) -> (jumps: [Jump], found: [Found]) {
+        func hit(_ w: String, _ list: [String]) -> Bool { list.contains { $0.hasPrefix(w) || (loose && w.count > 3 && SettingsList.distance(w, String($0.prefix(w.count))) <= 1) || (loose && w.count > 3 && SettingsList.distance(w, $0) <= 2) } }
+        var out: [(place: String, open: String, best: Int, items: [(Setting, Target, Int)])] = []
+        /// Every word must fit somewhere; words in the name count most. `named` lists only answer when the place and a setting are both asked for.
+        func look(_ list: [Setting], _ t: Target, _ place: String, _ open: String, named: Bool = false) {
+            let at = Self.words(place); var items: [(Setting, Target, Int)] = []
+            for s in list where !s.hidden && s.name != s.key {
+                let name = Self.words(s.name), also = Self.words(s.words + " " + s.key), help = Self.words(s.help + " " + s.section + " " + s.options.joined(separator: " "))
+                var score = 0, own = false, here = false, all = true
+                for w in q {
+                    if hit(w, name) { score += name.first?.hasPrefix(w) == true ? 6 : 5; own = true } else if hit(w, also) { score += 4; own = true } else if hit(w, at) { score += 3; here = true } else if hit(w, help) { score += 1; own = true } else { all = false; break }
+                    if named, hit(w, at) { here = true }
+                }
+                if all, !named || (own && here) { items.append((s, t, score)) }
+            }
+            guard !items.isEmpty else { return }
+            items = items.enumerated().sorted { ($1.element.2, $0.offset) < ($0.element.2, $1.offset) }.map(\.element)
+            if let i = out.firstIndex(where: { $0.open == open }) { out[i].items += items; out[i].best = max(out[i].best, items[0].2) } else { out.append((place, open, items[0].2, items)) }
+        }
+        look(SettingsList.of("bar"), .bar, "Whole bar", "look.bar"); look(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes"); look(SettingsList.of("panel"), .panel, "Panels", "look.panels")
+        look(SettingsList.of("theme"), .theme, "Colours", "colors"); look(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
+        let l = lanes(), groups = Self.sides.flatMap { l[$0]!.compactMap(\.group) }, away = Set(available)
+        for w in config.widgets + available {
+            let type = config.type(w), a = Self.about(w, config).name, place = away.contains(w) ? a + " (not in the bar)" : a, open = "widget." + w
+            look(Extension.installed(w, dir)?.settings ?? SettingsList.of("widget." + type), .widget(w), place, open)
+            if type == "workspaces" { for (s, n) in [("focused", "Current workspace"), ("occupied", "Workspaces in use"), ("empty", "Empty workspaces")] { look(SettingsList.of("state"), .state(w, s), n, open + "." + s, named: true) } }
+            look(SettingsList.shared(with: type), .widget(w), place, open, named: true)
+        }
+        for g in groups { look(SettingsList.of("group"), .group(g), "Group “\(g)”", "group." + g, named: true) }
+        var jumps: [Jump] = []
+        func jump(_ n: String, _ icon: String, _ open: String, _ more: String = "") { let list = Self.words(n + " " + more); if q.allSatisfy({ hit($0, list) }) { jumps.append(Jump(name: n, icon: icon, open: open)) } }
+        for p in Page.all { jump(p.name, p.icon, p.id, p.words) }
+        for w in config.widgets + available { let a = Self.about(w, config); jump(a.name, a.icon, "widget." + w, "widget") }
+        for g in groups { jump(g, "rectangle.3.group", "group." + g, "group") }
+        for n in names("looks", "toml") { jump(n.capitalized, "paintbrush", "look", "look style") }
+        for n in names("palettes", "json") { jump(n.replacingOccurrences(of: "-", with: " ").capitalized, "circle.lefthalf.filled", "colors", "palette theme") }
+        for e in Extension.list(store.appendingPathComponent("extensions")) where Extension.installed(e.id, dir) == nil { jump(e.name, e.icon, "extensions", "extension install") }
+        let sorted = out.enumerated().sorted { ($1.element.best, $0.offset) < ($0.element.best, $1.offset) }.map(\.element)
+        return (Array(jumps.prefix(8)), sorted.prefix(12).map { r in Found(place: r.place, open: r.open, items: r.items.prefix(8).map { (s: $0.0, t: $0.1) }) })
+    }
+    func open(_ to: String) {
+        query = ""; let p = to.split(separator: ".", maxSplits: 1).map(String.init)
+        if p.count == 2, p[0] == "look" { lookPart = p[1]; page = "look" } else if p.count == 2, p[0] == "widget" || p[0] == "group" { widget = p[0] + "." + (["focused", "occupied", "empty"].contains(p[1].split(separator: ".").last.map(String.init) ?? "") ? p[1].split(separator: ".").dropLast().joined(separator: ".") : p[1]); page = "widgets" } else { page = p[0] }
+    }
+}
+
+struct SearchField: View {
+    @ObservedObject var m: SettingsModel; @FocusState private var on: Bool
+    var body: some View {
+        HStack(spacing: 7) {
+            Symbol(name: "magnifyingglass", size: 12).foregroundStyle(ink("on_surface_variant"))
+            TextField("Search settings", text: $m.query).textFieldStyle(.plain).focused($on).onExitCommand { m.query = ""; on = false }
+            if !m.query.isEmpty { Button { m.query = "" } label: { Symbol(name: "xmark.circle.fill", size: 12).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(ink("on_surface_variant")).help("Clear") }
+        }.padding(.horizontal, 10).frame(width: 220, height: 30).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ink(on ? "primary" : "none"), lineWidth: 1.5))
+            .onChange(of: m.searching) { on = true }.help("Search settings (⌘F)")
+    }
+}
+struct ResultsPage: View {
+    @ObservedObject var m: SettingsModel
+    var body: some View {
+        let r = m.find(m.query)
+        if !r.jumps.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Go to").font(.system(size: 12, weight: .semibold)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4)
+                Flow(spacing: 8) { ForEach(r.jumps) { j in
+                    Button { m.open(j.open) } label: { HStack(spacing: 7) { Symbol(name: j.icon, size: 12); Text(j.name) }.padding(.horizontal, 11).frame(height: 32).background(ink("on_surface/0.06"), in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle()) }.buttonStyle(.plain)
+                } }
+            }
+        }
+        ForEach(r.found) { f in
+            VStack(alignment: .leading, spacing: 8) {
+                Button { m.open(f.open) } label: { HStack(spacing: 5) { Text(f.place); Symbol(name: "chevron.right", size: 9) }.font(.system(size: 12, weight: .semibold)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4).contentShape(Rectangle()) }.buttonStyle(.plain).help("Open this page")
+                Card { ForEach(Array(f.items.enumerated()), id: \.element.s.id) { i, x in if i > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }; SettingRow(m: m, s: x.s, t: x.t) } }
+            }
+        }
+        if r.jumps.isEmpty && r.found.isEmpty { VStack(spacing: 6) { Text("Nothing found for “\(m.query)”").fontWeight(.semibold); Text("Try a simpler word, such as colour, size or space.").foregroundStyle(ink("on_surface_variant")) }.frame(maxWidth: .infinity).padding(.top, 70) }
+    }
+}

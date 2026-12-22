@@ -1,0 +1,40 @@
+#!/bin/bash
+# Builds build/dbar.app and build/dbar Settings.app (needs only Apple's Command Line Tools).
+set -euo pipefail
+cd "$(dirname "$0")"
+( cd Sources/dbar-lua && xxd -i prelude.lua > prelude.h )
+log=$(mktemp); if ! swift build -c release > "$log" 2>&1; then grep error: "$log" | sort -u; rm "$log"; echo "BUILD FAILED, nothing was changed"; exit 1; fi; rm "$log"
+bin=.build/release; v=vendor/mediaremote-adapter
+plist() { # folder, identifier, name, extra
+  cat > "$1/Contents/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$3</string>
+<key>CFBundleExecutable</key><string>dbar</string><key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.0.3</string><key>NSHighResolutionCapable</key><true/>$4
+</dict></plist>
+P
+}
+bar="build/dbar.app"; app="build/dbar Settings.app"
+mkdir -p "$bar/Contents/MacOS" "$bar/Contents/Resources" "$app/Contents/MacOS" "$app/Contents/Resources"
+for a in "$bar" "$app"; do cp $bin/dbar "$a/Contents/MacOS/dbar"; cp Resources/settings.toml Resources/launcher.toml "$a/Contents/Resources/"; done
+cp $bin/dbar-lua "$bar/Contents/MacOS/"
+rm -rf "$app/Contents/Resources/store"; cp -R store "$app/Contents/Resources/store"
+fw="$bar/Contents/Resources/MediaRemoteAdapter.framework"
+if [ ! -e "$fw/MediaRemoteAdapter" ]; then
+  mkdir -p "$fw"
+  clang -dynamiclib -fobjc-arc -fvisibility=default -O2 -arch arm64 -arch x86_64 -I$v/include -I$v/src \
+    -framework Foundation -framework AppKit -framework UniformTypeIdentifiers \
+    $v/src/adapter/*.m $v/src/private/*.m $v/src/utility/*.m -o "$fw/MediaRemoteAdapter"
+  cp $v/bin/mediaremote-adapter.pl "$bar/Contents/Resources/"; cp $v/LICENSE "$bar/Contents/Resources/mediaremote-adapter-LICENSE.txt"
+  codesign -s - -f "$fw/MediaRemoteAdapter" 2>/dev/null
+fi
+plist "$bar" dev.dbar.prototype dbar '<key>LSUIElement</key><true/>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Shows your Bluetooth devices in the bar.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>
+<key>NSLocationUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>'
+plist "$app" dev.dbar.settings "dbar Settings" ''
+codesign -s - -f --deep "$bar" 2>/dev/null; codesign -s - -f --deep "$app" 2>/dev/null
+"$bar/Contents/MacOS/dbar" settings-list > config/all-settings.toml
+echo "built build/dbar.app and build/dbar Settings.app"

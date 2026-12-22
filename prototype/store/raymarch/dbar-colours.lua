@@ -1,0 +1,18 @@
+--[[raymarch
+name = "Bar Colours"
+description = "Colour the dbar status bar from the wallpaper or a palette such as Nord, Gruvbox or Catppuccin."
+symbol = "paintpalette"
+argument = "wallpaper, nord, gruvbox…"
+output = "notify"
+]]
+local typed = raymarch.query:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-")
+local names = {@PALETTES@}
+-- A few letters are enough, as long as they fit only one name.
+local hit, count = nil, 0
+for _, n in ipairs(names) do
+  if n == typed then hit, count = n, 1; break end
+  if typed ~= "" and n:sub(1, #typed) == typed then hit, count = n, count + 1 end
+end
+if count ~= 1 then return "Choose one of: " .. table.concat(names, ", ") end
+raymarch.exec({"@DBAR@", "do", "bar.colors." .. hit})
+return "Bar colours: " .. hit

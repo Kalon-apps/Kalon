@@ -1,0 +1,11 @@
+# Soft pills on a clear bar.
+[bar]
+thickness = 34
+background = "none"
+gap = 6
+padding = 8
+[style]
+background = "surface"
+radius = 14
+inset = 3
+padding = 10

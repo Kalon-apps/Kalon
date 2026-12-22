@@ -1,0 +1,1093 @@
+# The one list of settings. The bar's defaults, the check for misspelt names and every control in the settings app come from here.
+# in: where the setting may be used. bar, style, group, widget, state, panel, theme, wallpaper, or one widget type (widget.clock).
+
+[[setting]]
+in = ["bar"]
+key = "position"
+name = "Screen edge"
+type = "choice"
+options = ["top", "bottom", "left", "right"]
+default = "top"
+hidden = true
+[[setting]]
+in = ["bar"]
+key = "look"
+name = "Look"
+type = "text"
+default = "flat"
+hidden = true
+[[setting]]
+in = ["bar"]
+key = "left"
+type = "layout"
+default = ["clock", "workspaces", "music"]
+hidden = true
+[[setting]]
+in = ["bar"]
+key = "center"
+type = "layout"
+default = []
+hidden = true
+[[setting]]
+in = ["bar"]
+key = "right"
+type = "layout"
+default = ["privacy", "tray", "brightness", "volume", "wifi", "control", "battery"]
+hidden = true
+[[setting]]
+in = ["bar"]
+section = "See-through"
+key = "background_opacity"
+words = "transparency transparent see-through translucent alpha"
+name = "Bar opacity"
+help = "1 is solid, 0 is fully see-through. Works with every look."
+type = "number"
+max = 1
+step = 0.05
+default = 1
+[[setting]]
+in = ["bar"]
+section = "See-through"
+key = "blur"
+words = "glass frosted transparency"
+name = "Blur what is behind"
+help = "Shows once the bar is partly see-through."
+type = "switch"
+default = false
+[[setting]]
+in = ["bar"]
+section = "Size and place"
+key = "thickness"
+words = "height size"
+name = "Thickness"
+type = "number"
+min = 22
+max = 60
+default = 32
+[[setting]]
+in = ["bar"]
+section = "Size and place"
+key = "margin"
+words = "spacing margin"
+name = "Distance from the edge"
+type = "number"
+max = 30
+default = 0
+[[setting]]
+in = ["bar"]
+section = "Size and place"
+key = "margin_ends"
+words = "spacing margin"
+name = "Distance from the corners"
+type = "number"
+max = 400
+default = 0
+advanced = true
+[[setting]]
+in = ["bar"]
+section = "Size and place"
+key = "padding"
+words = "spacing padding"
+name = "Space at both ends"
+type = "number"
+max = 40
+default = 8
+[[setting]]
+in = ["bar"]
+section = "Size and place"
+key = "gap"
+words = "spacing gap"
+name = "Space between widgets"
+type = "number"
+max = 30
+default = 2
+[[setting]]
+in = ["bar"]
+section = "Surface"
+key = "background"
+name = "Background"
+type = "color"
+default = "surface"
+[[setting]]
+in = ["bar"]
+key = "opacity"
+words = "transparency transparent see-through translucent alpha fade"
+name = "Opacity of everything"
+section = "Surface"
+help = "Fades the text and icons too."
+type = "number"
+min = 0.1
+max = 1
+step = 0.05
+default = 1
+advanced = true
+[[setting]]
+in = ["bar"]
+section = "Surface"
+key = "radius"
+words = "round radius pill"
+name = "Rounded corners"
+type = "number"
+max = 30
+default = 0
+[[setting]]
+in = ["bar"]
+key = "corners"
+words = "round radius"
+name = "Round which corners"
+section = "Surface"
+type = "choice"
+options = ["all", "top", "bottom", "left", "right"]
+default = "all"
+advanced = true
+[[setting]]
+in = ["bar"]
+section = "Surface"
+key = "border"
+words = "outline line stroke"
+name = "Border"
+type = "color"
+default = "none"
+[[setting]]
+in = ["bar"]
+section = "Surface"
+key = "border_width"
+words = "outline thickness"
+name = "Border width"
+type = "number"
+max = 4
+step = 0.5
+default = 1
+advanced = true
+[[setting]]
+in = ["bar"]
+section = "Surface"
+key = "shadow"
+words = "depth"
+name = "Shadow"
+type = "switch"
+default = false
+[[setting]]
+in = ["bar"]
+section = "Movement"
+key = "animation"
+words = "speed duration transition"
+name = "Animation time"
+help = "In seconds. 0 turns movement off."
+type = "number"
+max = 0.6
+step = 0.02
+default = 0.22
+[[setting]]
+in = ["bar"]
+key = "auto_hide"
+words = "autohide"
+name = "Hide until the pointer touches the edge"
+section = "When it shows"
+type = "switch"
+default = false
+[[setting]]
+in = ["bar"]
+key = "fullscreen"
+name = "Show over full-screen apps"
+section = "When it shows"
+type = "switch"
+default = false
+advanced = true
+[[setting]]
+in = ["bar"]
+key = "screens"
+words = "monitor display"
+name = "Screens"
+section = "When it shows"
+type = "choice"
+options = ["all", "main"]
+default = "all"
+advanced = true
+
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Text"
+key = "font"
+words = "typeface family text"
+name = "Font"
+type = "font"
+default = "system"
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Text"
+key = "size"
+words = "font bigger smaller"
+name = "Text size"
+type = "number"
+min = 8
+max = 24
+step = 0.5
+default = 13
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Text"
+key = "weight"
+words = "bold font"
+name = "Text weight"
+type = "choice"
+options = ["light", "regular", "medium", "semibold", "bold"]
+default = "medium"
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Text"
+key = "foreground"
+words = "font"
+name = "Text colour"
+type = "color"
+default = "on_surface"
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Text"
+key = "detail"
+name = "Quieter text colour"
+help = "The date and the artist."
+type = "color"
+default = "on_surface_variant/0.8"
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Text"
+key = "detail_font"
+name = "Quieter text font"
+type = "font"
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Text"
+key = "detail_size"
+name = "Quieter text size"
+type = "number"
+min = 8
+max = 24
+step = 0.5
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Text"
+key = "detail_weight"
+name = "Quieter text weight"
+type = "choice"
+options = ["light", "regular", "medium", "semibold", "bold"]
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Text"
+key = "offset"
+name = "Nudge up or down"
+type = "number"
+min = -5
+max = 5
+step = 0.5
+default = 0
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Icons"
+key = "icon_size"
+name = "Icon size"
+type = "number"
+min = 8
+max = 26
+default = 13
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Icons"
+key = "icon_color"
+name = "Icon colour"
+type = "color"
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Icons"
+key = "icon_gap"
+words = "spacing"
+name = "Space between icon and text"
+type = "number"
+max = 16
+default = 6
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+key = "icon_side"
+name = "Icon goes"
+section = "Icons"
+type = "choice"
+options = ["before", "after"]
+default = "before"
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Box"
+key = "padding"
+words = "spacing padding"
+name = "Space inside"
+type = "number"
+max = 30
+default = 8
+[[setting]]
+in = ["group", "widget"]
+section = "Box"
+key = "margin"
+words = "spacing margin"
+name = "Space around"
+type = "number"
+max = 40
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Box"
+key = "height"
+name = "Height"
+help = "Normally follows the bar's thickness."
+type = "number"
+min = 10
+max = 56
+[[setting]]
+in = ["style"]
+section = "Box"
+key = "inset"
+name = "Space above and below"
+help = "Used when no height is set."
+type = "number"
+max = 14
+default = 4
+advanced = true
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Box"
+key = "radius"
+words = "round radius pill"
+name = "Rounded corners"
+type = "number"
+max = 24
+default = 7
+[[setting]]
+in = ["style", "group", "widget"]
+key = "corners"
+words = "round radius"
+name = "Round which corners"
+section = "Box"
+type = "choice"
+options = ["all", "top", "bottom", "left", "right"]
+default = "all"
+advanced = true
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Box"
+key = "background"
+name = "Background"
+type = "color"
+default = "none"
+[[setting]]
+in = ["style", "group", "widget", "state"]
+key = "background_opacity"
+words = "transparency transparent see-through translucent alpha"
+name = "Box opacity"
+help = "Only for the boxes behind widgets. The whole bar has its own, under Look, Bar."
+section = "Box"
+type = "number"
+max = 1
+step = 0.05
+default = 1
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Box"
+key = "border"
+words = "outline line stroke"
+name = "Border"
+type = "color"
+default = "none"
+[[setting]]
+in = ["style", "group", "widget", "state"]
+section = "Box"
+key = "border_width"
+words = "outline thickness"
+name = "Border width"
+type = "number"
+max = 4
+step = 0.5
+default = 1
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Box"
+key = "hover_background"
+words = "hover highlight"
+name = "Background under the pointer"
+type = "color"
+default = "on_surface/0.10"
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+key = "tooltip"
+words = "hover hint"
+name = "Show a hint under the pointer"
+section = "Box"
+type = "switch"
+default = true
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+section = "Box"
+key = "opacity"
+words = "transparency transparent see-through translucent alpha fade"
+name = "Opacity"
+type = "number"
+min = 0.1
+max = 1
+step = 0.05
+default = 1
+advanced = true
+[[setting]]
+in = ["style", "group", "widget"]
+key = "padding_start"
+type = "number"
+hidden = true
+[[setting]]
+in = ["style", "group", "widget"]
+key = "padding_end"
+type = "number"
+hidden = true
+[[setting]]
+in = ["group", "widget"]
+key = "margin_before"
+type = "number"
+hidden = true
+[[setting]]
+in = ["group", "widget"]
+key = "margin_after"
+type = "number"
+hidden = true
+[[setting]]
+in = ["style"]
+key = "accent"
+type = "color"
+default = "primary"
+hidden = true
+[[setting]]
+in = ["style"]
+key = "on_accent"
+type = "color"
+default = "on_primary"
+hidden = true
+
+[[setting]]
+in = ["group"]
+key = "widgets"
+type = "layout"
+hidden = true
+[[setting]]
+in = ["group"]
+section = "Group"
+key = "gap"
+words = "spacing gap"
+name = "Space between its widgets"
+help = "One number, or one for each space: 0, 8"
+type = "spacing"
+max = 30
+[[setting]]
+in = ["group"]
+section = "Group"
+key = "separator"
+name = "Lines between its widgets"
+type = "color"
+[[setting]]
+in = ["group"]
+key = "fold"
+words = "collapse expand hover drawer"
+name = "Fold up"
+section = "Group"
+help = "Shows only its first or last widget until you point at it."
+type = "choice"
+options = ["never", "first", "last"]
+default = "never"
+[[setting]]
+in = ["group"]
+key = "fold_delay"
+name = "Wait before opening"
+section = "Group"
+help = "In seconds."
+type = "number"
+max = 1
+step = 0.05
+default = 0.1
+advanced = true
+[[setting]]
+in = ["group"]
+key = "enabled"
+name = "Shown"
+section = "Group"
+type = "switch"
+default = true
+
+[[setting]]
+in = ["widget"]
+key = "text"
+name = "Show the text"
+section = "Text"
+help = "On hover, it slides open when you point at it."
+type = "choice"
+options = ["always", "hover", "never"]
+default = "always"
+[[setting]]
+in = ["widget"]
+key = "label"
+name = "Your own label"
+section = "Text"
+help = "Goes in front of the text."
+type = "text"
+[[setting]]
+in = ["widget"]
+key = "enabled"
+name = "Shown"
+section = "Box"
+type = "switch"
+default = true
+advanced = true
+[[setting]]
+in = ["widget"]
+section = "Box"
+key = "min_width"
+name = "Smallest width"
+type = "number"
+max = 300
+advanced = true
+[[setting]]
+in = ["widget"]
+section = "Box"
+key = "max_width"
+name = "Largest width"
+type = "number"
+min = 40
+max = 600
+advanced = true
+[[setting]]
+in = ["widget"]
+section = "Icons"
+key = "icon"
+name = "Icon"
+help = "An SF Symbol name, a Nerd Font character, or none."
+type = "symbol"
+[[setting]]
+in = ["widget"]
+key = "show_icon"
+name = "Show the icon"
+section = "Icons"
+type = "switch"
+default = true
+[[setting]]
+in = ["widget"]
+section = "Clicks"
+key = "click"
+words = "action button mouse"
+name = "Click"
+type = "action"
+[[setting]]
+in = ["widget"]
+section = "Clicks"
+key = "right_click"
+words = "action button mouse"
+name = "Right-click"
+type = "action"
+[[setting]]
+in = ["widget"]
+section = "Clicks"
+key = "middle_click"
+words = "action button mouse"
+name = "Middle-click"
+type = "action"
+advanced = true
+[[setting]]
+in = ["widget"]
+section = "Clicks"
+key = "scroll_up"
+words = "action wheel mouse"
+name = "Scroll up"
+type = "action"
+advanced = true
+[[setting]]
+in = ["widget"]
+section = "Clicks"
+key = "scroll_down"
+words = "action wheel mouse"
+name = "Scroll down"
+type = "action"
+advanced = true
+[[setting]]
+in = ["widget"]
+section = "Clicks"
+key = "on_hover"
+words = "action hover mouse"
+name = "Pointer over it"
+type = "action"
+advanced = true
+
+[[setting]]
+in = ["widget.workspaces"]
+key = "style"
+name = "Show as"
+type = "choice"
+options = ["numbers", "dots"]
+default = "numbers"
+[[setting]]
+in = ["widget.workspaces"]
+key = "gap"
+words = "spacing gap"
+name = "Space between workspaces"
+help = "One number, or one for each space: 2, 2, 12"
+type = "spacing"
+max = 24
+default = 0
+[[setting]]
+in = ["widget.workspaces", "state"]
+key = "width"
+name = "Width"
+type = "number"
+min = 8
+max = 80
+[[setting]]
+in = ["widget.workspaces"]
+key = "hide_empty"
+name = "Hide empty workspaces"
+type = "switch"
+default = false
+[[setting]]
+in = ["widget.workspaces"]
+key = "label_on"
+name = "Number on"
+type = "choice"
+options = ["all", "in use", "none"]
+default = "all"
+[[setting]]
+in = ["widget.workspaces"]
+key = "separator"
+name = "Lines between them"
+type = "color"
+default = "none"
+[[setting]]
+in = ["widget.workspaces"]
+key = "sliding"
+name = "Slide the highlight"
+type = "switch"
+default = true
+[[setting]]
+in = ["widget.workspaces"]
+key = "labels"
+name = "Your own labels"
+help = "Separated by commas, in order: web, code, chat"
+type = "list"
+[[setting]]
+in = ["widget.workspaces.focused"]
+key = "foreground"
+type = "color"
+default = "on_primary"
+hidden = true
+[[setting]]
+in = ["widget.workspaces.focused"]
+key = "background"
+type = "color"
+default = "primary"
+hidden = true
+[[setting]]
+in = ["widget.workspaces.empty"]
+key = "foreground"
+type = "color"
+default = "on_surface/0.35"
+hidden = true
+
+[[setting]]
+in = ["widget.clock"]
+key = "format"
+words = "date hour seconds 12 24"
+name = "Format"
+help = "EEE = Tue, d = 22, MMM = Dec, HH:mm = 22:06. The part before | is quieter."
+type = "text"
+default = "EEE d|HH:mm"
+[[setting]]
+in = ["widget.clock"]
+key = "vertical_format"
+name = "Format on a side bar"
+help = "Use \\n for a new line."
+type = "text"
+default = "HH\nmm"
+advanced = true
+[[setting]]
+in = ["widget.clock"]
+key = "timezone"
+words = "city country utc"
+name = "Time zone"
+help = "Such as Europe/London. Empty means yours."
+type = "text"
+[[setting]]
+in = ["widget.music"]
+key = "player"
+name = "Follow"
+type = "choice"
+options = ["spotify", "any"]
+default = "spotify"
+[[setting]]
+in = ["widget.music"]
+key = "art"
+name = "Show the cover"
+type = "switch"
+default = true
+[[setting]]
+in = ["widget.music"]
+key = "art_size"
+name = "Cover size"
+type = "number"
+min = 10
+max = 40
+default = 18
+[[setting]]
+in = ["widget.music"]
+key = "art_radius"
+name = "Cover corners"
+type = "number"
+max = 20
+step = 0.5
+default = 4.5
+[[setting]]
+in = ["widget.music"]
+key = "artist"
+name = "Artist"
+type = "choice"
+options = ["after", "before", "hidden"]
+default = "after"
+[[setting]]
+in = ["widget.music"]
+key = "hide_when"
+name = "Hide it when"
+type = "choice"
+options = ["stopped", "paused"]
+default = "stopped"
+[[setting]]
+in = ["widget.volume", "widget.brightness"]
+key = "text"
+name = "Show the number"
+type = "choice"
+options = ["changing", "always", "hover", "never"]
+default = "changing"
+[[setting]]
+in = ["widget.wifi"]
+key = "show_name"
+name = "Show the network name"
+help = "macOS asks for Location permission first."
+type = "switch"
+default = false
+[[setting]]
+in = ["widget.tray"]
+key = "monochrome"
+words = "gray black white"
+name = "Match the icons to the theme"
+type = "switch"
+default = true
+[[setting]]
+in = ["widget.tray"]
+key = "gap"
+words = "spacing gap"
+name = "Space between icons"
+type = "number"
+max = 24
+default = 10
+[[setting]]
+in = ["widget.tray"]
+key = "hide"
+name = "Hide these apps"
+help = "App names, separated by commas."
+type = "list"
+[[setting]]
+in = ["widget.tray"]
+key = "icons"
+name = "Your own icons"
+help = "Pick an SF Symbol for an app that has no good icon."
+type = "icons"
+[[setting]]
+in = ["widget.script"]
+key = "run"
+name = "Command"
+help = "Prints text, or JSON with text, icon, color and panel."
+type = "text"
+[[setting]]
+in = ["widget.script"]
+key = "every"
+name = "Run it every"
+help = "Such as 10s, 5m or 1h."
+type = "text"
+[[setting]]
+in = ["widget.script"]
+key = "stream"
+name = "Keep it running"
+help = "Each line it prints updates the widget."
+type = "switch"
+default = false
+[[setting]]
+in = ["widget"]
+key = "type"
+type = "text"
+hidden = true
+
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "font"
+words = "typeface family text"
+name = "Font"
+help = "Normally the bar's font."
+type = "font"
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "size"
+words = "font bigger smaller"
+name = "Text size"
+type = "number"
+min = 10
+max = 18
+step = 0.5
+default = 13
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "background"
+name = "Background"
+type = "color"
+default = "surface"
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "border"
+words = "outline line stroke"
+name = "Border"
+type = "color"
+default = "outline_variant"
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "border_width"
+words = "outline thickness"
+name = "Border width"
+type = "number"
+max = 4
+step = 0.5
+default = 1
+advanced = true
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "radius"
+words = "round radius pill"
+name = "Rounded corners"
+type = "number"
+max = 30
+default = 14
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "padding"
+words = "spacing padding"
+name = "Space inside"
+type = "number"
+min = 6
+max = 30
+default = 14
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "distance"
+name = "Distance from the bar"
+type = "number"
+max = 30
+default = 8
+
+[[setting]]
+in = ["theme"]
+key = "mode"
+words = "dark light theme"
+name = "Light or dark"
+type = "choice"
+options = ["auto", "light", "dark"]
+default = "auto"
+[[setting]]
+in = ["theme"]
+key = "source"
+type = "text"
+default = "wallpaper"
+hidden = true
+[[setting]]
+in = ["theme"]
+key = "colors"
+name = "Colour file"
+help = "The file your wallpaper theming tool writes."
+type = "text"
+default = ""
+[[setting]]
+in = ["wallpaper"]
+key = "folder"
+words = "images pictures"
+name = "Wallpaper folder"
+type = "text"
+default = "~/Pictures/wallpapers"
+[[setting]]
+in = ["wallpaper"]
+key = "command"
+name = "Command that applies a wallpaper"
+help = "It gets the image as its last word. Leave it empty to only change the wallpaper."
+type = "text"
+default = ""
+[[setting]]
+in = ["wallpaper"]
+key = "preview"
+name = "Command that reads a picture's colours"
+help = "It gets the image as $1 and prints matugen's colours."
+type = "text"
+default = "matugen image \"$1\" --json hex --dry-run -t scheme-tonal-spot --source-color-index 0 -q"
+[[setting]]
+in = ["wallpaper"]
+key = "apps"
+type = "text"
+default = ""
+hidden = true
+[[setting]]
+in = ["wallpaper"]
+key = "modes"
+type = "layout"
+hidden = true
+
+[[setting]]
+in = ["widget.battery"]
+key = "value"
+name = "Show"
+type = "choice"
+options = ["percent", "time left"]
+default = "percent"
+[[setting]]
+in = ["widget.battery"]
+key = "icon_style"
+name = "Battery picture"
+type = "choice"
+options = ["drawn", "symbol"]
+default = "drawn"
+[[setting]]
+in = ["widget.battery"]
+key = "low"
+name = "Warn at"
+type = "number"
+max = 50
+default = 15
+[[setting]]
+in = ["widget.battery"]
+key = "low_color"
+name = "Warning colour"
+type = "color"
+default = "error"
+[[setting]]
+in = ["widget.battery"]
+key = "charging_color"
+name = "Colour while charging"
+type = "color"
+default = "none"
+[[setting]]
+in = ["widget.battery"]
+key = "hide_when"
+name = "Hide it when"
+type = "choice"
+options = ["never", "plugged in", "full"]
+default = "never"
+[[setting]]
+in = ["widget.bluetooth"]
+key = "hide_when"
+name = "Hide it when"
+type = "choice"
+options = ["never", "nothing connected"]
+default = "never"
+[[setting]]
+in = ["widget.privacy"]
+key = "show_app"
+name = "Name the app using the microphone"
+type = "switch"
+default = false
+[[setting]]
+in = ["widget.privacy"]
+key = "active_color"
+name = "Colour while in use"
+type = "color"
+default = "error"
+[[setting]]
+in = ["widget.privacy"]
+key = "hide_idle"
+name = "Hide it when nothing is in use"
+type = "switch"
+default = true
+[[setting]]
+in = ["widget.privacy"]
+key = "idle_color"
+name = "Colour when idle"
+type = "color"
+default = "on_surface/0.3"
+[[setting]]
+in = ["widget.privacy"]
+key = "gap"
+words = "spacing gap"
+name = "Space between the icons"
+type = "number"
+max = 20
+default = 5
+[[setting]]
+in = ["widget.privacy"]
+key = "watch"
+name = "Watch"
+type = "choice"
+options = ["both", "microphone", "camera"]
+default = "both"
+[[setting]]
+in = ["widget.spacer"]
+key = "width"
+name = "Width"
+type = "number"
+max = 400
+default = 16
+[[setting]]
+in = ["widget.text"]
+key = "content"
+name = "Text"
+type = "text"
+default = "Text"
+[[setting]]
+in = ["panel"]
+key = "background_opacity"
+words = "transparency transparent see-through translucent alpha"
+name = "Background opacity"
+section = "Panels"
+type = "number"
+min = 0
+max = 1
+step = 0.05
+default = 1
+[[setting]]
+in = ["panel"]
+key = "blur"
+words = "glass frosted transparency"
+name = "Blur what is behind"
+section = "Panels"
+type = "switch"
+default = false
+[[setting]]
+in = ["panel"]
+key = "shadow"
+words = "depth"
+name = "Shadow"
+section = "Panels"
+type = "switch"
+default = true
+[[setting]]
+in = ["launcher"]
+section = "Together"
+key = "match_colors"
+name = "Use the bar's colours"
+help = "The launcher follows your wallpaper or palette, like the bar."
+type = "switch"
+default = false

@@ -1,0 +1,5 @@
+# Edge to edge and quiet.
+[bar]
+background = "surface"
+gap = 2
+padding = 8

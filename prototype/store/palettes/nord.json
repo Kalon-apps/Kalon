@@ -1,0 +1,26 @@
+{
+ "dark": {
+  "surface": "#2e3440",
+  "surface_container": "#3b4252",
+  "surface_container_high": "#434c5e",
+  "on_surface": "#eceff4",
+  "on_surface_variant": "#d8dee9",
+  "outline_variant": "#4c566a",
+  "primary": "#88c0d0",
+  "on_primary": "#2e3440",
+  "tertiary": "#a3be8c",
+  "error": "#bf616a"
+ },
+ "light": {
+  "surface": "#eceff4",
+  "surface_container": "#e5e9f0",
+  "surface_container_high": "#d8dee9",
+  "on_surface": "#2e3440",
+  "on_surface_variant": "#4c566a",
+  "outline_variant": "#d8dee9",
+  "primary": "#5e81ac",
+  "on_primary": "#eceff4",
+  "tertiary": "#4f7a3a",
+  "error": "#bf616a"
+ }
+}

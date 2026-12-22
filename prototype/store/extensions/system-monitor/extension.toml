@@ -1,0 +1,20 @@
+name = "System monitor"
+version = "1.0.0"
+author = "dbar"
+description = "How busy the processor and memory are."
+icon = "cpu"
+permissions = ["commands"]
+
+[[setting]]
+key = "seconds"
+name = "Update every (seconds)"
+type = "number"
+min = 2
+max = 60
+default = 5
+[[setting]]
+key = "show"
+name = "Show in the bar"
+type = "choice"
+options = ["processor", "memory"]
+default = "processor"

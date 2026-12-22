@@ -1,0 +1,15 @@
+name = "Focus timer"
+version = "1.0.0"
+author = "dbar"
+description = "Counts down a focus session in the bar."
+icon = "timer"
+permissions = []
+
+[[setting]]
+key = "minutes"
+name = "Session length (minutes)"
+type = "number"
+min = 5
+max = 90
+step = 5
+default = 25

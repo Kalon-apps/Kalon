@@ -1,0 +1,16 @@
+# Thin outlines, no fills.
+[bar]
+thickness = 34
+background = "surface"
+gap = 6
+padding = 8
+[style]
+border = "on_surface/0.22"
+radius = 6
+inset = 5
+[widget.workspaces.focused]
+background = "none"
+foreground = "primary"
+border = "primary"
+[panel]
+radius = 8

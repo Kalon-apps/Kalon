@@ -1,0 +1,8 @@
+.build/
+build/
+.DS_Store
+.anchor/
+# The launcher copy has its own history, and its original has no licence yet.
+/launcher/
+# Personal settings
+/prototype/config/

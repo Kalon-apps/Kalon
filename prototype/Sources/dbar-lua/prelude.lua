@@ -1,0 +1,97 @@
+-- What every extension gets: the "dbar" table.
+local json = {}
+local esc = { ['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
+function json.encode(v)
+  local t = type(v)
+  if t == "table" then
+    local out = {}
+    if #v > 0 or next(v) == nil then
+      for _, x in ipairs(v) do out[#out + 1] = json.encode(x) end
+      return "[" .. table.concat(out, ",") .. "]"
+    end
+    for k, x in pairs(v) do out[#out + 1] = json.encode(tostring(k)) .. ":" .. json.encode(x) end
+    return "{" .. table.concat(out, ",") .. "}"
+  elseif t == "string" then
+    return '"' .. v:gsub('[%c"\\]', function(c) return esc[c] or string.format("\\u%04x", c:byte()) end) .. '"'
+  elseif t == "number" then return v ~= v and "null" or string.format("%.14g", v)
+  elseif t == "boolean" then return tostring(v) end
+  return "null"
+end
+function json.decode(s)
+  local i = 1
+  local value
+  local function skip() i = s:find("%S", i) or #s + 1 end
+  local function str()
+    local out = {}; i = i + 1
+    while true do
+      local c = s:sub(i, i)
+      if c == "" then error("unfinished text in JSON") elseif c == '"' then i = i + 1; return table.concat(out)
+      elseif c == "\\" then
+        local e = s:sub(i + 1, i + 1); i = i + 2
+        if e == "u" then
+          local n = tonumber(s:sub(i, i + 3), 16); i = i + 4
+          if n >= 0xD800 and n < 0xDC00 and s:sub(i, i + 1) == "\\u" then
+            n = 0x10000 + (n - 0xD800) * 1024 + tonumber(s:sub(i + 2, i + 5), 16) - 0xDC00; i = i + 6
+          end
+          out[#out + 1] = utf8.char(n)
+        else out[#out + 1] = ({ n = "\n", t = "\t", r = "\r", b = "\b", f = "\f" })[e] or e end
+      else local j = s:find('["\\]', i) or #s + 1; out[#out + 1] = s:sub(i, j - 1); i = j end
+    end
+  end
+  function value()
+    skip(); local c = s:sub(i, i)
+    if c == '"' then return str() end
+    if c == "{" or c == "[" then
+      local out, close = {}, c == "{" and "}" or "]"; i = i + 1; skip()
+      if s:sub(i, i) == close then i = i + 1; return out end
+      while true do
+        if close == "}" then skip(); local k = str(); skip(); i = i + 1; out[k] = value() else out[#out + 1] = value() end
+        skip(); local d = s:sub(i, i); i = i + 1
+        if d == close then return out elseif d ~= "," then error("unexpected '" .. d .. "' in JSON") end
+      end
+    end
+    local w = s:match("^[%w%.%+%-]+", i) or error("unexpected '" .. c .. "' in JSON"); i = i + #w
+    if w == "true" then return true elseif w == "false" then return false elseif w == "null" then return nil end
+    return tonumber(w) or error("unexpected '" .. w .. "' in JSON")
+  end
+  return value()
+end
+
+local timers, handlers = {}, {}
+dbar = { json = json, settings = json.decode(os.getenv("DBAR_SETTINGS") or "{}") }
+
+--- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"button"|"progress"|"slider", ...} } }
+function dbar.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
+--- Runs f now, then every so many seconds.
+function dbar.every(seconds, f) local t = { at = 0, every = seconds, f = f }; timers[#timers + 1] = t; return t end
+--- Runs f once, later.
+function dbar.after(seconds, f) local t = { at = __now() + seconds, f = f }; timers[#timers + 1] = t; return t end
+function dbar.cancel(t) t.off = true end
+--- Runs f when a panel button, a slider or a click sends this name.
+function dbar.on(name, f) handlers[name] = f end
+--- Runs a command and returns what it printed. Needs the "commands" permission.
+function dbar.run(command) local p = assert(io.popen(command)); local out = p:read("a"); p:close(); return out end
+--- Fetches a web address. Needs the "network" permission. Returns the text, or nil when offline.
+function dbar.http(url)
+  local out = dbar.run("/usr/bin/curl -sSfL --max-time 15 '" .. url:gsub("'", "%%27") .. "'")
+  return out ~= "" and out or nil
+end
+function dbar.escape(s) return (s:gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end)) end
+--- Remembers a small table between runs.
+function dbar.save(t) local f = assert(io.open(os.getenv("DBAR_DATA") .. "/data.json", "w")); f:write(json.encode(t)); f:close() end
+function dbar.load() local f = io.open(os.getenv("DBAR_DATA") .. "/data.json"); if not f then return {} end; local s = f:read("a"); f:close(); return json.decode(s) end
+print = function(...) local t = table.pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end; io.stderr:write(table.concat(t, "\t"), "\n") end
+
+function __run()
+  while true do
+    local now, due = __now(), math.huge
+    for i = #timers, 1, -1 do
+      local t = timers[i]
+      if not t.off and t.at <= now then if t.every then t.at = now + t.every else t.off = true end; t.f() end
+      if t.off then table.remove(timers, i) else due = math.min(due, t.at) end
+    end
+    local line = __wait(due == math.huge and -1 or math.max(0, due - __now()))
+    if line == false then return end
+    if line then local m = json.decode(line); local f = handlers[m.name]; if f then f(m.value) end end
+  end
+end
