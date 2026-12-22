@@ -77,6 +77,15 @@ import Testing
             })
         #expect(cut?.width == 12 && cut?.height == 20 && MenuBarArt.trimmed(draw { _ in }) == nil)
     }
+    @Test func aSecondIconIsNotMistakenForTheFirst() {
+        #expect(MenuBarIcon.name("a.b", 0, of: 1) == "a.b#0" && MenuBarIcon.name("a.b", 0, of: 2) != MenuBarIcon.name("a.b", 0, of: 1))
+    }
+    @Test func wordsThatChangeAreWorthReading() {
+        func icon(_ words: String?) -> MenuBarIcon {
+            MenuBarIcon(id: "a#0", name: "A", bundle: "a", pid: 1, index: 0, element: AXUIElementCreateSystemWide(), hint: "", words: words)
+        }
+        #expect(icon("41°").saysMore(than: icon("40°")) && !icon("41°").saysMore(than: icon("41°")) && !icon("41°").saysMore(than: icon(nil)))
+    }
     @Test func eachIconFindsItsOwnWindow() {
         func icon(_ bundle: String) -> MenuBarIcon {
             MenuBarIcon(id: bundle + "#0", name: "x", bundle: bundle, pid: 1, index: 0, element: AXUIElementCreateSystemWide(), hint: "")

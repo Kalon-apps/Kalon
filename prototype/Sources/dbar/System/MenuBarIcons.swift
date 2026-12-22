@@ -9,6 +9,12 @@ struct MenuBarIcon: Identifiable {
     /// Some apps show words instead of a picture.
     var words: String?
     var picture: NSImage?
+
+    /// An app that adds or removes an icon moves its others along. The number of them is therefore part of the name,
+    /// or the picture kept for one would turn up on another.
+    static func name(_ bundle: String, _ index: Int, of count: Int) -> String { "\(bundle)#\(index)" + (count > 1 ? " of \(count)" : "") }
+    /// Whether its words are news, such as a temperature, rather than a fixed name.
+    func saysMore(than old: MenuBarIcon) -> Bool { id == old.id && words != nil && old.words != nil && words != old.words }
 }
 
 /// The menu bar icons of all running apps. Nothing is asked regularly: it reads when an app starts or quits, when the
@@ -19,6 +25,8 @@ final class MenuBarIconsSource: Source {
     /// The person may not want it.
     var peeks = true
     private var watch: AppWatch?, peeking: DispatchWorkItem?, peeked = Date.distantPast, tries = 0, uncopied: Set<String> = []
+    /// Icons whose words change. Those are shown, because a picture of them is old at once.
+    private var live: Set<String> = []
     private var drawing: Set<String> = [], last = Date.distantPast
     private let queue = DispatchQueue(label: "menu bar icons", qos: .utility)
 
@@ -74,9 +82,10 @@ final class MenuBarIconsSource: Source {
     }
     private func show(_ found: [MenuBarIcon]) {
         guard running else { return }
+        live.formUnion(found.filter { new in icons.contains { new.saysMore(than: $0) } }.map(\.id))
         icons = found.map { icon in
             var icon = icon
-            icon.picture = MenuBarArt.picture(of: icon) ?? icon.picture
+            icon.picture = live.contains(icon.id) && icon.words != nil ? nil : MenuBarArt.picture(of: icon) ?? icon.picture
             return icon
         }
         changed()
@@ -99,13 +108,14 @@ final class MenuBarIconsSource: Source {
         case .failure: return nil
         }
         let name = app.localizedName ?? ""
-        return bar.icons.enumerated().compactMap { index, item in
+        let all = bar.icons
+        return all.enumerated().compactMap { index, item in
             let middle = item.middle
             guard middle > 0 || item.size.width > 0 else { return nil }  // hidden by its app
             let title = item.text("AXTitle") ?? ""
             let said = [item.text("AXHelp"), item.text("AXDescription")].compactMap { $0 }.first { !$0.isEmpty }
             var icon = MenuBarIcon(
-                id: "\(bundle)#\(index)", name: name, bundle: bundle, pid: app.processIdentifier, index: index, element: item,
+                id: MenuBarIcon.name(bundle, index, of: all.count), name: name, bundle: bundle, pid: app.processIdentifier, index: index, element: item,
                 hint: said.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name)
             if !title.isEmpty {
                 if let symbol = NSImage(systemSymbolName: title, accessibilityDescription: nil) {
