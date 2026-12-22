@@ -11,11 +11,21 @@ enum FeedPanel: PanelKind {
     static let name = "script", width: CGFloat? = 300
     static func view(_ request: PanelRequest) -> some View { Details(widget: request.widget, origin: request.trusted ? .person : .stranger) }
 
+    /// Each row by what it does, not by where it stands: a field keeps what is being typed when rows arrive above it.
+    static func named(_ rows: [Table]) -> [(name: String, row: Table)] {
+        var times: [String: Int] = [:]
+        return rows.map { row in
+            let name = "\(row["type"] as? String ?? "") \(row["action"] as? String ?? "")"
+            times[name, default: 0] += 1
+            return ("\(name) \(times[name]!)", row)
+        }
+    }
+
     struct Details: View {
         let widget: String, origin: Actions.Origin
         @ObservedObject var model = FeedModel.shared
         var body: some View {
-            VStack(alignment: .leading, spacing: 8) { ForEach(Array(model.rows.enumerated()), id: \.offset) { _, row in line(row) } }
+            VStack(alignment: .leading, spacing: 8) { ForEach(FeedPanel.named(model.rows), id: \.name) { line($0.row) } }
         }
         @ViewBuilder private func line(_ row: Table) -> some View {
             let text = row["text"] as? String ?? ""

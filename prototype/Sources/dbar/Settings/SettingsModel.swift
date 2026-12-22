@@ -37,7 +37,17 @@ final class SettingsModel: ObservableObject {
     @Published var page = "bar"
     /// The widget or group being changed, such as "widget.clock". nil shows the whole bar.
     @Published var widget: String?
-    @Published var note: String?
+    /// Something worth telling. Long enough on screen to read it, and then it goes.
+    @Published var note: String? {
+        didSet {
+            noteEnds?.cancel()
+            guard let note else { return }
+            let work = DispatchWorkItem { [weak self] in self?.note = nil }
+            noteEnds = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(5, Double(note.count) / 12), execute: work)
+        }
+    }
+    private var noteEnds: DispatchWorkItem?
     @Published var query = ""
     @Published var searching = 0  // goes up when ⌘F is pressed
     @Published var lookPart = "bar"

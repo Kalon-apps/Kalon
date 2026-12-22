@@ -209,7 +209,7 @@ struct ResultsPage: View {
                     }.font(.system(size: 12, weight: .semibold)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("Open this page")
                 Card {
-                    ForEach(Array(f.items.enumerated()), id: \.offset) { i, x in
+                    ForEach(Array(f.items.enumerated()), id: \.element.s.key) { i, x in
                         if i > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }
                         SettingRow(m: m, s: x.s, t: x.t)
                     }

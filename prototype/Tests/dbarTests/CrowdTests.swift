@@ -33,6 +33,12 @@ import Testing
             #expect(try boxes(position, left: left, center: center, right: right).count > 3)
         }
     }
+    @Test func aFieldKeepsItsNameWhenRowsArriveAbove() {
+        let field: Table = ["type": "input", "action": "send.add"]
+        let few = FeedPanel.named([["type": "text", "text": "A"], field])
+        let more = FeedPanel.named([["type": "text", "text": "B"], ["type": "text", "text": "A"], field])
+        #expect(few.last?.name == more.last?.name && Set(more.map(\.name)).count == 3)
+    }
     /// The words about a mistake may shrink to their icon, but never go away.
     @Test(arguments: ["top", "left"]) func aMistakeStaysInSight(_ position: String) throws {
         Rehearsal.unseen = true
