@@ -5,6 +5,20 @@ enum ControlKind: WidgetKind {
     static func content(_: Style) -> WidgetContent? { WidgetContent(icon: "switch.2") }
 }
 
+/// A bell with the number of notifications not looked at yet.
+enum NotificationsKind: WidgetKind {
+    static let name = "notifications", needs: [Source] = [NoteSource.shared], clicks = ["click": "panel.control.notifications", "right_click": "notifications.quiet"]
+    static func content(_ style: Style) -> WidgetContent? {
+        let now = NoteSource.shared; if now.unread == 0, !now.quiet, style.option("hide_when", "never") == "empty" { return nil }
+        return WidgetContent(icon: now.quiet ? "bell.slash" : now.unread > 0 ? "bell.fill" : "bell", text: now.unread > 0 && style.option("count", true) ? "\(now.unread)" : "", hint: now.quiet ? "Do not disturb" : now.unread == 0 ? "Nothing new" : "\(now.unread) new")
+    }
+}
+
+enum SessionKind: WidgetKind {
+    static let name = "session", clicks = ["click": "panel.session"]
+    static func content(_: Style) -> WidgetContent? { WidgetContent(icon: "power", hint: "Lock, sleep, restart, shut down") }
+}
+
 enum TextKind: WidgetKind {
     static let name = "text"
     static func content(_ style: Style) -> WidgetContent? { WidgetContent(text: style.option("content", "Text")) }

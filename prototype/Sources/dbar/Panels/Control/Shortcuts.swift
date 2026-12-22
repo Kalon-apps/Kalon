@@ -22,6 +22,7 @@ struct Shortcut: Identifiable {
         Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input]) { SoundSource.input.muted ? ("mic.slash.fill", "Muted", false) : ("mic.fill", "On", true) },
         Shortcut(id: "sound", title: "Sound", action: "volume.mute", page: "sound", needs: [SoundSource.output]) { SoundSource.output.muted ? ("speaker.slash.fill", "Muted", false) : ("speaker.wave.2.fill", "On", true) },
         Shortcut(id: "music", title: "Music", action: "music.toggle", page: "music", needs: [MusicSource.shared]) { let on = MusicSource.shared.song?.playing == true; return (on ? "pause.fill" : "play.fill", on ? "Playing" : "Paused", on) },
+        Shortcut(id: "quiet", title: "Do not disturb", action: "notifications.quiet", page: "notifications", needs: [NoteSource.shared]) { let on = NoteSource.shared.quiet; return (on ? "bell.slash.fill" : "bell.fill", on ? "On" : "Off", on) },
         button("screenshot", "Screenshot", "Picture or video", "camera.viewfinder", "screenshot.open"),
         button("lock", "Lock", "Lock the screen", "lock.fill", "session.lock"),
         button("session", "Session", "Sleep, restart…", "power", "panel.session"),

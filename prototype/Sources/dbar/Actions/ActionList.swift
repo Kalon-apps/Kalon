@@ -4,7 +4,7 @@ import AppKit
 extension Actions {
     static let panels = [("calendar", "Open the calendar"), ("control", "Open the control center"), ("music", "Open the music panel"), ("wifi", "Open the Wi-Fi panel"),
                          ("bluetooth", "Open the Bluetooth panel"), ("volume", "Open the volume panel"), ("brightness", "Open the brightness panel"),
-                         ("microphone", "Open the microphone panel"), ("battery", "Open the battery panel"), ("session", "Open the session menu"), ("control.sound", "Open the sound page"), ("control.system", "Open the system page"), ("control.weather", "Open the weather page"), ("script", "Open its own panel")]
+                         ("microphone", "Open the microphone panel"), ("battery", "Open the battery panel"), ("session", "Open the session menu"), ("control.sound", "Open the sound page"), ("control.notifications", "Open the notifications"), ("control.system", "Open the system page"), ("control.weather", "Open the weather page"), ("script", "Open its own panel")]
 
     static let music = [
         Action(name: "music.toggle", title: "Play or pause") { MusicSource.shared.toggle() },
@@ -43,6 +43,10 @@ extension Actions {
         Action(name: "true_tone.toggle", title: "True Tone on or off") { ScreenSource.shared.toggleTrueTone() },
         Action(name: "awake.toggle", title: "Keep the Mac awake") { Bridges.current.bar(.awake) },
         Action(name: "screenshot.open", title: "Take a screenshot or recording") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")) }]
+
+    static let notes = [
+        Action(name: "notifications.quiet", title: "Do not disturb on or off") { Bridges.current.note(.quiet(!NoteSource.shared.quiet), nil) },
+        Action(name: "notifications.clear", title: "Clear all notifications") { Bridges.current.note(.clear, nil) }]
 
     static let session = [
         Action(name: "session.lock", title: "Lock the screen") { Session.lock() },

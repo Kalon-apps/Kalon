@@ -7,6 +7,7 @@ struct Page: Identifiable {
         Page(id: "look", name: "Look", icon: "paintbrush", about: "Applies everywhere. A single widget can still differ.", words: "theme style appearance bar"),
         Page(id: "colors", name: "Colours", icon: "photo.on.rectangle", about: "From your wallpaper, or a fixed palette.", words: "theme palette wallpaper background picture dark light ink"),
         Page(id: "control", name: "Control center", icon: "switch.2", about: "Switches, sound, weather and more, in one panel.", words: "quick settings toggles panel weather town"),
+        Page(id: "notifications", name: "Notifications", icon: "bell", about: "Messages from apps, and small signs when something changes.", words: "banners toasts pop-ups popups osd volume brightness disturb focus"),
         Page(id: "launcher", name: "Launcher", icon: "command", about: "Set up raymarch from here. Changes apply at once.", words: "raymarch search hotkey shortcut keys apps"),
         Page(id: "extensions", name: "Extensions", icon: "puzzlepiece.extension", about: "More widgets, made by anyone.", words: "plugins install store"),
     ]
@@ -34,6 +35,7 @@ struct SettingsWindow: View {
                 case "look": scroll { LookPage(m: m) }
                 case "colors": scroll { ColorsPage(m: m) }
                 case "control": scroll { ControlCenterPage(m: m) }
+                case "notifications": scroll { NotificationSettingsPage(m: m) }
                 case "extensions": scroll { ExtensionsPage(m: m) }
                 case "launcher": scroll { LauncherPage(m: m) }.onAppear { m.launcher.read(); m.objectWillChange.send() }
                 default: if let widget = m.widget { scroll { WidgetPage(m: m, pick: widget) }.id(widget) } else { scroll { BarPage(m: m) } }

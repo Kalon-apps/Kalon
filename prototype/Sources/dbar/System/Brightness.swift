@@ -30,6 +30,9 @@ final class BrightnessSource: Source {
     func set(_ new: Float) { _ = Self.put?(screen, max(0.02, min(1, new))); read() }
     func nudge(_ step: Float) { set(level + step) }
 
+    /// Whether macOS lets this screen be dimmed.
+    var works: Bool { var now = Float(0); return Self.get?(screen, &now) == 0 }
+
     private func read() {
         var new = Float(0)
         guard Self.get?(screen, &new) == 0, new != level else { return }

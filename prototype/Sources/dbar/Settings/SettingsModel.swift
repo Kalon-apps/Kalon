@@ -2,10 +2,10 @@ import SwiftUI
 
 /// Where a setting is being edited.
 enum Target: Hashable {
-    case bar, style, panel, control, weather, theme, wallpaper, pair, launcher([String]), group(String), widget(String), state(String, String)
+    case bar, style, panel, control, weather, notifications, popups, theme, wallpaper, pair, launcher([String]), group(String), widget(String), state(String, String)
     var path: [String] {
         switch self {
-        case .bar: ["bar"]; case .style: ["style"]; case .panel: ["panel"]; case .control: ["control"]; case .weather: ["weather"]; case .theme: ["theme"]; case .wallpaper: ["wallpaper"]
+        case .bar: ["bar"]; case .style: ["style"]; case .panel: ["panel"]; case .control: ["control"]; case .weather: ["weather"]; case .notifications: ["notifications"]; case .popups: ["popups"]; case .theme: ["theme"]; case .wallpaper: ["wallpaper"]
         case .pair: ["launcher"]; case .launcher(let p): ["launcher"] + p
         case .group(let g): ["group", g]; case .widget(let w): ["widget", w]; case .state(let w, let s): ["widget", w, s]
         }
@@ -116,7 +116,7 @@ final class SettingsModel: ObservableObject {
     }
     var available: [String] {
         let shown = Set(config.widgets), custom = (config.user["widget"] as? Table ?? [:]).filter { ($0.value as? Table)?["run"] != nil || ($0.value as? Table)?["type"] != nil }.keys.sorted()
-        return (["clock", "workspaces", "music", "tray", "brightness", "volume", "wifi", "bluetooth", "battery", "control", "privacy", "app"] + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom).filter { !shown.contains($0) }
+        return (["clock", "workspaces", "music", "tray", "brightness", "volume", "wifi", "bluetooth", "battery", "control", "notifications", "session", "privacy", "app"] + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom).filter { !shown.contains($0) }
     }
     enum Place: Equatable { case before(String), end(String), inGroup(String), out }      // before an item, at the end of a side, inside a group, not in the bar
 
@@ -238,7 +238,7 @@ final class SettingsModel: ObservableObject {
 
     static func about(_ n: String, _ c: Config) -> (name: String, icon: String) {
         let known = ["clock": ("Clock", "clock"), "workspaces": ("Workspaces", "square.grid.3x1.below.line.grid.1x2"), "music": ("Music", "music.note"), "tray": ("App icons", "menubar.arrow.up.rectangle"), "brightness": ("Brightness", "sun.max"),
-                     "volume": ("Volume", "speaker.wave.2"), "wifi": ("Wi-Fi", "wifi"), "bluetooth": ("Bluetooth", "bluetooth"), "battery": ("Battery", "battery.75percent"), "control": ("Control center", "switch.2"), "app": ("Active app", "macwindow"), "privacy": ("Mic and camera", "mic"), "spacer": ("Space", "arrow.left.and.right"), "text": ("Text", "textformat")]
+                     "volume": ("Volume", "speaker.wave.2"), "wifi": ("Wi-Fi", "wifi"), "bluetooth": ("Bluetooth", "bluetooth"), "battery": ("Battery", "battery.75percent"), "control": ("Control center", "switch.2"), "notifications": ("Notifications", "bell"), "session": ("Session", "power"), "app": ("Active app", "macwindow"), "privacy": ("Mic and camera", "mic"), "spacer": ("Space", "arrow.left.and.right"), "text": ("Text", "textformat")]
         if let k = known[n] { return k }
         if let t = c.own(n, "type") as? String, let k = known[t] { return (k.0 + " " + (n.split(separator: "-").last.map(String.init) ?? ""), k.1) }
         if let e = Extension.installed(n, c.dir) { return (e.name, e.icon) }

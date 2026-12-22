@@ -16,7 +16,11 @@ final class BarApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_: Notification) {
-        Source.heard = { [weak self] source in self?.bars.forEach { $0.refresh(source) } }
+        Source.heard = { [weak self] source in
+            self?.bars.forEach { $0.refresh(source) }; PopUps.shared.heard(source)
+            if source === NoteSource.shared { self?.panels.notes() }
+        }
+        Notifications.shared.show = { [weak self] in self?.panels.toast($0) }
         FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
         reload(); AppVolumes.shared.start()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.reload(force: true) }
@@ -29,7 +33,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
             source.setEventHandler { NSApp.terminate(nil) }; source.resume(); signals.append(source)
         }
     }
-    func applicationWillTerminate(_: Notification) { panels.quit(); AppVolumes.shared.stop(); Feeders.shared.stop(); running.forEach { $0.turn(on: false) } }
+    func applicationWillTerminate(_: Notification) { panels.quit(); AppVolumes.shared.stop(); Notifications.shared.stop(); Feeders.shared.stop(); running.forEach { $0.turn(on: false) } }
 
     // MARK: settings
     /// Reads settings and colours again, and does nothing when neither changed. A mistake keeps the last working bar and says where it is.
@@ -55,12 +59,13 @@ final class BarApp: NSObject, NSApplicationDelegate {
         bars = screens.map { Bar(screen: $0, config: config, theme: theme, problem: problem) }
         if hidden { bars.forEach { $0.panel.orderOut(nil) } }
         old.forEach { $0.remove() }
-        listen(); Feeders.shared.use(config, restart: restart)
+        PopUps.shared.use(config, theme); Notifications.shared.use(config)
+        listen(); PopUps.shared.settle(); Feeders.shared.use(config, restart: restart)
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
     private func listen() {
-        let needed = config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs }
+        let needed = config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs } + PopUps.shared.needs
         for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
         running = needed; running.forEach { $0.turn(on: true) }
     }
@@ -74,6 +79,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private func obey(_ command: Command) {
         switch command {
         case .act(let action): Actions.perform(action, by: .stranger)
+        case .notify(let title, let text): Notifications.shared.deliver(Note(app: "dbar", title: title, body: text))
         case .push(let widget, let text):
             let new = FeedSource.shared.feeds[widget] == nil
             FeedSource.shared.accept(Feed(Data(text.utf8)), for: widget)
@@ -103,6 +109,7 @@ extension BarApp: Bridge {
         case .colors(let name): if name == "wallpaper" || Shelf.take("palettes/\(name).json", into: config.dir) { write("theme", "source", name) }
         }
     }
+    func note(_ act: NoteAct, _ id: String?) { Notifications.shared.perform(act, on: id) }
     func set(volume: Float, of app: String) { AppVolumes.shared.set(app, volume) }
     func bar(_ order: BarOrder) {
         switch order {

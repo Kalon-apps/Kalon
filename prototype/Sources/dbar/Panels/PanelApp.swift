@@ -29,6 +29,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             case .open(let request): open(request)
             case .close: close(tell: false)
             case .feed(_, let panel): FeedModel.shared.load(panel)
+            case .notes(let state): NoteSource.shared.load(state)
+            case .toast(let note, let place): toast(note, place)
             case nil: break
             }
         }
@@ -49,6 +51,12 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }                    // the bar decides about its own clicks
         }
     }
+    private func toast(_ note: Note, _ place: PanelOrder.Place) {
+        guard let config = try? Config(file: file) else { return }
+        if window == nil { Skin.use(config) }
+        rest?.invalidate(); Toasts.shared.empty = { [weak self] in self?.restSoon() }
+        Toasts.shared.show(note, at: place) { [weak self] in self?.reply(.note($0, $1)) }
+    }
     func close(tell: Bool = true) {
         guard let old = window else { return }
         window = nil; old.fadeOut()
@@ -58,6 +66,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         restSoon()
     }
     private func restSoon() {
+        guard window == nil, Toasts.shared.isEmpty else { return }
         rest?.invalidate(); rest = .scheduledTimer(withTimeInterval: Self.patience, repeats: false) { _ in exit(0) }
     }
     fileprivate func reply(_ reply: PanelReply) { try? FileHandle.standardOutput.write(contentsOf: Wire.line(reply) + [10]) }
@@ -72,4 +81,5 @@ extension PanelApp: Bridge {
     func runCommand(_ command: String, for widget: String?) { reply(.command(command, widget: widget)) }
     func bar(_ order: BarOrder) { reply(.bar(order.rawValue)); if order == .awake { AwakeSource.shared.soon() } }
     func set(volume: Float, of app: String) { reply(.volume(app, volume)) }
+    func note(_ act: NoteAct, _ id: String?) { reply(.note(act, id)) }
 }

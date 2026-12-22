@@ -35,6 +35,7 @@ extension SettingsModel {
         }
         look(SettingsList.of("bar"), .bar, "Whole bar", "look.bar"); look(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes"); look(SettingsList.of("panel"), .panel, "Panels", "look.panels")
         look(SettingsList.of("control"), .control, "Control center", "control"); look(SettingsList.of("weather"), .weather, "Weather", "control.weather")
+        look(SettingsList.of("notifications"), .notifications, "Notifications", "notifications"); look(SettingsList.of("popups"), .popups, "Pop-ups", "notifications.popups")
         look(SettingsList.of("theme"), .theme, "Colours", "colors"); look(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
         look(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
         if Raymarch.installed { for (path, part) in [(["appearance"], "look"), ([], "search"), (["search"], "search")] { look(SettingsList.launcher.filter { $0.places == [(["launcher"] + path).joined(separator: ".")] }, .launcher(path), "Launcher", "launcher." + part) } }

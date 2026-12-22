@@ -15,7 +15,7 @@ let settingsFile: URL = {
 }()
 
 switch words.first {
-case "do", "push": Command.send(words); exit(0)
+case "do", "push", "notify": Command.send(words); exit(0)
 case "--mixer": Mixer.main()
 case "draw-icons": MenuBarArt.drawAll(Array(words.dropFirst())); exit(0)
 case "settings-list": print(SettingsList.reference(), terminator: ""); exit(0)

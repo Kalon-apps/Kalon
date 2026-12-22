@@ -45,7 +45,7 @@ final class SoundSource: Source {
         current = AudioObject.system.get(chosen, like: AudioObjectID(0)) ?? 0
         let now = AudioObject(id: current)
         device = [volume, mute].map { now.listen($0) { [weak self] in self?.read() } }
-        read()
+        read(); changed()
     }
     private func read() {
         let now = AudioObject(id: current), new = (now.get(volume, like: Float(0)), now.flag(mute) ?? false)

@@ -49,7 +49,7 @@ struct SettingRow: View {
         case "hexcolor": ColorControl(value: Launcher.spec(v as? String ?? "")) { put(Launcher.hex($0)) }
         case "fontname": FontControl(value: (v as? String).flatMap { NSFont(name: $0, size: 12)?.familyName } ?? "system") { put(Launcher.face($0)) }
         case "number", "spacing": NumberControl(value: v, s: s, put: put)
-        case "choice": s.options.count <= 3 && s.options.joined().count < 24 ? AnyView(Segments(options: s.options, value: v as? String ?? "", put: put)) : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, $0.prefix(1).uppercased() + $0.dropFirst()) }))
+        case "choice": s.options.count <= 3 && s.options.joined().count < 24 ? AnyView(Segments(options: s.options, value: v as? String ?? "", put: put)) : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, Self.spoken($0)) }))
         case "color": ColorControl(value: v as? String ?? "", put: put)
         case "font": FontControl(value: v as? String ?? "", put: put)
         case "action": ActionControl(value: v as? String ?? "none", put: put)
@@ -59,7 +59,9 @@ struct SettingRow: View {
         default: Entry(value: (v as? String ?? "").replacingOccurrences(of: "\n", with: "\\n"), width: 260) { put($0.replacingOccurrences(of: "\\n", with: "\n")) }
         }
     }
-    private func menu(_ title: String, _ o: [(String, String)]) -> some View { Picked(title: title.prefix(1).uppercased() + title.dropFirst()) { ForEach(o, id: \.0) { i in Button(i.1) { put(i.0) } } } }
+    /// "top_right" becomes "Top right".
+    static func spoken(_ name: String) -> String { let words = name.replacingOccurrences(of: "_", with: " "); return words.prefix(1).uppercased() + words.dropFirst() }
+    private func menu(_ title: String, _ o: [(String, String)]) -> some View { Picked(title: Self.spoken(title)) { ForEach(o, id: \.0) { i in Button(i.1) { put(i.0) } } } }
 }
 
 struct Picked<C: View>: View {
@@ -259,6 +261,7 @@ struct ArrangeControl: View {
     static func about(_ key: String, _ name: String) -> (title: String, icon: String) {
         switch key {
         case "pages": ControlPage.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
+        case "show": PopUpKind.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
         case "shortcuts": Shortcut.find(name).map { ($0.title, $0.state().icon) } ?? (name, "questionmark")
         default: HomeCard(rawValue: name).map(\.about) ?? (name, "questionmark")
         }

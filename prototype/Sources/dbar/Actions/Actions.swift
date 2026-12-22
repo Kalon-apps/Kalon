@@ -13,7 +13,7 @@ enum Actions {
     /// Who asks decides what is allowed. Only the person's own settings may run commands or press keys.
     enum Origin { case person, stranger }
 
-    static let all: [Action] = music + levels + workspaces + connections + screen + session + system
+    static let all: [Action] = music + levels + workspaces + connections + screen + notes + session + system
     private static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
 
     /// Whether these words are an action of dbar's own, rather than a command for the shell.
@@ -75,6 +75,7 @@ protocol Bridge {
     func runCommand(_ command: String, for widget: String?)
     func bar(_ order: BarOrder)
     func set(volume: Float, of app: String)
+    func note(_ act: NoteAct, _ id: String?)
 }
 enum BarOrder: String { case toggle, reload, config, quit, awake }
 enum Bridges { static var current: Bridge = NoBridge() }
@@ -89,4 +90,5 @@ struct NoBridge: Bridge {
     func runCommand(_: String, for _: String?) {}
     func bar(_: BarOrder) {}
     func set(volume _: Float, of _: String) {}
+    func note(_: NoteAct, _: String?) {}
 }

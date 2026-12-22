@@ -11,6 +11,7 @@ private final class Notebook: Bridge {
     func send(_ message: String, _ value: Double?, to widget: String) { said.append("send \(message) to \(widget)") }
     func change(_ change: BarChange) { said.append("change \(change.words)") }
     func runCommand(_ command: String, for widget: String?) { said.append("run \(command)") }
+    func note(_ act: NoteAct, _: String?) { said.append("note \(act)") }
     func bar(_ order: BarOrder) { said.append("bar \(order.rawValue)") }
     func set(volume: Float, of app: String) { said.append("volume \(volume) of \(app)") }
 }

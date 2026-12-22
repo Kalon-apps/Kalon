@@ -2,13 +2,17 @@ import AppKit
 
 /// Leaving the Mac: locking, sleeping, logging out, restarting, shutting down.
 enum Session {
-    static func lock() { _ = PrivateCall.function("/System/Library/PrivateFrameworks/login.framework/login", "SACLockScreenImmediate", as: (@convention(c) () -> Int32).self)?() }
-    static func sleep() { run("/usr/bin/pmset", ["sleepnow"]) }
+    static func lock() { if Rehearsal.quiet { return }; _ = PrivateCall.function("/System/Library/PrivateFrameworks/login.framework/login", "SACLockScreenImmediate", as: (@convention(c) () -> Int32).self)?() }
+    static func sleep() { if Rehearsal.quiet { return }; run("/usr/bin/pmset", ["sleepnow"]) }
 
     /// These end everything that is open, so macOS shows its own question first.
-    enum Question: UInt32 { case logOut = 0x6C6F_676F, restart = 0x7272_7374, shutDown = 0x7273_646E }        // 'logo', 'rrst', 'rsdn'
+    enum Question: String { case logOut = "_logOutRequested:", restart = "_restartRequested:", shutDown = "_shutDownRequested:" }
+    /// Presses the entry in the Apple menu, which every program has. That needs no permission beyond the one the app icons use.
     static func ask(_ question: Question) {
-        let event = NSAppleEventDescriptor(eventClass: 0x6165_7674, eventID: question.rawValue, targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: "com.apple.loginwindow"), returnID: -1, transactionID: 0)      // 'aevt'
-        DispatchQueue.global().async { do { _ = try event.sendEvent(options: .noReply, timeout: 5) } catch { NSLog("dbar: macOS did not take the request: \(error.localizedDescription)") } }
+        guard !Rehearsal.quiet, let program = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first ?? NSWorkspace.shared.frontmostApplication else { return }
+        DispatchQueue.global().async {
+            let apple = AXUIElementCreateApplication(program.processIdentifier).child("AXMenuBar")?.children.first
+            apple?.children.first?.children.first { $0.text("AXIdentifier") == question.rawValue }?.press()
+        }
     }
 }

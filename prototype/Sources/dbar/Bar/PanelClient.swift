@@ -32,9 +32,12 @@ final class PanelClient {
         tell(.feed(widget: widget, panel: data))
     }
 
+    func notes() { if open?.kind.hasPrefix("control") == true { tell(.notes(NoteSource.shared.state)) } }
+    func toast(_ note: Note) { let bar = BarApp.shared.bars.first; prepare(); tell(.toast(note, .init(bar: bar?.panel.frame ?? .zero, edge: bar?.position ?? "top"))) }
+
     private func toggle(_ request: PanelRequest) {
         if open?.identity == request.identity { close(); return }
-        open = request; prepare(); tell(.open(request))
+        open = request; prepare(); if request.kind.hasPrefix("control") { tell(.notes(NoteSource.shared.state)) }; tell(.open(request))
     }
     /// Without a view, the panel appears where the last one was, or in the middle of the bar.
     private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?) -> PanelRequest {
@@ -63,6 +66,7 @@ final class PanelClient {
         case .change(let words): BarChange(words).map(app.change)
         case .command(let command, let widget): app.runCommand(command, for: widget)
         case .bar(let order): BarOrder(rawValue: order).map(app.bar)
+        case .note(let act, let id): app.note(act, id)
         case .volume(let name, let level): app.set(volume: level, of: name)
         }
     }

@@ -1146,7 +1146,7 @@ words = "buttons toggles tiles quick settings dark mode night shift awake caffei
 name = "Buttons"
 help = "A right click on one opens its page."
 type = "arrange"
-options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone", "sound", "music", "screenshot", "lock", "session", "launcher", "settings"]
+options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone", "sound", "music", "quiet", "screenshot", "lock", "session", "launcher", "settings"]
 default = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone"]
 [[setting]]
 in = ["control"]
@@ -1164,8 +1164,8 @@ words = "tabs sidebar sections hide"
 name = "Other pages"
 help = "Taken out here, a page can still be opened by a click on its widget."
 type = "arrange"
-options = ["sound", "screen", "wifi", "bluetooth", "music", "calendar", "weather", "system", "battery"]
-default = ["sound", "screen", "wifi", "bluetooth", "music", "calendar", "weather", "system", "battery"]
+options = ["sound", "screen", "wifi", "bluetooth", "music", "notifications", "calendar", "weather", "system", "battery"]
+default = ["sound", "screen", "wifi", "bluetooth", "music", "notifications", "calendar", "weather", "system", "battery"]
 [[setting]]
 in = ["control"]
 section = "Pages"
@@ -1205,3 +1205,93 @@ name = "Temperature in"
 type = "choice"
 options = ["celsius", "fahrenheit"]
 default = "celsius"
+
+[[setting]]
+in = ["notifications"]
+key = "enabled"
+words = "banners replace apple macos"
+name = "Show them in the style of the bar"
+help = "Takes the place of the banners macOS shows. Needs the Accessibility permission."
+type = "switch"
+default = true
+[[setting]]
+in = ["notifications"]
+key = "position"
+words = "where corner place"
+name = "Where they appear"
+type = "choice"
+options = ["top_right", "top", "top_left", "bottom_right", "bottom", "bottom_left"]
+default = "top_right"
+[[setting]]
+in = ["notifications"]
+key = "seconds"
+words = "time duration long timeout"
+name = "Stay for"
+help = "In seconds. They wait while the pointer is on them."
+type = "number"
+min = 2
+max = 30
+step = 1
+default = 6
+[[setting]]
+in = ["notifications"]
+key = "leave_alone"
+words = "apps exclude ignore filter"
+name = "Leave these apps to macOS"
+help = "Names with a comma between, such as Calendar, Mail."
+type = "list"
+default = []
+[[setting]]
+in = ["notifications"]
+key = "width"
+words = "size"
+name = "Width"
+type = "number"
+min = 260
+max = 520
+step = 10
+default = 350
+advanced = true
+[[setting]]
+in = ["popups"]
+key = "show"
+words = "osd volume brightness battery song pop-up"
+name = "Show a sign for"
+help = "With volume or brightness here, their keys go to dbar, so the one from macOS stays away."
+type = "arrange"
+options = ["volume", "brightness", "microphone", "device", "battery", "music", "awake", "bluetooth"]
+default = ["volume", "brightness", "microphone", "device", "battery"]
+[[setting]]
+in = ["popups"]
+key = "position"
+words = "where place osd"
+name = "Where it appears"
+type = "choice"
+options = ["top", "center", "bottom"]
+default = "top"
+[[setting]]
+in = ["popups"]
+key = "seconds"
+words = "time duration long osd"
+name = "Stays for"
+help = "In seconds."
+type = "number"
+min = 0.5
+max = 5
+step = 0.1
+default = 1.4
+advanced = true
+[[setting]]
+in = ["widget.notifications"]
+key = "count"
+words = "number unread badge"
+name = "Show how many are new"
+type = "switch"
+default = true
+[[setting]]
+in = ["widget.notifications"]
+key = "hide_when"
+name = "Hide it when"
+type = "choice"
+options = ["never", "empty"]
+default = "never"
