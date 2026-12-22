@@ -150,5 +150,8 @@ import Testing
         #expect(
             AppName.of(path: "/Applications/Zoom.app/Contents/Frameworks/cpthost.app/Contents/MacOS/x") == "Zoom" && AppName.of(path: "/usr/bin/sox") == "sox")
         #expect(AppName.of(bundle: "com.apple.finder.helper.deep") == "Finder")
+        // Safari's sound comes from a program deep inside macOS.
+        let helper = "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU"
+        #expect(AppName.app(in: helper) == nil && AppName.app(in: "/Applications/Zoom.app/Contents/Frameworks/cpthost.app/x") == "/Applications/Zoom.app")
     }
 }

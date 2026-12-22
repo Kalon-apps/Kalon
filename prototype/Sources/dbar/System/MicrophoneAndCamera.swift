@@ -148,15 +148,23 @@ enum AppName {
     static func of(_ pid: pid_t) -> String { program(pid).map(of(path:)) ?? "" }
     private static func program(_ pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-        return NSRunningApplication(processIdentifier: pid)?.bundleURL?.path
+        let path =
+            NSRunningApplication(processIdentifier: pid)?.bundleURL?.path
             ?? (proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : nil)
+        // The sound of Safari and many others comes from a helper that belongs to macOS. macOS knows whom it works for.
+        if let path, app(in: path) == nil, path.contains(".xpc/"), let owner = owner?(pid), owner > 0, owner != pid { return program(owner) }
+        return path
     }
+    private static let owner = PrivateCall.function(
+        "/usr/lib/libSystem.B.dylib", "responsibility_get_pid_responsible_for_pid", as: (@convention(c) (pid_t) -> pid_t).self)
     static func isOurs(_ pid: pid_t) -> Bool {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 && String(cString: buffer) == Bundle.main.executableURL?.real.path
     }
     /// The app a program belongs to. nil for one outside any app.
-    static func path(_ pid: pid_t) -> String? { program(pid).flatMap { path in path.range(of: ".app").map { String(path[..<$0.upperBound]) } } }
+    static func path(_ pid: pid_t) -> String? { program(pid).flatMap(app(in:)) }
+    /// The outermost app in a path. "com.apple.WebKit" is none.
+    static func app(in path: String) -> String? { path.range(of: ".app(?=/|$)", options: .regularExpression).map { String(path[..<$0.upperBound]) } }
     static func of(bundle: String) -> String {
         if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first, let url = app.bundleURL { return of(path: url.path) }
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) { return of(path: url.path) }
@@ -165,7 +173,7 @@ enum AppName {
         return shorter.split(separator: ".").count > 2 ? of(bundle: shorter) : bundle.split(separator: ".").last.map { $0.capitalized } ?? bundle
     }
     static func of(path: String) -> String {
-        let app = path.range(of: ".app").map { String(path[..<$0.upperBound]) } ?? path
+        let app = app(in: path) ?? path
         return (((app as NSString).lastPathComponent) as NSString).deletingPathExtension
     }
 }
