@@ -7,7 +7,12 @@ enum Project {
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static let store = folder.appendingPathComponent("store")
     /// The tests run outside the app, so they say where the settings list is.
-    static let ready: Bool = { SettingsList.file = folder.appendingPathComponent("Resources/settings.toml"); return SettingsList.all.count > 80 }()
+    static let ready: Bool = { HomeFolder.path = UsingTheHomeFolder.nowhere; SettingsList.file = folder.appendingPathComponent("Resources/settings.toml"); return SettingsList.all.count > 80 }()
+}
+/// Tests that move the home folder take turns, and none of them ever sees the person's own.
+@Suite(.serialized) struct UsingTheHomeFolder {
+    static let nowhere = FileManager.default.temporaryDirectory.appendingPathComponent("dbar-test-home").path
+    @Test func neverTheRealOne() { #expect(Project.ready && HomeFolder.path != HomeFolder.real) }
 }
 final class Home {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dbar-test-\(UUID().uuidString)")

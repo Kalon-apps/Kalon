@@ -16,7 +16,7 @@ final class AppleBanners {
             return AXUIElementPerformAction(element, action as CFString) == .success
         }
     }
-    private static let program = "com.apple.notificationcenterui", kinds: Set = ["AXNotificationCenterBanner", "AXNotificationCenterAlert"]
+    private static let program = "com.apple.notificationcenterui", kinds: Set = ["AXNotificationCenterBanner", "AXNotificationCenterAlert", "AXNotificationCenterBannerStack", "AXNotificationCenterAlertStack"]
     private var observer: AXObserver?, app: AXUIElement?, launch: WorkspaceWatch?, heard: (Banner) -> Void = { _ in }, leave: Set<String> = []
     private var seen: [String] = [], moved: [(AXUIElement, CGPoint)] = [], look: DispatchWorkItem?
 
@@ -45,7 +45,7 @@ final class AppleBanners {
         for window in app.list("AXWindows") {
             let banners = Self.banners(in: window, depth: 0)
             // The same window also holds the Notification Centre the person opens. That one stays where it is.
-            guard !banners.isEmpty, !Self.holdsWidgets(window, depth: 0) else { if banners.isEmpty { continue }; putBack(); return }
+            guard !banners.isEmpty, !Self.isTheCenter(window, depth: 0) else { if banners.isEmpty { continue }; putBack(); return }
             let notes = banners.compactMap(Self.read)
             if notes.contains(where: { leave.contains($0.note.app) }) { putBack(); continue }
             hide(window)
@@ -66,10 +66,12 @@ final class AppleBanners {
         if let kind = element.text("AXSubrole"), kinds.contains(kind) { return [element] }
         return depth > 8 ? [] : element.children.flatMap { banners(in: $0, depth: depth + 1) }
     }
-    private static func holdsWidgets(_ element: AXUIElement, depth: Int) -> Bool {
-        if element.text("AXIdentifier")?.hasPrefix("widget") == true { return true }
-        return depth <= 6 && element.children.contains { holdsWidgets($0, depth: depth + 1) }
+    private static func isTheCenter(_ element: AXUIElement, depth: Int) -> Bool {
+        if let name = element.text("AXIdentifier"), marksTheCenter(name) { return true }
+        return depth <= 6 && element.children.contains { isTheCenter($0, depth: depth + 1) }
     }
+    /// Only the opened Notification Centre has a list and widgets. A banner's window has just an empty place for widgets.
+    static func marksTheCenter(_ name: String) -> Bool { name == "AXNotificationListItems" || (name.hasPrefix("widget") && name != "widgets-overlay-view") }
     private static func read(_ element: AXUIElement) -> Banner? {
         var parts: [String: String] = [:], loose: [String] = []
         func gather(_ element: AXUIElement, _ depth: Int) {
@@ -95,6 +97,6 @@ final class AppleBanners {
     static func title(_ action: String) -> String? { action.hasPrefix("Name:") ? action.dropFirst(5).split(separator: "\n").first.map(String.init) : nil }
     private static func find(_ name: String) -> String? {
         NSWorkspace.shared.runningApplications.first { $0.localizedName == name }?.bundleURL?.path
-            ?? ["/Applications/\(name).app", "/System/Applications/\(name).app", NSHomeDirectory() + "/Applications/\(name).app"].first(where: FileManager.default.fileExists)
+            ?? ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", NSHomeDirectory() + "/Applications", "/System/Library/CoreServices"].map { "\($0)/\(name).app" }.first(where: FileManager.default.fileExists)
     }
 }

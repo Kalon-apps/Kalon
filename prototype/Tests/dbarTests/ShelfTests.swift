@@ -2,10 +2,10 @@ import AppKit
 import Testing
 @testable import dbar
 
-@MainActor @Suite(.serialized) struct FilesAtTheNotch {
+extension UsingTheHomeFolder { @MainActor @Suite(.serialized) struct FilesAtTheNotch {
     private let home = Home("x"), held = HeldFiles.shared
     init() { HomeFolder.path = home.folder.path; held.load([]) }
-    private func done() { HomeFolder.path = HomeFolder.real; held.load([]) }
+    private func done() { HomeFolder.path = UsingTheHomeFolder.nowhere; held.load([]) }
     private func board(_ fill: (NSPasteboard) -> Void) -> NSPasteboard { let board = NSPasteboard.withUniqueName(); board.clearContents(); fill(board); return board }
 
     @Test func filesWaitAndSurviveARestart() {
@@ -26,4 +26,4 @@ import Testing
         #expect(!HeldFiles.canTake(board { $0.setString("", forType: HeldFiles.own); $0.setString("file:///x", forType: .fileURL) }), "a drag out of the shelf must not open it again")
         #expect(!HeldFiles.canTake(board { $0.setString("x", forType: .init("some.private.kind")) }))
     }
-}
+} }

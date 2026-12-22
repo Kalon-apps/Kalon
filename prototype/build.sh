@@ -40,5 +40,6 @@ plist "$bar" dev.dbar.prototype dbar '<key>LSUIElement</key><true/>
 <key>NSLocationUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>'
 plist "$app" dev.dbar.settings "dbar Settings" ''
 codesign -s - -f --deep "$bar" 2>/dev/null; codesign -s - -f --deep "$app" 2>/dev/null
-"$bar/Contents/MacOS/dbar" settings-list > config/all-settings.toml
+"$bar/Contents/MacOS/dbar" settings-list > build/all-settings.toml
+[ ! -d config ] || cp build/all-settings.toml config/
 echo "built build/dbar.app and build/dbar Settings.app"

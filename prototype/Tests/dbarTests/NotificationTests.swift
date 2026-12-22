@@ -7,6 +7,11 @@ import Testing
     private let source = NoteSource.shared
     init() { #expect(Project.ready); source.load(.init(notes: [], unread: 0, quiet: false)); Notifications.shared.show = { _ in } }
 
+    /// The names inside both windows, as macOS 26 gave them for a real banner and for the opened Notification Centre.
+    @Test func aBannerIsNotTheNotificationCentre() {
+        let banner = ["381941CE-9BC6-4C3D-BFC4-879BD3644651", "title", "subtitle", "body", "widgets-overlay-view"], center = ["AXNotificationListItems", "title", "body", "widget-editor-button", "xmark", "widgets-overlay-view"]
+        #expect(!banner.contains(where: AppleBanners.marksTheCenter) && center.contains(where: AppleBanners.marksTheCenter))
+    }
     @Test func newOnesComeFirstAndOldOnesFallOut() {
         for number in 1...70 { source.add(note("\(number)")) }
         #expect(source.notes.count == NoteSource.most && source.notes[0].title == "70" && source.unread == 70)

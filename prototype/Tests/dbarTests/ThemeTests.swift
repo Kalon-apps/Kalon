@@ -20,11 +20,11 @@ import Testing
     @Test func aFileThatIsNoPictureGivesNothing() { let home = Home("hello"); #expect(WallpaperColors.palette(of: home.file, .soft) == nil) }
 }
 
-@MainActor @Suite(.serialized) struct AppsInDbarsColors {
+extension UsingTheHomeFolder { @MainActor @Suite(.serialized) struct AppsInDbarsColors {
     private let home = Home("")
     private let template = Template(dark: ["primary": "#ff8000", "surface": "#101010"], light: ["primary": "#0000ff", "surface": "#ffffff"], isDark: true)
     init() { HomeFolder.path = home.folder.path }
-    private func finish() { HomeFolder.path = HomeFolder.real }
+    private func finish() { HomeFolder.path = UsingTheHomeFolder.nowhere }
 
     @Test func templates() throws {
         defer { finish() }
@@ -81,4 +81,4 @@ import Testing
         let data = Data(##"{"colors":{"surface":{"dark":{"color":"#101010"},"light":{"color":"#ffffff"}},"on_surface":{"dark":"#eeeeee","light":"#111111"},"primary":{"dark":"#aa0000","light":"#bb0000"}}}"##.utf8)
         #expect((Palette.read(data)?["light"] as? [String: String])?["primary"] == "#bb0000")
     }
-}
+} }

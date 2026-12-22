@@ -7,6 +7,8 @@ enum Rehearsal {
     static let quiet = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] != nil
     /// The tests make real windows too, and keep only those out of sight.
     static var unseen = quiet
+    /// "banners": this copy stays hidden, but does read and move the real banners of macOS.
+    static let banners = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] == "banners"
     static func hide(_ window: NSWindow) {
         guard unseen else { return }
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]

@@ -19,7 +19,7 @@ struct Extension: Identifiable {
     static func explain(_ p: String) -> String {
         ["network": "Use the internet", "commands": "Run other programs on your Mac", "files": "Read your files", "music": "See which song is playing", "system": "See how busy your Mac is"][p] ?? p
     }
-    var data: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("dbar/\(id)") }
+    var data: URL { HomeFolder.full("~/Library/Application Support/dbar/\(id)") }
     var log: URL { data.appendingPathComponent("error.log") }
     /// Where its files really are, also when the settings folder is a link into a dotfiles folder.
     var folder: URL { dir.real }

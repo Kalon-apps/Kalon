@@ -40,10 +40,10 @@ final class Notifications {
     func use(_ config: Config) {
         self.config = config
         let leave = Set((config.root.get(["notifications", "leave_alone"]) as? [Any] ?? []).compactMap { $0 as? String })
-        if config.flag("notifications", "enabled"), !Rehearsal.quiet { banners.start(leaving: leave) { [weak self] in self?.take($0) } } else { banners.stop() }
+        if config.flag("notifications", "enabled"), !Rehearsal.quiet || Rehearsal.banners { banners.start(leaving: leave) { [weak self] in self?.take($0) } } else { banners.stop() }
     }
     func stop() { banners.stop() }
-    private func take(_ banner: AppleBanners.Banner) { live[banner.note.id] = banner; live = live.filter { Date().timeIntervalSince($0.value.note.at) < 600 }; deliver(banner.note) }
+    private func take(_ banner: AppleBanners.Banner) { if Rehearsal.banners { print("heard", banner.note); fflush(stdout) }; live[banner.note.id] = banner; live = live.filter { Date().timeIntervalSince($0.value.note.at) < 600 }; deliver(banner.note) }
     func deliver(_ note: Note) { source.add(note); if !source.quiet { show(note) } }
 
     func perform(_ act: NoteAct, on id: String?) {
