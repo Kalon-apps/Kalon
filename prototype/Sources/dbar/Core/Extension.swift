@@ -30,7 +30,8 @@ struct Extension: Identifiable {
         ][p] ?? p
     }
     var data: URL { HomeFolder.full("~/Library/Application Support/dbar/\(id)") }
-    var log: URL { data.appendingPathComponent("error.log") }
+    /// Written by the bar, so not where the extension could put a link in its place.
+    var log: URL { HomeFolder.full("~/Library/Logs/dbar/\(id).log") }
     /// Where its files really are, also when the settings folder is a link into a dotfiles folder.
     var folder: URL { dir.real }
     /// Changes when its code does, so an edit is picked up.
@@ -65,9 +66,12 @@ struct Extension: Identifiable {
     /// macOS enforces this. Everything is refused except what an extension needs to run and what was agreed to.
     func sandbox(host: String) -> String {
         func path(_ url: URL) -> String { "(subpath \(Self.quoted(url.real.path)))" }
+        // By name, never by where it leads: an extension might have put a link in its place.
+        let data = data.deletingLastPathComponent().real.appendingPathComponent(id).path
+        let mine = "(subpath \(Self.quoted(data)))"
         let host = URL(fileURLWithPath: host).real.path
         let program = "(literal \(Self.quoted(host)))"
-        let own = "\(path(dir)) \(path(data))"
+        let own = "\(path(dir)) \(mine)"
         var rules = ["(version 1)"]
         if permissions.contains("commands") {
             // Other programs need far too much to list, so here everything is allowed except what matters most.
@@ -89,9 +93,10 @@ struct Extension: Identifiable {
                 ]
             }
         }
-        rules += ["(allow file-read* \(own) \(program))", "(allow file-write* \(path(data)) (literal \"/dev/null\"))"]
+        rules += ["(allow file-read* \(own) \(program))", "(allow file-write* \(mine) (literal \"/dev/null\"))", "(deny file-write* (literal \(Self.quoted(data))))"]
         // Never: controlling other apps, asking the system to open things, or talking to dbar as if it were another program.
-        rules += ["(deny appleevent-send)", "(deny lsopen)", "(deny distributed-notification-post)"]
+        // Nor preferences, where dbar keeps what each extension may do, nor jobs that would go on without a sandbox.
+        rules += ["(deny appleevent-send)", "(deny lsopen)", "(deny distributed-notification-post)", "(deny user-preference-write)", "(deny job-creation)"]
         return rules.joined(separator: "\n")
     }
     private static func quoted(_ text: String) -> String {

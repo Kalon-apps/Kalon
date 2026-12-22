@@ -245,7 +245,8 @@ final class LogFile {
     init(_ url: URL) { self.url = url }
     func empty() {
         size = 0
-        try? Data().write(to: url)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data().write(to: url, options: .atomic)  // in place of whatever is there, never through a link
     }
     func add(_ data: Data) {
         if size + data.count > 256 << 10 { empty() }

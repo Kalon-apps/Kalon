@@ -193,6 +193,47 @@ private func running(_ mark: String) -> Int {
         let always = await show("dbar.every(0.05, function() error('no luck') end)", until: { !$0.panel.isEmpty })
         #expect(always?.color == "error" && always?.panel.contains { ($0["text"] as? String)?.contains("no luck") == true } == true)
     }
+    /// Someone who may run programs can make links. Neither its folder nor its log may lead anywhere else.
+    @Test func noWayOutThroughLinks() async throws {
+        let home = Home("precious")
+        let id = "test-links"
+        home.write("name = \"Test\"\npermissions = [\"commands\"]\n", to: "extensions/\(id)/extension.toml")
+        home.write(
+            """
+            local d = os.getenv('DBAR_DATA')
+            dbar.run("ln -sf '\(home.file.path)' '" .. d .. "/error.log'")
+            print('written by the extension')
+            dbar.run("cd / && rm -rf '" .. d .. "' && ln -s '\(home.folder.path)' '" .. d .. "'")
+            dbar.run("echo x > '" .. d .. "/stolen'")
+            dbar.show { text = 'done' }
+            """, to: "extensions/\(id)/main.lua")
+        let ext = try #require(Extension.installed(id, home.folder))
+        ext.approve()
+        defer {
+            ext.forgetApproval()
+            FeedSource.shared.forget(id)
+            try? FileManager.default.removeItem(at: ext.data)
+            try? FileManager.default.removeItem(at: ext.log)
+        }
+        for _ in 1...2 {  // the second start would believe a folder that had been swapped
+            let feeder = ExtensionFeeder(ext, Config(user: [:], dir: home.folder))
+            feeder.start()
+            _ = await wait { FeedSource.shared.feeds[id]?.text == "done" }
+            try? await Task.sleep(for: .milliseconds(200))
+            feeder.stop()
+            FeedSource.shared.forget(id)
+        }
+        #expect(home.text() == "precious" && home.text("stolen") == nil)
+        #expect(!ext.log.path.hasPrefix(ext.data.path + "/"))
+    }
+    /// macOS writes preferences for whoever asks, and dbar's own list of what was allowed is one of them.
+    @Test func noExtensionAllowsItselfMore() async {
+        let feed = await show(
+            "dbar.show { text = dbar.run('/usr/bin/defaults write dev.dbar.sandboxprobe a b 2>/dev/null; echo $?') }", permissions: ["commands"])
+        let kept = UserDefaults(suiteName: "dev.dbar.sandboxprobe")?.string(forKey: "a")
+        UserDefaults.standard.removePersistentDomain(forName: "dev.dbar.sandboxprobe")
+        #expect(feed != nil && feed?.text.hasPrefix("0") == false && kept == nil)
+    }
     /// A link can carry anything that was read along to its address.
     @Test func linksNeedTheInternet() async {
         let link = "dbar.show { text = 'x', panel = { { type = 'button', text = 'A', action = 'link.https://a.example' }, { type = 'note', text = 'B' } } }"
