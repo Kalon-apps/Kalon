@@ -105,6 +105,12 @@ import Testing
         #expect(client.preview.theme == nil && !client.isOpen)
         #expect(await wait(20) { !client.isRunning })
     }
+    @Test func theLookChosenWithTabReachesTheBar() {
+        guard case .pickerLook("wall")? = Wire.read(PanelReply.self, Wire.line(PanelReply.pickerLook("wall"))) else {
+            Issue.record("the bar does not understand it")
+            return
+        }
+    }
     /// Back from a preview to the small pictures. The picker stays open.
     @Test func theyEndWithThePreview() async throws {
         let client = try client([.preview(try colors(30)), .previewEnded, .preview(try colors(200)), .previewEnded])

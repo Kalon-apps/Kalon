@@ -1,4 +1,5 @@
 import AppKit
+import Metal
 import Testing
 
 @testable import dbar
@@ -316,6 +317,67 @@ import Testing
     }
 
     // MARK: to look at
+    /// Shows layers the way macOS does on the screen, but into a picture: with their heights, and in the middle of a movement.
+    @MainActor private final class Projector {
+        private let texture: MTLTexture, renderer: CARenderer, size: CGSize
+        init(_ layer: CALayer, _ size: CGSize) throws {
+            self.size = size
+            let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(size.width), height: Int(size.height), mipmapped: false)
+            form.usage = [.renderTarget, .shaderRead]
+            texture = try #require(MTLCreateSystemDefaultDevice()?.makeTexture(descriptor: form))
+            renderer = CARenderer(mtlTexture: texture, options: [kCARendererColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
+            renderer.layer = layer
+            renderer.bounds = CGRect(origin: .zero, size: size)
+            _ = try picture()
+        }
+        func picture() throws -> NSBitmapImageRep {
+            CATransaction.flush()
+            renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+            renderer.addUpdate(renderer.bounds)
+            renderer.render()
+            renderer.endFrame()
+            let row = texture.width * 4
+            var bytes = [UInt8](repeating: 0, count: row * texture.height)
+            texture.getBytes(&bytes, bytesPerRow: row, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+            // Metal counts from the top.
+            let upright = (0..<texture.height).reversed().reduce(into: Data(capacity: bytes.count)) { $0 += bytes[$1 * row..<($1 + 1) * row] }
+            let provider = try #require(CGDataProvider(data: upright as CFData))
+            let image = try #require(
+                CGImage(
+                    width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+                    provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+            return NSBitmapImageRep(cgImage: image)
+        }
+    }
+    /// Ten times slower than usual: one move to the right, and then that one is taken. `DBAR_LOOK` says in which look.
+    @Test(.enabled(if: folder != nil)) func film() async throws {
+        let folder = Self.folder!, size = CGSize(width: 1512, height: 982)
+        var user = try Toml.parse(String(contentsOf: folder.appendingPathComponent("dbar.toml"), encoding: .utf8))
+        let look = ProcessInfo.processInfo.environment["DBAR_LOOK"] ?? "honeycomb"
+        user = (["theme": ["mode": "dark"], "wallpaper": ["look": look]] as Table).merged(over: user)
+        let shown = Shown(Config(user: user, dir: folder), size, bar: CGRect(x: 0, y: 944, width: 1512, height: 38), start: "tangerines.jpg")
+        shown.window.contentView = nil
+        let host = CALayer()
+        host.frame = CGRect(origin: .zero, size: size)
+        host.backgroundColor = .black  // or the last picture would shine through the next one
+        host.addSublayer(shown.stage.layer!)
+        let projector = try Projector(host, size)
+        try? await Task.sleep(for: .milliseconds(1200))
+        Motion.pace = 10
+        defer { Motion.pace = 1 }
+        for (order, name) in [(PickerOrder.move(.right), "move"), (.use, "take")] {
+            shown.model.obey(order)
+            for index in 0..<5 {
+                try? await Task.sleep(for: .milliseconds(order == .use ? 1300 : 600))
+                let seen = try projector.picture()
+                let picture = try #require(seen.representation(using: .png, properties: [:]))
+                try picture.write(to: folder.appendingPathComponent("film-\(look)-\(name)-\(index).png"))
+            }
+        }
+        shown.close()
+    }
     /// `DBAR_SHOW="dark honeycomb top leaves.jpg tiles; …"`. The last word is tiles, preview or circle. Codes of keys to press first may follow, as in `124,125`.
     @Test(.enabled(if: folder != nil)) func save() async throws {
         let folder = Self.folder!
