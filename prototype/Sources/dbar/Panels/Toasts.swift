@@ -13,13 +13,14 @@ final class Toasts: ObservableObject {
     func show(_ note: Note, at place: PanelOrder.Place, act: @escaping (NoteAct, String) -> Void) {
         self.place = place
         self.act = act
+        Motion.use(Skin.config)
         ends[note.id] = Date().addingTimeInterval(Skin.config.num("notifications", "seconds"))
         if window == nil { open() }
-        withAnimation(.spring(duration: 0.35, bounce: 0.18)) { notes = Array(([note] + notes).prefix(5)) }
+        withAnimation(Animation(.quickPlace)) { notes = Array(([note] + notes).prefix(5)) }
         if clock == nil { clock = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() } }
     }
     fileprivate func leave(_ id: String) {
-        withAnimation(.easeIn(duration: 0.2)) { notes.removeAll { $0.id == id } }
+        withAnimation(Animation(.leave)) { notes.removeAll { $0.id == id } }
         ends[id] = nil
         if notes.isEmpty {
             clock?.invalidate()

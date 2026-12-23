@@ -55,7 +55,6 @@ final class PanelApp: NSObject, NSApplicationDelegate {
 
     // MARK: one panel at a time
     private func open(_ request: PanelRequest) {
-        close(tell: false)
         let config = settings
         Skin.use(config)
         use(config)
@@ -64,7 +63,18 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
         shows = request.kind
-        window = PanelWindow(request, content: kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”.")))
+        Motion.use(config)
+        // One panel turns into the next. Only at another bar a new one begins.
+        if let old = window, old.place != .init(request) {
+            old.leave()
+            window = nil
+        }
+        let stage = window ?? PanelWindow(.init(request)) { [weak self] in self?.close() }
+        window = stage
+        let content = kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”."))
+        stage.show(
+            AnyView(content.font(face(13)).foregroundStyle(ink("on_surface")).padding(config.num("panel", "padding"))), at: request.anchor)
+        if let clicks { NSEvent.removeMonitor(clicks) }
         rest?.invalidate()
         escape = EscapeKey { [weak self] in self?.close() }
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
@@ -80,7 +90,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     func close(tell: Bool = true) {
         guard let old = window else { return }
         window = nil
-        old.fadeOut()
+        old.leave()
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
         escape = nil

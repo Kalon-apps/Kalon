@@ -157,6 +157,7 @@ import Testing
 }
 
 @Suite(.serialized) struct GraphsAndLid {
+    init() { #expect(Project.ready) }
     @Test func theGraphIsThereWhenThePageOpens() throws {
         let trail = LoadTrail()
         for _ in 0..<40 { trail.note() }

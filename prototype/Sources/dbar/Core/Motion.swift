@@ -1,0 +1,20 @@
+import AppKit
+
+/// How things move. Things that change place or size arrive with a little too much energy and settle; colours and opacity never do.
+/// The numbers are the published ones of Material 3's expressive motion.
+struct Motion {
+    let x1: Double, y1: Double, x2: Double, y2: Double, time: Double
+    static let place = Motion(x1: 0.38, y1: 1.21, x2: 0.22, y2: 1, time: 0.5)
+    static let quickPlace = Motion(x1: 0.42, y1: 1.67, x2: 0.21, y2: 0.9, time: 0.35)
+    static let fade = Motion(x1: 0.34, y1: 0.8, x2: 0.34, y2: 1, time: 0.2)
+    static let leave = Motion(x1: 0.3, y1: 0, x2: 0.2, y2: 1, time: 0.3)
+
+    /// The person's own speed, where 1 is the normal one and 0 is no movement at all.
+    static var pace = 1.0
+    static func use(_ config: Config) { pace = config.num("panel", "animation") / 0.5 * (Double(ProcessInfo.processInfo.environment["DBAR_SLOW"] ?? "") ?? 1) }
+    /// Someone who gets sick from movement still sees things fade.
+    static var still: Bool { pace == 0 || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    var seconds: Double { time * Self.pace }
+    var timing: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: Float(x1), Float(y1), Float(x2), Float(y2)) }
+}

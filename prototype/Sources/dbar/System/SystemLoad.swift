@@ -39,7 +39,7 @@ final class SystemSource: Source {
     private func read(first: Bool = false) {
         var new = load
         if let now = Self.ticks() {
-            if let old = ticks, now.all > old.all { new.processor = Double(now.busy &- old.busy) / Double(now.all - old.all) }
+            if let old = ticks, now.all > old.all, !first || history.isEmpty { new.processor = Double(now.busy &- old.busy) / Double(now.all - old.all) }
             ticks = now
         }
         let now = Self.traffic()
