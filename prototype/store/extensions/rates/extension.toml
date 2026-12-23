@@ -1,6 +1,6 @@
 name = "Exchange rates"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "What one currency is worth in another. Crypto too."
 icon = "dollarsign.arrow.circlepath"
 permissions = ["network"]

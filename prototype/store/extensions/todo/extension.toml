@@ -1,6 +1,6 @@
 name = "To-do"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "A short list, one click away."
 icon = "checklist"
 permissions = []

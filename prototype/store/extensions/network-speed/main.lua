@@ -4,13 +4,13 @@ local function amount(bytes)                                   -- always as wide
   return string.format("%3.0f MB", bytes / 1e6)
 end
 local total = { down = 0, up = 0 }
-dbar.on("system", function(now)
+kalon.on("system", function(now)
   total.down, total.up = total.down + now.down * 2, total.up + now.up * 2
-  local parts, show = {}, dbar.settings.show or "both"
+  local parts, show = {}, kalon.settings.show or "both"
   if show ~= "up" then parts[1] = "↓" .. amount(now.down) end
   if show ~= "down" then parts[#parts + 1] = "↑" .. amount(now.up) end
-  local quiet = dbar.settings.quiet and now.down + now.up < 20e3
-  dbar.show { text = quiet and "" or table.concat(parts, " "), panel = {
+  local quiet = kalon.settings.quiet and now.down + now.up < 20e3
+  kalon.show { text = quiet and "" or table.concat(parts, " "), panel = {
     { type = "text", icon = "arrow.down", text = "Coming in", detail = amount(now.down) .. "/s" },
     { type = "text", icon = "arrow.up", text = "Going out", detail = amount(now.up) .. "/s" },
     { type = "note", text = "About " .. amount(total.down) .. " in and " .. amount(total.up) .. " out since the bar started." },

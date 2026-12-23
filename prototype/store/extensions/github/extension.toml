@@ -1,6 +1,6 @@
 name = "GitHub"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "Your notifications and the reviews people wait for."
 icon = "bell.badge"
 permissions = ["commands", "network", "files"]

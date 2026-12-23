@@ -1,6 +1,6 @@
 name = "Internet speed"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "Measures how fast your internet is, when you ask."
 icon = "gauge.with.dots.needle.67percent"
 permissions = ["commands", "network"]

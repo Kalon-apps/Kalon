@@ -4,7 +4,7 @@ local home = os.getenv("HOME")
 local function quoted(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
 local function amount(n) return n >= 1e6 and string.format("%.1fM", n / 1e6) or n >= 1e3 and string.format("%.0fK", n / 1e3) or tostring(n) end
 local function capital(s) return (tostring(s or ""):gsub("^%l", string.upper)) end
-local function has(program) return dbar.run("command -v " .. program .. " 2>/dev/null") ~= "" end
+local function has(program) return kalon.run("command -v " .. program .. " 2>/dev/null") ~= "" end
 local function exists(path) local f = io.open(home .. "/" .. path); if f then f:close() end; return f ~= nil end
 
 --- Seconds since 1970, from a number or from "2026-12-29T04:24:37Z".
@@ -36,7 +36,7 @@ local services = {
     id = "claude", name = "Claude", icon = "claude.svg",
     find = function() return exists(".claude.json") end,
     read = function()
-      local kept = dbar.json.read(dbar.run("/usr/bin/plutil -extract cachedUsageUtilization json -o - " .. quoted(home .. "/.claude.json") .. " 2>/dev/null")) or {}
+      local kept = kalon.json.read(kalon.run("/usr/bin/plutil -extract cachedUsageUtilization json -o - " .. quoted(home .. "/.claude.json") .. " 2>/dev/null")) or {}
       local used, at, windows, extra = kept.utilization or {}, (tonumber(kept.fetchedAtMs) or 0) / 1000, {}, {}
       local all = {}
       for key, name in pairs { five_hour = "5 hours", seven_day = "Week", seven_day_opus = "Week, Opus", seven_day_sonnet = "Week, Sonnet" } do
@@ -44,7 +44,7 @@ local services = {
       end
       -- Claude Code tells its status line the limits after every answer. A status line that keeps them there is fresher.
       local file = io.open(home .. "/.claude/usage/rate-limits.json")
-      local line = file and dbar.json.read(file:read("a")) or {}
+      local line = file and kalon.json.read(file:read("a")) or {}
       if file then file:close() end
       if type(line.rate_limits) == "table" and (tonumber(line.at) or 0) > at then
         at = tonumber(line.at)
@@ -67,7 +67,7 @@ local services = {
   },
   {
     id = "codex", name = "Codex", icon = "codex.svg",
-    find = function() return dbar.run("[ -d " .. quoted(home .. "/.codex/sessions") .. " ] && echo yes") ~= "" end,
+    find = function() return kalon.run("[ -d " .. quoted(home .. "/.codex/sessions") .. " ] && echo yes") ~= "" end,
     read = function()
       -- Each answer is logged with the limits as they were then. The newest one is looked for from the end of the newest logs.
       local script = [[
@@ -81,9 +81,9 @@ local services = {
           }
         }
       ]]
-      local said = dbar.run("/usr/bin/find " .. quoted(home .. "/.codex/sessions") .. " -name '*.jsonl' -mtime -31 -exec /usr/bin/stat -f '%m %N' {} + 2>/dev/null | /usr/bin/perl -e " .. quoted(script))
+      local said = kalon.run("/usr/bin/find " .. quoted(home .. "/.codex/sessions") .. " -name '*.jsonl' -mtime -31 -exec /usr/bin/stat -f '%m %N' {} + 2>/dev/null | /usr/bin/perl -e " .. quoted(script))
       local at, text = said:match("^(%d+)\n(.*)$")
-      local limits = dbar.json.read(text)
+      local limits = kalon.json.read(text)
       if not limits then return nil end
       local windows = {}
       for _, key in ipairs { "primary", "secondary" } do
@@ -98,7 +98,7 @@ local services = {
     id = "antigravity", name = "Antigravity", icon = "antigravity.svg",
     find = function() return has("agy") end,
     read = function()
-      local t = dbar.json.read(dbar.run("agy usage --json 2>/dev/null"))
+      local t = kalon.json.read(kalon.run("agy usage --json 2>/dev/null"))
       local groups = t and (t.groups or t.command and t.command.data and t.command.data.groups)
       if type(groups) ~= "table" then return nil end
       local windows, several = {}, 0
@@ -120,7 +120,7 @@ local services = {
     id = "copilot", name = "GitHub Copilot", icon = "copilot.svg",
     find = function() return has("gh") end,
     read = function()
-      local t = dbar.json.read(dbar.run("gh api /copilot_internal/user 2>/dev/null"))
+      local t = kalon.json.read(kalon.run("gh api /copilot_internal/user 2>/dev/null"))
       if not t or type(t.quota_snapshots) ~= "table" then return nil end
       local windows, used = {}, false
       for _, kind in ipairs { { "premium_interactions", "Premium requests" }, { "chat", "Chat" }, { "completions", "Completions" } } do
@@ -139,7 +139,7 @@ local services = {
     id = "grok", name = "Grok", icon = "grok.svg",
     find = function() return has("grok") end,
     read = function()
-      local t = dbar.json.read(dbar.run("grok usage --json 2>/dev/null"))
+      local t = kalon.json.read(kalon.run("grok usage --json 2>/dev/null"))
       return t and tonumber(t.usedPercent) and { windows = { window(type(t.period) == "string" and capital(t.period) or "Credits", t.usedPercent, t.resetsAt) } } or nil
     end,
   },
@@ -173,11 +173,11 @@ local function count()
   if day ~= today then day, read, seen = today, {}, {} end
   local t = os.date("*t"); local start = os.date("!%Y-%m-%dT%H:%M:%S", os.time { year = t.year, month = t.month, day = t.day, hour = 0 })
   local files = {}
-  for size, path in dbar.run("/usr/bin/find " .. quoted(home .. "/.claude/projects") .. " " .. quoted(home .. "/.codex/sessions") .. " -name '*.jsonl' -mtime -1 -exec /usr/bin/stat -f '%z %N' {} + 2>/dev/null"):gmatch("(%d+) ([^\n]+)") do
+  for size, path in kalon.run("/usr/bin/find " .. quoted(home .. "/.claude/projects") .. " " .. quoted(home .. "/.codex/sessions") .. " -name '*.jsonl' -mtime -1 -exec /usr/bin/stat -f '%z %N' {} + 2>/dev/null"):gmatch("(%d+) ([^\n]+)") do
     if tonumber(size) > (read[path] or 0) then files[#files + 1] = quoted(path) .. " " .. (read[path] or 0) end
   end
   if #files == 0 then return end
-  for line in dbar.run("/usr/bin/perl -e " .. quoted(reader) .. " " .. table.concat(files, " ") .. " 2>/dev/null"):gmatch("[^\n]+") do
+  for line in kalon.run("/usr/bin/perl -e " .. quoted(reader) .. " " .. table.concat(files, " ") .. " 2>/dev/null"):gmatch("[^\n]+") do
     local id, at, model, new, again, out = line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t?(%d*)\t?(%d*)\t?(%d*)$")
     if id == "read" then read[model] = tonumber(at)
     elseif id and at >= start then                             -- one answer is written several times; the last one counts
@@ -215,7 +215,7 @@ local found, open, draw = {}, false, nil
 local function look()
   local first = #found == 0
   local skip = {}
-  for _, name in ipairs(type(dbar.settings.skip) == "table" and dbar.settings.skip or {}) do skip[tostring(name):lower()] = true end
+  for _, name in ipairs(type(kalon.settings.skip) == "table" and kalon.settings.skip or {}) do skip[tostring(name):lower()] = true end
   local new = {}
   for _, service in ipairs(services) do
     if not skip[service.id] and not skip[service.name:lower()] then
@@ -230,8 +230,8 @@ local function look()
   found = new
 end
 function draw()
-  local warn, panel, fullest = tonumber(dbar.settings.warn) or 85, {}, nil
-  local wanted = dbar.settings.show or "fullest"
+  local warn, panel, fullest = tonumber(kalon.settings.warn) or 85, {}, nil
+  local wanted = kalon.settings.show or "fullest"
   for _, service in ipairs(found) do
     local old = service.at and os.time() - service.at > 3 * 3600 and "seen " .. (os.time() - service.at > 86400 and os.date("%d %b", math.floor(service.at)) or os.date("%H:%M", math.floor(service.at)))
     panel[#panel + 1] = { type = "text", icon = service.icon, text = service.name, detail = old or service.plan or "", strong = true }
@@ -249,7 +249,7 @@ function draw()
   local written = (open or wanted == "tokens") and tokens(open and panel or nil)
   panel[#panel + 1] = { type = "button", text = open and "Less" or "What was written today…", action = "send.more" }
   local text = wanted == "tokens" and (written or 0) > 0 and amount(written) or wanted ~= "tokens" and wanted ~= "nothing" and fullest and fullest .. "%" or ""
-  dbar.show { icon = "sparkles", text = text, color = fullest and fullest >= warn and "error" or nil, panel = panel }
+  kalon.show { icon = "sparkles", text = text, color = fullest and fullest >= warn and "error" or nil, panel = panel }
 end
-dbar.on("more", function() open = not open; draw() end)
-dbar.every((tonumber(dbar.settings.minutes) or 5) * 60, function() look(); draw() end)
+kalon.on("more", function() open = not open; draw() end)
+kalon.every((tonumber(kalon.settings.minutes) or 5) * 60, function() look(); draw() end)

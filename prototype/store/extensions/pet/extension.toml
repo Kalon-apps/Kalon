@@ -1,6 +1,6 @@
 name = "Pet"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "A cat that sleeps while your Mac rests and runs when it works."
 icon = "cat"
 permissions = ["system"]

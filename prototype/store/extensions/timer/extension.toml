@@ -1,6 +1,6 @@
 name = "Focus timer"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "Counts down a focus session in the bar."
 icon = "timer"
 permissions = []

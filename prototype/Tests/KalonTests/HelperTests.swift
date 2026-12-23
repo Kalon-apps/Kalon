@@ -178,21 +178,21 @@ private func running(_ mark: String) -> Int {
         return FeedSource.shared.feeds[id]
     }
     @Test func showsAndHears() async {
-        #expect(await show("dbar.show { text = 'hi', color = 'primary' }")?.text == "hi")
+        #expect(await show("kalon.show { text = 'hi', color = 'primary' }")?.text == "hi")
         let heard = await show(
-            "dbar.on('go', function(v) dbar.show { text = 'got ' .. v } end)\ndbar.show { text = 'ready' }", until: { $0.text.hasPrefix("got") }
+            "kalon.on('go', function(v) kalon.show { text = 'got ' .. v } end)\nkalon.show { text = 'ready' }", until: { $0.text.hasPrefix("got") }
         ) { $0.send("go", 0.5) }
         #expect(heard?.text == "got 0.5")
     }
     @Test func aTimerMadeInATimerFires() async {
-        #expect(await show("dbar.after(0.1, function() dbar.after(0.1, function() dbar.show { text = 'inner' } end) end)")?.text == "inner")
+        #expect(await show("kalon.after(0.1, function() kalon.after(0.1, function() kalon.show { text = 'inner' } end) end)")?.text == "inner")
     }
     @Test func oneMistakeIsNotTheEnd() async {
         #expect(
             await show(
-                "local n = 0\ndbar.every(0.05, function() n = n + 1; if n == 2 then local x = nil; x.y = 1 end; dbar.show { text = tostring(n) } end)",
+                "local n = 0\nkalon.every(0.05, function() n = n + 1; if n == 2 then local x = nil; x.y = 1 end; kalon.show { text = tostring(n) } end)",
                 until: { Int($0.text) ?? 0 > 4 })?.text.isEmpty == false)
-        let always = await show("dbar.every(0.05, function() error('no luck') end)", until: { !$0.panel.isEmpty })
+        let always = await show("kalon.every(0.05, function() error('no luck') end)", until: { !$0.panel.isEmpty })
         #expect(always?.color == "error" && always?.panel.contains { ($0["text"] as? String)?.contains("no luck") == true } == true)
     }
     /// Someone who may run programs can make links. Neither its folder nor its log may lead anywhere else.
@@ -203,11 +203,11 @@ private func running(_ mark: String) -> Int {
         home.write(
             """
             local d = os.getenv('KALON_DATA')
-            dbar.run("ln -sf '\(home.file.path)' '" .. d .. "/error.log'")
+            kalon.run("ln -sf '\(home.file.path)' '" .. d .. "/error.log'")
             print('written by the extension')
-            dbar.run("cd / && rm -rf '" .. d .. "' && ln -s '\(home.folder.path)' '" .. d .. "'")
-            dbar.run("echo x > '" .. d .. "/stolen'")
-            dbar.show { text = 'done' }
+            kalon.run("cd / && rm -rf '" .. d .. "' && ln -s '\(home.folder.path)' '" .. d .. "'")
+            kalon.run("echo x > '" .. d .. "/stolen'")
+            kalon.show { text = 'done' }
             """, to: "extensions/\(id)/main.lua")
         let ext = try #require(Extension.installed(id, home.folder))
         ext.approve()
@@ -231,29 +231,29 @@ private func running(_ mark: String) -> Int {
     /// macOS writes preferences for whoever asks, and dbar's own list of what was allowed is one of them.
     @Test func noExtensionAllowsItselfMore() async {
         let feed = await show(
-            "dbar.show { text = dbar.run('/usr/bin/defaults write dev.kalon.sandboxprobe a b 2>/dev/null; echo $?') }", permissions: ["commands"])
+            "kalon.show { text = kalon.run('/usr/bin/defaults write dev.kalon.sandboxprobe a b 2>/dev/null; echo $?') }", permissions: ["commands"])
         let kept = UserDefaults(suiteName: "dev.kalon.sandboxprobe")?.string(forKey: "a")
         UserDefaults.standard.removePersistentDomain(forName: "dev.kalon.sandboxprobe")
         #expect(feed != nil && feed?.text.hasPrefix("0") == false && kept == nil)
     }
     /// A link can carry anything that was read along to its address.
     @Test func linksNeedTheInternet() async {
-        let link = "dbar.show { text = 'x', panel = { { type = 'button', text = 'A', action = 'link.https://a.example' }, { type = 'note', text = 'B' } } }"
+        let link = "kalon.show { text = 'x', panel = { { type = 'button', text = 'A', action = 'link.https://a.example' }, { type = 'note', text = 'B' } } }"
         #expect(await show(link, permissions: ["files"])?.panel.count == 1)
         #expect(await show(link, permissions: ["network"])?.panel.count == 2)
     }
     @Test func showingNothingShowsNothing() async {
-        #expect(await show("dbar.show {}")?.text == "")
+        #expect(await show("kalon.show {}")?.text == "")
         #expect(Feed(Data("[]".utf8)).text == "" && Feed(Data("[1] of 2".utf8)).text == "[1] of 2")
     }
     @Test func badValuesDoNoHarm() async {
         let feed = await show(
-            "dbar.show { text = string.rep('x', 5000), color = '/', panel = { { type = 'progress', value = 1/0 }, { type = 'slider', value = 1e300 } } }")
+            "kalon.show { text = string.rep('x', 5000), color = '/', panel = { { type = 'progress', value = 1/0 }, { type = 'slider', value = 1e300 } } }")
         #expect(feed != nil && feed!.text.count <= 301 && feed!.color == nil && feed!.panel.count == 2)
     }
     @Test func nothingOfThePersonLeaksIn() async {
         setenv("MY_SECRET_TOKEN", "abc", 1)
-        #expect(await show("dbar.show { text = 'token ' .. tostring(os.getenv('MY_SECRET_TOKEN')) }")?.text == "token nil")
+        #expect(await show("kalon.show { text = 'token ' .. tostring(os.getenv('MY_SECRET_TOKEN')) }")?.text == "token nil")
     }
     @Test(arguments: [
         ("io.open(os.getenv('HOME') .. '/.zshrc')", "home"), ("io.open(os.getenv('HOME') .. '/kalon-test-x', 'w')", "write"),
@@ -261,20 +261,20 @@ private func running(_ mark: String) -> Int {
         ("io.open('/Users')  and io.open('/etc/passwd')", "etc"),
     ])
     func theSandboxRefuses(_ code: String, _ name: String) async {
-        let feed = await show("local ok, r = pcall(function() return \(code) end)\ndbar.show { text = (ok and r) and 'allowed' or 'refused' }")
+        let feed = await show("local ok, r = pcall(function() return \(code) end)\nkalon.show { text = (ok and r) and 'allowed' or 'refused' }")
         #expect(feed?.text == "refused", "\(name): \(feed?.text ?? "nothing")")
     }
     @Test func itsOwnDataIsAllowed() async {
-        #expect(await show("dbar.save { n = 3, list = { 1, 2 } }\ndbar.show { text = tostring(dbar.load().n) .. #dbar.load().list }")?.text == "32")
+        #expect(await show("kalon.save { n = 3, list = { 1, 2 } }\nkalon.show { text = tostring(kalon.load().n) .. #kalon.load().list }")?.text == "32")
     }
     @Test func runsOnlyAfterAYes() async {
-        let feed = await show("dbar.show { text = 'ran' }", permissions: ["network"], approve: false)
+        let feed = await show("kalon.show { text = 'ran' }", permissions: ["network"], approve: false)
         #expect(feed?.text == "" && feed?.panel.contains { ($0["text"] as? String) == "Use the internet" } == true)
-        #expect(await show("dbar.show { text = dbar.run('echo yes') }", permissions: ["commands"])?.text.hasPrefix("yes") == true)
+        #expect(await show("kalon.show { text = kalon.run('echo yes') }", permissions: ["commands"])?.text.hasPrefix("yes") == true)
     }
     @Test func theInternetWorksWhenAllowed() async {
         let feed = await show(
-            "local out = dbar.http('https://example.com'); dbar.show { text = (out or ''):match('Example Domain') or 'nothing' }", permissions: ["network"],
+            "local out = kalon.http('https://example.com'); kalon.show { text = (out or ''):match('Example Domain') or 'nothing' }", permissions: ["network"],
             seconds: 15)
         #expect(feed?.text == "Example Domain")
     }
@@ -285,10 +285,10 @@ private func running(_ mark: String) -> Int {
         let folder = Project.store.appendingPathComponent("extensions/\(id)")
         let ext = try #require(Extension(folder))
         let code = try String(contentsOf: folder.appendingPathComponent("main.lua"), encoding: .utf8)
-        var start = "dbar.settings = {}\n"
-        for s in ext.settings { if let v = s.fallback { start += "dbar.settings[\"\(s.key)\"] = \(Self.lua(v))\n" } }
+        var start = "kalon.settings = {}\n"
+        for s in ext.settings { if let v = s.fallback { start += "kalon.settings[\"\(s.key)\"] = \(Self.lua(v))\n" } }
         start +=
-            "dbar.run = function(c) error('no answer for ' .. c) end; dbar.http = function(u) error('no answer for ' .. u) end\n" + answers + "\n" + settings
+            "kalon.run = function(c) error('no answer for ' .. c) end; kalon.http = function(u) error('no answer for ' .. u) end\n" + answers + "\n" + settings
             + "\n"
         return try #require(await show(start + code, permissions: ext.permissions, until: ready, then: act))
     }
@@ -308,21 +308,21 @@ private func running(_ mark: String) -> Int {
         #expect(try await store("timer", "").panel.first?["text"] as? String == "25:00")
         #expect(try await store("weather", "").text == "Set a city")
         let answers =
-            #"dbar.http = function(u) if u:find('geocoding') then return '{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3}]}' end return '{"current":{"temperature_2m":21.4,"weather_code":3},"daily":{"time":["2026-06-01","2026-06-02"],"weather_code":[0,61],"temperature_2m_max":[25,20],"temperature_2m_min":[12,11]}}' end"#
-        #expect(try await store("weather", answers, "dbar.settings.city = 'Paris'").text == "21°")
-        let page = "dbar.http = function() return '<html>Please sign in</html>' end"  // what a hotel's network answers to everything
-        #expect(try await store("weather", page, "dbar.settings.city = 'Paris'").text == "Offline")
+            #"kalon.http = function(u) if u:find('geocoding') then return '{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3}]}' end return '{"current":{"temperature_2m":21.4,"weather_code":3},"daily":{"time":["2026-06-01","2026-06-02"],"weather_code":[0,61],"temperature_2m_max":[25,20],"temperature_2m_min":[12,11]}}' end"#
+        #expect(try await store("weather", answers, "kalon.settings.city = 'Paris'").text == "21°")
+        let page = "kalon.http = function() return '<html>Please sign in</html>' end"  // what a hotel's network answers to everything
+        #expect(try await store("weather", page, "kalon.settings.city = 'Paris'").text == "Offline")
     }
     /// The next news waits while an extension is busy, for example with the internet. The song plays on meanwhile.
     @Test func aSongThatWaitedIsNotBehind() async throws {
         let slow = """
             local n = 0
-            dbar.on('music', function(s)
+            kalon.on('music', function(s)
               n = n + 1
-              if n == 1 then local t = dbar.now(); while dbar.now() - t < 0.6 do end; return end
-              dbar.show { text = string.format('%.2f', s.position) }
+              if n == 1 then local t = kalon.now(); while kalon.now() - t < 0.6 do end; return end
+              kalon.show { text = string.format('%.2f', s.position) }
             end)
-            dbar.show { text = 'ready' }
+            kalon.show { text = 'ready' }
             """
         for (playing, range) in [(true, 10.5...12.0), (false, 10.0...10.0)] {
             let heard = await show(slow, until: { $0.text != "ready" }) { feeder in
@@ -333,7 +333,7 @@ private func running(_ mark: String) -> Int {
     }
     @Test func lyricsFollowTheSong() async throws {
         let answers =
-            #"dbar.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00] First\\n[00:02.00] Second\\n[00:50.00] \\n[01:00.50] Last"}' end end"#
+            #"kalon.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00] First\\n[00:02.00] Second\\n[00:50.00] \\n[01:00.50] Last"}' end end"#
         func song(_ at: Double, _ playing: Bool, _ title: String = "A") -> Table {
             ["title": title, "artist": "B", "album": "C", "length": 90.0, "position": at, "playing": playing]
         }
@@ -346,16 +346,16 @@ private func running(_ mark: String) -> Int {
         let between = try await store("lyrics", answers, until: { !$0.panel.isEmpty && $0.text.isEmpty }) { $0.send("music", song(55, true)) }
         #expect(between.icon == "wave", "only the picture between two lines")
         let chorus =
-            #"dbar.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00][00:03.00] Again\\n[00:02.00] Between"}' end end"#
+            #"kalon.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00][00:03.00] Again\\n[00:02.00] Between"}' end end"#
         #expect(try await store("lyrics", chorus, until: { $0.text == "Again" }) { $0.send("music", song(3.5, false)) }.text == "Again")
-        let page = try await store("lyrics", "dbar.http = function() return '<html>Please sign in</html>' end", until: { !$0.panel.isEmpty }) {
+        let page = try await store("lyrics", "kalon.http = function() return '<html>Please sign in</html>' end", until: { !$0.panel.isEmpty }) {
             $0.send("music", song(1, true))
         }
         #expect(words(page).contains("No lyrics"))
-        let none = try await store("lyrics", "dbar.http = function() end", until: { !$0.panel.isEmpty }) { $0.send("music", song(1, true)) }
+        let none = try await store("lyrics", "kalon.http = function() end", until: { !$0.panel.isEmpty }) { $0.send("music", song(1, true)) }
         #expect(none.text.isEmpty && words(none).contains("No lyrics"))
         let other =
-            #"dbar.http = function(u) if u:find('/search') then return '[{"duration":10,"syncedLyrics":"[00:00.00] Wrong"},{"duration":91,"syncedLyrics":"[00:00.00] Right"}]' end end"#
+            #"kalon.http = function(u) if u:find('/search') then return '[{"duration":10,"syncedLyrics":"[00:00.00] Wrong"},{"duration":91,"syncedLyrics":"[00:00.00] Right"}]' end end"#
         #expect(try await store("lyrics", other, until: { $0.text == "Right" }) { $0.send("music", song(1, false, "A (Remastered)")) }.text == "Right")
     }
     @Test func aToDoIsAddedTickedAndCleared() async throws {
@@ -374,7 +374,7 @@ private func running(_ mark: String) -> Int {
         #expect(words(after).contains("Milk") && !words(after).contains("Bread"))
     }
     @Test func timeElsewhere() async throws {
-        let feed = try await store("world-clock", "", "dbar.settings.places = { 'Asia/Tokyo', 'Nowhere/Land', '../../etc/passwd' }")
+        let feed = try await store("world-clock", "", "kalon.settings.places = { 'Asia/Tokyo', 'Nowhere/Land', '../../etc/passwd' }")
         let there = DateFormatter()
         there.timeZone = TimeZone(identifier: "Asia/Tokyo")
         there.dateFormat = "HH"
@@ -417,7 +417,7 @@ private func running(_ mark: String) -> Int {
             local soon = os.time() + 3600
             local iso = os.date("!%Y-%m-%dT%H:%M:%SZ", soon)
             io.open = function() return { close = function() end, read = function() return '{"at":' .. os.time() .. ',"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":' .. soon .. '}}}' end } end
-            dbar.run = function(c)
+            kalon.run = function(c)
               if c:find("command %-v grok") then return "" end
               if c:find("command %-v") or c:find("%[ %-d") then return "yes" end
               if c:find("cachedUsage") then return '{"fetchedAtMs":1000,"utilization":{"five_hour":{"utilization":3,"resets_at":"2020-01-01T00:00:00Z"},"seven_day":{"utilization":31,"resets_at":"' .. iso .. '"}}}' end
@@ -438,27 +438,27 @@ private func running(_ mark: String) -> Int {
         // A free Copilot nobody uses is no subscription. One that breaks does not take the others along.
         let free = #"COPILOT = '{"access_type_sku":"free_limited","quota_snapshots":{"chat":{"percent_remaining":100}}}'"# + "\n"
         #expect(try await !words(store("ai-usage", free + answers)).contains("Copilot"))
-        let broken = try await store("ai-usage", "COPILOT = '{\"quota_snapshots\":{\"chat\":3}}'\n" + answers, "dbar.settings.show = 'claude'")
+        let broken = try await store("ai-usage", "COPILOT = '{\"quota_snapshots\":{\"chat\":3}}'\n" + answers, "kalon.settings.show = 'claude'")
         #expect(broken.text == "42%" && !words(broken).contains("Copilot"))
-        let none = try await store("ai-usage", "io.open = function() end; dbar.run = function() return '' end")
+        let none = try await store("ai-usage", "io.open = function() end; kalon.run = function() return '' end")
         #expect(none.text.isEmpty && words(none).contains("No subscription found"))
     }
     @Test func vpnUpdatesAndRates() async throws {
         let list =
-            #"dbar.run = function() return [[* (Disconnected)   1A2B-3C VPN (com.a) "One's VPN"   [VPN:com.a]"# + "\n"
+            #"kalon.run = function() return [[* (Disconnected)   1A2B-3C VPN (com.a) "One's VPN"   [VPN:com.a]"# + "\n"
             + #"* (Connected)      4D5E-6F VPN (com.b) "Two"   [VPN:com.b]"# + "\n]] end"
         let vpn = try await store("vpn", list)
         #expect(vpn.text == "Two" && vpn.panel.map { $0["value"] as? Double } == [0, 1])
         let brew =
-            #"dbar.run = function() return '{"formulae":[{"name":"jq","installed_versions":["1.6","1.7"],"current_version":"1.8"}],"casks":[{"name":"app","installed_versions":"2","current_version":"3"}]}' end; io.open = function() return { close = function() end } end"#
+            #"kalon.run = function() return '{"formulae":[{"name":"jq","installed_versions":["1.6","1.7"],"current_version":"1.8"}],"casks":[{"name":"app","installed_versions":"2","current_version":"3"}]}' end; io.open = function() return { close = function() end } end"#
         let updates = try await store("updates", brew)
         #expect(updates.text == "2" && words(updates).contains("jq | 1.7 → 1.8") && words(updates).contains("app | 2 → 3"))
         #expect(
-            words(try await store("updates", "dbar.run = function() return '' end; io.open = function() return { close = function() end } end")).contains(
+            words(try await store("updates", "kalon.run = function() return '' end; io.open = function() return { close = function() end } end")).contains(
                 "did not answer"))
         let rates = try await store(
-            "rates", #"dbar.http = function(u) return '{"data":{"rates":{"EUR":"0.8512","USD":"97000.4"}}}' end"#,
-            "dbar.settings.pairs = { 'USD/EUR', 'btc/usd', 'what' }")
+            "rates", #"kalon.http = function(u) return '{"data":{"rates":{"EUR":"0.8512","USD":"97000.4"}}}' end"#,
+            "kalon.settings.pairs = { 'USD/EUR', 'btc/usd', 'what' }")
         #expect(rates.text == "USD 0.8512" && words(rates).contains("BTC in USD | 97000") && words(rates).contains("“what” should look like"))
     }
     @Test func howFastTheInternetIs() async throws {
@@ -468,19 +468,19 @@ private func running(_ mark: String) -> Int {
         let ext = try #require(Extension(Project.store.appendingPathComponent("extensions/speed-test")))
         #expect(!ext.sandbox(host: "/bin/sh").contains("(deny network*)"), "without the internet there is nothing to measure")
         let answer =
-            #"dbar.run = function(c) assert(c:find('networkQuality')) return '{"dl_throughput":131183168,"ul_throughput":21500000,"base_rtt":28.6,"responsiveness":812.4}' end"#
+            #"kalon.run = function(c) assert(c:find('networkQuality')) return '{"dl_throughput":131183168,"ul_throughput":21500000,"base_rtt":28.6,"responsiveness":812.4}' end"#
         let done = try await store("speed-test", answer, until: { $0.text.contains("131") }) { $0.send("test", nil) }
         #expect(done.text == "131 Mbps" && words(done).contains("Download | 131 Mbps") && words(done).contains("Upload | 21.5 Mbps"))
         #expect(words(done).contains("Delay | 29 ms"))
-        let offline = try await store("speed-test", "dbar.run = function() return '' end", until: { words($0).contains("online") }) { $0.send("test", nil) }
+        let offline = try await store("speed-test", "kalon.run = function() return '' end", until: { words($0).contains("online") }) { $0.send("test", nil) }
         #expect(offline.panel.contains { $0["action"] as? String == "send.test" })
     }
     @Test func gitHub() async throws {
         let answers =
-            #"dbar.run = function(c) if c:find('notifications') then return '[{"subject":{"title":"A bug","url":"https://api.github.com/repos/a/b/pulls/7"},"repository":{"name":"b"}}]' end return '[{"title":"Please look","url":"https://github.com/a/b/pull/9","repository":{"name":"b"}}]' end"#
+            #"kalon.run = function(c) if c:find('notifications') then return '[{"subject":{"title":"A bug","url":"https://api.github.com/repos/a/b/pulls/7"},"repository":{"name":"b"}}]' end return '[{"title":"Please look","url":"https://github.com/a/b/pull/9","repository":{"name":"b"}}]' end"#
         let feed = try await store("github", answers)
         #expect(feed.text == "2" && feed.panel.compactMap { $0["action"] as? String }.contains("link.https://github.com/a/b/pull/7"))
-        #expect(words(try await store("github", "dbar.run = function() return '' end")).contains("gh auth login"))
+        #expect(words(try await store("github", "kalon.run = function() return '' end")).contains("gh auth login"))
     }
     @Test func tokensAreCountedOnce() async throws {
         let logs = Home()
@@ -497,10 +497,10 @@ private func running(_ mark: String) -> Int {
                 + "\n",
             to: ".codex/sessions/x.jsonl")
         let real =
-            "dbar.run = function(c) local p = io.popen(c); local s = p:read('a'); p:close(); return s end; local env = os.getenv; os.getenv = function(n) return n == 'HOME' and '\(logs.folder.real.path)' or env(n) end"
+            "kalon.run = function(c) local p = io.popen(c); local s = p:read('a'); p:close(); return s end; local env = os.getenv; os.getenv = function(n) return n == 'HOME' and '\(logs.folder.real.path)' or env(n) end"
         // The programs that ask online stay out of a test.
         let feed = try await store(
-            "ai-usage", real, "dbar.settings.show = 'tokens'; dbar.settings.skip = { 'Antigravity', 'copilot', 'grok' }",
+            "ai-usage", real, "kalon.settings.show = 'tokens'; kalon.settings.skip = { 'Antigravity', 'copilot', 'grok' }",
             until: { $0.panel.contains { $0["text"] as? String == "Written today" } }
         ) { $0.send("more", nil) }
         #expect(feed.panel.contains { $0["type"] as? String == "progress" && ($0["detail"] as? String)?.hasPrefix("12%") == true }, "\(words(feed))")

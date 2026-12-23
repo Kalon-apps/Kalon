@@ -1,6 +1,6 @@
 name = "World clock"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "What time it is somewhere else."
 icon = "globe"
 permissions = []

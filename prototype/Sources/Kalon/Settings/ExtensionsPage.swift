@@ -50,7 +50,7 @@ struct ExtensionsPage: View {
             "name = \"My widget \(n)\"\nversion = \"0.1.0\"\nauthor = \"you\"\ndescription = \"What it shows.\"\nicon = \"sparkles\"\npermissions = []            # network, commands, files, music, system\n\n[[setting]]\nkey = \"greeting\"\nname = \"Greeting\"\ntype = \"text\"                # text, number, switch, choice, color\ndefault = \"Hello\"\n"
             .write(to: d.appendingPathComponent("extension.toml"), atomically: true, encoding: .utf8)
         try?
-            "-- Runs once at the start, then every 60 seconds.\ndbar.every(60, function()\n  dbar.show {\n    icon = \"sparkles\",\n    text = dbar.settings.greeting,\n    panel = {\n      { type = \"text\", text = \"The time\", detail = os.date(\"%H:%M\") },\n      { type = \"button\", text = \"Say hi\", action = \"send.hi\" },\n    },\n  }\nend)\n\ndbar.on(\"hi\", function() dbar.show { icon = \"hand.wave.fill\", text = \"Hi!\" } end)\n"
+            "-- Runs once at the start, then every 60 seconds.\nkalon.every(60, function()\n  kalon.show {\n    icon = \"sparkles\",\n    text = kalon.settings.greeting,\n    panel = {\n      { type = \"text\", text = \"The time\", detail = os.date(\"%H:%M\") },\n      { type = \"button\", text = \"Say hi\", action = \"send.hi\" },\n    },\n  }\nend)\n\nkalon.on(\"hi\", function() kalon.show { icon = \"hand.wave.fill\", text = \"Hi!\" } end)\n"
             .write(to: d.appendingPathComponent("main.lua"), atomically: true, encoding: .utf8)
         m.redraw()
         m.move("w:my-widget-\(n)", to: .end("right"))

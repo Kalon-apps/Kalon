@@ -3,17 +3,17 @@ local function short(x)
   if x >= 10000 then return string.format("%.0f", x) elseif x >= 100 then return string.format("%.1f", x) elseif x >= 1 then return string.format("%.2f", x) end
   return string.format("%.4g", x)
 end
-local first = dbar.load()                                      -- the first rate of the day, to compare with
+local first = kalon.load()                                      -- the first rate of the day, to compare with
 
 local function show()
   local today, panel, text, got = os.date("%Y-%m-%d"), {}, nil, {}
   if first.day ~= today then first = { day = today, rates = {} } end
-  for _, pair in ipairs(dbar.settings.pairs or {}) do
+  for _, pair in ipairs(kalon.settings.pairs or {}) do
     local from, to = pair:upper():match("^%s*(%w+)%s*/%s*(%w+)%s*$")
     if not from then panel[#panel + 1] = { type = "note", text = "“" .. pair .. "” should look like USD/EUR." } else
       if got[from] == nil then
-        local body = dbar.http("https://api.coinbase.com/v2/exchange-rates?currency=" .. dbar.escape(from))
-        local ok, t = pcall(dbar.json.decode, body or ""); got[from] = ok and t.data and t.data.rates or false
+        local body = kalon.http("https://api.coinbase.com/v2/exchange-rates?currency=" .. kalon.escape(from))
+        local ok, t = pcall(kalon.json.decode, body or ""); got[from] = ok and t.data and t.data.rates or false
       end
       local rate = got[from] and tonumber(got[from][to])
       if rate then
@@ -24,8 +24,8 @@ local function show()
       else panel[#panel + 1] = { type = "text", text = from .. " in " .. to, detail = got[from] and "unknown" or "offline" } end
     end
   end
-  dbar.save(first)
+  kalon.save(first)
   panel[#panel + 1] = { type = "note", text = "Change since this morning. " .. os.date("Read at %H:%M.") }
-  dbar.show { icon = "dollarsign.arrow.circlepath", text = text or "", panel = panel }
+  kalon.show { icon = "dollarsign.arrow.circlepath", text = text or "", panel = panel }
 end
-dbar.every((dbar.settings.minutes or 30) * 60, show)
+kalon.every((kalon.settings.minutes or 30) * 60, show)

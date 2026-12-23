@@ -6,9 +6,9 @@ local moods = {
 }
 local words = { "Sleeping", "Looking around", "Running", "Out of breath" }
 local turn = 0
-dbar.on("system", function(now)
+kalon.on("system", function(now)
   local mood = now.processor < 0.08 and 1 or now.processor < 0.35 and 2 or now.processor < 0.75 and 3 or 4
   turn = 1 - turn
-  dbar.show { text = (moods[dbar.settings.animal] or moods.cat)[mood][turn + 1], panel = {
+  kalon.show { text = (moods[kalon.settings.animal] or moods.cat)[mood][turn + 1], panel = {
     { type = "text", text = words[mood], detail = string.format("%.0f%% busy", now.processor * 100) } } }
 end)

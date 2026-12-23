@@ -1,6 +1,6 @@
 name = "AI usage"
 version = "2.0.2"
-author = "dbar"
+author = "Kalon"
 description = "How much of each AI subscription is used: 5 hours, week and month. Finds them by itself."
 icon = "sparkles"
 permissions = ["commands", "files", "network"]

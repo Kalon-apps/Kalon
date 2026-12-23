@@ -1,6 +1,6 @@
 name = "Network speed"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "How fast data comes and goes."
 icon = "arrow.up.arrow.down"
 permissions = ["system"]

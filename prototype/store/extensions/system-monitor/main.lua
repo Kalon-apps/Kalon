@@ -1,10 +1,10 @@
 local function percent(x) return string.format("%2.0f%%", x * 100) end
 local function size(bytes) return string.format("%.1f GB", bytes / 2^30) end
-dbar.on("system", function(now)
-  local show = dbar.settings.show or "processor"
+kalon.on("system", function(now)
+  local show = kalon.settings.show or "processor"
   local text = show == "both" and percent(now.processor) .. " " .. percent(now.memory) or percent(now[show])
   local high = show == "both" and math.max(now.processor, now.memory) or now[show]
-  dbar.show { icon = show == "memory" and "memorychip" or "cpu", text = text, color = high * 100 >= (dbar.settings.warn or 90) and "error" or nil, panel = {
+  kalon.show { icon = show == "memory" and "memorychip" or "cpu", text = text, color = high * 100 >= (kalon.settings.warn or 90) and "error" or nil, panel = {
     { type = "progress", text = "Processor", value = now.processor },
     { type = "progress", text = "Memory", value = now.memory },
     { type = "progress", text = "Disk", value = now.disk },

@@ -1,6 +1,6 @@
 name = "Lyrics"
 version = "1.3.0"
-author = "dbar"
+author = "Kalon"
 description = "The line being sung now. Click for the lines around it."
 icon = "quote.bubble"
 permissions = ["music", "network"]

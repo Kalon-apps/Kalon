@@ -1,4 +1,4 @@
-// Runs one extension: dbar-lua SCRIPT. It prints what to show, one JSON line at a time, and reads clicks from standard input.
+// Runs one extension: kalon-lua SCRIPT. It prints what to show, one JSON line at a time, and reads clicks from standard input.
 #include <errno.h>
 #include <poll.h>
 #include <stdio.h>
@@ -49,7 +49,7 @@ int main(int argc, char **argv) {
     if (argc < 2) return 64;
     lua_State *L = luaL_newstate(); luaL_openlibs(L);
     lua_register(L, "__now", l_now); lua_register(L, "__wait", l_wait); lua_register(L, "__time", l_time);
-    if (luaL_loadbuffer(L, (const char *)prelude_lua, prelude_lua_len, "=dbar") || lua_pcall(L, 0, 0, 0)
+    if (luaL_loadbuffer(L, (const char *)prelude_lua, prelude_lua_len, "=kalon") || lua_pcall(L, 0, 0, 0)
         || luaL_dofile(L, argv[1]) || (lua_getglobal(L, "__run"), lua_pcall(L, 0, 0, 0))) {
         fprintf(stderr, "%s\n", lua_tostring(L, -1)); return 1;
     }

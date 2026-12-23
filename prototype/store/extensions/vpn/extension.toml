@@ -1,6 +1,6 @@
 name = "VPN"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "Which VPN is on, with a switch for each."
 icon = "lock.shield"
 permissions = ["commands"]

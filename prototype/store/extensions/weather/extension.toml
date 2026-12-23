@@ -1,6 +1,6 @@
 name = "Weather"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "The temperature now, and the next days when you click."
 icon = "cloud.sun.fill"
 permissions = ["network"]

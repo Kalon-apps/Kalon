@@ -1,4 +1,4 @@
--- What every extension gets: the "dbar" table.
+-- What every extension gets: the "kalon" table.
 local json = {}
 local esc = { ['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
 function json.encode(v, depth)
@@ -64,39 +64,39 @@ end
 function json.read(s) local ok, t = pcall(json.decode, s or ""); return ok and type(t) == "table" and t or nil end
 
 local timers, handlers = {}, {}
-dbar = { version = 1, json = json, settings = json.decode(os.getenv("KALON_SETTINGS") or "{}") }
+kalon = { version = 1, json = json, settings = json.decode(os.getenv("KALON_SETTINGS") or "{}") }
 
 --- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"note"|"button"|"check"|"switch"|"input"|"progress"|"slider", ...} } }
 --- seconds= is how long the text will be there: one too long for the bar glides to its end in that time. wave=true shows dancing bars
 --- in place of the text on a bar at the side of the screen, and wave=false bars that stand still.
 --- A "text" or "note" with align="center" stands in the middle. A "progress" can have a detail= in place of its percent, and a color=.
-function dbar.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
+function kalon.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
 --- Runs f now, then every so many seconds.
-function dbar.every(seconds, f) local t = { at = 0, every = math.max(0.1, tonumber(seconds) or 1), f = f }; timers[#timers + 1] = t; return t end
+function kalon.every(seconds, f) local t = { at = 0, every = math.max(0.1, tonumber(seconds) or 1), f = f }; timers[#timers + 1] = t; return t end
 --- Runs f once, later.
-function dbar.after(seconds, f) local t = { at = __now() + seconds, f = f }; timers[#timers + 1] = t; return t end
-function dbar.cancel(t) t.off = true end
+function kalon.after(seconds, f) local t = { at = __now() + seconds, f = f }; timers[#timers + 1] = t; return t end
+function kalon.cancel(t) t.off = true end
 --- Runs f when a panel button, a slider, a text field or a click sends this name. With the "music" or "system" permission,
 --- those names come by themselves: f gets the song, or how busy the Mac is.
-function dbar.on(name, f) handlers[name] = f end
+function kalon.on(name, f) handlers[name] = f end
 --- Runs a command and returns what it printed. Needs the "commands" permission.
-function dbar.run(command) local p = assert(io.popen(command)); local out = p:read("a"); p:close(); return out end
+function kalon.run(command) local p = assert(io.popen(command)); local out = p:read("a"); p:close(); return out end
 --- Fetches a web address. Needs the "network" permission. Returns the text, or nil when offline.
-function dbar.http(url)
-  local out = dbar.run("/usr/bin/curl -sSfL --proto =http,https --max-time 15 '" .. url:gsub("'", "%%27") .. "'")
+function kalon.http(url)
+  local out = kalon.run("/usr/bin/curl -sSfL --proto =http,https --max-time 15 '" .. url:gsub("'", "%%27") .. "'")
   return out ~= "" and out or nil
 end
-function dbar.escape(s) return (s:gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end)) end
---- The time somewhere else: dbar.time("Asia/Tokyo", "%H:%M"). Also gives the seconds between there and Greenwich.
-dbar.time = __time
+function kalon.escape(s) return (s:gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end)) end
+--- The time somewhere else: kalon.time("Asia/Tokyo", "%H:%M"). Also gives the seconds between there and Greenwich.
+kalon.time = __time
 --- Seconds that only go up, for measuring how long something took.
-dbar.now = __now
+kalon.now = __now
 --- Remembers a small table between runs.
-function dbar.save(t)                                      -- written beside it first, so a crash never leaves half a file
+function kalon.save(t)                                      -- written beside it first, so a crash never leaves half a file
   local path = os.getenv("KALON_DATA") .. "/data.json"
   local f = assert(io.open(path .. ".new", "w")); f:write(json.encode(t)); f:close(); assert(os.rename(path .. ".new", path))
 end
-function dbar.load() local f = io.open(os.getenv("KALON_DATA") .. "/data.json"); if not f then return {} end; local s = f:read("a"); f:close(); local ok, t = pcall(json.decode, s); return ok and t or {} end
+function kalon.load() local f = io.open(os.getenv("KALON_DATA") .. "/data.json"); if not f then return {} end; local s = f:read("a"); f:close(); local ok, t = pcall(json.decode, s); return ok and t or {} end
 print = function(...) local t = table.pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end; io.stderr:write(table.concat(t, "\t"), "\n") end
 
 -- A mistake in one callback is written to the log and the rest goes on. Several in a row without one success end the extension.

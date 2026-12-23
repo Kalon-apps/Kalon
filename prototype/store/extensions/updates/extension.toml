@@ -1,6 +1,6 @@
 name = "Updates"
 version = "1.0.0"
-author = "dbar"
+author = "Kalon"
 description = "How many Homebrew packages have a newer version."
 icon = "shippingbox"
 permissions = ["commands", "files"]
