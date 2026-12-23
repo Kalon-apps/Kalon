@@ -9,7 +9,8 @@ enum Raymarch {
         (try? String(contentsOf: home.appendingPathComponent("config.toml"), encoding: .utf8))?.split(separator: "\n").first { $0.hasPrefix("hotkey") }.flatMap
         { try? Toml.parse(String($0))["hotkey"] as? String }
     }
-    private static func files(_ store: URL) -> [URL] {
+    /// The commands that come as they are, a file each.
+    static func files(_ store: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: store.appendingPathComponent("raymarch"), includingPropertiesForKeys: nil)) ?? []).filter {
             $0.pathExtension == "lua"
         }
@@ -42,10 +43,18 @@ enum Raymarch {
     }
     private static func safe(_ text: String) -> String { text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") }
     static func quoted(_ text: String) -> String { "\"" + safe(text) + "\"" }
-    /// The commands made from the list of settings.
+    /// One command. What it runs gets the typed words where it says `raymarch.query`.
+    /// Two closing brackets would end the part about itself, and what follows would run. An extension may have written these words.
+    static func command(name: String, about: String, symbol: String, output: String, hint: String? = nil, run: String) -> String {
+        var head = [("name", name), ("description", about), ("symbol", symbol), ("output", output)]
+        if let hint { head.append(("argument", hint)) }
+        return "--[[raymarch\n" + head.map { "\($0) = \(TomlEdit.literal($1.replacingOccurrences(of: "]", with: ")")))\n" }.joined() + "]]\n" + run + "\n"
+    }
+    /// Files that begin like this are made from dbar's own lists: one for each setting, and one for each action.
+    static func isMade(_ file: String) -> Bool { file.hasSuffix(".lua") && ["dbar-set-", "dbar-do-"].contains { file.hasPrefix($0) } }
     private static func made() -> [URL] {
         let all = (try? FileManager.default.contentsOfDirectory(at: home.appendingPathComponent("commands"), includingPropertiesForKeys: nil)) ?? []
-        return all.filter { $0.lastPathComponent.hasPrefix("dbar-set-") && $0.pathExtension == "lua" }
+        return all.filter { isMade($0.lastPathComponent) }
     }
     static func disconnect(store: URL) {
         for f in made() { try? FileManager.default.removeItem(at: f) }

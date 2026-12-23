@@ -404,7 +404,7 @@ final class SettingsModel: ObservableObject {
         do {
             try Raymarch.connect(
                 store: store, bar: bar, settings: settings, looks: names("looks", "toml"), palettes: names("palettes", "json"),
-                more: commands(program: settings))
+                more: commands(program: settings).merging(actionCommands(program: bar, beside: store)) { $1 })
         } catch {
             note = "Could not add the commands: \(error.localizedDescription)"
         }

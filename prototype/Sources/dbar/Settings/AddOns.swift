@@ -45,7 +45,7 @@ extension SettingsModel {
             list.append(
                 AddOn(
                     id: "bar-commands", kind: .barCommands, name: "Bar commands", icon: "menubar.rectangle",
-                    about: "Change the bar from the launcher: position, look, colours and more.", words: "dbar control"))
+                    about: "What the bar can do, as commands: Night Shift, sound, panels, look and more.", words: "dbar control"))
             list += launcher.features.map { id in
                 let about = launcher.about(id)
                 return AddOn(id: "launcher." + id, kind: .launcher(id), name: about.name, icon: about.icon, about: about.about, words: about.words)

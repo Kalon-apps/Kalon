@@ -105,7 +105,7 @@ extension Launcher {
     static var files: [(id: String, name: String, about: String, symbol: String, file: URL)] {
         let folder = Raymarch.home.appendingPathComponent("commands")
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter {
-            $0.pathExtension == "lua" && !$0.lastPathComponent.hasPrefix("dbar-set-")  // one for each setting of the bar would hide the rest
+            $0.pathExtension == "lua" && !Raymarch.isMade($0.lastPathComponent)  // one for everything in the bar would hide the rest
         }.map {
             file in
             let id = file.deletingPathExtension().lastPathComponent

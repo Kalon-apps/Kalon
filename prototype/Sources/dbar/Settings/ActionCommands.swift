@@ -1,0 +1,26 @@
+import Foundation
+
+extension SettingsModel {
+    /// One command for the launcher for each thing the bar can do, by the name of its file. That name holds what else people call it,
+    /// because the launcher looks there too. It also remembers a command by that name: other words lose a shortcut the person gave it.
+    /// Left out is what a fixed command in `store` does already, and what the bar refuses to do for another program.
+    func actionCommands(program: String, beside store: URL) -> [String: String] {
+        let fixed = Raymarch.files(store).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+        var all: [String: String] = [:]
+        func add(_ action: String, _ title: String, _ symbol: String, words: String = "", about: String = "", hint: String? = nil) {
+            let parts = (action + " " + words).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+            let file = "dbar-do-" + String(parts.joined(separator: "-").filter { $0.isASCII }.prefix(150))
+            let asked = hint == nil ? Raymarch.quoted(action) : Raymarch.quoted(action + ".") + " .. raymarch.query"
+            all[file] = Raymarch.command(
+                name: title, about: "\(about.isEmpty ? "Also called " + parts.joined(separator: " ") + "." : about) Done by the dbar status bar.",
+                symbol: symbol, output: "silent", hint: hint, run: "raymarch.exec({\(Raymarch.quoted(program)), \"do\", \(asked)})")
+        }
+        for one in Actions.panels + Actions.all where one.launcher && !one.personal && !fixed.contains("\"do\", \"\(one.name)\"") {
+            add(one.name, one.title, one.symbol, words: one.words + (one.title.hasSuffix(" on or off") ? " turn" : ""))  // "turn on night light"
+        }
+        for one in Actions.typed { add(one.name, one.title, one.symbol, words: one.words, hint: one.hint) }
+        for page in Page.all { add("settings." + page.id, "Bar settings: " + page.name, page.icon, about: page.about) }
+        for ext in config.widgets.compactMap({ Extension.installed($0, dir) }) { add("panel." + ext.id, "Open " + ext.name, ext.icon, about: ext.about) }
+        return all
+    }
+}

@@ -115,13 +115,11 @@ extension SettingsModel {
                 var simple = true
                 if case .cannot = s.value("x", now: nil) { simple = false }
                 let place = [.bar].contains(spot.target) ? "" : spot.place + ": "
-                var head = "name = \(TomlEdit.literal("dbar: " + place + s.name))\n"
-                head +=
-                    "description = \(TomlEdit.literal((["Change this setting of the dbar status bar."] + [s.help].filter { !$0.isEmpty }).joined(separator: " ")))\n"
-                head += "symbol = \"slider.horizontal.3\"\noutput = \(simple ? "\"notify\"" : "\"silent\"")\n"
-                if simple, s.type != "switch" { head += "argument = \(TomlEdit.literal(s.hint))\n" }
-                all[file] =
-                    "--[[raymarch\n\(head)]]\nreturn (raymarch.exec({\(Raymarch.quoted(program)), \"set\", \(Raymarch.quoted(address)), raymarch.query}))\n"
+                all[file] = Raymarch.command(
+                    name: "dbar: " + place + s.name,
+                    about: (["Change this setting of the dbar status bar."] + [s.help].filter { !$0.isEmpty }).joined(separator: " "),
+                    symbol: "slider.horizontal.3", output: simple ? "notify" : "silent", hint: simple && s.type != "switch" ? s.hint : nil,
+                    run: "return (raymarch.exec({\(Raymarch.quoted(program)), \"set\", \(Raymarch.quoted(address)), raymarch.query}))")
             }
         }
         return all
