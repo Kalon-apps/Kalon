@@ -59,7 +59,8 @@ final class MusicSource: Source {
         player == any || app(facts).map { $0 == player } ?? (announcements[player] == nil)
     }
     static func listens(to player: String, following: Bool) -> Bool { following || announcements[player] == nil }
-    private func listen() { Self.listens(to: player, following: follows) ? stream.start() : stream.stop() }
+    /// A paused song goes nowhere, so nothing needs to run for it.
+    private func listen() { Self.listens(to: player, following: follows && song?.playing == true) ? stream.start() : stream.stop() }
 
     override func start() {
         listen()
@@ -98,6 +99,7 @@ final class MusicSource: Source {
     private func accept(_ facts: Table) {
         guard running else { return }
         song = facts["title"] is String ? read(facts) : nil
+        listen()
         changed()
     }
     private func read(_ facts: Table) -> Song {
