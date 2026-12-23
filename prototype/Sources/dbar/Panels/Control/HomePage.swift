@@ -97,7 +97,9 @@ struct HomePage: View {
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Open the music page")
                     IconButton("backward.fill", "Previous song", size: 12, action: source.previous)
-                    IconButton(song.playing ? "pause.fill" : "play.fill", song.playing ? "Pause" : "Play", size: 15, on: true, action: source.toggle)
+                    Prompt(on: song.playing, action: source.toggle) { on, press in
+                        IconButton(on ? "pause.fill" : "play.fill", on ? "Pause" : "Play", size: 15, on: true, action: press)
+                    }
                     IconButton("forward.fill", "Next song", size: 12, action: source.next)
                 }
                 .padding(13).background(ink("on_surface/0.05"), in: RoundedRectangle(cornerRadius: Measure.card))

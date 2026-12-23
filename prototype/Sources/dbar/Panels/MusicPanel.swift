@@ -75,7 +75,7 @@ enum MusicPanel: PanelKind {
         private func buttons(_ song: Song) -> some View {
             HStack(spacing: 28) {
                 button("backward.fill", 15, "Previous song", source.previous)
-                button(song.playing ? "pause.fill" : "play.fill", 22, song.playing ? "Pause" : "Play", source.toggle)
+                Prompt(on: song.playing, action: source.toggle) { on, press in button(on ? "pause.fill" : "play.fill", 22, on ? "Pause" : "Play", press) }
                 button("forward.fill", 15, "Next song", source.next)
             }
         }

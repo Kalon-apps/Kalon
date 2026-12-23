@@ -24,6 +24,9 @@ final class SoundSource: Source {
         mute = .init(kAudioDevicePropertyMute, scope)
     }
 
+    /// The first question to the sound system takes a while, whichever it is.
+    static func wake() { _ = AudioObject.system.get(output.chosen, like: AudioObjectID(0)) }
+
     override func start() {
         system = [
             AudioObject.system.listen(chosen) { [weak self] in self?.follow() },

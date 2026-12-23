@@ -25,6 +25,23 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         use(settings)
         music = Keep([MusicSource.shared])  // the only source that needs a moment
         restSoon()
+        warmUp()
+    }
+    /// The first panel would wait for the sound system, the Wi-Fi system and SwiftUI to wake up, a fifth of a second in all.
+    /// The pointer is on its way to the bar now, so they wake up before the click.
+    private func warmUp() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            SoundSource.wake()
+            WifiSource.wake()
+        }
+        DispatchQueue.main.async { [self] in
+            guard window == nil, Toasts.shared.isEmpty else { return }
+            Skin.use(settings)
+            let sample = PanelRequest(kind: SessionPanel.name, anchor: .zero, bar: .zero, edge: "top")
+            let view = NSHostingView(rootView: SessionPanel.body(sample).font(face(13)).fixedSize())
+            _ = view.fittingSize
+            view.layoutSubtreeIfNeeded()
+        }
     }
     private func receive(_ data: Data) {
         buffer += data

@@ -20,6 +20,9 @@ final class WifiSource: Source {
     private lazy var ear = Ear { [weak self] in self?.read() }
     private let client = CWWiFiClient.shared()
 
+    /// The first question takes a while, whichever it is.
+    static func wake() { _ = CWWiFiClient.shared().interface()?.powerOn() }
+
     override func start() {
         client.delegate = ear
         for event: CWEventType in [.powerDidChange, .ssidDidChange, .linkDidChange, .linkQualityDidChange] { try? client.startMonitoringEvent(with: event) }

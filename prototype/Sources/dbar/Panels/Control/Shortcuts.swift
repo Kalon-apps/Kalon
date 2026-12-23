@@ -6,26 +6,28 @@ struct Shortcut: Identifiable {
     /// Opened with a right click.
     var page: String?
     var needs: [Source] = []
+    /// What a switch says when it is on and when it is off. nil for a button that only does something.
+    var words: (on: String, off: String)?
     let state: () -> (icon: String, detail: String, on: Bool)
 
     static func find(_ name: String) -> Shortcut? { all.first { $0.id == name } }
     static let all = [
-        Shortcut(id: "wifi", title: "Wi-Fi", action: "wifi.toggle", page: "wifi", needs: [WifiSource.shared]) {
+        Shortcut(id: "wifi", title: "Wi-Fi", action: "wifi.toggle", page: "wifi", needs: [WifiSource.shared], words: ("On", "Off")) {
             let now = WifiSource.shared.wifi
             return (now.on ? "wifi" : "wifi.slash", !now.on ? "Off" : now.name ?? (now.connected ? "Connected" : "Not connected"), now.on)
         },
-        Shortcut(id: "bluetooth", title: "Bluetooth", action: "bluetooth.toggle", page: "bluetooth", needs: [BluetoothSource.shared]) {
+        Shortcut(id: "bluetooth", title: "Bluetooth", action: "bluetooth.toggle", page: "bluetooth", needs: [BluetoothSource.shared], words: ("On", "Off")) {
             let now = BluetoothSource.shared
             return ("bluetooth", now.on ? now.devices.first(where: \.connected)?.name ?? "On" : "Off", now.on)
         },
         mode("dark_mode", page: "screen"), mode("night_light", page: "screen"), mode("awake", page: "battery"), mode("lid", page: "battery"),
-        Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input]) {
+        Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input], words: ("Muted", "Ready")) {
             SoundSource.input.muted ? ("mic.slash.fill", "Muted", true) : ("mic.fill", "Ready", false)
         },
-        Shortcut(id: "sound", title: "Sound", action: "volume.mute", page: "sound", needs: [SoundSource.output]) {
+        Shortcut(id: "sound", title: "Sound", action: "volume.mute", page: "sound", needs: [SoundSource.output], words: ("Muted", "On")) {
             SoundSource.output.muted ? ("speaker.slash.fill", "Muted", true) : ("speaker.wave.2.fill", "On", false)
         },
-        Shortcut(id: "music", title: "Music", action: "music.toggle", page: "music", needs: [MusicSource.shared]) {
+        Shortcut(id: "music", title: "Music", action: "music.toggle", page: "music", needs: [MusicSource.shared], words: ("Playing", "Paused")) {
             let on = MusicSource.shared.song?.playing == true
             return (on ? "pause.fill" : "play.fill", on ? "Playing" : "Paused", on)
         },
@@ -39,7 +41,7 @@ struct Shortcut: Identifiable {
 
     private static func mode(_ id: String, page: String, off: String? = nil) -> Shortcut {
         let mode = Mode.find(id)!
-        return Shortcut(id: id, title: mode.title, action: mode.action, page: page, needs: [mode.source]) {
+        return Shortcut(id: id, title: mode.title, action: mode.action, page: page, needs: [mode.source], words: ("On", "Off")) {
             let on = mode.on()
             return (on ? mode.icon : off ?? mode.icon, on ? "On" : "Off", on)
         }
@@ -63,8 +65,19 @@ private struct ShortcutButton: View {
     @State private var overMore = false
     var body: some View {
         let now = item.state()
+        if let words = item.words {
+            Prompt(on: now.on) {
+                Actions.perform(item.action)
+            } content: { on, press in
+                tile((now.icon, on == now.on ? now.detail : on ? words.on : words.off, on), press)
+            }
+        } else {
+            tile(now) { Actions.perform(item.action) }
+        }
+    }
+    private func tile(_ now: (icon: String, detail: String, on: Bool), _ press: @escaping () -> Void) -> some View {
         Button {
-            Actions.perform(item.action)
+            press()
         } label: {
             HStack(spacing: 9) {
                 Symbol(name: now.icon, size: 16).frame(width: labels ? 22 : nil)

@@ -97,11 +97,33 @@ struct Slide: View {
     }
 }
 
+/// Something that is on or off. It shows what was asked for from the moment of the press, and then what the Mac says it is:
+/// a radio takes a second, and a switch that waits for it feels broken. Nothing heard for a while means that it did not work.
+struct Prompt<Content: View>: View {
+    static var patience: Double { 2.5 }
+    let on: Bool, action: () -> Void
+    @ViewBuilder let content: (_ on: Bool, _ press: @escaping () -> Void) -> Content
+    @State private var asked: Bool?
+    @State private var presses = 0
+    var body: some View {
+        content(asked ?? on) {
+            asked = !(asked ?? on)
+            presses += 1
+            action()
+        }
+        .onChange(of: on) { if on == asked { asked = nil } }
+        .task(id: presses) {
+            guard presses > 0, (try? await Task.sleep(for: .seconds(Self.patience))) != nil else { return }
+            asked = nil
+        }
+    }
+}
 struct Switch: View {
     let on: Bool
     var label = ""
     let action: () -> Void
-    var body: some View {
+    var body: some View { Prompt(on: on, action: action) { on, press in drawn(on, press) } }
+    private func drawn(_ on: Bool, _ action: @escaping () -> Void) -> some View {
         Capsule().fill(ink(on ? "primary" : "on_surface/0.18")).frame(width: 36, height: 21).overlay(alignment: on ? .trailing : .leading) {
             Circle().fill(ink(on ? "on_primary" : "surface")).padding(2.5)
         }
