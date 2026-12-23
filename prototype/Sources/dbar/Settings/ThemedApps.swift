@@ -53,6 +53,17 @@ enum ThemedApps {
         }
         return seen.keys.sorted().map { App(name: $0, on: seen[$0]!) }
     }
+    /// The files each app gets its colours from.
+    static func files(_ text: String) -> [String: [URL]] {
+        let lines = text.components(separatedBy: "\n")
+        return parts(lines).filter(\.on).reduce(into: [:]) { all, part in
+            for line in lines[part.lines] where line.trimmingCharacters(in: .whitespaces).hasPrefix("output_path") {
+                if let path = line.components(separatedBy: "\"").dropFirst().first {
+                    all[title(part.name), default: []].append(URL(fileURLWithPath: full(path)))
+                }
+            }
+        }
+    }
     /// The apps whose colours the bar itself reads: that one file has to keep coming.
     static func shared(_ text: String, keep: String) -> String? {
         let lines = text.components(separatedBy: "\n")
@@ -84,7 +95,7 @@ enum ThemedApps {
 
 extension SettingsModel {
     private var appsFile: URL { URL(fileURLWithPath: (config.str("wallpaper", "apps") as NSString).expandingTildeInPath) }
-    private var appsText: String { (try? SettingsFile(appsFile).read()) ?? "" }
+    var appsText: String { (try? SettingsFile(appsFile).read()) ?? "" }
     private var ownColours: String { config.str("theme", "colors") }
     var themedApps: [ThemedApps.App] {
         ThemedApps.list(appsText).map { a in a.name == sharedApp ? ThemedApps.App(name: a.name, on: a.on && !onlyShared(a.name)) : a }
@@ -123,8 +134,7 @@ extension SettingsModel {
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.needsColours = false
-            let c = self.config.str("wallpaper", "command")
-            if !c.isEmpty { self.shell(c, "", "Colouring your apps…") }
+            self.colorAgain()
         }
         catchUp = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: w)

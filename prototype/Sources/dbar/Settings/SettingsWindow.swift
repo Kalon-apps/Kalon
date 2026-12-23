@@ -9,7 +9,10 @@ struct Page: Identifiable {
         Page(id: "look", name: "Look", icon: "paintbrush", about: "Applies everywhere. A single widget can still differ.", words: "theme style appearance bar"),
         Page(
             id: "colors", name: "Colours", icon: "photo.on.rectangle", about: "From your wallpaper, or a fixed palette.",
-            words: "theme palette wallpaper background picture dark light ink"),
+            words: "theme palette wallpaper background picture dark light ink mode scheme vivid muted pastel material favourites"),
+        Page(
+            id: "apps", name: "App colours", icon: "swatchpalette", about: "Your other apps in the same colours as the bar.",
+            words: "theme terminal kitty ghostty zed obsidian templates follow sync"),
         Page(
             id: "control", name: "Control center", icon: "switch.2", about: "Switches, sound, weather and more, in one panel.",
             words: "quick settings toggles panel weather town"),
@@ -77,6 +80,7 @@ struct SettingsWindow: View {
                     switch m.page {
                     case "look": scroll { LookPage(m: m) }
                     case "colors": scroll { ColorsPage(m: m) }
+                    case "apps": scroll { AppsPage(m: m) }
                     case "control": scroll { ControlCenterPage(m: m) }
                     case "notifications": scroll { NotificationSettingsPage(m: m) }
                     case "extensions": scroll { ExtensionsPage(m: m) }.id(m.addOn)

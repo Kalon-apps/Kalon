@@ -386,28 +386,51 @@ final class SettingsModel: ObservableObject {
     // MARK: wallpaper
     @Published var working: String?
     @Published var picked: URL?  // the picture being looked at, before it is applied
-    @Published private(set) var pickedColours: Data?
-    func pick(_ u: URL) {
-        picked = u
-        pickedColours = nil
-        let command = config.str("wallpaper", "preview")
-        let style = WallpaperColors.Style(rawValue: config.str("theme", "style")) ?? .soft
-        if command.isEmpty {
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let colors = WallpaperColors.palette(of: u, style)
-                DispatchQueue.main.async { if self?.picked == u { self?.pickedColours = colors } }
-            }
-            return
-        }
-        run("/bin/sh", ["-c", command, "dbar", u.path]) { [weak self] d in if self?.picked == u, !d.isEmpty { self?.pickedColours = d } }
-    }
+    @Published var pickedStyle: String?
+    let previews = MixPreviews()
+    var mix: ColorMix { ColorMix(config: config) }
+    func pick(_ u: URL) { (picked, pickedStyle) = (u, nil) }
     func apply(wallpaper u: URL) {
+        if let style = pickedStyle, style != mix.style(u) { keep(style, for: u) }
+        (picked, pickedStyle) = (nil, nil)
         let command = config.str("wallpaper", "command")
         if command.isEmpty {
             for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(u, for: s) }
             return
         }
+        tellTool(u)
         shell(command + " \"$1\"", u.path, "Applying \(u.lastPathComponent)…")
+    }
+    /// For the picture being looked at, or for the wallpaper there is now.
+    func choose(style: String) {
+        if picked != nil {
+            pickedStyle = style
+            return
+        }
+        let now = ThemeJob.wallpaper
+        if let now, mix.own(now) != nil {
+            keep(style, for: now)
+        } else {
+            edit([mix.place.table, mix.place.key]) { [mix] in TomlEdit.set($0, [mix.place.table], mix.place.key, style) }
+        }
+        colorAgain()
+    }
+    /// This wallpaper keeps its own way, or goes back to the general one (nil).
+    func keep(_ style: String?, for picture: URL) {
+        edit(["wallpaper", "own_styles", picture.lastPathComponent]) { TomlEdit.set($0, ["wallpaper", "own_styles"], picture.lastPathComponent, style) }
+    }
+    private func tellTool(_ picture: URL?) { do { try mix.tellTool(mix.style(picture)) } catch { note = error.localizedDescription } }
+    /// dbar's own colours follow the settings by themselves; a tool has to be started.
+    func colorAgain() {
+        let command = config.str("wallpaper", "command")
+        guard mix.usesTool, !command.isEmpty else { return }
+        tellTool(ThemeJob.wallpaper)
+        shell(command, "", "Colouring your apps…")
+    }
+    func favorites(_ t: Target) -> [String] { (config.root.get(t.path + ["favorites"]) as? [Any] ?? []).compactMap { $0 as? String } }
+    func star(_ t: Target, _ name: String) {
+        let now = favorites(t)
+        set(t, "favorites", now.contains(name) ? now.filter { $0 != name } : now + [name])
     }
     func shell(_ c: String, _ arg: String = "", _ what: String) {
         working = what
