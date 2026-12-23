@@ -48,7 +48,7 @@ enum BarMenuPanel: PanelKind {
                 }
                 MenuLine()
                 if AppleMenuBar.canFade { toggle("Keep Apple’s menu bar away", $away, "apple_menu.toggle") }
-                if WindowManager.inUse != nil { toggle("Keep windows clear of the bar", $room, "wm_room.toggle") }
+                if WindowManager.inUse() != nil { toggle("Keep windows clear of the bar", $room, "wm_room.toggle") }
                 MenuLine()
                 entry("Settings…", "settings.open")
                 entry("Edit the settings file", "bar.config")

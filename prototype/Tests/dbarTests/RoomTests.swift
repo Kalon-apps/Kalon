@@ -64,10 +64,80 @@ import Testing
     func aFileItDoesNotKnowIsLeftAlone(_ text: String) {
         #expect(WindowRoom.read(text) == nil)
     }
+    /// A folder with a settings file in it, or without one, and a bar that asks for room there.
+    private final class Place {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("room-\(UUID().uuidString)")
+        var file: URL { folder.appendingPathComponent("galene/settings.luau") }
+        lazy var room = WindowRoom(memory: folder.appendingPathComponent("memory.json"), delay: 0.05) { [unowned self] in file }
+        var gaps: WindowRoom.Edges? { (try? String(contentsOf: file, encoding: .utf8)).flatMap(WindowRoom.read) }
+
+        func put(_ text: String) throws {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file, options: .atomic)
+        }
+        func ask(_ edge: String) { room.use(true, edge, bar: 45, gap: 6, notch: 32) }
+        @MainActor func become(_ wanted: WindowRoom.Edges) async throws -> Bool {
+            for _ in 0..<100 where gaps != wanted { try await Task.sleep(for: .milliseconds(20)) }
+            return gaps == wanted
+        }
+        deinit { try? FileManager.default.removeItem(at: folder) }
+    }
+    private func text(_ top: Double, _ bottom: Double, _ left: Double, _ right: Double) -> String {
+        WindowRoom.write(["top": top, "bottom": bottom, "left": left, "right": right], into: file)
+    }
+    @MainActor @Test(arguments: ["top", "bottom", "left", "right"]) func everyEdgeIsKeptClearAlsoAfterAChangeByHand(_ edge: String) async throws {
+        let place = Place()
+        try place.put(text(14, 8, 14, 15))
+        var kept: WindowRoom.Edges = ["top": 46, "bottom": 8, "left": 14, "right": 15]
+        kept[edge] = 51
+        place.ask(edge)
+        #expect(place.gaps == kept)
+        try place.put(text(14, 8, 14, 15))
+        #expect(try await place.become(kept), "\(edge): someone wrote other gaps, now \(place.gaps ?? [:])")
+        place.ask(edge)
+        #expect(place.gaps == kept)
+        place.ask(edge == "top" ? "bottom" : "top")
+        #expect(place.gaps?[edge] == ["bottom": 8, "left": 14, "right": 15, "top": 46][edge], "the person's own gap comes back")
+    }
+    @MainActor @Test func aFileThatComesLaterIsUnderstoodToo() async throws {
+        let place = Place()
+        place.ask("left")
+        #expect(place.gaps == nil)
+        try place.put(text(8, 8, 8, 8))
+        #expect(try await place.become(["top": 40, "bottom": 8, "left": 51, "right": 8]))
+        // The settings of one window manager copied to another: the numbers say that there is room already.
+        try FileManager.default.removeItem(at: place.file.deletingLastPathComponent())
+        try await Task.sleep(for: .milliseconds(150))
+        try place.put(text(40, 8, 51, 8))
+        place.ask("right")
+        #expect(place.gaps == ["top": 40, "bottom": 8, "left": 8, "right": 51])
+    }
+    @MainActor @Test func offLeavesTheGapsAlone() async throws {
+        let place = Place()
+        try place.put(text(14, 8, 14, 15))
+        place.ask("left")
+        place.room.use(false, "left", bar: 45, gap: 6, notch: 32)
+        try place.put(text(1, 2, 3, 4))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(place.gaps == ["top": 1, "bottom": 2, "left": 3, "right": 4])
+    }
+    /// The one that runs reads the file, so that is the one to write to.
+    @Test func theWindowManagerInUseIsTheOneThatRuns() {
+        func settings(_ running: [String], here: [String] = ["galenectl", "omniwmctl"]) -> String? {
+            WindowManager.inUse(running: ["com.apple.finder"] + running) { here.contains($0.tool) }?.settings
+        }
+        #expect(settings(["dev.galene.Galene"]) == "~/.config/galene")
+        #expect(settings(["dev.galene.Galene.dev"]) == "~/.config/galene-dev")
+        #expect(settings(["com.barut.OmniWM"]) == "~/.config/omniwm")
+        #expect(settings(["com.barut.OmniWM.dev"]) == "~/.config/omniwm-dev")
+        #expect(settings([]) == "~/.config/galene")
+        #expect(settings([], here: ["omniwmctl"]) == "~/.config/omniwm")
+        #expect(settings([], here: []) == nil)
+    }
     /// Reads the person's real files, when there are any, and writes nothing.
     @Test func theRealFileIsUnderstood() throws {
         for manager in WindowManager.known {
-            guard let text = try? String(contentsOf: HomeFolder.full(manager.settings), encoding: .utf8) else { continue }
+            guard let text = try? String(contentsOf: manager.file, encoding: .utf8) else { continue }
             #expect(WindowRoom.write(try #require(WindowRoom.read(text)), into: text) == text)
         }
     }

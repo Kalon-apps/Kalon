@@ -114,7 +114,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         trail.use(config)
         LoginItem.use(config.flag("bar", "start_at_login"))
         AppleMenuBar.use(config.flag("bar", "hide_apple_menu"))
-        WindowRoom.use(
+        WindowRoom.shared.use(
             config.flag("bar", "wm_room"), config.str("bar", "position"), bar: Bar.room(config), gap: Double(config.num("bar", "wm_gap")),
             notch: Double(NSScreen.screens.first?.safeAreaInsets.top ?? 0))
     }

@@ -3,9 +3,63 @@ import AppKit
 /// Moves the outer gaps of the window manager along with the bar, so no window lies under it.
 ///
 /// Only the four numbers in its settings file are changed, and only by what the bar takes: the person's own gaps stay what they were.
-enum WindowRoom {
+/// It is done again when that file changes, when it appears, and when another window manager starts.
+final class WindowRoom {
     typealias Edges = [String: Double]
-    private static var memory: URL { HomeFolder.full("~/Library/Application Support/dbar/wm-room.json") }
+    static let shared = WindowRoom()
+    /// What dbar added to each edge, and the gaps that came out. A gap that is another one now was changed by someone else.
+    private struct Memory: Codable, Equatable { var added: Edges, gaps: Edges }
+    private struct Wish { var position: String, bar: Double, gap: Double, notch: Double }
+
+    private let memory: URL, delay: Double, file: () -> URL?
+    private var wish: Wish?, files: FileWatch?, apps: AppWatch?
+
+    init(
+        memory: URL = HomeFolder.full("~/Library/Application Support/dbar/wm-room.json"), delay: Double = 0.6,
+        file: @escaping () -> URL? = { WindowManager.inUse()?.file }
+    ) {
+        self.memory = memory
+        self.delay = delay
+        self.file = file
+    }
+
+    /// Off leaves the gaps as they are.
+    func use(_ on: Bool, _ position: String, bar: Double, gap: Double, notch: Double) {
+        wish = on ? Wish(position: position, bar: bar, gap: gap, notch: notch) : nil
+        if !on {
+            (files, apps) = (nil, nil)
+            try? FileManager.default.removeItem(at: memory)
+        } else if apps == nil {
+            apps = AppWatch(started: { [weak self] in if $0.contains(where: WindowManager.isOne) { self?.settle() } })
+        }
+        settle()
+    }
+    func settle() {
+        guard let wish, let file = file() else { return }
+        files = FileWatch([file, file.deletingLastPathComponent()], delay: delay) { [weak self] in self?.settle() }
+        guard let text = try? String(contentsOf: file, encoding: .utf8), let gaps = Self.read(text) else { return }
+        let known = (try? Data(contentsOf: memory)).flatMap { try? JSONDecoder().decode(Memory.self, from: $0) }
+        let guess = Self.guess(gaps, Self.taken(wish.position, bar: wish.bar, notch: wish.notch))
+        let before = guess.reduce(into: Edges()) { $0[$1.key] = known?.gaps[$1.key] == gaps[$1.key] ? known?.added[$1.key] : $1.value }
+        let added = Self.added(gaps, before: before, wish.position, bar: wish.bar, gap: wish.gap, notch: wish.notch)
+        let next = Memory(added: added, gaps: Self.moved(gaps, from: before, to: added))
+        do {
+            if next.gaps != gaps { try Self.save(Self.write(next.gaps, into: text), to: file.real) }
+            guard next != known else { return }
+            try FileManager.default.createDirectory(at: memory.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(next).write(to: memory, options: .atomic)
+        } catch { NSLog("dbar could not keep the windows clear of the bar: \(error.localizedDescription)") }
+    }
+    /// The file as it was before dbar touched it the first time stays beside it.
+    private static func save(_ text: String, to file: URL) throws {
+        let copy = file.deletingLastPathComponent().appendingPathComponent("settings.luau.before-dbar")
+        if !FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.copyItem(at: file, to: copy) }
+        let rights = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]
+        try Data(text.utf8).write(to: file, options: .atomic)
+        if let rights { try FileManager.default.setAttributes([.posixPermissions: rights], ofItemAtPath: file.path) }
+    }
+
+    // MARK: how much
 
     /// What is not free at each edge: the bar, and the camera notch when the bar is somewhere else.
     static func taken(_ position: String, bar: Double, notch: Double) -> Edges {
@@ -13,7 +67,7 @@ enum WindowRoom {
         all[position] = max(all[position] ?? 0, bar)
         return all
     }
-    /// The first time nobody knows whether the gaps already make room. They do when they are at least as large as what is taken.
+    /// Nobody knows whether gaps that dbar did not write already make room. They do when they are at least as large as what is taken.
     static func guess(_ gaps: Edges, _ taken: Edges) -> Edges {
         taken.reduce(into: [:]) { $0[$1.key] = (gaps[$1.key] ?? 0) >= $1.value ? $1.value : 0 }
     }
@@ -53,31 +107,5 @@ enum WindowRoom {
             text = (text as NSString).replacingCharacters(in: spot, with: value == value.rounded() ? "\(Int(value))" : "\(value)")
         }
         return text
-    }
-
-    /// Off leaves the gaps as they are.
-    static func use(_ on: Bool, _ position: String, bar: Double, gap: Double, notch: Double, in manager: WindowManager? = .inUse) {
-        guard on else {
-            try? FileManager.default.removeItem(at: memory)
-            return
-        }
-        guard let file = manager.map({ HomeFolder.full($0.settings).real }) else { return }
-        let known = (try? Data(contentsOf: memory)).flatMap { try? JSONDecoder().decode(Edges.self, from: $0) }
-        guard let text = try? String(contentsOf: file, encoding: .utf8), let gaps = read(text) else { return }
-        let before = known ?? guess(gaps, taken(position, bar: bar, notch: notch))
-        let new = added(gaps, before: before, position, bar: bar, gap: gap, notch: notch)
-        guard new != known else { return }
-        let next = moved(gaps, from: before, to: new)
-        do {
-            if next != gaps {
-                let copy = file.deletingLastPathComponent().appendingPathComponent("settings.luau.before-dbar")
-                if !FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.copyItem(at: file, to: copy) }
-                let rights = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]
-                try Data(write(next, into: text).utf8).write(to: file, options: .atomic)
-                if let rights { try FileManager.default.setAttributes([.posixPermissions: rights], ofItemAtPath: file.path) }
-            }
-            try FileManager.default.createDirectory(at: memory.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(new).write(to: memory, options: .atomic)
-        } catch { NSLog("dbar could not keep the windows clear of the bar: \(error.localizedDescription)") }
     }
 }

@@ -17,7 +17,7 @@ enum WorkspacePlace: Equatable {
 final class WorkspaceSource: Source {
     static let shared = WorkspaceSource()
     @Published private(set) var list: [Workspace] = []
-    private lazy var keeper: WorkspaceKeeper = WindowManager.inUse?.command.map(ManagedWorkspaces.init) ?? Spaces()
+    private lazy var keeper: WorkspaceKeeper = WindowManager.inUse()?.command.map(ManagedWorkspaces.init) ?? Spaces()
 
     override func start() {
         keeper.start { [weak self] new in
