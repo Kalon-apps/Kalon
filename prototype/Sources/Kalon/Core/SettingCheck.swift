@@ -5,12 +5,10 @@ extension Setting {
     func problem(_ value: Any) -> String? {
         switch type {
         case "switch": return value is Bool ? nil : "needs true or false"
-        case "number":
-            return Self.fits(value, limit)
-                ? nil
-                : value is Double
-                    ? "must be between \(TomlEdit.literal(limit.lowerBound)) and \(TomlEdit.literal(limit.upperBound))" : "needs a number without quotes"
-        case "spacing": return (value as? [Any] ?? [value]).allSatisfy { Self.fits($0, limit) } ? nil : "needs a number, or a list of numbers"
+        case "number": return Self.fits(value, limit) ? nil : value is Double ? outside : "needs a number without quotes"
+        case "spacing":
+            let all = value as? [Any] ?? [value]
+            return all.allSatisfy { Self.fits($0, limit) } ? nil : all.allSatisfy { $0 is Double } ? outside : "needs a number, or a list of numbers"
         case "choice": return (value as? String).map(options.contains) == true ? nil : "can be " + options.map { "“\($0)”" }.joined(separator: ", ")
         case "screens":
             let names = value as? [Any] ?? [value]
@@ -42,7 +40,8 @@ extension Setting {
     func typed(_ text: String) -> String { type == "format" ? text.replacingOccurrences(of: "\\n", with: "\n") : text }
 
     /// The sliders stay in the sensible range. The file may go well past it, but not so far that nothing can be drawn.
-    private var limit: ClosedRange<Double> { Swift.min(min, 0) * 4...Swift.max(max * 4, 1) }
+    private var limit: ClosedRange<Double> { Swift.min(min, 0) * 4...(most ?? Swift.max(max * 4, 1)) }
+    private var outside: String { "must be between \(TomlEdit.literal(limit.lowerBound)) and \(TomlEdit.literal(limit.upperBound))" }
     private static func fits(_ value: Any, _ limit: ClosedRange<Double>) -> Bool { (value as? Double).map { $0.isFinite && limit.contains($0) } ?? false }
 
     /// A look may change how things look, and nothing else: no commands, no clicks, nothing about what is in the bar.

@@ -1,5 +1,6 @@
 # The one list of settings. The bar's defaults, the check for misspelt names and every control in the settings app come from here.
 # not: widget types that have no use for it.
+# most: the most the file may hold, where more makes no sense, such as an opacity over 1. Otherwise the file may go past the slider.
 # in: where the setting may be used. bar, style, group, widget, state, panel, theme, wallpaper, or one widget type (widget.clock).
 
 [[setting]]
@@ -94,6 +95,7 @@ name = "Bar opacity"
 help = "1 is solid, 0 is fully see-through. Works with every look."
 type = "number"
 max = 1
+most = 1
 step = 0.05
 default = 1
 [[setting]]
@@ -172,6 +174,7 @@ help = "Fades the text and icons too."
 type = "number"
 min = 0.1
 max = 1
+most = 1
 step = 0.05
 default = 1
 advanced = true
@@ -466,6 +469,7 @@ help = "Only for the boxes behind widgets. The whole bar has its own, under Look
 section = "Box"
 type = "number"
 max = 1
+most = 1
 step = 0.05
 default = 1
 advanced = true
@@ -517,6 +521,7 @@ name = "Opacity"
 type = "number"
 min = 0.1
 max = 1
+most = 1
 step = 0.05
 default = 1
 advanced = true
@@ -1188,6 +1193,7 @@ help = "0 is only blur, 1 is almost one plain colour."
 type = "number"
 min = 0
 max = 1
+most = 1
 step = 0.05
 default = 0.25
 [[setting]]
@@ -1254,6 +1260,7 @@ help = "0 is as bright as the chosen one."
 type = "number"
 min = 0
 max = 0.9
+most = 1
 step = 0.05
 default = 0.45
 
@@ -1277,6 +1284,7 @@ key = "low"
 name = "Warn at"
 type = "number"
 max = 50
+most = 100
 default = 15
 [[setting]]
 in = ["widget.battery"]
@@ -1392,6 +1400,7 @@ section = "Panels"
 type = "number"
 min = 0
 max = 1
+most = 1
 step = 0.05
 default = 1
 advanced = true

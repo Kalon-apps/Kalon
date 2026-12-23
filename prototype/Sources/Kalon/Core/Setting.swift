@@ -3,6 +3,8 @@ import Foundation
 /// One setting: what it is called, what it accepts, where it may be used. Read from Resources/settings.toml or an extension's own file.
 struct Setting: Identifiable {
     let key: String, places: [String], without: [String], name: String, help: String, words: String, type: String, section: String, options: [String]
+    /// The most the file may hold, where more makes no sense. nil when it may go past the slider.
+    let most: Double?
     let min: Double, max: Double, step: Double, hidden: Bool, advanced: Bool
     /// What it is when nobody sets it.
     var fallback: Any?
@@ -19,6 +21,7 @@ struct Setting: Identifiable {
         options = (t["options"] as? [Any] ?? []).compactMap { $0 as? String }
         min = t["min"] as? Double ?? 0
         max = t["max"] as? Double ?? 100
+        most = t["most"] as? Double
         step = t["step"] as? Double ?? 1
         fallback = t["default"]
         hidden = t["hidden"] as? Bool ?? false

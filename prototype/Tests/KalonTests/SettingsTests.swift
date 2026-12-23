@@ -15,6 +15,29 @@ import Testing
             #expect(config.num("bar", "thickness") == 32 && config.str("bar", "position") == "top")
         }
     }
+    /// The file may go past the slider, and the message says how far. Where more makes no sense, such as an opacity over 1, that is the end.
+    @Test(arguments: [
+        ("bar", "background_opacity", 40.0, "0 and 1"), ("bar", "opacity", 1.5, "0 and 1"), ("style", "background_opacity", 2, "0 and 1"),
+        ("style", "opacity", 3, "0 and 1"), ("panel", "background_opacity", -1, "0 and 1"), ("picker", "tint", 1.2, "0 and 1"),
+        ("picker", "dim", 3, "0 and 1"), ("widget.battery", "low", 150, "0 and 100"), ("bar", "thickness", 999, "0 and 240"),
+        ("style", "offset", 30, "-20 and 20"), ("widget.workspaces", "gap", 999, "0 and 96"),
+    ])
+    func theMessageSaysTheTrueRange(_ section: String, _ key: String, _ wrong: Double, _ range: String) throws {
+        let home = Home()
+        func problems(_ value: String) throws -> [String] { try home.config("[\(section)]\n\(key) = \(value)\n").problems }
+        #expect(try problems("\(wrong)") == ["“\(key)” in [\(section)] must be between \(range)"])
+        if key == "gap" { #expect(try problems("[4, \(wrong)]") + problems("\"4\"") == problems("\(wrong)") + ["“gap” in [widget.workspaces] needs a number, or a list of numbers"]) }
+        for end in range.components(separatedBy: " and ") { #expect(try problems(end) == [], "\(end) is still fine") }
+    }
+    @Test func aShareOrAPercentageEndsWhereItIsWhole() throws {
+        #expect(Project.ready)
+        for setting in SettingsList.all where setting.type == "number" && setting.key.hasSuffix("opacity") { #expect(setting.most == 1, "\(setting.key)") }
+        for name in ["ai-usage", "system-monitor"] {
+            let file = Project.store.appendingPathComponent("extensions/\(name)/extension.toml")
+            let warn = try (Toml.parse(String(contentsOf: file, encoding: .utf8))["setting"] as? [Table] ?? []).map(Setting.init).first { $0.key == "warn" }
+            #expect(warn?.problem(101.0) == "must be between 0 and 100" && warn?.problem(100.0) == nil, "\(name)")
+        }
+    }
     @Test func aMisspeltNameGetsAHint() throws {
         let config = try Home().config("[style]\nheigth = 3\n[widget.clock]\nformatt = \"x\"\n[colours]\na = 1\n")
         #expect(

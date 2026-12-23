@@ -26,6 +26,7 @@ name = "Turn red at (percent)"
 type = "number"
 min = 50
 max = 100
+most = 100
 step = 5
 default = 85
 [[setting]]
