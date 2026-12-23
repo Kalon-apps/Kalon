@@ -311,6 +311,24 @@ private func running(_ mark: String) -> Int {
         let page = "dbar.http = function() return '<html>Please sign in</html>' end"  // what a hotel's network answers to everything
         #expect(try await store("weather", page, "dbar.settings.city = 'Paris'").text == "Offline")
     }
+    /// The next news waits while an extension is busy, for example with the internet. The song plays on meanwhile.
+    @Test func aSongThatWaitedIsNotBehind() async throws {
+        let slow = """
+            local n = 0
+            dbar.on('music', function(s)
+              n = n + 1
+              if n == 1 then local t = dbar.now(); while dbar.now() - t < 0.6 do end; return end
+              dbar.show { text = string.format('%.2f', s.position) }
+            end)
+            dbar.show { text = 'ready' }
+            """
+        for (playing, range) in [(true, 10.5...12.0), (false, 10.0...10.0)] {
+            let heard = await show(slow, until: { $0.text != "ready" }) { feeder in
+                for _ in 1...2 { feeder.send("music", ["title": "A", "position": 10.0, "playing": playing] as Table) }
+            }
+            #expect(range.contains(Double(heard?.text ?? "") ?? 0), "\(heard?.text ?? "nothing")")
+        }
+    }
     @Test func lyricsFollowTheSong() async throws {
         let answers =
             #"dbar.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00] First\\n[00:02.00] Second\\n[00:50.00] \\n[01:00.50] Last"}' end end"#

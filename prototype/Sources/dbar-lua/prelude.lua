@@ -122,7 +122,10 @@ function __run()
     if line then
       local ok, m = pcall(json.decode, line)
       local f = ok and type(m) == "table" and handlers[m.name]
-      if f then try(f, m.value) end
+      if f then
+        if m.name == "music" and m.value.playing then m.value.position = m.value.position + __now() - m.at end  -- it played on while this waited
+        try(f, m.value)
+      end
     end
   end
 end
