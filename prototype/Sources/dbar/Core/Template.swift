@@ -27,10 +27,10 @@ struct Template {
         let path = steps[0].components(separatedBy: ".")
         if path == ["mode"] { return isDark ? "dark" : "light" }
         guard path.count == 4, path[0] == "colors", let side = ["dark": dark, "light": light, "default": isDark ? dark : light][path[2]],
-            let hex = side[path[1]], var color = Ink(hex)
+            let hex = side[path[1]] ?? side["terminal_normal_" + path[1]], var color = Ink(hex)
         else { throw Problem(what: "“\(expression)” is not a colour.") }
         for step in steps.dropFirst() {
-            let words = step.replacingOccurrences(of: ":", with: " ").split(separator: " ")
+            let words = step.replacingOccurrences(of: ", \"hsl\"", with: "").replacingOccurrences(of: ":", with: " ").split(separator: " ")
             guard words.count == 2, let amount = Double(words[1]), color.change(String(words[0]), amount) else {
                 throw Problem(what: "dbar does not know “\(step)”.")
             }

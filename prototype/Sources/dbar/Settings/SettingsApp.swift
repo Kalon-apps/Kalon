@@ -54,6 +54,9 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.setContentSize(size)
         if let i = CommandLine.arguments.firstIndex(of: "--find") { m.query = CommandLine.arguments[i + 1] }
         if let i = CommandLine.arguments.firstIndex(of: "--pick") { m.pick(URL(fileURLWithPath: CommandLine.arguments[i + 1])) }
+        if let i = CommandLine.arguments.firstIndex(of: "--offer") {
+            m.offered = (try? AppFormat.read(URL(fileURLWithPath: CommandLine.arguments[i + 1]))) ?? []
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [window] in
             let v = window!.contentView!
             v.layoutSubtreeIfNeeded()
@@ -63,6 +66,8 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             exit(0)
         }
     }
+    /// The launcher's list of settings follows the widgets in the bar.
+    func applicationWillTerminate(_: Notification) { if Raymarch.connected(m.store) { m.raymarch(true) } }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
     /// While you type it takes back your typing, and otherwise your last change.
     @objc private func undo() {

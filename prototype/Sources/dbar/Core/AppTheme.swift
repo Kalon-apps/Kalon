@@ -12,6 +12,8 @@ struct AppTheme: Identifiable {
     /// What the person has to do once by hand.
     let tip: String?
     private let folder: URL
+    /// The folder of one that the person added.
+    private(set) var added: URL?
 
     /// Where the community's templates come from: always this exact version, which was read before it was listed.
     static let community = "https://raw.githubusercontent.com/noctalia-dev/community-templates/a86865816f37812fd2838dea73a7b859d2b34832/"
@@ -43,6 +45,17 @@ struct AppTheme: Identifiable {
                 continue
             }
             for (id, value) in table { if let value = value as? Table, let theme = AppTheme(id, value, folder: folder) { found[id] = theme } }
+        }
+        for folder in AppFormat.folders(own) {  // the ones that were added, each in a folder of its own
+            guard let text = try? String(contentsOf: folder.appendingPathComponent("app.toml"), encoding: .utf8), let table = try? Toml.parse(text) else {
+                continue
+            }
+            for (id, value) in table {
+                if let value = value as? Table, var theme = AppTheme(id, value, folder: folder) {
+                    theme.added = folder
+                    found[id] = theme
+                }
+            }
         }
         return found.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

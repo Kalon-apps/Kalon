@@ -107,11 +107,59 @@ struct AppsPage: View {
                 row(app)
             }
         }.disabled(m.working != nil)
+        if !m.offered.isEmpty { offer }
+        Card(title: "Another app") {
+            HStack(spacing: 10) {
+                Text("A folder that says which file to write and which colours go in it. Those made for dbar, Noctalia and matugen work.").font(
+                    .system(size: 11)
+                ).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 10)
+                Button("Add an app…") { choose() }
+                Button("Make your own…") { make() }
+            }.padding(14)
+        }
         Text(
             "An app that is switched off here looks the way it did before."
                 + (m.themedApps.isEmpty ? "" : " Those that your own wallpaper tool colours keep the colours they have.")
         ).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4)
             .onAppear { apps.look(m) }.onReceive(m.objectWillChange.debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { apps.look(m) }
+    }
+    /// Nothing of somebody else's is written or run before it was shown here.
+    private var offer: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(m.offered) { one in
+                    HStack(alignment: .top, spacing: 12) {
+                        AppPicture(name: one.theme.name).frame(width: 28, height: 28)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Add \(one.theme.name)?").fontWeight(.semibold)
+                            ForEach(one.deeds, id: \.self) { small($0) }
+                            if !one.theme.present { small("This Mac has nothing at \(one.theme.needs), so the app may not be here.", "error") }
+                        }
+                    }
+                }
+                HStack {
+                    Button(m.offered.count == 1 ? "Add it" : "Add all \(m.offered.count)") {
+                        m.add(m.offered)
+                        m.offered = []
+                    }
+                    Button("Cancel") { m.offered = [] }
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.message = "Choose the folder of an app format, or its .toml file"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { m.offered = try AppFormat.read(url) } catch { m.note = error.localizedDescription }
+    }
+    private func make() {
+        do {
+            NSWorkspace.shared.open(try AppFormat.start(in: m.dir))
+            m.objectWillChange.send()
+        } catch { m.note = error.localizedDescription }
     }
     private func row(_ app: ColoredApp) -> some View {
         HStack(spacing: 12) {
@@ -132,6 +180,14 @@ struct AppsPage: View {
                 }
             }.opacity(app.state == .off ? 0.35 : 1).accessibilityHidden(true)
             if case .behind = app.state { Button("Try again") { again() }.controlSize(.small) }
+            if let folder = m.ownThemes.first(where: { $0.id == app.id && app.isOurs })?.added {
+                Menu {
+                    Button("Open its folder") { NSWorkspace.shared.open(folder) }
+                    Button("Remove it") { m.remove(app.id, folder) { apps.troubles = $0 } }
+                } label: {
+                    Symbol(name: "ellipsis", size: 13)
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26).accessibilityLabel("More for \(app.name)")
+            }
             if app.fixed {
                 Text("Always on").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).help("The bar uses the same colours")
             } else {
@@ -185,6 +241,33 @@ extension SettingsModel {
         func plain(_ name: String) -> String { name.lowercased().filter(\.isLetter) }
         let taken = Set(themedApps.filter(\.on).map { plain($0.name) })
         return AppTheme.all(dir).filter { theme in theme.present && (wears(theme) || !taken.contains { plain(theme.name).hasPrefix($0) }) }
+    }
+    func add(_ formats: [AppFormat]) {
+        let template = (try? Data(contentsOf: Theme.file(config))).flatMap { Template($0, isDark: Theme.isDark(config)) }
+        do {
+            for one in formats { try one.add(to: dir, template) }
+            let known = Set(ownThemes.map(\.id))
+            note =
+                formats.first { !known.contains($0.id) }.map { one in
+                    one.theme.present
+                        ? "\(one.theme.name) was added. Your own wallpaper tool colours it now: switch that off first."
+                        : "\(one.theme.name) was added. It shows up here once the app is on this Mac."
+                } ?? "Added. Switch it on to colour it."
+        } catch { note = error.localizedDescription }
+        objectWillChange.send()
+    }
+    /// It is switched off first, so the app looks the way it did before.
+    func remove(_ id: String, _ folder: URL, _ done: @escaping ([String: String]) -> Void) {
+        func gone() {
+            do { try FileManager.default.trashItem(at: folder, resultingItemURL: nil) } catch { note = error.localizedDescription }
+            objectWillChange.send()
+        }
+        guard worn.contains(id) else { return gone() }
+        set(.theme, "apps", worn.filter { $0 != id })
+        colorApps {
+            done($0)
+            gone()
+        }
     }
     private var worn: [String] { (config.root.get(["theme", "apps"]) as? [Any] ?? []).compactMap { $0 as? String } }
     func wears(_ app: AppTheme) -> Bool { worn.contains(app.id) }
