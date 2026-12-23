@@ -76,6 +76,10 @@ import Testing
         gliding.refresh()
         gliding.layout()
         #expect(moving(gliding, GlideLayer.self) === first, "the same line must not begin again")
+        FeedSource.shared.accept(Feed(Data(#"{"text":"\#(long)","seconds":4}"#.utf8)), for: gliding.name)
+        gliding.refresh()
+        gliding.layout()
+        #expect(moving(gliding, GlideLayer.self) !== first || Motion.still, "sung a second time")
         #expect(moving(widget(#"{"text":"Short","seconds":5}"#), GlideLayer.self) == nil)
         #expect(moving(widget(#"{"text":"\#(long)"}"#), GlideLayer.self) == nil)
         for seconds in [0.3, 2, 5, 60] {

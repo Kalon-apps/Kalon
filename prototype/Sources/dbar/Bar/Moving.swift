@@ -3,13 +3,14 @@ import AppKit
 /// Text that is too long for its place. It waits a moment, glides to its end and stays there.
 /// macOS moves it by itself, so the bar has nothing to do meanwhile.
 final class GlideLayer: CALayer {
-    let text: NSAttributedString, room: CGFloat
+    let text: NSAttributedString, room: CGFloat, seconds: Double
     /// The edges fade over this many points, outside of `room`.
     static let soft: CGFloat = 5
 
     init(_ text: NSAttributedString, size: NSSize, room: CGFloat, seconds: Double, scale: CGFloat) {
         self.text = text
         self.room = room
+        self.seconds = seconds
         super.init()
         let picture = NSImage(size: size, flipped: true) { box in
             text.draw(with: box, options: .usesLineFragmentOrigin)
@@ -45,6 +46,7 @@ final class GlideLayer: CALayer {
     override init(layer: Any) {
         text = (layer as? GlideLayer)?.text ?? NSAttributedString()
         room = (layer as? GlideLayer)?.room ?? 0
+        seconds = (layer as? GlideLayer)?.seconds ?? 0
         super.init(layer: layer)
     }
     required init?(coder: NSCoder) { nil }

@@ -123,7 +123,7 @@ final class ContentWidget: Widget {
             return
         }
         let now = moving as? GlideLayer
-        if now == nil || now?.text != text || now?.room != room {
+        if now == nil || now?.text != text || now?.room != room || now?.seconds != seconds {  // a line sung twice begins again
             move(GlideLayer(text, size: textSize, room: room, seconds: seconds, scale: window?.backingScaleFactor ?? 2))
         }
         let before = style.config.style(name, "icon_side") as? String == "after" ? 0 : (icon?.size.width ?? 0) + gap
