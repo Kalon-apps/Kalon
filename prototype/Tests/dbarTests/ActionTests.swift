@@ -90,4 +90,49 @@ final class Notebook: Bridge {
             }
         }
     }
+
+    // MARK: actions that need a word more
+    /// Another program gets no answer, so instead of nothing the place opens where it can be chosen.
+    @Test(arguments: [
+        ("volume.set.banana", "panel volume"), ("brightness.set.", "panel brightness"), ("microphone.set.", "panel microphone"),
+        ("night_light.warmth.hot", "panel control.screen"), ("sound.output.", "panel volume"), ("sound.input.", "panel microphone"),
+        ("bar.use.", "panel bar"), ("bar.save.", "panel bar"), ("bar.use.../../evil", "panel bar"),
+    ])
+    func whatIsNotClearOpensThePanel(_ words: String, _ said: String) {
+        #expect(Actions.perform(words, by: .stranger) && notes.said == [said])
+    }
+    @Test func strangersUseSavedBarsAndTheShelf() {
+        Actions.perform("bar.use.Work", by: .stranger)
+        Actions.perform("bar.save. My bar ", by: .stranger)
+        Actions.perform("shelf.clear", by: .stranger)
+        #expect(notes.said == ["change use.Work", "change save.My bar", "held clear"])
+    }
+}
+
+@Suite struct ActionsWithAWordMore {
+    @Test func aLevelInWords() throws {
+        func from(_ now: Float, _ words: String) -> Float? { Actions.level(words).map { ($0(now) * 1000).rounded() / 1000 } }
+        #expect(from(0.2, "40") == 0.4 && from(0.2, " 40 % ") == 0.4 && from(0.2, "0") == 0 && from(0.2, "100%") == 1 && from(0.2, "1") == 0.01)
+        #expect(from(0.2, "+10") == 0.3 && from(0.2, "-10%") == 0.1 && from(0.95, "+10") == 1 && from(0.05, "-10") == 0)
+        for words in ["", "banana", "140", "nan", "inf", "+", "%", "4 0", "0x20"] { #expect(from(0.2, words) == nil, "\(words)") }
+    }
+    @Test func aFewLettersOfAName() {
+        let names = ["MacBook Pro Speakers", "AirPods Pro", "AirPods", "Café TV"]
+        func near(_ words: String) -> String? { Actions.near(words, in: names) }
+        #expect(near("airpods") == "AirPods" && near("AirPods P") == "AirPods Pro" && near("speak") == "MacBook Pro Speakers" && near("cafe") == "Café TV")
+        #expect(near("macbook speakers") == "MacBook Pro Speakers")
+        #expect(near("air") == nil && near("pro") == nil && near("") == nil && near("kitchen") == nil)
+    }
+    @Test func theyAreActionsOfTheirOwn() {
+        for name in [
+            "volume.set.40", "volume.set.+10", "brightness.set.60%", "night_light.warmth.30", "microphone.set.5", "sound.output.AirPods Pro", "workspace.3",
+            "bar.save.Work",
+        ] {
+            #expect(Actions.isNamed(name), "\(name)")
+        }
+        for name in ["volume.set.banana", "volume.set.", "volume.set", "workspace.three", "sound.output.", "bar.save.../x"] {
+            #expect(!Actions.isNamed(name), "\(name)")
+        }
+        #expect(Actions.looksMisspelt("workspace.nxt"))
+    }
 }

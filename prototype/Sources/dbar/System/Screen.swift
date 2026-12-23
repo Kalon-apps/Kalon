@@ -35,6 +35,12 @@ final class ScreenSource: Source {
         NightShift.set(warmth: warmth)
         read()
     }
+    /// Asking for a warmth by name means wanting to see it, so this turns Night Shift on as well.
+    func warm(_ warmth: Float) {
+        guard let warm else { return }
+        set(warmth: warmth)
+        if !warm { toggleWarm() }
+    }
     func toggleTrueTone() {
         if let now = TrueTone.on {
             TrueTone.set(!now)

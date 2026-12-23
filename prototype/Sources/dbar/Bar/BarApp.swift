@@ -201,7 +201,9 @@ extension BarApp: Bridge {
         case .position(let edge): write("bar", "position", edge)
         case .look(let name): if Shelf.take("looks/\(name).toml", into: config.dir) { write("bar", "look", name) }
         case .colors(let name): if name == "wallpaper" || Shelf.take("palettes/\(name).json", into: config.dir) { write("theme", "source", name) }
-        case .use(let name): attempt { try SavedBars(file).use(name) }
+        case .use(let name):
+            let bars = SavedBars(file)
+            attempt { try bars.use(Actions.near(name, in: bars.names) ?? name) }
         case .save(let name): switching { attempt { try SavedBars(file).save(name) } }
         }
     }

@@ -3,11 +3,26 @@ import AppKit
 /// Something a click, a scroll, a shortcut or another program can make dbar do.
 struct Action {
     let name: String, title: String
+    /// A picture for it, and what else people call it. Both are for the launcher.
+    var symbol = "menubar.rectangle", words = ""
     /// Shown as a choice in the settings app.
     var listed = true
+    /// A command in the launcher. Not for what the launcher finds or does by itself.
+    var launcher = true
     /// Never for an extension or another program, because work could be lost.
     var personal = false
     let run: () -> Void
+}
+
+/// An action that needs a word more, such as "volume.set.40" or "sound.output.AirPods".
+struct TypedAction {
+    let name: String, title: String, symbol: String, words: String
+    /// What may be typed.
+    let hint: String
+    /// Opens when the words fit nothing, so that it can be chosen there.
+    var panel: String?
+    /// What to do about these words, or nil when they fit nothing. Asking does nothing yet.
+    let take: (String) -> (() -> Void)?
 }
 
 /// Every click, scroll and button goes through here.
@@ -23,8 +38,12 @@ enum Actions {
         let parts = action.split(separator: ".", maxSplits: 1).map(String.init)
         guard byName[action] == nil, action != "none", !action.isEmpty else { return true }
         guard parts.count == 2 else { return false }
-        return ["panel", "settings", "send", "tray", "keys", "link"].contains(parts[0]) || (parts[0] == "workspace" && Int(parts[1]) != nil)
-            || (parts[0] == "bar" && BarChange(parts[1]) != nil)
+        return ["panel", "settings", "send", "tray", "keys", "link"].contains(parts[0]) || (parts[0] == "bar" && BarChange(parts[1]) != nil)
+            || find(typed: action).map { $0.take($1) != nil } == true
+    }
+    /// "volume.set.40" is "volume.set" with "40".
+    private static func find(typed action: String) -> (TypedAction, String)? {
+        typed.first { action.hasPrefix($0.name + ".") }.map { ($0, action.dropFirst($0.name.count + 1).trimmingCharacters(in: .whitespaces)) }
     }
     /// "muisc.next" is meant for dbar and not for the shell, so it deserves a word instead of silence.
     static func looksMisspelt(_ action: String) -> Bool { action.range(of: #"^[a-z]+\.[a-z_]+$"#, options: .regularExpression) != nil && !isNamed(action) }
@@ -46,12 +65,21 @@ enum Actions {
             known.run()
             return true
         }
+        if let (known, words) = find(typed: action) {
+            if let act = known.take(words) {
+                act()
+                return true
+            }
+            if let panel = known.panel {
+                Bridges.current.openPanel(panel, from: view, widget: nil)
+                return true
+            }
+        }
         let parts = action.split(separator: ".", maxSplits: 1).map(String.init)
         let rest = parts.count > 1 ? parts[1] : ""
         switch parts[0] {
         case "panel": Bridges.current.openPanel(rest, from: view, widget: widget)
         case "settings": Bridges.current.openSettings(rest)
-        case "workspace" where Int(rest) != nil: WorkspaceSource.go(.number(Int(rest)!))
         case "send": if let widget { Bridges.current.send(rest, value, to: widget) }
         case "bar" where BarChange(rest) != nil: Bridges.current.change(BarChange(rest)!)
         case "link":
