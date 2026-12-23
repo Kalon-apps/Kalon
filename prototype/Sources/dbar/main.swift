@@ -27,13 +27,20 @@ case "draw-icons":
 case "theme":
     if let home = option("--home") { HomeFolder.path = home }
     ThemeJob.main(settingsFile, wallpaper: option("--wallpaper"))
-// "wallpaper PICTURE", or the picture alone: that is all a wallpaper picker such as raymarch's gives.
+// "wallpaper next", "wallpaper PICTURE", or the picture alone: that is all a wallpaper picker such as raymarch's gives.
 case let word? where word == "wallpaper" && asked.count == 2 || word.hasPrefix("/"):
-    do { try ThemeJob.use(wallpaper: URL(fileURLWithPath: asked.last!)) } catch {
+    do {
+        if asked.last == "next" { try ThemeJob.useNextWallpaper(settingsFile) } else { try ThemeJob.use(wallpaper: URL(fileURLWithPath: asked.last!)) }
+    } catch {
         FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
         exit(1)
     }
     exit(0)
+case "shrink":
+    let program = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/dbar-shrink").path
+    var given: [UnsafeMutablePointer<CChar>?] = [strdup(program)] + words.dropFirst().map { strdup($0) } + [nil]
+    execv(program, &given)
+    exit(1)
 case "settings-list":
     print(SettingsList.reference(), terminator: "")
     exit(0)

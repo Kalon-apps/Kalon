@@ -424,6 +424,7 @@ final class SettingsModel: ObservableObject {
     }
     static func about(_ n: String, _ c: Config) -> (name: String, icon: String) {
         let known = [
+            "modes": ("Switched on", "togglepower"),
             "clock": ("Clock", "clock"), "workspaces": ("Workspaces", "square.grid.3x1.below.line.grid.1x2"), "music": ("Music", "music.note"),
             "tray": ("App icons", "menubar.arrow.up.rectangle"), "brightness": ("Brightness", "sun.max"),
             "volume": ("Volume", "speaker.wave.2"), "wifi": ("Wi-Fi", "wifi"), "bluetooth": ("Bluetooth", "bluetooth"),

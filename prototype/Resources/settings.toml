@@ -48,7 +48,7 @@ hidden = true
 in = ["bar"]
 key = "right"
 type = "layout"
-default = ["privacy", "tray", "brightness", "volume", "wifi", "control", "battery"]
+default = ["modes", "privacy", "tray", "brightness", "volume", "wifi", "control", "battery"]
 hidden = true
 [[setting]]
 in = ["bar"]
@@ -257,6 +257,7 @@ advanced = true
 
 [[setting]]
 in = ["style", "group", "widget", "state"]
+not = ["modes"]
 section = "Text"
 key = "font"
 words = "typeface family text"
@@ -265,7 +266,7 @@ type = "font"
 default = "system"
 [[setting]]
 in = ["style", "group", "widget", "state"]
-not = ["spacer", "control", "session"]
+not = ["modes", "spacer", "control", "session"]
 section = "Text"
 key = "size"
 words = "font bigger smaller"
@@ -277,6 +278,7 @@ step = 0.5
 default = 13
 [[setting]]
 in = ["style", "group", "widget", "state"]
+not = ["modes"]
 section = "Text"
 key = "weight"
 words = "bold font"
@@ -296,6 +298,7 @@ default = "on_surface"
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 section = "Text"
 key = "detail"
 name = "Quieter text colour"
@@ -305,6 +308,7 @@ default = "on_surface_variant/0.8"
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 section = "Text"
 key = "detail_font"
 name = "Quieter text font"
@@ -312,6 +316,7 @@ type = "font"
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 section = "Text"
 key = "detail_size"
 name = "Quieter text size"
@@ -322,6 +327,7 @@ step = 0.5
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 section = "Text"
 key = "detail_weight"
 name = "Quieter text weight"
@@ -330,6 +336,7 @@ options = ["light", "regular", "medium", "semibold", "bold"]
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 section = "Text"
 key = "offset"
 name = "Nudge up or down"
@@ -351,6 +358,7 @@ max = 26
 default = 13
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 section = "Icons"
 key = "icon_color"
 name = "Icon colour"
@@ -358,6 +366,7 @@ type = "color"
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 section = "Icons"
 key = "icon_gap"
 words = "spacing"
@@ -368,6 +377,7 @@ default = 6
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 key = "icon_side"
 name = "Icon goes"
 section = "Icons"
@@ -484,6 +494,7 @@ default = "on_surface/0.10"
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["modes"]
 key = "tooltip"
 words = "hover hint"
 name = "Show a hint under the pointer"
@@ -587,7 +598,7 @@ default = true
 
 [[setting]]
 in = ["widget"]
-not = ["workspaces", "tray", "spacer", "clock", "text", "control", "session"]
+not = ["modes", "workspaces", "tray", "spacer", "clock", "text", "control", "session"]
 key = "text"
 name = "Show the text"
 section = "Text"
@@ -597,6 +608,7 @@ options = ["always", "hover", "never"]
 default = "always"
 [[setting]]
 in = ["widget"]
+not = ["modes"]
 key = "label"
 name = "Your own label"
 section = "Text"
@@ -620,6 +632,7 @@ max = 300
 advanced = true
 [[setting]]
 in = ["widget"]
+not = ["modes"]
 section = "Box"
 key = "max_width"
 name = "Largest width"
@@ -629,6 +642,7 @@ max = 600
 advanced = true
 [[setting]]
 in = ["widget"]
+not = ["modes"]
 section = "Icons"
 key = "icon"
 name = "Icon"
@@ -636,7 +650,7 @@ help = "An SF Symbol name, a Nerd Font character, or none."
 type = "symbol"
 [[setting]]
 in = ["widget"]
-not = ["workspaces", "tray", "spacer", "clock", "text", "control", "session"]
+not = ["modes", "workspaces", "tray", "spacer", "clock", "text", "control", "session"]
 key = "show_icon"
 name = "Show the icon"
 section = "Icons"
@@ -644,7 +658,7 @@ type = "switch"
 default = true
 [[setting]]
 in = ["widget"]
-not = ["tray", "workspaces"]
+not = ["modes", "tray", "workspaces"]
 section = "Clicks"
 key = "click"
 words = "action button mouse"
@@ -1075,8 +1089,43 @@ in = ["wallpaper"]
 key = "folder"
 words = "images pictures"
 name = "Wallpaper folder"
-type = "text"
+type = "folder"
 default = "~/Pictures/wallpapers"
+[[setting]]
+in = ["wallpaper"]
+key = "change"
+words = "slideshow rotate automatic timer interval shuffle every"
+name = "Change it by itself"
+help = "Another picture from the folder each time, and all colours follow."
+type = "choice"
+options = ["never", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "6 hours", "12 hours", "1 day"]
+default = "never"
+[[setting]]
+in = ["wallpaper"]
+key = "order"
+words = "shuffle random next"
+name = "Which one comes next"
+type = "choice"
+options = ["random", "by name"]
+default = "random"
+advanced = true
+[[setting]]
+in = ["wallpaper"]
+key = "light_folder"
+words = "day images pictures"
+name = "Folder while it is light"
+help = "Empty means the wallpaper folder. With a folder of its own, turning light or dark also changes the picture."
+type = "folder"
+default = ""
+advanced = true
+[[setting]]
+in = ["wallpaper"]
+key = "dark_folder"
+words = "night images pictures"
+name = "Folder while it is dark"
+type = "folder"
+default = ""
+advanced = true
 [[setting]]
 in = ["wallpaper"]
 key = "own_styles"
@@ -1136,6 +1185,24 @@ name = "Hide it when"
 type = "choice"
 options = ["never", "nothing connected"]
 default = "never"
+[[setting]]
+in = ["widget.modes"]
+key = "show"
+words = "do not disturb awake caffeine lid night shift dark"
+name = "Show an icon for"
+help = "Only while it is on. A click turns it off."
+type = "arrange"
+options = ["quiet", "awake", "lid", "night_light", "dark_mode"]
+default = ["quiet", "awake", "lid", "night_light"]
+[[setting]]
+in = ["widget.modes"]
+key = "gap"
+words = "spacing gap"
+name = "Space between the icons"
+type = "number"
+max = 20
+default = 8
+
 [[setting]]
 in = ["widget.privacy"]
 key = "screen"

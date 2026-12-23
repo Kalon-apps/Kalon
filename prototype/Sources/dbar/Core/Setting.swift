@@ -86,7 +86,8 @@ enum SettingsList {
                 ("widget", "[widget.NAME]"),
             ]
             + [
-                "workspaces", "clock", "music", "volume", "brightness", "wifi", "tray", "battery", "bluetooth", "privacy", "notifications", "shelf", "spacer",
+                "workspaces", "clock", "music", "volume", "brightness", "wifi", "tray", "battery", "bluetooth", "privacy", "modes", "notifications", "shelf",
+                "spacer",
                 "text", "script",
             ].map { ("widget.\($0)", $0 == "script" ? "[widget.YOUR_OWN]" : "[widget.\($0)]") }
             + [

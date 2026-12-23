@@ -7,6 +7,8 @@ protocol WidgetKind {
     static var name: String { get }
     /// Runs only while such a widget is in the bar.
     static var needs: [Source] { get }
+    /// The same for one widget, where its settings decide.
+    static func needs(_ name: String, _ config: Config) -> [Source]
     /// What the mouse does unless a person's settings say otherwise.
     static var clicks: [String: String] { get }
     /// What a right click's menu offers besides the settings.
@@ -20,6 +22,7 @@ protocol WidgetKind {
 }
 extension WidgetKind {
     static var needs: [Source] { [] }
+    static func needs(_: String, _: Config) -> [Source] { needs }
     static var clicks: [String: String] { [:] }
     static var menu: [String] { [] }
     static var stretches: Bool { false }
@@ -43,7 +46,8 @@ struct WidgetContent {
 enum WidgetKinds {
     static let all: [WidgetKind.Type] = [
         WorkspacesKind.self, ClockKind.self, MusicKind.self, BatteryKind.self, WifiKind.self, BluetoothKind.self, VolumeKind.self, BrightnessKind.self,
-        PrivacyKind.self, MenuBarIconsKind.self, ActiveAppKind.self, ControlKind.self, NotificationsKind.self, ShelfKind.self, SessionKind.self, TextKind.self,
+        PrivacyKind.self, ModesKind.self, MenuBarIconsKind.self, ActiveAppKind.self, ControlKind.self, NotificationsKind.self, ShelfKind.self, SessionKind.self,
+        TextKind.self,
         SpacerKind.self, FeedKind.self, ExtensionKind.self, ProblemKind.self,
     ]
     static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })

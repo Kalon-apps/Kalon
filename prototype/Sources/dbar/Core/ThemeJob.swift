@@ -19,6 +19,14 @@ enum ThemeJob {
         for screen in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(picture, for: screen) }
     }
 
+    static func useNextWallpaper(_ file: URL) throws {
+        let config = try Config(file: SettingsFile(file))
+        guard let next = Wallpapers(config).next(after: wallpaper, isDark: Theme.isDark(config)) else {
+            throw Template.Problem(what: "There is no other picture in the wallpaper folder.")
+        }
+        try use(wallpaper: next)
+    }
+
     /// Prints one line for each problem.
     static func main(_ file: URL, wallpaper given: String?) -> Never {
         // Two at once would trip over each other, so the second waits.

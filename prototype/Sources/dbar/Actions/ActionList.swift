@@ -50,6 +50,7 @@ extension Actions {
         Action(name: "dark_mode.toggle", title: "Dark mode on or off") { ScreenSource.shared.toggleDark() },
         Action(name: "night_light.toggle", title: "Night Shift on or off") { ScreenSource.shared.toggleWarm() },
         Action(name: "true_tone.toggle", title: "True Tone on or off") { ScreenSource.shared.toggleTrueTone() },
+        Action(name: "wallpaper.next", title: "Next wallpaper") { Bridges.current.bar(.wallpaper) },
         Action(name: "awake.toggle", title: "Keep the Mac awake") { Bridges.current.bar(.awake) },
         Action(name: "lid.toggle", title: "Keep running with the lid closed") { Bridges.current.bar(.lid) },
         Action(name: "screenshot.open", title: "Take a screenshot or recording") {

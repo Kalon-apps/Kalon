@@ -124,7 +124,7 @@ enum SentValue: Codable, Equatable {
     case number(Double)
     case text(String)
 }
-enum BarOrder: String { case toggle, reload, config, quit, awake, lid, appleMenu, omniwmRoom, next }
+enum BarOrder: String { case toggle, reload, config, quit, awake, lid, appleMenu, omniwmRoom, next, wallpaper }
 enum Bridges { static var current: Bridge = NoBridge() }
 
 /// Used by the settings app, which only lists actions.

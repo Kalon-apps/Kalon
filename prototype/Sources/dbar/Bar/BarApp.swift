@@ -3,7 +3,7 @@ import AppKit
 /// The bar as a program: reads the settings, keeps one bar on each screen, and starts again when something changed.
 final class BarApp: NSObject, NSApplicationDelegate {
     static var shared: BarApp!
-    let file: SettingsFile, panels = PanelClient(), themer = Themer(), shelf = NotchShelf(), trail = LoadTrail()
+    let file: SettingsFile, panels = PanelClient(), themer = Themer(), wallpapers = WallpaperTurn(), shelf = NotchShelf(), trail = LoadTrail()
     private(set) var bars: [Bar] = [], problem: String?
     private(set) var config: Config, theme: Theme
     private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = false, shown = Data()
@@ -108,6 +108,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         PopUps.shared.settle()
         Feeders.shared.use(config, restart: restart)
         themer.use(config, file.url)
+        wallpapers.use(config, file.url)
         shelf.use(config, theme)
         trail.use(config)
         LoginItem.use(config.flag("bar", "start_at_login"))
@@ -120,7 +121,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private var running: [Source] = []
     private func listen() {
         let needed =
-            config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs } + PopUps.shared.needs + Feeders.needs(config)
+            config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs($0, config) } + PopUps.shared.needs + Feeders.needs(config)
             + (LidSource.shared.on ? [BatterySource.shared] : [])
         for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
         running = needed
@@ -213,6 +214,7 @@ extension BarApp: Bridge {
         case .appleMenu: flip("hide_apple_menu")
         case .omniwmRoom: flip("omniwm_room")
         case .next: if let name = SavedBars(file).next { change(.use(name)) }
+        case .wallpaper: wallpapers.next()
         case .awake: AwakeSource.toggle()
         case .lid:
             LidSource.shared.toggle()

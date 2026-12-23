@@ -114,7 +114,7 @@ final class Bar: NSView {
     /// Reads one source again. The bar is only laid out anew when that changed a widget's length.
     func refresh(_ source: Source) {
         var moved = false
-        for widget in widgets where widget.kind.needs.contains(where: { $0 === source }) {
+        for widget in widgets where widget.kind.needs(widget.name, look.config).contains(where: { $0 === source }) {
             let before = widget.length
             widget.refresh()
             moved = moved || widget.length != before

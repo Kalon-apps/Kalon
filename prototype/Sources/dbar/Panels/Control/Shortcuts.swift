@@ -18,10 +18,7 @@ struct Shortcut: Identifiable {
             let now = BluetoothSource.shared
             return ("bluetooth", now.on ? now.devices.first(where: \.connected)?.name ?? "On" : "Off", now.on)
         },
-        plain("dark_mode", "Dark mode", "circle.lefthalf.filled", page: "screen", [ScreenSource.shared]) { ScreenSource.shared.dark },
-        plain("night_light", "Night Shift", "moon.fill", page: "screen", [ScreenSource.shared]) { ScreenSource.shared.warm ?? false },
-        plain("awake", "Keep awake", "cup.and.saucer.fill", page: "battery", [AwakeSource.shared]) { AwakeSource.shared.on },
-        plain("lid", "Lid closed", "laptopcomputer", page: "battery", [LidSource.shared]) { LidSource.shared.on },
+        mode("dark_mode", page: "screen"), mode("night_light", page: "screen"), mode("awake", page: "battery"), mode("lid", page: "battery"),
         Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input]) {
             SoundSource.input.muted ? ("mic.slash.fill", "Muted", true) : ("mic.fill", "Ready", false)
         },
@@ -32,10 +29,7 @@ struct Shortcut: Identifiable {
             let on = MusicSource.shared.song?.playing == true
             return (on ? "pause.fill" : "play.fill", on ? "Playing" : "Paused", on)
         },
-        Shortcut(id: "quiet", title: "Do not disturb", action: "notifications.quiet", page: "notifications", needs: [NoteSource.shared]) {
-            let on = NoteSource.shared.quiet
-            return (on ? "bell.slash.fill" : "bell.fill", on ? "On" : "Off", on)
-        },
+        mode("quiet", page: "notifications", off: "bell.fill"),
         button("screenshot", "Screenshot", "Picture or video", "camera.viewfinder", "screenshot.open"),
         button("lock", "Lock", "Lock the screen", "lock.fill", "session.lock"),
         button("session", "Session", "Sleep, restart…", "power", "panel.session"),
@@ -43,8 +37,12 @@ struct Shortcut: Identifiable {
         button("settings", "Settings", "Change the bar", "gearshape.fill", "settings.open"),
     ]
 
-    private static func plain(_ id: String, _ title: String, _ icon: String, page: String, _ needs: [Source], _ on: @escaping () -> Bool) -> Shortcut {
-        Shortcut(id: id, title: title, action: id + ".toggle", page: page, needs: needs) { (icon, on() ? "On" : "Off", on()) }
+    private static func mode(_ id: String, page: String, off: String? = nil) -> Shortcut {
+        let mode = Mode.find(id)!
+        return Shortcut(id: id, title: mode.title, action: mode.action, page: page, needs: [mode.source]) {
+            let on = mode.on()
+            return (on ? mode.icon : off ?? mode.icon, on ? "On" : "Off", on)
+        }
     }
     private static func button(_ id: String, _ title: String, _ detail: String, _ icon: String, _ action: String) -> Shortcut {
         Shortcut(id: id, title: title, action: action) { (icon, detail, false) }
