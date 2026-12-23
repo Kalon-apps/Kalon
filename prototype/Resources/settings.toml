@@ -852,8 +852,9 @@ in = ["widget.volume", "widget.brightness"]
 key = "text"
 name = "Show the number"
 type = "choice"
-options = ["changing", "always", "hover", "never"]
-default = "changing"
+help = "While it changes, a pop-up shows it, so nothing moves in the bar."
+options = ["never", "always", "hover"]
+default = "never"
 [[setting]]
 in = ["widget.wifi"]
 key = "show_name"

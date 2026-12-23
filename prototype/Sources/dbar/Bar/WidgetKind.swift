@@ -31,7 +31,13 @@ extension WidgetKind {
 }
 
 struct WidgetContent {
-    var icon: String?, image: NSImage?, text = "", detail = "", detailFirst = false
+    var icon: String?
+    /// All symbols that take turns in this place. The place is as large as the largest, so nothing moves when they change.
+    var icons: [String] = []
+    var image: NSImage?, text = ""
+    /// The longest this text can become, when the place for it shall stay the same.
+    var widest = ""
+    var detail = "", detailFirst = false
     /// How full a symbol with parts is drawn, such as the waves of the Wi-Fi icon.
     var fill = 1.0
     var color: String?, hint: String?
@@ -39,8 +45,6 @@ struct WidgetContent {
     var seconds: Double?
     /// Bars that dance, or stand still, in place of an icon.
     var wave: Bool?
-    /// The number behind the text, for widgets that show it only while it changes.
-    var value: Int?
 }
 
 enum WidgetKinds {

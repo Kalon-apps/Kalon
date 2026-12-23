@@ -5,14 +5,17 @@ enum VolumeKind: WidgetKind {
     static let clicks = ["click": "panel.volume", "scroll_up": "volume.up", "scroll_down": "volume.down"]
     static let menu = ["volume.mute"]
 
+    static let icons = ["speaker.wave.3.fill", "speaker.slash.fill"]
+
     static func content(_ style: Style) -> WidgetContent? {
         let sound = SoundSource.output
-        guard let level = sound.level else { return WidgetContent(icon: "speaker.wave.3.fill", hint: "This output sets its own volume") }
-        let percent = Int((level * 100).rounded())
-        let silent = sound.muted || percent == 0
+        guard let level = sound.level else { return WidgetContent(icon: icons[0], hint: "This output sets its own volume") }
+        return content(level: level, muted: sound.muted, style)
+    }
+    static func content(level: Float, muted: Bool, _ style: Style) -> WidgetContent {
+        let percent = Int((level * 100).rounded()), sign = style.vertical ? "" : "%"
         return WidgetContent(
-            icon: silent ? "speaker.slash.fill" : "speaker.wave.3.fill", text: "\(percent)\(style.vertical ? "" : "%")", fill: Double(level),
-            value: sound.muted ? -percent : percent)
+            icon: icons[muted || percent == 0 ? 1 : 0], icons: icons, text: "\(percent)\(sign)", widest: "100" + sign, fill: Double(level))
     }
 }
 
@@ -22,7 +25,7 @@ enum BrightnessKind: WidgetKind {
 
     static func content(_ style: Style) -> WidgetContent? {
         guard let level = BrightnessSource.shared.level else { return nil }
-        let percent = Int((level * 100).rounded())
-        return WidgetContent(icon: percent < 35 ? "sun.min.fill" : "sun.max.fill", text: "\(percent)\(style.vertical ? "" : "%")", value: percent)
+        let sign = style.vertical ? "" : "%"
+        return WidgetContent(icon: "sun.max.fill", text: "\(Int((level * 100).rounded()))\(sign)", widest: "100" + sign)
     }
 }

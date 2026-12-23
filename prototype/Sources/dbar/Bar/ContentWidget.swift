@@ -3,7 +3,7 @@ import AppKit
 /// An icon and some text. On a vertical bar the icon sits above the text.
 final class ContentWidget: Widget {
     private var icon: NSImage?, text = NSAttributedString(), textSize = NSSize.zero
-    private var lastValue: Int?, reveal: Timer?
+    private var widest = NSSize.zero
     private var seconds: Double?, wave: (dances: Bool, color: NSColor)?
     private var gliding: GlideLayer?, dancing: WaveLayer?
 
@@ -26,6 +26,7 @@ final class ContentWidget: Widget {
         text = NSAttributedString()
         seconds = nil
         wave = nil
+        widest = .zero
         defer {
             needsDisplay = true
             needsLayout = true
@@ -46,7 +47,8 @@ final class ContentWidget: Widget {
                 icon = image
             } else if let name = own ?? content.icon, name != "none" {
                 let color = content.color == nil && style.config.style(self.name, "icon_color") != nil ? style.color("icon_color") : tint
-                icon = Icons.image(name, size: style.number("icon_size"), color: color, level: content.fill)
+                let group = content.icons.contains(name) ? content.icons : []
+                icon = Icons.steady(name, among: group, size: style.number("icon_size"), color: color, level: content.fill)
                 if icon == nil { words = [name, words].filter { !$0.isEmpty }.joined(separator: " ") }  // not a symbol, so a letter or an emoji
             }
         }
@@ -54,11 +56,12 @@ final class ContentWidget: Widget {
             words = [label, words].filter { !$0.isEmpty }.joined(separator: " ")
         }
         text = attributed(words, content, tint)
+        if !words.isEmpty, !content.widest.isEmpty { widest = attributed(content.widest, content, tint).size() }
         toolTip = style.flag("tooltip") ? content.hint : nil
     }
 
     // MARK: when the text shows
-    /// "always", "hover", "never", or "changing": volume and brightness show their number only while it changes.
+    /// "always", "hover" or "never". A pop-up shows volume and brightness while they change.
     private var textMode: String { style.option("text", true) ? style.option("text", "always") : "never" }
     override func pointedChanged() { if textMode == "hover" { refreshAndPlace() } }
     private func refreshAndPlace() {
@@ -68,19 +71,8 @@ final class ContentWidget: Widget {
 
     private func visibleText(_ content: WidgetContent) -> String {
         switch textMode {
-        case "never": return ""
+        case "never", "changing": return ""  // "changing" is from older settings: it pushed everything aside for a moment
         case "hover": return pointed ? content.text : ""
-        case "changing":
-            guard let value = content.value else { return content.text }
-            if let last = lastValue, last != value {
-                reveal?.invalidate()
-                reveal = .scheduledTimer(withTimeInterval: 1.4, repeats: false) { [weak self] _ in
-                    self?.reveal = nil
-                    self?.refreshAndPlace()
-                }
-            }
-            lastValue = value
-            return reveal == nil ? "" : content.text
         default: return content.text
         }
     }
@@ -102,7 +94,9 @@ final class ContentWidget: Widget {
 
     // MARK: drawing
     private func measure() -> NSSize {
-        text.length == 0 ? .zero : text.boundingRect(with: NSSize(width: 2000, height: 2000), options: .usesLineFragmentOrigin).size
+        guard text.length > 0 else { return .zero }
+        let size = text.boundingRect(with: NSSize(width: 2000, height: 2000), options: .usesLineFragmentOrigin).size
+        return NSSize(width: max(size.width, widest.width.rounded(.up)), height: size.height)
     }
 
     // MARK: moving parts

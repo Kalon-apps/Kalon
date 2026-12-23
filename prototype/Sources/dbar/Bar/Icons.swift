@@ -7,6 +7,19 @@ enum Icons {
         let c = NSImage.SymbolConfiguration(pointSize: size, weight: .medium).applying(solid ? .init(paletteColors: [color]) : .init(hierarchicalColor: color))
         return NSImage(systemSymbolName: name, variableValue: level, accessibilityDescription: nil)?.withSymbolConfiguration(c)
     }
+    /// One of several symbols that take turns, always in a picture of the same size. They keep to the left and to the same middle line,
+    /// so what they have in common, such as the speaker, stays where it is.
+    static func steady(_ name: String, among all: [String], size: CGFloat, color: NSColor, level: Double = 1) -> NSImage? {
+        guard let icon = image(name, size: size, color: color, level: level) else { return nil }
+        let group = all.compactMap { image($0, size: size, color: color) }
+        guard group.count > 1 else { return icon }
+        let half = group.map { max($0.alignmentRect.midY, $0.size.height - $0.alignmentRect.midY) }.max()!.rounded(.up)
+        let wide = group.map(\.size.width).max()!
+        return NSImage(size: NSSize(width: wide, height: half * 2), flipped: false) { _ in
+            icon.draw(at: NSPoint(x: 0, y: half - icon.alignmentRect.midY), from: .zero, operation: .sourceOver, fraction: 1)
+            return true
+        }
+    }
     static func bluetooth(_ size: CGFloat, _ color: NSColor) -> NSImage {
         NSImage(size: NSSize(width: size * 0.8, height: size * 1.15), flipped: false) { r in
             func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: r.width * x, y: r.height * y) }
