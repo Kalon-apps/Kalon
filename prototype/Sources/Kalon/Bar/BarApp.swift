@@ -121,6 +121,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     }
     /// In their own colours, or in those being tried on.
     private func showBars() {
+        hidden.forget(allBut: config.barsOn.map(\.name))
         var old = bars
         bars = Bar.all(config, panels.preview.theme ?? theme, problem: problem, on: NSScreen.screens, after: &old)
         for bar in bars where !isInSight(bar) { bar.panel.orderOut(nil) }
@@ -133,7 +134,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private func isInSight(_ bar: Bar) -> Bool { !hidden.names.contains(bar.name) }
     /// Hides or shows all bars, or one.
     private func turn(_ name: String?) {
-        hidden.turn(name, of: config.bars.filter { $0.flag("bar", "enabled") }.map(\.name))
+        hidden.turn(name, of: config.barsOn.map(\.name))
         if !bars.allSatisfy(isInSight) { panels.close() }
         bars.forEach { if !isInSight($0) { $0.panel.orderOut(nil) } }
         Bar.bringForward(bars.filter(isInSight))

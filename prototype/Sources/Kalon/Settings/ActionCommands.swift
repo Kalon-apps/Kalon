@@ -9,18 +9,19 @@ extension SettingsModel {
         var all: [String: String] = [:]
         func add(_ action: String, _ title: String, _ symbol: String, words: String = "", about: String = "", hint: String? = nil) {
             let parts = (action + " " + words).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
-            let file = "kalon-do-" + String(parts.joined(separator: "-").filter { $0.isASCII }.prefix(150))
+            let file = LauncherCommands.file("kalon-do-", parts)
             let asked = hint == nil ? LauncherCommands.quoted(action) : LauncherCommands.quoted(action + ".") + " .. " + LauncherCommands.typed
             all[file] = LauncherCommands.command(
                 name: title, about: "\(about.isEmpty ? "Also called " + parts.joined(separator: " ") + "." : about) Done by the Kalon status bar.",
                 symbol: symbol, output: "silent", hint: hint, run: LauncherCommands.exec([LauncherCommands.quoted(program), "\"do\"", asked]))
         }
+        let on = config.barsOn.map(\.name)  // one that is off has nothing to hide
         for one in Actions.panels + Actions.all where one.launcher && !one.personal && !fixed.contains("\"do\", \"\(one.name)\"") {
-            let title = one.name == "bar.toggle" && config.names.count > 1 ? "Hide or show all bars" : one.title
+            let title = one.name == "bar.toggle" && on.count > 1 ? "Hide or show all bars" : one.title
             add(one.name, title, one.symbol, words: one.words + (one.title.hasSuffix(" on or off") ? " turn" : ""))  // "turn on night light"
         }
-        if config.names.count > 1 {
-            for bar in config.names { add("bar.toggle." + bar, "Hide or show the " + Bars.fullTitle(bar).lowercased(), "menubar.rectangle", words: "one") }
+        if on.count > 1 {
+            for bar in on { add("bar.toggle." + bar, "Hide or show the " + Bars.fullTitle(bar).lowercased(), "menubar.rectangle", words: "one") }
         }
         for one in Actions.typed { add(one.name, one.title, one.symbol, words: one.words, hint: one.hint) }
         for page in Page.all { add("settings." + page.id, "Bar settings: " + page.name, page.icon, about: page.about) }

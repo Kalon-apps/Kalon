@@ -428,7 +428,7 @@ final class SettingsModel: ObservableObject {
         }
         install(ext)
         // The page of extensions does not say which bar is picked, so it is the first that is there.
-        if !placed.contains(ext.id), let bar = config.bars.first(where: { $0.flag("bar", "enabled") }) ?? config.bar(Config.main),
+        if !placed.contains(ext.id), let bar = config.barsOn.first ?? config.bar(Config.main),
             let new = Self.arranged(lanes(of: bar), "w:" + ext.id, to: .end("right"))
         { write(new, in: bar) }
     }

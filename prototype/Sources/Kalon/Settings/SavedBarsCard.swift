@@ -114,7 +114,7 @@ private struct BarPicture: View {
         ).clipShape(RoundedRectangle(cornerRadius: 9))
     }
     private func at(_ edge: String, outerLast: Bool = false) -> some View {
-        let bars = config.bars.filter { $0.flag("bar", "enabled") && $0.str("bar", "position") == edge }
+        let bars = config.barsOn.filter { $0.str("bar", "position") == edge }
         return ForEach(outerLast ? bars.reversed() : bars, id: \.name) { BarStrip(config: $0) }
     }
 }

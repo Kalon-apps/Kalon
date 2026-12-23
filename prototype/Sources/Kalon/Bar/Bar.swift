@@ -254,7 +254,7 @@ final class Bar: NSView, NSWindowDelegate {
 extension Bar {
     /// Every bar on every screen, each after the one of its name that was there. `old` keeps those that are no longer wanted.
     static func all(_ config: Config, _ theme: Theme, problem: String?, on screens: [NSScreen], after old: inout [Bar]) -> [Bar] {
-        let wanted = config.bars.filter { $0.flag("bar", "enabled") }
+        let wanted = config.barsOn
         let new = screens.enumerated().flatMap { number, screen -> [Bar] in
             let here = wanted.filter { $0.isOn(screen: screen.localizedName, isMain: number == 0) }
             let places = BarPlaces(here.map(BarPlaces.Wish.init), on: screen.frame, notch: screen.safeAreaInsets.top)
@@ -291,9 +291,11 @@ extension Bar {
 /// Which bars the person has put out of sight, until the next start.
 struct OutOfSight {
     private(set) var names: Set<String> = []
-    /// All bars, or the one of this name. All go while one is still there, and all come back when none is.
+    /// All bars that are switched on, or the one of this name. All go while one is still there, and all come back when none is.
     mutating func turn(_ name: String?, of all: [String]) {
-        let asked = name.map { [$0] } ?? all
+        let asked = name.map { name in all.filter { $0 == name } } ?? all
         names = asked.allSatisfy(names.contains) ? names.subtracting(asked) : names.union(asked)
     }
+    /// A bar that was switched off is there again when it is switched on.
+    mutating func forget(allBut on: [String]) { names.formIntersection(on) }
 }

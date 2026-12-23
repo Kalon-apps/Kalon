@@ -7,6 +7,10 @@ enum LauncherCommands {
     static let ids = "script:lua:kalon-"
     /// How a command file begins. What it says about itself follows.
     static let head = "--[[" + LauncherApp.word
+    /// The name of the file for these words, in plain letters. What is in another script is written as numbers, so two names stay two files.
+    static func file(_ start: String, _ words: [String]) -> String {
+        start + words.joined(separator: "-").unicodeScalars.map { $0.isASCII ? String($0) : String($0.value, radix: 16) }.joined().prefix(150)
+    }
     /// The commands that come as they are, a file each.
     static func files(_ store: URL) -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: store.appendingPathComponent("launcher"), includingPropertiesForKeys: nil)) ?? []).filter {

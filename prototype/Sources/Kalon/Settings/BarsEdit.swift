@@ -4,7 +4,7 @@ import Foundation
 extension SettingsModel {
     /// At an edge where no bar is, with something in it that shows at once.
     func addBar() {
-        let used = config.bars.filter { $0.flag("bar", "enabled") }.map { $0.str("bar", "position") }
+        let used = config.barsOn.map { $0.str("bar", "position") }
         let edge = ["left", "bottom", "right", "top"].first { !used.contains($0) } ?? "left"
         let useful = ["workspaces", "clock", "control", "notifications", "session"]
         let new = useful.filter(available.contains)

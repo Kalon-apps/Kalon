@@ -140,7 +140,7 @@ extension SettingsModel {
             for s in spot.settings where !s.hidden && s.name != s.key {
                 let address = Self.address(s, spot.target)
                 let words = Self.words(address) + Self.words(s.words).filter { !Self.words(address + " " + s.name).contains($0) }
-                let file = "kalon-set-" + String(words.joined(separator: "-").filter { $0.isASCII }.prefix(150))
+                let file = LauncherCommands.file("kalon-set-", words)
                 var simple = true
                 if case .cannot = s.value("x", now: nil) { simple = false }
                 let place = [.bar].contains(spot.target) ? "" : spot.place + ": "

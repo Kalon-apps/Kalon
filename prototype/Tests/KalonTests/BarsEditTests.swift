@@ -257,6 +257,19 @@ import Testing
         #expect(model.change("edge left") != nil && now(model, "bar", "position") as? String == "left")
         #expect(model.config.problems == [])
     }
+    /// One command for each bar that is on, whatever script its name is in.
+    @Test func theLauncherHidesEachBarByItself() {
+        func toggles(_ text: String) -> Set<String> {
+            home.write(text)
+            let model = SettingsModel(file: home.file)
+            let all = model.actionCommands(program: "/kalon", beside: Project.store)
+            #expect(all.keys.allSatisfy { $0.allSatisfy(\.isASCII) })
+            return Set(model.config.names.filter { name in all.values.contains { $0.contains("\"bar.toggle.\(name)\"") } })
+        }
+        #expect(toggles("[bar]\n[bars.\"左\"]\n[bars.\"右\"]\n[bars.\"б\"]\n") == ["main", "左", "右", "б"])
+        #expect(toggles("[bar]\n[bars.side]\n[bars.low]\nenabled = false\n") == ["main", "side"])
+        #expect(toggles("[bar]\n[bars.side]\nenabled = false\n") == [], "the command for all bars is enough")
+    }
     @Test func theLauncherHasTheSettingsOfEachBar() {
         let all = SettingsModel(file: home.file).commands(program: "/kalon")
         #expect(all.values.contains { $0.contains("\"bars.side.thickness\"") && $0.contains("Side bar: Thickness") })

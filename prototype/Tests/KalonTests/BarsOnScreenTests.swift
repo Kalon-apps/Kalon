@@ -99,6 +99,16 @@ import Testing
         away.turn(nil, of: ["main", "side"])
         #expect(away.names == [])
     }
+    @Test func oneThatIsOffIsNotHiddenAndComesBackInSight() {
+        var away = OutOfSight()
+        away.turn("side", of: ["main"])
+        #expect(away.names == [])
+        away.turn("side", of: ["main", "side"])
+        away.forget(allBut: ["main", "side"])
+        #expect(away.names == ["side"], "nothing was switched")
+        away.forget(allBut: ["main"])
+        #expect(away.names == [])
+    }
 }
 
 @MainActor @Suite(.serialized) struct PanelsWithSeveralBars {

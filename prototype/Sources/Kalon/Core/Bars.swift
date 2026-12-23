@@ -11,10 +11,12 @@ extension Config {
     func bar(_ name: String) -> Config? { Config(self, bar: name) }
     var isMain: Bool { name == Self.main }
 
+    var barsOn: [Config] { bars.filter { $0.flag("bar", "enabled") } }
+
     /// The widgets of all bars that are switched on, each once.
     var inUse: [String] {
         var seen = Set<String>()
-        return bars.filter { $0.flag("bar", "enabled") }.flatMap(\.widgets).filter { seen.insert($0).inserted }
+        return barsOn.flatMap(\.widgets).filter { seen.insert($0).inserted }
     }
 
     /// A bar has what the main one has, except what it says itself and what only one bar can have: its widgets, and whether it is there.
