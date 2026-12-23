@@ -12,7 +12,7 @@ import Testing
         position = "top"  # an edge
         left = ["clock"]
         start_at_login = true
-        omniwm_room = true
+        wm_room = true
 
         [theme]
         source = "nord"
@@ -34,7 +34,7 @@ import Testing
         try bars.save("Work")
         let kept = try #require(home.text("bars/Work.toml"))
         #expect(kept.contains("# an edge") && kept.contains("# the bar on top"))
-        #expect(!kept.contains("weather") && !kept.contains("nord") && !kept.contains("start_at_login") && !kept.contains("omniwm_room"))
+        #expect(!kept.contains("weather") && !kept.contains("nord") && !kept.contains("start_at_login") && !kept.contains("wm_room"))
         #expect(bars.names == ["Work"] && bars.current == "Work" && !bars.changed)
     }
     @Test func switchingBringsBackEverythingAboutTheBarAndNothingElse() throws {
@@ -48,7 +48,7 @@ import Testing
         let table = try now()
         #expect(table.get(["bar", "position"]) as? String == "top" && table.get(["widget", "music"]) == nil)
         #expect(table.get(["theme", "source"]) as? String == "dracula" && table.get(["bar", "start_at_login"]) as? Bool == false)
-        #expect(table.get(["bar", "omniwm_room"]) as? Bool == true && table.get(["weather", "town"]) as? String == "Pune")
+        #expect(table.get(["bar", "wm_room"]) as? Bool == true && table.get(["weather", "town"]) as? String == "Pune")
         #expect(home.text()?.hasPrefix("# my settings\n") == true && home.text()?.contains("# not about the bar") == true)
         #expect(bars.current == "Work" && bars.names == ["Side", "Work"])  // nothing was unsaved, so no copy
         try bars.use("Side")

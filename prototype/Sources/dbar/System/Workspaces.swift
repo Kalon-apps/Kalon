@@ -17,7 +17,7 @@ enum WorkspacePlace: Equatable {
 final class WorkspaceSource: Source {
     static let shared = WorkspaceSource()
     @Published private(set) var list: [Workspace] = []
-    private lazy var keeper: WorkspaceKeeper = OmniWM.tool.map(OmniWM.init) ?? Spaces()
+    private lazy var keeper: WorkspaceKeeper = WindowManager.inUse()?.command.map(ManagedWorkspaces.init) ?? Spaces()
 
     override func start() {
         keeper.start { [weak self] new in
@@ -30,9 +30,8 @@ final class WorkspaceSource: Source {
     static func go(_ place: WorkspacePlace) { shared.keeper.go(place) }
 }
 
-/// OmniWM reports every change by itself.
-final class OmniWM: WorkspaceKeeper {
-    static var tool: String? { ["/opt/homebrew/bin/omniwmctl", "/usr/local/bin/omniwmctl"].first(where: FileManager.default.isExecutableFile) }
+/// Galene and OmniWM speak the same language, and report every change by themselves.
+final class ManagedWorkspaces: WorkspaceKeeper {
     private let tool: String
     private var stream: LineProcess?, list: [Workspace] = []
     init(tool: String) { self.tool = tool }
@@ -61,7 +60,7 @@ final class OmniWM: WorkspaceKeeper {
         run(tool, ["command", "switch-workspace"] + words)
     }
 
-    /// What is known after one more message. The one made for bars leaves out apps the person does not want in OmniWM's own bar,
+    /// What is known after one more message. The one made for bars leaves out apps the person does not want in such a list,
     /// so it only says which workspace is in front, and the other two say how many windows there are.
     static func read(_ line: Data, after old: [Workspace] = []) -> [Workspace]? {
         guard let json = try? JSONSerialization.jsonObject(with: line) as? Table, let result = json["result"] as? Table,
