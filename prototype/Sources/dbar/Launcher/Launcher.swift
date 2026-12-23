@@ -27,14 +27,21 @@ final class Launcher {
         try Self.file.write(new, over: text)
         read()
     }
-    /// Asks the launcher itself whether its file is fine. When it is not installed, nobody objects.
-    static func accepts(_ done: @escaping (Bool) -> Void) {
+    /// Asks the launcher itself what is wrong with its file. nil when it is fine, and when the launcher is not installed.
+    static func complaint(_ done: @escaping (String?) -> Void) {
         guard let program = LauncherApp.program else {
-            done(true)
+            done(nil)
             return
         }
-        run(status: program, ["--check"], extra: ["XDG_CONFIG_HOME": LauncherApp.home.deletingLastPathComponent().path]) { done($0 == 0) }
+        var said = Data()
+        run(
+            status: program, ["--check"], extra: ["XDG_CONFIG_HOME": LauncherApp.home.deletingLastPathComponent().path], complained: { said += $0 }
+        ) { status in
+            let lines = String(decoding: said, as: UTF8.self).split(separator: "\n")
+            done(status == 0 ? nil : lines.first { $0.hasPrefix(mistake) }.map { String($0.dropFirst(mistake.count)) } ?? "")
+        }
     }
+    private static let mistake = "config error: "
 
     /// The explanations written in the file itself: "appearance.width" -> what it says next to it or above it.
     private static func notes(_ text: String) -> [String: String] {

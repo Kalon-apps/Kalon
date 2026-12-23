@@ -17,7 +17,7 @@ final class Child {
     }
     private let process = Process(), output = Pipe(), errors = Pipe(), input = Pipe()
     private(set) var began = Date()
-    private var over = false, drained = false, status: Int32?, ended: ((Int32) -> Void)?
+    private var over = false, reading = 0, status: Int32?, ended: ((Int32) -> Void)?
 
     /// `heard` and `complained` get what it prints, and `ended` its exit status, all on the main queue. `nil` when it cannot start.
     init?(_ recipe: Recipe, heard: ((Data) -> Void)?, complained: ((Data) -> Void)? = nil, ended: @escaping (Int32) -> Void) {
@@ -29,14 +29,13 @@ final class Child {
         process.standardOutput = heard == nil ? FileHandle.nullDevice : output
         process.standardError = complained == nil ? FileHandle.nullDevice : errors
         self.ended = ended
-        if let complained { read(errors, complained) {} }
-        if let heard {
-            read(output, heard) { [weak self] in
-                self?.drained = true
+        for (pipe, heard) in [(errors, complained), (output, heard)] {
+            guard let heard else { continue }
+            reading += 1
+            read(pipe, heard) { [weak self] in
+                self?.reading -= 1
                 self?.finish()
             }
-        } else {
-            drained = true
         }
         process.terminationHandler = { [weak self] process in
             DispatchQueue.main.async {
@@ -44,7 +43,7 @@ final class Child {
                 self?.finish()
                 // A program left behind in the background may keep the output open for ever.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    self?.drained = true
+                    self?.reading = 0
                     self?.finish()
                 }
             }
@@ -88,7 +87,7 @@ final class Child {
         }
     }
     private func finish() {
-        guard let status, drained, !over else { return }
+        guard let status, reading <= 0, !over else { return }
         over = true
         let done = ended
         ended = nil
@@ -140,8 +139,11 @@ func run(_ program: String, _ arguments: [String], folder: String? = nil, limit:
     return child
 }
 
-/// Runs a program only for its verdict. -1 when it cannot run or takes too long.
-func run(status program: String, _ arguments: [String], extra: [String: String] = [:], limit: Double = 5, _ done: @escaping (Int32) -> Void) {
+/// Runs a program only for its verdict. -1 when it cannot run or takes too long. `complained` gets its reasons, before the verdict.
+func run(
+    status program: String, _ arguments: [String], extra: [String: String] = [:], limit: Double = 5, complained: ((Data) -> Void)? = nil,
+    _ done: @escaping (Int32) -> Void
+) {
     var child: Child?
     func finish(_ status: Int32) {
         if let old = child {
@@ -150,7 +152,8 @@ func run(status program: String, _ arguments: [String], extra: [String: String] 
             done(status)
         }
     }
-    child = Child(.init(program: program, arguments: arguments, environment: helperEnvironment.merging(extra) { $1 }), heard: nil) { finish($0) }
+    let recipe = Child.Recipe(program: program, arguments: arguments, environment: helperEnvironment.merging(extra) { $1 })
+    child = Child(recipe, heard: nil, complained: complained) { finish($0) }
     guard let child else {
         done(-1)
         return

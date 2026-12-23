@@ -160,7 +160,7 @@ extension TheLauncherFile {
             // It takes a file with another beginning too, and then knows nothing about it. So one with a mistake in that part must be noticed.
             home.write(LauncherCommands.command(name: "Wrong", about: "", symbol: "", output: "banana", run: "return 1"), to: "thyra/commands/wrong.lua")
             var fine: Bool?
-            Launcher.accepts { fine = $0 }
+            Launcher.complaint { fine = $0 == nil }
             #expect(await wait(30) { fine != nil } && fine == false)
         }
         /// One line for each would bury the person's own commands in the Settings app.

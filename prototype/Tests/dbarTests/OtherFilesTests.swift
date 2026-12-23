@@ -134,7 +134,7 @@ import Testing
         let output = try #require(launcher.settings(["scripts", "x"]).first { $0.key == "output" })
         home.write(output.options.map { "[scripts.\($0)]\nrun = \"echo\"\noutput = \"\($0)\"\n" }.joined(), to: "thyra/config.toml")
         var fine: Bool?
-        Launcher.accepts { fine = $0 }
+        Launcher.complaint { fine = $0 == nil }
         #expect(await wait(8) { fine != nil } && fine == true)
         #expect(output.options.count == 7)
     }

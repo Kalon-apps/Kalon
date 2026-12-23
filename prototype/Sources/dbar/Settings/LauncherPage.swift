@@ -23,17 +23,17 @@ extension SettingsModel {
             return
         }
         objectWillChange.send()
-        Launcher.accepts { [weak self] accepted in
+        Launcher.complaint { [weak self] complaint in
             guard let self else { return }
-            if !accepted {
+            if let complaint {
                 launcher.read()
                 if launcher.text == new { try? launcher.write(old) }
-                note = "The launcher did not accept that, so nothing was changed."
+                note = complaint.isEmpty ? "The launcher did not accept that, so nothing was changed." : "Nothing was changed. \(complaint)."
                 objectWillChange.send()
             } else if !undoing {
                 remember(.launcher(before))
             }
-            done(accepted)
+            done(complaint == nil)
         }
     }
     /// Reads its file again, and the first time asks it for everything it knows.
