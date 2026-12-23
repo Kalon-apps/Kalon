@@ -20,7 +20,7 @@ struct Page: Identifiable {
             id: "notifications", name: "Notifications", icon: "bell", about: "Messages from apps, and small signs when something changes.",
             words: "banners toasts pop-ups popups osd volume brightness disturb focus"),
         Page(
-            id: "launcher", name: "Launcher", icon: "command", about: "What \(LauncherApp.name) shows, how it looks, and its keys. Changes apply at once.",
+            id: "launcher", name: "Launcher", icon: "command", about: "What \(LauncherApp.name) shows, how it looks, and its keys.",
             words: LauncherApp.word + " search hotkey shortcut keys apps rows"),
         Page(
             id: "extensions", name: "Extensions", icon: "puzzlepiece.extension", about: "Everything you can add, to the bar and to the launcher.",

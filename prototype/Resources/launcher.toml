@@ -256,7 +256,7 @@ words = "documents folders"
 [[row]]
 key = "system_settings"
 name = "Pages of System Settings"
-help = "“displ” finds Displays. This switches on the extension System Settings too."
+help = "“displ” finds Displays. Switches on its extension too."
 section = "What you can find"
 on = ["extensions.system_settings.enabled", "extensions.system_settings.in_search"]
 words = "preferences macos"
@@ -324,8 +324,8 @@ section = "Answers while you type"
 on = ["extensions.brew.enabled"]
 [[row]]
 key = "last"
-name = "Commands for what you typed"
-help = "At the end of the list, such as looking the word up. Name them under Search, with every setting shown."
+name = "Commands at the end of the list"
+help = "They take what you typed, such as the dictionary. You choose them under Search, “Show every setting”."
 section = "Answers while you type"
 on = ["show.fallbacks"]
 words = "fallback fallbacks"
@@ -339,21 +339,21 @@ words = "spotify songs"
 [[row]]
 key = "games"
 name = "Games"
-help = "What you installed with Steam. This switches on the extension Steam games too."
+help = "What you installed with Steam. Switches on its extension too."
 section = "Extras from other programs"
 on = ["extensions.steam.enabled", "extensions.steam.root_search"]
 words = "steam play"
 [[row]]
 key = "rex"
 name = "Coding agents in Rex"
-help = "Which ones run, and which wait for you. This switches on the extension Rex agents too."
+help = "Which ones run, and which wait for you. Switches on its extension too."
 section = "Extras from other programs"
 on = ["extensions.rex.enabled", "extensions.rex.in_root"]
 words = "claude codex running"
 [[row]]
 key = "herdr"
 name = "Coding agents in Herdr"
-help = "The same for Herdr. This switches on the extension Herdr agents too."
+help = "The same for Herdr. Switches on its extension too."
 section = "Extras from other programs"
 on = ["extensions.herdr.enabled", "extensions.herdr.in_root"]
 words = "claude codex running"
@@ -373,7 +373,7 @@ on = ["search.expanded"]
 words = "empty expanded"
 [[row]]
 key = "labels"
-name = "What each row is"
+name = "The kind of each row"
 help = "Application, Command or Link, on the right. It also tells which apps are running."
 section = "The list itself"
 on = ["show.labels"]
@@ -397,9 +397,9 @@ words = "ids hidden"
 [[setting]]
 in = ["launcher.search"]
 key = "fallbacks"
-name = "Commands for what you typed"
+name = "Commands at the end of the list"
 type = "list"
-help = "Their ids, with commas between them, such as words:dictionary. They stand at the end of the list."
+help = "Their ids, with commas between them, such as words:dictionary. They take what you typed."
 words = "fallback"
 [[setting]]
 in = ["launcher.extensions.system_settings"]
