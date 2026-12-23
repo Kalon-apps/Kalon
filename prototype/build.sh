@@ -21,7 +21,7 @@ P
 bar="build/dbar.app"; app="build/dbar Settings.app"
 mkdir -p "$bar/Contents/MacOS" "$bar/Contents/Resources" "$app/Contents/MacOS" "$app/Contents/Resources"
 for a in "$bar" "$app"; do cp $bin/dbar "$a/Contents/MacOS/dbar"; cp Resources/settings.toml Resources/launcher.toml "$a/Contents/Resources/"; done
-cp $bin/dbar-lua "$bar/Contents/MacOS/"
+cp $bin/dbar-lua $bin/dbar-shrink "$bar/Contents/MacOS/"
 rm -rf "$app/Contents/Resources/store"; cp -R store "$app/Contents/Resources/store"
 fw="$bar/Contents/Resources/MediaRemoteAdapter.framework"
 if [ ! -e "$fw/MediaRemoteAdapter" ]; then

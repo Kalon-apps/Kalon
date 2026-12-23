@@ -8,6 +8,7 @@ let package = Package(
         .executableTarget(
             name: "dbar-lua", path: "Sources/dbar-lua", exclude: ["LUA-LICENSE.txt", "prelude.lua"],  // runs one extension
             cSettings: [.define("LUA_USE_POSIX")]),
+        .executableTarget(name: "dbar-shrink", path: "Sources/dbar-shrink"),  // makes one picture or video smaller, then ends
         .testTarget(name: "dbarTests", dependencies: ["dbar"]),
     ],
     swiftLanguageModes: [.v5])
