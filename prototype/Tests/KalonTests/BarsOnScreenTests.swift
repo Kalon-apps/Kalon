@@ -158,7 +158,9 @@ import Testing
         config = try home.config(home.text()!)
         var none: [Bar] = []
         bars = Bar.all(config, Theme(config: config), problem: nil, on: Array(NSScreen.screens.prefix(1)), after: &none)
+        let bridge = Bridges.current  // other tests listen there meanwhile
         BarApp(file: home.file).bars = bars
+        Bridges.current = bridge
     }
     private func leave() {
         BarApp.shared.bars = []
