@@ -432,11 +432,8 @@ final class SettingsModel: ObservableObject {
     func keep(_ style: String?, for picture: URL) {
         edit(["wallpaper", "own_styles", picture.lastPathComponent]) { TomlEdit.set($0, ["wallpaper", "own_styles"], picture.lastPathComponent, style) }
     }
-    func favorites(_ t: Target) -> [String] { (config.root.get(t.path + ["favorites"]) as? [Any] ?? []).compactMap { $0 as? String } }
-    func star(_ t: Target, _ name: String) {
-        let now = favorites(t)
-        set(t, "favorites", now.contains(name) ? now.filter { $0 != name } : now + [name])
-    }
+    func favorites(_ t: Target) -> [String] { config.favorites(t.path[0]) }
+    func star(_ t: Target, _ name: String) { set(t, "favorites", config.favorites(t.path[0], turning: name)) }
     static func about(_ n: String, _ c: Config) -> (name: String, icon: String) {
         let known = [
             "clock": ("Clock", "clock"), "workspaces": ("Workspaces", "square.grid.3x1.below.line.grid.1x2"), "music": ("Music", "music.note"),

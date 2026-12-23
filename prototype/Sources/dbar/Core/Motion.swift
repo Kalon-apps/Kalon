@@ -18,3 +18,22 @@ struct Motion {
     var seconds: Double { time * Self.pace }
     var timing: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: Float(x1), Float(y1), Float(x2), Float(y2)) }
 }
+
+extension CALayer {
+    /// Changes one thing about this layer, from where it can be seen to be now, also in the middle of a movement. Without a motion it is there at once.
+    func glide(_ key: String, to value: Any?, _ motion: Motion?) {
+        let now = animation(forKey: key) == nil ? self.value(forKey: key) : presentation()?.value(forKey: key) ?? self.value(forKey: key)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        setValue(value, forKey: key)
+        CATransaction.commit()
+        removeAnimation(forKey: key)
+        guard let motion, let now else { return }
+        let move = CABasicAnimation(keyPath: key)
+        move.fromValue = now
+        move.toValue = value
+        move.duration = motion.seconds
+        move.timingFunction = motion.timing
+        add(move, forKey: key)
+    }
+}

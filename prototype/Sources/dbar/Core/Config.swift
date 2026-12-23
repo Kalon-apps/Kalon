@@ -77,6 +77,13 @@ struct Config {
     }
     var watchesScreen: Bool { widgets.contains { type($0) == "privacy" && own($0, "screen") as? Bool == true } }
     func own(_ w: String, _ k: String) -> Any? { root.get(["widget", w, k]) }
+    /// The palettes or wallpapers that come first, by the name of their file.
+    func favorites(_ table: String) -> [String] { (root.get([table, "favorites"]) as? [Any] ?? []).compactMap { $0 as? String } }
+    /// The same list with this one added, or taken out when it is there already.
+    func favorites(_ table: String, turning name: String) -> [String] {
+        let now = favorites(table)
+        return now.contains(name) ? now.filter { $0 != name } : now + [name]
+    }
     func snum(_ w: String, _ k: String, _ s: String? = nil) -> CGFloat { CGFloat(style(w, k, s) as? Double ?? 0) }
     func sstr(_ w: String, _ k: String, _ s: String? = nil) -> String { style(w, k, s) as? String ?? "" }
 

@@ -32,9 +32,15 @@ struct Wallpapers {
         pictures.filter { favorites.contains($0.lastPathComponent) } + pictures.filter { !favorites.contains($0.lastPathComponent) }
     }
 
+    /// The folder for the time of day, light or dark.
+    func folder(isDark: Bool) -> URL { isDark ? dark : light }
+    static func place(of picture: URL?, in pictures: [URL]) -> Int? {
+        pictures.firstIndex { $0.standardizedFileURL.path == picture?.standardizedFileURL.path }
+    }
+
     func next(after now: URL?, isDark: Bool) -> URL? {
-        let all = Self.pictures(in: isDark ? dark : light)
-        let place = all.firstIndex { $0.standardizedFileURL.path == now?.standardizedFileURL.path }
+        let all = Self.pictures(in: folder(isDark: isDark))
+        let place = Self.place(of: now, in: all)
         guard !random else { return all.indices.filter { $0 != place }.randomElement().map { all[$0] } }
         let next = place.map { ($0 + 1) % all.count } ?? 0
         return all.isEmpty || next == place ? nil : all[next]
@@ -42,6 +48,6 @@ struct Wallpapers {
     /// Whether light or dark has a folder of its own, and this picture is not from it.
     func misplaced(_ now: URL?, isDark: Bool) -> Bool {
         light.standardizedFileURL != dark.standardizedFileURL
-            && now?.deletingLastPathComponent().standardizedFileURL.path != (isDark ? dark : light).standardizedFileURL.path
+            && now?.deletingLastPathComponent().standardizedFileURL.path != folder(isDark: isDark).standardizedFileURL.path
     }
 }

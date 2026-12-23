@@ -28,6 +28,8 @@ final class Thumbs: ObservableObject {
             }
         }
     }
+    /// Lets go of the pictures nobody looks at any more. On the disk they stay.
+    func forget(except near: Set<URL>) { images = images.filter { near.contains($0.key) } }
     /// Removes what was kept of pictures that are gone or have changed.
     func keepOnly(_ urls: [URL]) {
         queue.addOperation { [folder] in

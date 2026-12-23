@@ -27,6 +27,11 @@ enum ThemeJob {
         try use(wallpaper: next)
     }
 
+    /// The palette this picture gives, mixed the way the person chose for it.
+    static func colors(of picture: URL, _ config: Config) -> Data? {
+        WallpaperColors.palette(of: picture, WallpaperColors.Style(rawValue: ColorMix(config: config).style(picture)) ?? .soft)
+    }
+
     /// Prints one line for each problem.
     static func main(_ file: URL, wallpaper given: String?) -> Never {
         // Two at once would trip over each other, so the second waits.
@@ -42,8 +47,7 @@ enum ThemeJob {
         var problems: [String] = []
         if makesOwn(config) {
             let picture = given.map { URL(fileURLWithPath: $0) } ?? wallpaper
-            let style = WallpaperColors.Style(rawValue: ColorMix(config: config).style(picture)) ?? .soft
-            if let data = picture.flatMap({ WallpaperColors.palette(of: $0, style) }) {
+            if let data = picture.flatMap({ Self.colors(of: $0, config) }) {
                 if data != (try? Data(contentsOf: WallpaperColors.file)) { try? data.write(to: WallpaperColors.file, options: .atomic) }
             } else {
                 problems.append("The wallpaper could not be read.")

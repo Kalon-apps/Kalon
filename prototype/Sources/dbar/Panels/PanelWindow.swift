@@ -197,23 +197,10 @@ private final class Stage: NSView {
     private func draw(_ shape: PanelShape, _ motion: Motion?) {
         let outline = shape.outline(on: side)
         let motion = Motion.still ? nil : motion
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for layer in [body, hole] { change(layer, "path", to: outline, motion) }
-        if look.shadow { change(shade, "shadowPath", to: outline, motion) }
-        if look.lineWidth > 0 { change(rim, "path", to: shape.rim(on: side, width: look.lineWidth), motion) }
-        CATransaction.commit()
+        for layer in [body, hole] { layer.glide("path", to: outline, motion) }
+        if look.shadow { shade.glide("shadowPath", to: outline, motion) }
+        if look.lineWidth > 0 { rim.glide("path", to: shape.rim(on: side, width: look.lineWidth), motion) }
         if let glass { draw(glass, shape, motion) }
-    }
-    private func change(_ layer: CAShapeLayer, _ key: String, to path: CGPath, _ motion: Motion?) {
-        let now = layer.animation(forKey: key) == nil ? layer.value(forKey: key) : layer.presentation()?.value(forKey: key) ?? layer.value(forKey: key)
-        layer.setValue(path, forKey: key)
-        layer.removeAnimation(forKey: key)
-        guard let motion, let now else { return }
-        let move = CABasicAnimation(keyPath: key)
-        move.fromValue = now
-        move.toValue = path
-        play(move, motion, on: layer, key)
     }
     /// Moves a view's picture without moving the view, so clicks already count where it is going.
     private func slide(_ view: NSView, by from: CGPoint, to: CGPoint = .zero, _ motion: Motion = .place) {
