@@ -7,19 +7,23 @@ enum Video {
         let video = AVURLAsset(url: file)
         guard let picture = try? await video.loadTracks(withMediaType: .video).first else { throw Problem("It is not a picture or a video.") }
         let new = try newFile(for: file, "mp4")
+        // Made somewhere else, so that stopping half way leaves nothing beside the film.
+        let desk = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: file, create: true)
+        defer { try? FileManager.default.removeItem(at: desk) }
+        let draft = desk.appendingPathComponent(new.lastPathComponent)
         let seconds = try await video.load(.duration).seconds
         let sound = try await video.loadTracks(withMediaType: .audio)
         var room = Double(limit) * 8 * 0.94 / max(seconds, 0.1)  // the rest is for the file around it
         for _ in 1...3 {
             let voice = sound.isEmpty ? 0 : min(96_000, room / 4)
             guard room - voice > 40_000 else { throw Problem("It is too long to be made that small.") }
-            do { try await write(video, picture, sound, to: new, bits: room - voice, voice: voice) } catch {
-                try? FileManager.default.removeItem(at: new)
-                throw error
+            try await write(video, picture, sound, to: draft, bits: room - voice, voice: voice)
+            let size = try FileManager.default.attributesOfItem(atPath: draft.path)[.size] as? Int ?? .max
+            if size <= limit {
+                try FileManager.default.moveItem(at: draft, to: new)
+                return new
             }
-            let size = try FileManager.default.attributesOfItem(atPath: new.path)[.size] as? Int ?? .max
-            if size <= limit { return new }
-            try FileManager.default.removeItem(at: new)  // made just now, and still too large
+            try FileManager.default.removeItem(at: draft)  // still too large
             room *= Double(limit) / Double(size) * 0.93
         }
         throw Problem("It cannot be made that small.")

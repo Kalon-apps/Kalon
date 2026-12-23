@@ -90,6 +90,26 @@ import Testing
         let tiny = try await shrink("0.004", file.path)
         #expect(!tiny.worked && tiny.said.contains("too long") && size("film small 2.mp4") == 0)
     }
+    /// The launcher stops a command that takes too long, and nobody wants half a film beside theirs.
+    @Test func stoppedHalfWayItLeavesNothing() async throws {
+        let file = home.folder.appendingPathComponent("film.mov")
+        try await film(file)
+        let process = Process()
+        process.executableURL = Project.folder.appendingPathComponent(".build/debug/dbar-shrink")
+        process.arguments = ["1", file.path]
+        process.environment = ["DBAR_CLIPBOARD": board.name.rawValue, "HOME": NSHomeDirectory()]
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        // Looked at all the while, because how fast it is depends on the Mac.
+        var seen: Set<String> = []
+        while process.isRunning {
+            let names = try FileManager.default.contentsOfDirectory(atPath: home.folder.path).filter { $0 != "film.mov" }
+            for name in names where size(name) < 100_000 || name.contains(".sb-") { seen.insert(name) }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(process.terminationStatus == 0 && size("film small.mp4") > 100_000)
+        #expect(seen.isEmpty, "unfinished files beside it: \(seen)")
+    }
     private func film(_ file: URL) async throws {
         let writer = try AVAssetWriter(outputURL: file, fileType: .mov)
         let input = AVAssetWriterInput(
