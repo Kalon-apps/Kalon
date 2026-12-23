@@ -13,8 +13,7 @@ extension Setting {
         case "screens":
             let names = value as? [Any] ?? [value]
             guard names.allSatisfy({ $0 is String }) else { return "needs “all”, “main” or the names of screens" }
-            // A name nobody knows may be a screen that is not connected. This one is a slip of the finger.
-            return names.contains { ($0 as? String).map { $0.count == 4 && $0 != "main" && $0.sorted() == "main".sorted() } == true } ? "has an unknown name. Did you mean “main”?" : nil
+            return Screens.problem(names.compactMap { $0 as? String })
         case "color":
             return (value as? String).map(Theme.isColor) == true ? nil : "needs a colour such as \"primary\", \"primary/0.5\", \"#ff8800\" or \"none\""
         case "duration":
@@ -79,25 +78,31 @@ extension SettingsList {
                 if let wrong = setting.problem(item.value) { problems.append("“\(item.key)” in [\(place)] \(wrong)") } else { good[item.key] = item.value }
             }
         }
+        /// The sections that have a name of their own each.
+        func parts(_ kind: String, _ value: Any) -> Table {
+            (value as? Table ?? [:]).reduce(into: Table()) { all, part in
+                switch kind {
+                case "group":
+                    if WidgetKinds.builtIn.contains(part.key) || Extension.installed(part.key, folder) != nil {
+                        problems.append("The group “\(part.key)” has the same name as a widget. Rename the group")
+                    }
+                    all[part.key] = clean(part.value, of(kind), "group.\(part.key)")
+                case "widget": all[part.key] = self.widget(part.key, part.value, folder, clean)
+                default:
+                    if let wrong = Bars.problem(part.key, part.value) { problems.append(wrong) } else { all[part.key] = clean(part.value, of(kind), "bars.\(part.key)") }
+                }
+            }
+        }
         var good = Table()
         for (name, value) in user {
             switch name {
             case _ where sections.contains(name): good[name] = clean(value, of(name), name)
-            case "group":
-                good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, group in
-                    if WidgetKinds.builtIn.contains(group.key) || Extension.installed(group.key, folder) != nil {
-                        problems.append("The group “\(group.key)” has the same name as a widget. Rename the group")
-                    }
-                    all[group.key] = clean(group.value, of("group"), "group.\(group.key)")
+            case "bars", "group", "widget":
+                guard value is Table else {
+                    problems.append("“\(name)” is made of sections with a name each, such as [\(name).\(["bars": "side", "group": "system"][name] ?? "clock")]")
+                    continue
                 }
-            case "widget":
-                good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, widget in
-                    all[widget.key] = self.widget(widget.key, widget.value, folder, clean)
-                }
-            case "bars":
-                good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, bar in
-                    if let wrong = Bars.problem(bar.key, bar.value) { problems.append(wrong) } else { all[bar.key] = clean(bar.value, of(name), "bars.\(bar.key)") }
-                }
+                good[name] = parts(name, value)
             default:
                 let near = (sections + ["bars", "group", "widget"]).min { distance(name, $0) < distance(name, $1) }
                 problems.append("[\(name)] is not a section" + (near.flatMap { distance(name, $0) < 3 ? ". Did you mean “\($0)”?" : nil } ?? ""))

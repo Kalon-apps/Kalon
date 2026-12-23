@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Any number of bars. `[bar]` is the main one, and each `[bars.NAME]` is one more.
 ///
@@ -26,7 +26,12 @@ extension Config {
     func isOn(screen: @autoclosure () -> String, isMain: Bool) -> Bool {
         let wish = root.get(["bar", "screens"])
         return (wish as? [Any] ?? [wish ?? "all"]).compactMap { $0 as? String }.contains {
-            $0 == "all" || ($0 == "main" ? isMain : !$0.isEmpty && screen().localizedCaseInsensitiveContains($0))
+            switch $0.lowercased() {
+            case "all": true
+            case "main": isMain
+            case "": false
+            default: screen().localizedCaseInsensitiveContains($0)
+            }
         }
     }
 }
@@ -56,5 +61,36 @@ enum Bars {
         if place == "bar", value is Table { return "[bar.\(key)] is written [bars.\(key)]" }
         guard place.hasPrefix("bars."), SettingsList.of("bar").contains(where: { $0.key == key }) else { return nil }
         return "“\(key)” in [\(place)] is about all bars. It belongs in [bar]"
+    }
+}
+
+/// The names of screens, as they are typed and as they stand in the file.
+enum Screens {
+    static let words = ["all", "main"]
+    static var connected: [String] { NSScreen.screens.map(\.localizedName) }
+
+    /// The screen meant by a part of its name that begins a word, such as "dell". nil when none is meant, or more than one.
+    static func called(_ typed: String, in connected: [String] = connected) -> String? {
+        let asked = typed.lowercased()
+        guard asked.count > 2 else { return nil }
+        let found = Set(connected.filter { (" " + $0.lowercased()).contains(" " + asked) })
+        return found.count == 1 ? found.first : nil
+    }
+    /// What is wrong with names that leave a bar without a screen. One that is only unplugged is no mistake, a slip of the finger is.
+    static func problem(_ wish: [String], connected: @autoclosure () -> [String] = connected) -> String? {
+        if wish.isEmpty { return nil }  // an empty list is meant: no screen
+        let names = wish.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        if names.isEmpty { return "names no screen. Write “all”, or switch the bar off with enabled = false" }
+        if names.contains(where: { words.contains($0.lowercased()) }) { return nil }
+        let here = connected()
+        if names.contains(where: { name in here.contains { $0.localizedCaseInsensitiveContains(name) } }) { return nil }
+        let real = words.reversed() + here + here.flatMap { $0.split(separator: " ").map(String.init) }
+        return names.lazy.compactMap { name in real.first { isSlip(name, of: $0) } }.first.map { "has an unknown name. Did you mean “\($0)”?" }
+    }
+    /// Almost the same letters. The number in a name tells two screens apart, so there one digit is no slip.
+    private static func isSlip(_ typed: String, of name: String) -> Bool {
+        let (typed, name) = (typed.lowercased(), name.lowercased())
+        guard name.count > 2, typed.filter(\.isNumber) == name.filter(\.isNumber) else { return false }
+        return typed.sorted() == name.sorted() || SettingsList.distance(typed, name) <= (name.count > 5 ? 2 : 1)
     }
 }

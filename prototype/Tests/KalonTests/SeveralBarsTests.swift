@@ -103,3 +103,37 @@ import Testing
         #expect(["Built-in Retina Display", "Dell U2720Q", "LG HDR 4K"].enumerated().map { side.isOn(screen: $1, isMain: $0 == 0) } == wanted)
     }
 }
+
+/// A bar without a screen is not seen, so nobody would find out why.
+@MainActor @Suite struct NamesOfScreens {
+    private let here = ["Built-in Retina Display", "DELL U2720Q"]
+    private func problem(_ names: String...) -> String? { Screens.problem(names, connected: here) }
+
+    @Test(arguments: ["Main", "MAIN", "All", "aLL"]) func largeAndSmallLettersAreTheSame(_ name: String) throws {
+        let config = try Home().config("[bar]\nscreens = \"\(name)\"\n")
+        #expect(config.problems == [] && config.isOn(screen: "Some screen", isMain: true) && config.isOn(screen: "Some screen", isMain: false) == (name.lowercased() == "all"))
+    }
+    @Test func aSlipIsSaidAndLeavesTheBarInSight() throws {
+        for (typed, meant) in [("alll", "all"), ("al", "all"), ("mian", "main"), ("mai", "main")] {
+            let config = try Home().config("[bars.side]\nscreens = \"\(typed)\"\n")
+            #expect(config.problems == ["“screens” in [bars.side] has an unknown name. Did you mean “\(meant)”?"])
+            #expect(config.bar("side")?.isOn(screen: "Some screen", isMain: true) == true)
+        }
+        #expect(problem("Retnia")?.contains("“Retina”") == true && problem("DLEL U2720Q")?.contains("“DELL U2720Q”") == true)
+    }
+    @Test func aScreenThatIsUnpluggedIsNoMistake() {
+        #expect(problem("LG") == nil)
+        #expect(problem("DELL U2719Q") == nil && problem("Studio Display XDR") == nil && problem("TV") == nil && problem("mian", "Dell") == nil)
+    }
+    @Test func noScreenAtAll() throws {
+        #expect(problem("")?.contains("names no screen") == true && problem(" ") == problem(""))
+        #expect(try Home().config("[bar]\nscreens = \"\"\n").problems.count == 1)
+        #expect(try Home().config("[bar]\nscreens = []\n").problems == [], "written on purpose")
+    }
+    /// Written like this nothing of it would count, and nothing would say so.
+    @Test(arguments: ["[[bars]]\nposition = \"left\"\n", "bars = 3\n", "[[widget]]\nsize = 3\n", "group = \"system\"\n"])
+    func sectionsNeedAName(_ text: String) throws {
+        let problems = try Home().config(text).problems
+        #expect(problems.count == 1 && problems[0].contains("made of sections with a name each"), "\(problems)")
+    }
+}
