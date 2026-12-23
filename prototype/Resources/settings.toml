@@ -19,6 +19,13 @@ default = "flat"
 hidden = true
 [[setting]]
 in = ["bar"]
+key = "saved"
+name = "The saved bar in use"
+type = "text"
+default = ""
+hidden = true
+[[setting]]
+in = ["bar"]
 section = "Starting"
 key = "start_at_login"
 words = "boot autostart launch login open startup"
@@ -61,6 +68,16 @@ name = "Keep OmniWM’s windows clear of the bar"
 help = "Moves OmniWM’s outer gaps along when the bar changes its edge or its size. Off leaves them as they are."
 type = "switch"
 default = false
+[[setting]]
+in = ["bar"]
+section = "With the rest of your Mac"
+key = "omniwm_gap"
+words = "omniwm gap space clearance distance windows tiling"
+name = "Space between bar and windows"
+help = "Counts while OmniWM’s windows are kept clear of the bar."
+type = "number"
+max = 60
+default = 14
 [[setting]]
 in = ["bar"]
 section = "See-through"

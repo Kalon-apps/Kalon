@@ -113,7 +113,8 @@ final class BarApp: NSObject, NSApplicationDelegate {
         LoginItem.use(config.flag("bar", "start_at_login"))
         AppleMenuBar.use(config.flag("bar", "hide_apple_menu"))
         OmniWMRoom.use(
-            config.flag("bar", "omniwm_room"), config.str("bar", "position"), bar: Bar.room(config), notch: Double(screens.first?.safeAreaInsets.top ?? 0))
+            config.flag("bar", "omniwm_room"), config.str("bar", "position"), bar: Bar.room(config), gap: Double(config.num("bar", "omniwm_gap")),
+            notch: Double(screens.first?.safeAreaInsets.top ?? 0))
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
@@ -135,8 +136,11 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private func flip(_ key: String) { switching { write("bar", key, !config.flag("bar", key)) } }
     /// Changes one setting in the person's own file.
     private func write(_ table: String, _ key: String, _ value: Any) {
+        attempt { try file.put(table, key, value) }
+    }
+    private func attempt(_ change: () throws -> Void) {
         do {
-            try file.put(table, key, value)
+            try change()
             reload()
         } catch {
             problem = error.localizedDescription
@@ -185,6 +189,8 @@ extension BarApp: Bridge {
         case .position(let edge): write("bar", "position", edge)
         case .look(let name): if Shelf.take("looks/\(name).toml", into: config.dir) { write("bar", "look", name) }
         case .colors(let name): if name == "wallpaper" || Shelf.take("palettes/\(name).json", into: config.dir) { write("theme", "source", name) }
+        case .use(let name): attempt { try SavedBars(file).use(name) }
+        case .save(let name): switching { attempt { try SavedBars(file).save(name) } }
         }
     }
     func held(_ act: HeldAct) { HeldFiles.shared.perform(act) }
@@ -201,6 +207,7 @@ extension BarApp: Bridge {
         case .quit: NSApp.terminate(nil)
         case .appleMenu: flip("hide_apple_menu")
         case .omniwmRoom: flip("omniwm_room")
+        case .next: if let name = SavedBars(file).next { change(.use(name)) }
         case .awake: AwakeSource.toggle()
         case .lid:
             LidSource.shared.toggle()

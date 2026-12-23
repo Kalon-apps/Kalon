@@ -3,18 +3,27 @@ import SwiftUI
 /// The bar's own menu, behind a right click on an empty part of it.
 enum BarMenuPanel: PanelKind {
     static let name = "bar", width: CGFloat? = 300
-    static func view(_: PanelRequest) -> some View { Details(config: Skin.config ?? Config(user: [:], dir: Shelf.folder)) }
+    static func view(_: PanelRequest) -> some View {
+        let config = Skin.config ?? Config(user: [:], dir: Shelf.folder)
+        return Details(config: config, saved: SavedBars((NSApp.delegate as? PanelApp)?.file ?? SettingsFile(config.dir.appendingPathComponent("dbar.toml"))))
+    }
 
     struct Details: View {
-        private enum Part { case look, icons }
+        private enum Part { case saved, look, icons }
         let config: Config, looks: [String]
+        @State private var bars: [String]
+        @State private var bar: String?
+        @State private var name = ""
+        @FocusState private var naming: Bool
         @State private var open: Part?
         @State private var icons: [SeenIcon]
         @State private var hidden: [String]
         @State private var away: Bool
         @State private var room: Bool
 
-        init(config: Config) {
+        init(config: Config, saved: SavedBars) {
+            _bars = State(initialValue: saved.names)
+            _bar = State(initialValue: saved.current)
             self.config = config
             looks = Shelf.names("looks", "toml", in: [config.dir, Shelf.folder])
             let hidden = (config.root.get(["widget", "tray", "hide"]) as? [Any] ?? []).compactMap { $0 as? String }
@@ -28,6 +37,8 @@ enum BarMenuPanel: PanelKind {
                 entry("About This Mac", "mac.about")
                 entry("System Settings…", "mac.settings")
                 Line()
+                fold("Saved bars", .saved, bar ?? (bars.isEmpty ? "None" : "\(bars.count)"))
+                if open == .saved { kept }
                 position
                 fold("Look", .look, config.str("bar", "look").capitalized)
                 if open == .look { choices }
@@ -87,12 +98,35 @@ enum BarMenuPanel: PanelKind {
                 open = open == part ? nil : part
             } label: {
                 HStack {
-                    Text(title)
+                    Text(title).layoutPriority(1)
                     Spacer()
-                    Text(fact).foregroundStyle(ink("on_surface_variant"))
+                    Text(fact).lineLimit(1).foregroundStyle(ink("on_surface_variant"))
                     Symbol(name: open == part ? "chevron.down" : "chevron.right", size: 10)
                 }
             }
+        }
+        /// The saved bars, and a field to save this one as well.
+        @ViewBuilder private var kept: some View {
+            ForEach(bars, id: \.self) { one in
+                Row {
+                    Actions.perform("bar.use.\(one)")
+                } label: {
+                    HStack {
+                        Text(one).lineLimit(1)
+                        Spacer()
+                        if one == bar { Symbol(name: "checkmark", size: 11) }
+                    }
+                }.padding(.leading, 14)
+            }
+            TextField("Save this bar as…", text: $name).textFieldStyle(.plain).focused($naming).padding(.horizontal, 10).frame(height: 28)
+                .background(ink("on_surface/0.08"), in: RoundedRectangle(cornerRadius: 8)).padding(.leading, 24).padding(.trailing, 10).padding(.vertical, 4)
+                .onSubmit {
+                    let new = name.trimmingCharacters(in: .whitespaces)
+                    guard Shelf.safe(new) != nil else { return }
+                    Actions.perform("bar.save.\(new)")
+                    if !bars.contains(new) { bars = (bars + [new]).sorted() }
+                    (bar, name, naming) = (new, "", false)
+                }
         }
         private var choices: some View {
             ForEach(looks, id: \.self) { look in

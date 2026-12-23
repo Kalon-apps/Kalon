@@ -22,6 +22,24 @@ import Testing
             other = { top = 3 },
         }
         """
+    @Test func theSpaceBesideTheBarIsTheOneAskedFor() {
+        let own: OmniWMRoom.Edges = ["top": 14, "bottom": 8, "left": 14, "right": 15]
+        func go(_ gaps: OmniWMRoom.Edges, _ before: OmniWMRoom.Edges, _ edge: String, _ gap: Double) -> (OmniWMRoom.Edges, OmniWMRoom.Edges) {
+            let new = OmniWMRoom.added(gaps, before: before, edge, bar: 45, gap: gap, notch: 32)
+            return (OmniWMRoom.moved(gaps, from: before, to: new), new)
+        }
+        var (gaps, added) = go(own, [:], "left", 6)
+        #expect(gaps == ["top": 46, "bottom": 8, "left": 51, "right": 15])
+        (gaps, added) = go(gaps, added, "left", 20)
+        #expect(gaps["left"] == 65)
+        let again = go(gaps, added, "left", 20)
+        #expect(again.0 == gaps && again.1 == added)
+        (gaps, added) = go(gaps, added, "right", 0)
+        #expect(gaps == ["top": 46, "bottom": 8, "left": 14, "right": 45])
+        (gaps, added) = go(gaps, added, "top", 10)
+        #expect(gaps == ["top": 55, "bottom": 8, "left": 14, "right": 15])
+        #expect(OmniWMRoom.added(own, before: [:], "left", bar: 0, gap: 20, notch: 32)["left"] == 0)  // a bar that hides itself takes nothing
+    }
     @Test func roundTheScreenAndBack() throws {
         let start = try #require(OmniWMRoom.read(file))
         #expect(start == ["top": 46, "bottom": 8, "left": 14, "right": 15.5])

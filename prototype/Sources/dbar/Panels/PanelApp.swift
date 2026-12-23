@@ -3,7 +3,8 @@ import SwiftUI
 /// The panel program. The bar starts it when the pointer arrives and tells it what to open; it ends after a quiet while.
 final class PanelApp: NSObject, NSApplicationDelegate {
     private static let patience = 45.0
-    private let file: SettingsFile, input = FileHandle.standardInput
+    let file: SettingsFile
+    private let input = FileHandle.standardInput
     private var shows = "", window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?, escape: EscapeKey?
 
     init(file: URL) {

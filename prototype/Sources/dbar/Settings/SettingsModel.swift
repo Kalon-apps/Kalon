@@ -160,6 +160,17 @@ final class SettingsModel: ObservableObject {
             (error as? TomlError).map { "Nothing was changed. Line \($0.line) of the settings file has a mistake: \($0.message)." }
             ?? error.localizedDescription
     }
+    var bars: SavedBars { SavedBars(file) }
+    /// One step for Undo, as far as the settings file goes.
+    func bars(_ change: (SavedBars) throws -> Void) {
+        do {
+            let old = try file.read()
+            try change(bars)
+            let new = try file.read()
+            if new != old { remember(.file(before: old, after: new)) }
+            read()
+        } catch { complain(error) }
+    }
     var canUndo: Bool { !history.isEmpty }
     @objc func undo() {
         switch history.popLast() {

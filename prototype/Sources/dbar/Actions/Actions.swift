@@ -75,6 +75,10 @@ enum BarChange: Equatable {
     case position(String)
     case look(String)
     case colors(String)
+    /// A bar saved under this name.
+    case use(String)
+    /// Keeps the bar as it is now under this name.
+    case save(String)
     init?(_ words: String) {
         let parts = words.split(separator: ".", maxSplits: 1).map(String.init)
         guard parts.count == 2, !parts[1].contains("/") else { return nil }
@@ -82,6 +86,8 @@ enum BarChange: Equatable {
         case "position" where ["top", "bottom", "left", "right"].contains(parts[1]): self = .position(parts[1])
         case "look": self = .look(parts[1])
         case "colors": self = .colors(parts[1])
+        case "save" where Shelf.safe(parts[1]) != nil: self = .save(parts[1])
+        case "use" where Shelf.safe(parts[1]) != nil: self = .use(parts[1])
         default: return nil
         }
     }
@@ -90,6 +96,8 @@ enum BarChange: Equatable {
         case .position(let name): "position.\(name)"
         case .look(let name): "look.\(name)"
         case .colors(let name): "colors.\(name)"
+        case .use(let name): "use.\(name)"
+        case .save(let name): "save.\(name)"
         }
     }
 }
@@ -114,7 +122,7 @@ enum SentValue: Codable, Equatable {
     case number(Double)
     case text(String)
 }
-enum BarOrder: String { case toggle, reload, config, quit, awake, lid, appleMenu, omniwmRoom }
+enum BarOrder: String { case toggle, reload, config, quit, awake, lid, appleMenu, omniwmRoom, next }
 enum Bridges { static var current: Bridge = NoBridge() }
 
 /// Used by the settings app, which only lists actions.

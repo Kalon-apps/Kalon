@@ -5,6 +5,7 @@ struct BarPage: View {
     var body: some View {
         let l = m.lanes()
         let side = ["left", "right"].contains(m.config.str("bar", "position"))
+        SavedBarsCard(m: m)
         Card(title: "Screen edge") {
             HStack(spacing: 14) {
                 ForEach(["top", "bottom", "left", "right"], id: \.self) { p in

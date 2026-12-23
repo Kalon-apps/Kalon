@@ -19,6 +19,12 @@ enum OmniWMRoom {
     static func guess(_ gaps: Edges, _ taken: Edges) -> Edges {
         taken.reduce(into: [:]) { $0[$1.key] = (gaps[$1.key] ?? 0) >= $1.value ? $1.value : 0 }
     }
+    /// What to add at each edge. Beside the bar the windows keep exactly `gap`, whatever gap the person has there without it.
+    static func added(_ gaps: Edges, before: Edges, _ position: String, bar: Double, gap: Double, notch: Double) -> Edges {
+        var all = taken(position, bar: bar, notch: notch)
+        if bar > 0 { all[position] = max(bar + gap, notch) - ((gaps[position] ?? 0) - (before[position] ?? 0)) }
+        return all
+    }
     static func moved(_ gaps: Edges, from old: Edges, to new: Edges) -> Edges {
         gaps.reduce(into: [:]) { $0[$1.key] = max(0, $1.value - (old[$1.key] ?? 0) + (new[$1.key] ?? 0)) }
     }
@@ -52,15 +58,17 @@ enum OmniWMRoom {
     }
 
     /// Off leaves the gaps as they are.
-    static func use(_ on: Bool, _ position: String, bar: Double, notch: Double) {
+    static func use(_ on: Bool, _ position: String, bar: Double, gap: Double, notch: Double) {
         guard on else {
             try? FileManager.default.removeItem(at: memory)
             return
         }
-        let new = taken(position, bar: bar, notch: notch)
         let known = (try? Data(contentsOf: memory)).flatMap { try? JSONDecoder().decode(Edges.self, from: $0) }
-        guard new != known, let text = try? String(contentsOf: file, encoding: .utf8), let gaps = read(text) else { return }
-        let next = moved(gaps, from: known ?? guess(gaps, new), to: new)
+        guard let text = try? String(contentsOf: file, encoding: .utf8), let gaps = read(text) else { return }
+        let before = known ?? guess(gaps, taken(position, bar: bar, notch: notch))
+        let new = added(gaps, before: before, position, bar: bar, gap: gap, notch: notch)
+        guard new != known else { return }
+        let next = moved(gaps, from: before, to: new)
         do {
             if next != gaps {
                 let copy = file.deletingLastPathComponent().appendingPathComponent("settings.luau.before-dbar")
