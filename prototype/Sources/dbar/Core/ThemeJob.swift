@@ -11,12 +11,20 @@ enum ThemeJob {
     private static func chosen(_ config: Config) -> [String] { (config.root.get(["theme", "apps"]) as? [Any] ?? []).compactMap { $0 as? String } }
     static var wallpaper: URL? { (NSScreen.screens.first ?? NSScreen.main).flatMap { NSWorkspace.shared.desktopImageURL(for: $0) } }
 
-    /// The bar sees it change and takes its colours from it.
-    static func use(wallpaper picture: URL) throws {
+    /// The bar sees it change and takes its colours from it. `filling`: over the whole screen, whatever the last one did.
+    static func use(wallpaper picture: URL, filling: Bool = false) throws {
         guard CGImageSourceCreateWithURL(picture as CFURL, nil).map({ CGImageSourceGetCount($0) > 0 }) == true else {
             throw Template.Problem(what: "“\(picture.lastPathComponent)” is not a picture.")
         }
-        for screen in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(picture, for: screen) }
+        for screen in NSScreen.screens {
+            var options: [NSWorkspace.DesktopImageOptionKey: Any] = [:]
+            if filling {
+                options = NSWorkspace.shared.desktopImageOptions(for: screen) ?? [:]
+                options[.imageScaling] = NSImageScaling.scaleProportionallyUpOrDown.rawValue
+                options[.allowClipping] = true
+            }
+            try NSWorkspace.shared.setDesktopImageURL(picture, for: screen, options: options)
+        }
     }
 
     static func useNextWallpaper(_ file: URL) throws {
