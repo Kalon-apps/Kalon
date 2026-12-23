@@ -12,6 +12,8 @@ struct AddOn: Identifiable {
         case file(String, URL)
         /// dbar's commands inside the launcher.
         case barCommands
+        /// One more for each of its settings.
+        case barSettings
     }
     let id: String, kind: Kind, name: String, icon: String, about: String
     var words = ""
@@ -46,6 +48,11 @@ extension SettingsModel {
                 AddOn(
                     id: "bar-commands", kind: .barCommands, name: "Bar commands", icon: "menubar.rectangle",
                     about: "What the bar can do, as commands: Night Shift, sound, panels, look and more.", words: "dbar control"))
+            list.append(
+                AddOn(
+                    id: "bar-settings", kind: .barSettings, name: "Bar settings as commands", icon: "slider.horizontal.3",
+                    about: "A command of its own for every setting of the bar. That makes the launcher's list long. "
+                        + "The command “dbar” changes any setting without this.", words: "dbar options search"))
             list += launcher.features.map { id in
                 let about = launcher.about(id)
                 return AddOn(id: "launcher." + id, kind: .launcher(id), name: about.name, icon: about.icon, about: about.about, words: about.words)
@@ -76,6 +83,7 @@ extension SettingsModel {
         case .bar(let ext): config.widgets.contains(ext.id)
         case .shelf: config.flag("shelf", "enabled")
         case .barCommands: Raymarch.connected(store)
+        case .barSettings: Raymarch.connected(store) && config.flag("launcher", "bar_settings")
         case .launcher(let id): launcher.section(["extensions", id])["enabled"] as? Bool ?? false
         case .script(let id): !launcher.has("script:" + id, in: ["commands", "disabled"])
         case .file(let id, _): !launcher.has("script:lua:" + id, in: ["commands", "disabled"])
@@ -86,6 +94,9 @@ extension SettingsModel {
         case .bar(let ext): move("w:" + ext.id, to: on ? .end("right") : .out)
         case .shelf: set(.shelf, "enabled", on)
         case .barCommands: raymarch(on)
+        case .barSettings:
+            set(.pair, "bar_settings", on)
+            if on || Raymarch.connected(store) { raymarch(true) }
         case .launcher(let id): setLauncher(["extensions", id], "enabled", on)
         case .script(let id): launcherList(["commands", "disabled"], "script:" + id, !on)
         case .file(let id, _): launcherList(["commands", "disabled"], "script:lua:" + id, !on)

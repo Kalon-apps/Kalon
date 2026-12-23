@@ -1311,6 +1311,13 @@ name = "Use the shape of the bar's panels"
 help = "Their font, corners, border and blur."
 type = "switch"
 default = false
+[[setting]]
+in = ["launcher"]
+key = "bar_settings"
+name = "A command for every setting of the bar"
+type = "switch"
+default = false
+hidden = true
 
 # The control center. The names in `options` are the pages, cards and buttons that exist.
 [[setting]]

@@ -67,7 +67,7 @@ final class SettingsModel: ObservableObject {
     @objc func startSearch() { searching += 1 }
     private var text = "", history: [Step] = [], lastEdit: (path: [String], at: Date)?, watch: FileWatch?
     var dir: URL { config.dir }
-    var store: URL { Shelf.folder }
+    var store = Shelf.folder
 
     init(file: URL) {
         self.file = SettingsFile(file)
@@ -404,7 +404,9 @@ final class SettingsModel: ObservableObject {
         do {
             try Raymarch.connect(
                 store: store, bar: bar, settings: settings, looks: names("looks", "toml"), palettes: names("palettes", "json"),
-                more: commands(program: settings).merging(actionCommands(program: bar, beside: store)) { $1 })
+                more: (config.flag("launcher", "bar_settings") ? commands(program: settings) : [:]).merging(
+                    actionCommands(program: bar, beside: store)
+                ) { $1 })
         } catch {
             note = "Could not add the commands: \(error.localizedDescription)"
         }
