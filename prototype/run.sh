@@ -1,8 +1,11 @@
 #!/bin/bash
-# Starts the prototype (replacing one that is already running). Stop it with: ./run.sh stop
+# Starts the bar from /Applications, with the settings in ~/.config/kalon. One that is already running is replaced.
+#   ./run.sh build    starts the one that build.sh just made instead, to try a change before it is installed
+#   ./run.sh stop     only stops it
 # Started from the terminal on purpose: it then uses the terminal's Accessibility and Screen Recording permissions.
 cd "$(dirname "$0")"
-pkill -f "$PWD/build/Kalon.app/Contents/MacOS/kalon( --config.*)?$" && sleep 0.5
+pkill -f "^(/Applications|$PWD/build)/Kalon.app/Contents/MacOS/kalon( --config.*)?$" && sleep 0.5
 [ "${1:-}" = stop ] && exit 0
-[ -f config/kalon.toml ] && set -- --config "$PWD/config/dbar.toml" || set --                    # without one: ~/.config/kalon/kalon.toml
-nohup "$PWD/build/Kalon.app/Contents/MacOS/kalon" "$@" > /dev/null 2>&1 &
+apps=/Applications; [ "${1:-}" = build ] && apps=$PWD/build
+[ -x "$apps/Kalon.app/Contents/MacOS/kalon" ] || { echo "There is no Kalon in $apps. Run ./build.sh, and ./install.sh to install it."; exit 1; }
+nohup "$apps/Kalon.app/Contents/MacOS/kalon" > /dev/null 2>&1 &

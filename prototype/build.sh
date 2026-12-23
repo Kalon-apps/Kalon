@@ -41,5 +41,4 @@ plist "$bar" dev.kalon.Kalon Kalon '<key>LSUIElement</key><true/>
 plist "$app" dev.kalon.Settings "Kalon Settings" ''
 codesign -s - -f --deep "$bar" 2>/dev/null; codesign -s - -f --deep "$app" 2>/dev/null
 "$bar/Contents/MacOS/kalon" settings-list > build/all-settings.toml
-[ ! -d config ] || cp build/all-settings.toml config/
 echo "built build/Kalon.app and build/Kalon Settings.app"
