@@ -5,7 +5,7 @@ struct LookPage: View {
     @AppStorage("everything") private var everything = false
     var body: some View {
         Card(title: "Start from") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            Tiles(columns: 3) {
                 ForEach(m.names("looks", "toml"), id: \.self) { n in
                     let on = m.config.str("bar", "look") == n
                     Button {
@@ -43,8 +43,7 @@ struct LookPreview: View {
     @ObservedObject var m: SettingsModel
     let name: String
     var body: some View {
-        let u = (try? Toml.parse((try? String(contentsOf: m.found("looks/\(name).toml"), encoding: .utf8)) ?? "")) ?? [:]
-        let c = u.merged(over: SettingsList.defaults)
+        let c = Self.settings(m.found("looks/\(name).toml"))
         let n = { (t: String, k: String) in CGFloat(c.get([t, k]) as? Double ?? 0) }
         let s = { (t: String, k: String) in c.get([t, k]) as? String ?? "none" }
         let h = n("bar", "thickness") * 0.62
@@ -63,6 +62,16 @@ struct LookPreview: View {
                     .top, n("bar", "margin") * 0.8
                 ).padding(.horizontal, n("bar", "margin_ends") * 0.6)
         }.clipShape(RoundedRectangle(cornerRadius: 9))
+    }
+    /// Read once for each version of the file, because the page draws itself again for every change.
+    private static var known: [URL: (changed: Date?, settings: Table)] = [:]
+    private static func settings(_ file: URL) -> Table {
+        let changed = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+        if let last = known[file], last.changed == changed { return last.settings }
+        let own = (try? Toml.parse((try? String(contentsOf: file, encoding: .utf8)) ?? "")) ?? [:]
+        let all = own.merged(over: SettingsList.defaults)
+        known[file] = (changed, all)
+        return all
     }
     private func block(_ k: Int, _ h: CGFloat, _ s: (String, String) -> String, _ n: (String, String) -> CGFloat, accent: String? = nil) -> some View {
         HStack(spacing: 4) {

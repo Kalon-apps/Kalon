@@ -1,12 +1,39 @@
 import SwiftUI
 
-/// One setting on one line: its name, its control, and a way back to the shared value.
+/// One setting on one line. It looks up the value, and the line below draws itself again only when that is another one.
 struct SettingRow: View {
     @ObservedObject var m: SettingsModel
     let s: Setting, t: Target
     var body: some View {
         let own = m.own(t, s.key)
-        let value = own ?? m.inherited(t, s)
+        SettingLine(m: m, s: s, t: t, own: own, value: own ?? m.inherited(t, s), idle: idle, skin: Skin.version).equatable()
+    }
+    /// An opacity without a background to fade cannot do anything: say so instead of sitting there.
+    private var idle: Bool {
+        guard s.key == "background_opacity", t != .bar,
+            let b = SettingsList.all.first(where: { $0.key == "background" && !$0.hidden && $0.places.contains("style") })
+        else { return false }
+        return ["none", ""].contains((t == .panel ? m.config.str("panel", "background") : (m.own(t, "background") ?? m.inherited(t, b)) as? String ?? "none"))
+    }
+}
+extension SettingRow {
+    /// "top_right" becomes "Top right".
+    static func spoken(_ name: String) -> String {
+        let words = name.replacingOccurrences(of: "_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+}
+/// Its name, its control, and a way back to the shared value.
+private struct SettingLine: View, Equatable {
+    let m: SettingsModel, s: Setting, t: Target, own: Any?, value: Any?, idle: Bool, skin: Int
+    static func == (a: Self, b: Self) -> Bool {
+        // These show something from elsewhere as well.
+        !["action", "icons", "shown", "arrange"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.idle == b.idle
+            && a.skin == b.skin && text(a.own) == text(b.own) && text(a.value) == text(b.value)
+    }
+    private static func text(_ value: Any?) -> String? { value.map(TomlEdit.literal) }
+
+    var body: some View {
         // Side by side where there is room, otherwise the control goes under its name.
         if s.type == "arrange" {
             VStack(alignment: .leading, spacing: 11) {
@@ -18,27 +45,11 @@ struct SettingRow: View {
                 ArrangeControl(setting: s, value: (value as? [Any] ?? []).compactMap { $0 as? String }) { put($0 as [Any]) }
             }.padding(14)
         } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) {
-                    label.frame(minWidth: 150, idealWidth: 170, maxWidth: .infinity, alignment: .leading)
-                    end(own, value)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    label.frame(maxWidth: .infinity, alignment: .leading)
-                    HStack {
-                        Spacer(minLength: 0)
-                        end(own, value)
-                    }
-                }
+            Beside {
+                label
+                end(own, value)
             }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 44)
         }
-    }
-    /// An opacity without a background to fade cannot do anything: say so instead of sitting there.
-    private var idle: Bool {
-        guard s.key == "background_opacity", t != .bar,
-            let b = SettingsList.all.first(where: { $0.key == "background" && !$0.hidden && $0.places.contains("style") })
-        else { return false }
-        return ["none", ""].contains((t == .panel ? m.config.str("panel", "background") : (m.own(t, "background") ?? m.inherited(t, b)) as? String ?? "none"))
     }
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -47,7 +58,8 @@ struct SettingRow: View {
                 Text("There is no box to fade yet. Choose a Background above first.").font(.system(size: 11)).foregroundStyle(ink("primary")).fixedSize(
                     horizontal: false, vertical: true)
             } else if !s.help.isEmpty {
-                Text(s.help).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
+                Text(s.help.prefix(1).uppercased() + s.help.dropFirst()).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).fixedSize(
+                    horizontal: false, vertical: true)
             }
         }
     }
@@ -92,7 +104,7 @@ struct SettingRow: View {
         case "choice":
             s.options.count <= 3 && s.options.joined().count < 24
                 ? AnyView(Segments(options: s.options, value: v as? String ?? "", put: put))
-                : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, Self.spoken($0)) }))
+                : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, SettingRow.spoken($0)) }))
         case "color": ColorControl(value: v as? String ?? "", put: put)
         case "font": FontControl(value: v as? String ?? "", put: put)
         case "action":
@@ -111,19 +123,15 @@ struct SettingRow: View {
             Entry(value: (v as? [Any] ?? []).compactMap { $0 as? String }.joined(separator: ", "), width: 260) { t in
                 put(t.isEmpty ? nil : t.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } as [Any])
             }
+        case "folder": FolderControl(value: v as? String ?? "") { put($0) }
         case "shown": ShownControl(hidden: (v as? [Any] ?? []).compactMap { $0 as? String }) { put($0.isEmpty ? nil : $0 as [Any]) }
         case "icons": IconsControl(value: v as? Table ?? [:], m: m, t: t, key: s.key)
         default:
             Entry(value: s.shown(v as? String ?? ""), width: 260) { put(s.typed($0)) }
         }
     }
-    /// "top_right" becomes "Top right".
-    static func spoken(_ name: String) -> String {
-        let words = name.replacingOccurrences(of: "_", with: " ")
-        return words.prefix(1).uppercased() + words.dropFirst()
-    }
     private func menu(_ title: String, _ o: [(String, String)]) -> some View {
-        Picked(title: Self.spoken(title)) { ForEach(o, id: \.0) { i in Button(i.1) { put(i.0) } } }
+        Picked(title: SettingRow.spoken(title)) { ForEach(o, id: \.0) { i in Button(i.1) { put(i.0) } } }
     }
 }
 
@@ -160,6 +168,21 @@ struct Entry: View {
             .onAppear { draft = value }.onChange(of: value) { if !on { draft = $1 } }.onSubmit(save).onChange(of: on) { if !$1 { save() } }
     }
     private func save() { if draft != value { put(draft) } }
+}
+/// A folder, typed or picked. Empty is a choice as well.
+struct FolderControl: View {
+    let value: String, put: (String) -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Entry(value: value, width: 190, put: put)
+            Button("Choose…") {
+                let panel = NSOpenPanel()
+                (panel.canChooseDirectories, panel.canChooseFiles, panel.prompt) = (true, false, "Use This Folder")
+                if !value.isEmpty { panel.directoryURL = HomeFolder.full(value) }
+                if panel.runModal() == .OK, let url = panel.url { put((url.path as NSString).abbreviatingWithTildeInPath) }
+            }
+        }
+    }
 }
 struct NumberControl: View {
     let value: Any?, s: Setting, put: (Any?) -> Void
@@ -395,6 +418,52 @@ struct IconsControl: View {
         }
     }
 }
+/// A name and its control next to each other, or the control below where there is no room.
+private struct Beside: SwiftUI.Layout {
+    private static let space: CGFloat = 14, below: CGFloat = 8, least: CGFloat = 170
+    private func sizes(_ width: CGFloat, _ views: Subviews) -> (name: CGSize, control: CGSize, beside: Bool) {
+        let control = views[1].sizeThatFits(.unspecified)
+        let left = width - control.width - Self.space
+        let beside = left >= Self.least
+        return (views[0].sizeThatFits(.init(width: beside ? left : width, height: nil)), control, beside)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 500, height: 0)).width
+        let (name, control, beside) = sizes(width, subviews)
+        return CGSize(width: width, height: beside ? max(name.height, control.height) : name.height + Self.below + control.height)
+    }
+    func placeSubviews(in box: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (name, control, beside) = sizes(box.width, subviews)
+        subviews[0].place(at: CGPoint(x: box.minX, y: beside ? box.midY - name.height / 2 : box.minY), proposal: .init(name))
+        subviews[1].place(
+            at: CGPoint(x: box.maxX - control.width, y: beside ? box.midY - control.height / 2 : box.maxY - control.height), proposal: .init(control))
+    }
+}
+/// Tiles of the same width in rows. For a handful of them; many want a LazyVGrid, which makes only those on screen.
+struct Tiles: SwiftUI.Layout {
+    let columns: Int
+    var spacing: CGFloat = 12
+    private func row(_ width: CGFloat, _ views: Subviews) -> (wide: CGFloat, heights: [CGFloat]) {
+        let wide = max(1, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+        let all = views.map { $0.sizeThatFits(.init(width: wide, height: nil)).height }
+        return (wide, stride(from: 0, to: all.count, by: columns).map { all[$0..<min($0 + columns, all.count)].max() ?? 0 })
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 600, height: 0)).width
+        let heights = row(width, subviews).heights
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1)))
+    }
+    func placeSubviews(in box: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (wide, heights) = row(box.width, subviews)
+        var y = box.minY
+        for (line, height) in heights.enumerated() {
+            for at in line * columns..<min((line + 1) * columns, subviews.count) {
+                subviews[at].place(at: CGPoint(x: box.minX + CGFloat(at % columns) * (wide + spacing), y: y), proposal: .init(width: wide, height: height))
+            }
+            y += height + spacing
+        }
+    }
+}
 struct Card<C: View>: View {
     var title = ""
     @ViewBuilder let content: C
@@ -442,6 +511,8 @@ struct SettingCards: View {
     var title = ""
     /// When given, only these count as everyday settings here.
     var basics: Set<String>?
+    /// Whether the way to all settings stands below. One on a page is enough.
+    var folds = true
     @AppStorage("everything") private var everything = false
     var body: some View {
         // The everyday ones first. The rest unfold, and anything you have already changed always shows.
@@ -450,7 +521,7 @@ struct SettingCards: View {
         ForEach(shown.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { section in
             Card(title: section.isEmpty ? title : section) { SettingRows(m: m, list: shown.filter { $0.section == section }, t: t) }
         }
-        EverythingButton(more: all.count - shown.count)
+        if folds { EverythingButton(more: all.count - shown.count) }
     }
 }
 
@@ -481,7 +552,7 @@ struct ArrangeControl: View {
         return new
     }
     private func chip(_ name: String, on: Bool) -> some View {
-        let about = Self.about(setting.key, name)
+        let about = Self.about(setting, name)
         return Button {
             withAnimation(.snappy) { put(on ? value.filter { $0 != name } : value + [name]) }
         } label: {
@@ -494,8 +565,9 @@ struct ArrangeControl: View {
             .overlay(Capsule().strokeBorder(ink(on ? "none" : "outline_variant"), style: StrokeStyle(lineWidth: 1, dash: on ? [] : [3, 3])))
             .help(on ? "Take out \(about.title)" : "Add \(about.title)")
     }
-    static func about(_ key: String, _ name: String) -> (title: String, icon: String) {
-        switch key {
+    static func about(_ setting: Setting, _ name: String) -> (title: String, icon: String) {
+        switch setting.key {
+        case "show" where setting.places.contains("widget.modes"): Mode.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
         case "pages": ControlPage.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
         case "show": PopUpKind.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
         case "shortcuts": Shortcut.find(name).map { ($0.title, $0.state().icon) } ?? (name, "questionmark")

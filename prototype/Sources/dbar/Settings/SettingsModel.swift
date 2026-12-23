@@ -86,7 +86,11 @@ final class SettingsModel: ObservableObject {
             problem = config.problems.first
         } catch { problem = (error as? TomlError).map { "Line \($0.line) of the settings file: \($0.message)" } ?? error.localizedDescription }
         Skin.use(config)
+        seen = onDisk
     }
+    /// What was last read. The watch also hears about dbar's own changes, and those are on screen already.
+    private var seen: [Data?] = []
+    private var onDisk: [Data?] { [file.url, Theme.file(config), config.lookFile].map { try? Data(contentsOf: $0) } }
     func redraw() {
         read()
         objectWillChange.send()
@@ -100,7 +104,7 @@ final class SettingsModel: ObservableObject {
                 history.removeAll { if case .file = $0 { true } else { false } }
                 lastEdit = nil
             }
-            redraw()
+            if onDisk != seen { redraw() }
             watchFiles()
         }
     }
@@ -389,23 +393,14 @@ final class SettingsModel: ObservableObject {
 
     // MARK: wallpaper
     @Published var working: String?
-    @Published var picked: URL?  // the picture being looked at, before it is applied
-    @Published var pickedStyle: String?
     @Published var offered: [AppFormat] = []  // formats for more apps, before they are added
     let previews = MixPreviews()
     var mix: ColorMix { ColorMix(config: config) }
-    func pick(_ u: URL) { (picked, pickedStyle) = (u, nil) }
-    func apply(wallpaper u: URL) {
-        if let style = pickedStyle, style != mix.style(u) { keep(style, for: u) }
-        (picked, pickedStyle) = (nil, nil)
-        do { try ThemeJob.use(wallpaper: u) } catch { note = error.localizedDescription }
+    func use(wallpaper picture: URL) {
+        do { try ThemeJob.use(wallpaper: picture) } catch { note = error.localizedDescription }
+        objectWillChange.send()
     }
-    /// For the picture being looked at, or for the wallpaper there is now.
     func choose(style: String) {
-        if picked != nil {
-            pickedStyle = style
-            return
-        }
         let now = ThemeJob.wallpaper
         if let now, mix.own(now) != nil {
             keep(style, for: now)
@@ -424,17 +419,17 @@ final class SettingsModel: ObservableObject {
     }
     static func about(_ n: String, _ c: Config) -> (name: String, icon: String) {
         let known = [
-            "modes": ("Switched on", "togglepower"),
             "clock": ("Clock", "clock"), "workspaces": ("Workspaces", "square.grid.3x1.below.line.grid.1x2"), "music": ("Music", "music.note"),
             "tray": ("App icons", "menubar.arrow.up.rectangle"), "brightness": ("Brightness", "sun.max"),
             "volume": ("Volume", "speaker.wave.2"), "wifi": ("Wi-Fi", "wifi"), "bluetooth": ("Bluetooth", "bluetooth"),
             "battery": ("Battery", "battery.75percent"), "control": ("Control center", "switch.2"), "notifications": ("Notifications", "bell"),
             "session": ("Session", "power"), "shelf": ("File shelf", "tray"), "app": ("Active app", "macwindow"), "privacy": ("Mic and camera", "mic"),
+            "modes": ("Switched on", "togglepower"),
             "spacer": ("Space", "arrow.left.and.right"), "text": ("Text", "textformat"),
         ]
         if let k = known[n] { return k }
         if let t = c.own(n, "type") as? String, let k = known[t] { return (k.0 + " " + (n.split(separator: "-").last.map(String.init) ?? ""), k.1) }
         if let e = Extension.installed(n, c.dir) { return (e.name, e.icon) }
-        return (n, c.own(n, "icon") as? String ?? "terminal")
+        return (SettingRow.spoken(n), c.own(n, "icon") as? String ?? "terminal")
     }
 }

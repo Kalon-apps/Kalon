@@ -3,9 +3,13 @@ import AppKit
 /// The settings and colours that panels and the settings app are drawn with.
 enum Skin {
     private(set) static var config: Config!, theme: Theme!
+    /// Goes up when a colour is another one, for whatever draws itself again only when it must.
+    private(set) static var version = 0
     static func use(_ new: Config) {
         config = new
+        let last = theme
         theme = Theme(config: new)
+        if last?.roles != theme.roles || last?.dark != theme.dark { version += 1 }
     }
 }
 

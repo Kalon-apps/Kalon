@@ -3,8 +3,9 @@ import CryptoKit
 
 /// Small versions of the wallpapers. Making one means reading a picture of several megabytes, so each is made once and kept.
 final class Thumbs: ObservableObject {
-    @Published private(set) var images: [URL: NSImage] = [:]
-    private var asked: Set<URL> = []
+    /// Not published: each tile hears about its own picture, so the page does not draw itself again for every one that arrives.
+    private(set) var images: [URL: CGImage] = [:]
+    private var waiting: [URL: [(CGImage) -> Void]] = [:]
     private let folder: URL
     private let queue = OperationQueue()
     init(folder: URL = HomeFolder.cache.appendingPathComponent("wallpapers")) {
@@ -13,11 +14,18 @@ final class Thumbs: ObservableObject {
         queue.qualityOfService = .userInitiated
     }
 
-    func want(_ url: URL) {
-        guard asked.insert(url).inserted else { return }
+    func want(_ url: URL, _ done: @escaping (CGImage) -> Void) {
+        if let image = images[url] { return done(image) }
+        waiting[url, default: []].append(done)
+        guard waiting[url]?.count == 1 else { return }
         queue.addOperation { [weak self, folder] in
-            guard let image = Self.image(url, in: folder) else { return }
-            DispatchQueue.main.async { self?.images[url] = NSImage(cgImage: image, size: NSSize(width: image.width / 2, height: image.height / 2)) }
+            let image = Self.image(url, in: folder)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.images[url] = image
+                let all = self.waiting.removeValue(forKey: url) ?? []
+                if let image { all.forEach { $0(image) } }
+            }
         }
     }
     /// Removes what was kept of pictures that are gone or have changed.

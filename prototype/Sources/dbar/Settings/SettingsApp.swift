@@ -42,6 +42,10 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             snapshot(args[i + 1], NSSize(width: w, height: h))
             return
         }
+        if let i = args.firstIndex(of: "--scroll"), args.count > i + 2, let w = Double(args[i + 1]), let h = Double(args[i + 2]) {
+            ScrollCheck.run(window, NSSize(width: w, height: h)) { [m] in m.objectWillChange.send() }
+            return
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         DistributedNotificationCenter.default().addObserver(forName: .init("dbar.page"), object: nil, queue: .main) { [weak self] n in
@@ -53,7 +57,6 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func snapshot(_ file: String, _ size: NSSize) {
         window.setContentSize(size)
         if let i = CommandLine.arguments.firstIndex(of: "--find") { m.query = CommandLine.arguments[i + 1] }
-        if let i = CommandLine.arguments.firstIndex(of: "--pick") { m.pick(URL(fileURLWithPath: CommandLine.arguments[i + 1])) }
         if let i = CommandLine.arguments.firstIndex(of: "--offer") {
             m.offered = (try? AppFormat.read(URL(fileURLWithPath: CommandLine.arguments[i + 1]))) ?? []
         }
@@ -72,6 +75,10 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// While you type it takes back your typing, and otherwise your last change.
     @objc private func undo() {
         if let text = window.firstResponder as? NSTextView, let typed = text.undoManager, typed.canUndo { typed.undo() } else { m.undo() }
+    }
+    @objc private func turn(_ item: NSMenuItem) {
+        m.query = ""
+        if let page = Page.all.first(where: { $0.name == item.title }) { m.open(page.id) }
     }
     private func menus() {
         let bar = NSMenu()
@@ -94,6 +101,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 ("Cut", #selector(NSText.cut(_:)), "x", nil), ("Copy", #selector(NSText.copy(_:)), "c", nil), ("Paste", #selector(NSText.paste(_:)), "v", nil),
                 ("Select All", #selector(NSText.selectAll(_:)), "a", nil),
             ])
+        add("Go", Page.all.enumerated().map { ($1.name, #selector(turn), "\($0 + 1)", self) })
         NSApp.mainMenu = bar
     }
 }

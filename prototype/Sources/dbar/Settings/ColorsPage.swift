@@ -5,15 +5,14 @@ struct ColorsPage: View {
     var body: some View {
         PaletteCard(m: m)
         Card {
-            row("mode")
-            row("eink")
+            SettingRows(m: m, list: ["mode", "eink"].compactMap { key in SettingsList.of("theme").first { $0.key == key } }, t: .theme)
         }
         if ["wallpaper", ""].contains(m.config.str("theme", "source")), !m.mix.names.isEmpty { MixCard(m: m, previews: m.previews) }
-        WallpaperCard(m: m, previews: m.previews)
-        SettingCards(m: m, list: SettingsList.of("wallpaper"), t: .wallpaper, title: "Pictures")
-        SettingCards(m: m, list: SettingsList.of("theme").filter { ["colors", "command"].contains($0.key) }, t: .theme, title: "Your own colours")
+        SettingCards(m: m, list: SettingsList.of("wallpaper"), t: .wallpaper, title: "Wallpaper")
+        WallpaperCard(m: m)
+        SettingCards(
+            m: m, list: SettingsList.of("theme").filter { ["colors", "command"].contains($0.key) }, t: .theme, title: "Your own colours", folds: false)
     }
-    private func row(_ key: String) -> some View { SettingRow(m: m, s: SettingsList.of("theme").first { $0.key == key }!, t: .theme) }
 }
 
 // MARK: palettes
@@ -26,7 +25,7 @@ private struct PaletteCard: View {
         let all = m.names("palettes", "json")
         let names = all.filter(starred.contains) + all.filter { !starred.contains($0) }
         Card(title: "Colours from") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+            Tiles(columns: 4) {
                 PaletteTile(
                     name: "Your wallpaper", config: m.config,
                     file: Theme.wallpaperFile(m.config), on: ["wallpaper", ""].contains(source)
@@ -58,27 +57,67 @@ struct PaletteTile: View {
     var body: some View {
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 0) { ForEach([false, true], id: \.self) { half(Theme(config: config, file: file, data: data, dark: $0)) } }
-                    .frame(height: 70).clipShape(RoundedRectangle(cornerRadius: 9))
+                PaletteDrawing(swatch: Swatch.of(config, file: file, data: data)).equatable().frame(height: 70)
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(ink(on ? "primary" : "outline_variant"), lineWidth: on ? 2 : 1))
                 Text(name).font(.system(size: 12, weight: on ? .semibold : .regular)).lineLimit(1)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : [])
             .overlay(alignment: .topTrailing) { if let star, star.on || over { Star(on: star.on, press: star.press) } }.onHover { over = $0 }
     }
-    private func half(_ theme: Theme) -> some View {
-        func color(_ role: String) -> Color { Color(nsColor: theme.color(role)) }
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 3) {
-                Capsule().fill(color("primary")).frame(width: 13, height: 5)
-                ForEach(0..<2, id: \.self) { _ in Circle().fill(color("on_surface_variant")).frame(width: 5, height: 5) }
-                Spacer(minLength: 0)
-            }.padding(.horizontal, 7).frame(height: 13).background(color("surface_container_high"))
-            Text("Aa").font(.system(size: 13, weight: .semibold)).foregroundStyle(color("on_surface")).padding(.horizontal, 8)
-            HStack(spacing: 4) { ForEach(["primary", "secondary", "tertiary", "error"], id: \.self) { Circle().fill(color($0)).frame(width: 9, height: 9) } }
-                .padding(.horizontal, 8)
-            Spacer(minLength: 0)
-        }.frame(maxWidth: .infinity, alignment: .leading).background(color("surface"))
+}
+/// The colours of one palette, worked out once for each version of its file. A page shows twenty, and draws them again and again.
+final class Swatch {
+    let sides: [Theme]
+    private init(_ config: Config, _ file: URL?, _ data: Data?) { sides = [false, true].map { Theme(config: config, file: file, data: data, dark: $0) } }
+
+    private struct Key: Hashable { let path: String?, changed: timespec?, data: Data? }
+    private static var known: [Key: Swatch] = [:]
+    static func of(_ config: Config, file: URL?, data: Data?) -> Swatch {
+        let key = Key(path: file?.path, changed: file.flatMap(changed), data: data)
+        if let swatch = known[key] { return swatch }
+        if known.count > 300 { known = [:] }
+        let new = Swatch(config, file, data)
+        known[key] = new
+        return new
+    }
+    private static func changed(_ file: URL) -> timespec? {
+        var facts = stat()
+        return stat(file.path, &facts) == 0 ? facts.st_mtimespec : nil
+    }
+}
+extension timespec: @retroactive Hashable {
+    public static func == (a: timespec, b: timespec) -> Bool { a.tv_sec == b.tv_sec && a.tv_nsec == b.tv_nsec }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(tv_sec)
+        hasher.combine(tv_nsec)
+    }
+}
+/// One drawing instead of twenty shapes, so that a page full of them scrolls without effort.
+private struct PaletteDrawing: View, Equatable {
+    let swatch: Swatch
+    static func == (a: Self, b: Self) -> Bool { a.swatch === b.swatch }
+    var body: some View {
+        Canvas { page, size in
+            page.clip(to: Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 9))
+            for (index, theme) in swatch.sides.enumerated() {
+                let left = size.width / 2 * CGFloat(index)
+                let wide = size.width / 2
+                func fill(_ path: Path, _ role: String) { page.fill(path, with: .color(Color(nsColor: theme.color(role)))) }
+                func dot(_ x: CGFloat, _ y: CGFloat, _ side: CGFloat, _ role: String) {
+                    fill(Path(ellipseIn: CGRect(x: left + x, y: y, width: side, height: side)), role)
+                }
+                fill(Path(CGRect(x: left, y: 0, width: wide, height: size.height)), "surface")
+                fill(Path(CGRect(x: left, y: 0, width: wide, height: 13)), "surface_container_high")
+                fill(Path(roundedRect: CGRect(x: left + 7, y: 4, width: 13, height: 5), cornerRadius: 2.5), "primary")
+                for place in 0..<2 { dot(23 + CGFloat(place) * 8, 4, 5, "on_surface_variant") }
+                page.draw(
+                    Text("Aa").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(nsColor: theme.color("on_surface"))),
+                    at: CGPoint(x: left + 8, y: 20), anchor: .topLeading)
+                // Closer together where there is little room.
+                let step = min(13, (wide - 16 - 9) / 3)
+                for (place, role) in ["primary", "secondary", "tertiary", "error"].enumerated() { dot(8 + CGFloat(place) * step, 43, 9, role) }
+            }
+        }
     }
 }
 /// Puts something among the favourites, which come first.
@@ -177,22 +216,16 @@ private struct CommunityList: View {
 }
 
 // MARK: wallpapers
-/// A star on a picture: always there on a favourite, on others while the pointer is over them.
-private struct Starred: ViewModifier {
-    let on: Bool, press: () -> Void
-    @State private var over = false
-    func body(content: Content) -> some View { content.overlay(alignment: .topTrailing) { if on || over { Star(on: on, press: press) } }.onHover { over = $0 } }
-}
-/// The ways to colour the wallpaper that is there, or the one being looked at.
+/// The ways to colour the wallpaper that is there.
 private struct MixCard: View {
     @ObservedObject var m: SettingsModel
     @ObservedObject var previews: MixPreviews
     var body: some View {
         let mix = m.mix
-        let picture = m.picked ?? ThemeJob.wallpaper
-        let now = m.pickedStyle ?? mix.style(picture)
-        Card(title: m.picked == nil ? "Colour mode" : "Colour mode for \(m.picked!.deletingPathExtension().lastPathComponent)") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 5), spacing: 12) {
+        let picture = ThemeJob.wallpaper
+        let now = mix.style(picture)
+        Card(title: "Colour mode") {
+            Tiles(columns: 5) {
                 ForEach(mix.names, id: \.self) { name in
                     if let data = previews.colors[name] {
                         PaletteTile(name: name.capitalized, config: m.config, data: data, on: name == now) { m.choose(style: name) }
@@ -204,81 +237,56 @@ private struct MixCard: View {
                     }
                 }
             }.padding(14).disabled(m.working != nil)
-            if m.picked == nil, let picture {
+            if let picture {
                 HStack {
                     Text("Only for this wallpaper")
                     Spacer()
                     Switch(on: mix.own(picture) != nil, label: "Only for this wallpaper") {
                         m.keep(mix.own(picture) == nil ? mix.general : nil, for: picture)
                     }
-                }.padding(.horizontal, 16).padding(.bottom, 14)
+                }.padding(.horizontal, 14).padding(.bottom, 14)
             }
         }.onChange(of: picture, initial: true) { previews.show(picture) }
     }
 }
 private struct WallpaperCard: View {
     @ObservedObject var m: SettingsModel
-    @ObservedObject var previews: MixPreviews
     @StateObject private var thumbs = Thumbs()
-    private static let kinds = ["jpg", "jpeg", "png", "heic", "avif", "webp", "tiff"]
     var body: some View {
         let folder = HomeFolder.full(m.config.str("wallpaper", "folder"))
         let starred = m.favorites(.wallpaper)
-        let found = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter {
-            Self.kinds.contains($0.pathExtension.lowercased())
-        }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        let files = found.filter { starred.contains($0.lastPathComponent) } + found.filter { !starred.contains($0.lastPathComponent) }
+        let files = Wallpapers.favoritesFirst(Wallpapers.pictures(in: folder), starred)
         let now = ThemeJob.wallpaper?.lastPathComponent
-        Card(title: "Wallpapers") {
-            if let url = m.picked { picked(url).padding(14) }
+        Card(title: "Your pictures") {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                 ForEach(files, id: \.self) { url in
+                    let name = url.lastPathComponent
                     Button {
-                        m.pick(url)
+                        m.use(wallpaper: url)
                     } label: {
-                        picture(url).frame(height: 92).clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8).strokeBorder(
-                                    ink(m.picked == url ? "tertiary" : now == url.lastPathComponent ? "primary" : "none"), lineWidth: 3)
-                            ).contentShape(Rectangle())
-                    }.buttonStyle(.plain).onAppear { thumbs.want(url) }.help(url.lastPathComponent)
-                        .modifier(Starred(on: starred.contains(url.lastPathComponent)) { m.star(.wallpaper, url.lastPathComponent) })
+                        WallpaperTile(url: url, thumbs: thumbs, on: now == name)
+                    }.buttonStyle(Pressed()).help(name).accessibilityLabel(name)
+                        .overlay(alignment: .topTrailing) { Star(on: starred.contains(name)) { m.star(.wallpaper, name) } }
                 }
-            }.padding(14)
+            }.padding(14).animation(Animation(.fade), value: starred)
             if files.isEmpty {
                 Text("There are no pictures in \(folder.path).").foregroundStyle(ink("on_surface_variant")).padding([.horizontal, .bottom], 16)
             }
         }.onAppear { thumbs.keepOnly(files) }
     }
-    private func picture(_ url: URL) -> some View {
-        ink("on_surface/0.08").overlay { if let image = thumbs.images[url] { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) } }
-    }
-    private func picked(_ url: URL) -> some View {
-        HStack(spacing: 16) {
-            picture(url).frame(width: 190, height: 112).clipShape(RoundedRectangle(cornerRadius: 9))
-            VStack(alignment: .leading, spacing: 9) {
-                Text(url.deletingPathExtension().lastPathComponent).fontWeight(.semibold).lineLimit(1)
-                if let data = previews.colors[m.pickedStyle ?? m.mix.style(url)] {
-                    let theme = Theme(config: m.config, data: data)
-                    HStack(spacing: 6) {
-                        ForEach(["surface", "surface_container_high", "outline_variant", "primary", "tertiary", "on_surface"], id: \.self) {
-                            Circle().fill(Color(nsColor: theme.color($0))).frame(width: 24, height: 24).overlay(Circle().strokeBorder(ink("on_surface/0.15")))
-                        }
-                    }
-                } else if !m.mix.names.isEmpty {
-                    Text("Reading its colours…").foregroundStyle(ink("on_surface_variant"))
-                }
-                HStack {
-                    Button("Use this wallpaper") { m.apply(wallpaper: url) }.disabled(m.working != nil)
-                    Button("Cancel") { m.picked = nil }
-                }
-                if m.config.flag("theme", "eink") {
-                    Text("Ink on paper is on, so these colours stay hidden until you turn it off.").font(.system(size: 11)).foregroundStyle(
-                        ink("on_surface_variant")
-                    ).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 0)
-        }
+}
+private struct WallpaperTile: View {
+    let url: URL, thumbs: Thumbs, on: Bool
+    @State private var image: CGImage?
+    @State private var over = false
+    var body: some View {
+        ink("on_surface/0.08").overlay {
+            if let image = image ?? thumbs.images[url] { Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fill) }
+        }.frame(height: 92).clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ink(on ? "primary" : over ? "primary/0.5" : "none"), lineWidth: 3)).contentShape(
+                Rectangle()
+            )
+            .onHover { over = $0 }
+            .onAppear { thumbs.want(url) { image = $0 } }
     }
 }

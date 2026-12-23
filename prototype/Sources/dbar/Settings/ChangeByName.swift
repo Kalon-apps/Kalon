@@ -188,7 +188,7 @@ extension Setting {
             value = one
         case "color": value = text.hasPrefix("#") ? text : word.replacingOccurrences(of: " ", with: "_")
         case "list": value = text.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        case "text", "font", "format", "duration", "symbol", "action": break
+        case "text", "folder", "font", "format", "duration", "symbol", "action": break
         default: return .cannot
         }
         return problem(value).map { .unclear($0) } ?? .new(value)

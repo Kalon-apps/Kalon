@@ -105,7 +105,7 @@ struct Lane: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Symbol(name: "rectangle.3.group", size: 10)
-                    Text(g).font(.system(size: 11, weight: .semibold))
+                    Text(SettingRow.spoken(g)).font(.system(size: 11, weight: .semibold)).lineLimit(1)
                     Spacer()
                 }.foregroundStyle(ink("on_surface_variant")).contentShape(Rectangle())
                     .onTapGesture { m.open("group." + g) }
@@ -134,7 +134,7 @@ struct Chip: View {
         let a = SettingsModel.about(w, m.config)
         HStack(spacing: 8) {
             Symbol(name: a.icon, size: 12).frame(width: 18)
-            Text(a.name).lineLimit(1)
+            Text(a.name).lineLimit(1).minimumScaleFactor(0.8).help(a.name)
             if wide { Spacer(minLength: 0) }
             if inBar {
                 Button {

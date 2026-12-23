@@ -137,9 +137,23 @@ import Testing
         #expect(try !home.config("[bar]\nleft = [\"clock\"]").files.contains { $0.lastPathComponent == "main.lua" })
     }
     @Test func everyWidgetToPickHasANameAndAPicture() {
-        #expect(WidgetKinds.ready.count == 15 && Set(["tray", "privacy", "shelf"]).isSubset(of: WidgetKinds.ready))
+        #expect(WidgetKinds.ready.count == 16 && Set(["tray", "privacy", "shelf"]).isSubset(of: WidgetKinds.ready))
         let config = SettingsModel(file: home.file).config
         for name in WidgetKinds.ready { #expect(SettingsModel.about(name, config).name != name, "\(name) needs a name in SettingsModel.about") }
+    }
+    /// The watch on the file hears about the app's own changes too, and drawing the page a second time for them is felt.
+    @Test func aChangeOfItsOwnIsDrawnOnce() async throws {
+        home.write("[bar]\ngap = 4\n", to: "dbar.toml")
+        let model = SettingsModel(file: home.file)
+        var drawn = 0
+        let count = model.objectWillChange.sink { drawn += 1 }
+        model.set(.bar, "gap", 9.0)
+        let own = drawn
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(own > 0 && drawn == own, "\(drawn - own) more")
+        home.write("[bar]\ngap = 12\n", to: "dbar.toml")
+        #expect(await wait(3) { model.config.num("bar", "gap") == 12 }, "somebody else's change is still heard")
+        count.cancel()
     }
     @Test func theMostSpecificSettingWins() {
         let model = SettingsModel(file: home.file)

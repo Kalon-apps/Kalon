@@ -35,7 +35,7 @@ struct SettingsWindow: View {
         let page = Page.all.first { $0.id == m.page } ?? Page.all[0]
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
-                ForEach(Page.all) { p in
+                ForEach(Array(Page.all.enumerated()), id: \.element.id) { number, p in
                     Button {
                         m.open(p.id)
                     } label: {
@@ -47,7 +47,9 @@ struct SettingsWindow: View {
                             }
                         }.padding(.horizontal, 10).frame(height: 34).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).help(p.name).foregroundStyle(ink(p.id == m.page && m.query.isEmpty ? "on_primary" : "on_surface")).background(
+                    .buttonStyle(.plain).help("\(p.name) (⌘\(number + 1))").foregroundStyle(
+                        ink(p.id == m.page && m.query.isEmpty ? "on_primary" : "on_surface")
+                    ).background(
                         ink(p.id == m.page && m.query.isEmpty ? "primary" : "none"), in: RoundedRectangle(cornerRadius: 9))
                 }
                 Spacer()

@@ -17,9 +17,6 @@ import Testing
         model.choose(style: "vivid")
         #expect(model.mix.general == "vivid")
         let other = URL(fileURLWithPath: "/pictures/some where.jpg")
-        model.pick(other)
-        model.choose(style: "duet")
-        #expect(model.pickedStyle == "duet" && model.mix.general == "vivid" && model.mix.own(other) == nil)  // only looked at so far
         model.keep("duet", for: other)
         #expect(model.mix.style(other) == "duet" && model.config.problems == [])
         model.keep(nil, for: other)

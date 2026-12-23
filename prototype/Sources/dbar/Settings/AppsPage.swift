@@ -10,6 +10,8 @@ struct ColoredApp: Identifiable, Equatable {
     let id: String, name: String, state: State, colors: [String]
     /// What is left to do by hand, once.
     var tip: String?
+    /// Where its format is, when somebody added it.
+    var folder: URL?
 
     /// The colours a file uses most, in the order they first appear.
     static func colors(_ texts: [String]) -> [String] {
@@ -51,7 +53,7 @@ final class ColoredApps: ObservableObject {
                 }
                 return ColoredApp(
                     id: theme.id, name: theme.name, state: state, colors: on ? ColoredApp.colors(theme.files.map { read(HomeFolder.full($0.to)) }) : [],
-                    tip: on ? theme.tip : nil)
+                    tip: on ? theme.tip : nil, folder: theme.added)
             }
             let sorted = found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             DispatchQueue.main.async { if self?.all != sorted { self?.all = sorted } }
@@ -160,7 +162,7 @@ struct AppsPage: View {
                 }
             }.opacity(app.state == .off ? 0.35 : 1).accessibilityHidden(true)
             if case .behind = app.state { Button("Try again") { again() }.controlSize(.small) }
-            if let folder = m.ownThemes.first(where: { $0.id == app.id })?.added {
+            if let folder = app.folder {
                 Menu {
                     Button("Open its folder") { NSWorkspace.shared.open(folder) }
                     Button("Remove it") { m.remove(app.id, folder) { apps.troubles = $0 } }
@@ -187,11 +189,18 @@ struct AppPicture: View {
     let name: String
     var body: some View {
         if let app = Self.apps[Self.plain(name)] {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable()
+            Image(nsImage: Self.icon(app)).resizable()
         } else {
             Symbol(name: "terminal", size: 14).foregroundStyle(ink("on_surface_variant")).frame(maxWidth: .infinity, maxHeight: .infinity).background(
                 ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 7))
         }
+    }
+    private static var icons: [URL: NSImage] = [:]
+    private static func icon(_ app: URL) -> NSImage {
+        if let icon = icons[app] { return icon }
+        let icon = NSWorkspace.shared.icon(forFile: app.path)
+        icons[app] = icon
+        return icon
     }
     private static func plain(_ name: String) -> String { name.lowercased().filter { $0.isLetter || $0.isNumber } }
     /// The way the app itself writes its name.
