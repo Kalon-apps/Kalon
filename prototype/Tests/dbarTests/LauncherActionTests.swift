@@ -90,6 +90,7 @@ import Testing
         ("brightness", "brightness.set."), ("dim", "brightness.down"), ("brighter", "brightness.up"),
         ("speaker", "sound.output."), ("headphones", "sound.output."), ("airpods", "sound.output."), ("audio output", "sound.output."),
         ("choose microphone", "sound.input."), ("audio input", "sound.input."), ("wallpaper", "wallpaper.next"), ("change background", "wallpaper.next"),
+        ("wallpaper", "wallpaper.pick"), ("wallpaper picker", "wallpaper.pick"), ("choose background", "wallpaper.pick"),
         ("lock", "session.lock"), ("lock screen", "session.lock"), ("log out", "panel.session"), ("logout", "panel.session"),
         ("screen recording", "screenshot.open"), ("record screen", "screenshot.open"), ("play", "music.toggle"), ("pause", "music.toggle"),
         ("next song", "music.next"), ("skip song", "music.next"), ("next track", "music.next"), ("previous track", "music.previous"),
@@ -106,7 +107,7 @@ import Testing
     /// Of those that fit equally well, the launcher shows the one with the shortest name and words first.
     @Test(arguments: [
         ("night_light.toggle", "night_light.warmth."), ("volume.set.", "volume.up"), ("volume.set.", "volume.down"), ("brightness.set.", "brightness.up"),
-        ("brightness.set.", "brightness.down"),
+        ("brightness.set.", "brightness.down"), ("wallpaper.pick", "wallpaper.next"),
     ])
     func whatIsMeantMostOftenComesFirst(_ one: String, _ other: String) throws {
         func length(_ action: String) throws -> Int {

@@ -78,6 +78,9 @@ extension Actions {
             ScreenSource.shared.toggleWarm()
         },
         Action(name: "true_tone.toggle", title: "True Tone on or off", symbol: "sun.haze", words: "white balance") { ScreenSource.shared.toggleTrueTone() },
+        Action(name: "wallpaper.pick", title: "Pick a wallpaper", symbol: "photo.on.rectangle", words: "picker choose background") {
+            Bridges.current.openPanel(PanelRequest.wallpapers, from: nil, widget: nil)
+        },
         Action(name: "wallpaper.next", title: "Next wallpaper", symbol: "photo", words: "change wallpaper background picture") {
             Bridges.current.bar(.wallpaper)
         },

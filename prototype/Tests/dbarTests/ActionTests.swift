@@ -92,6 +92,11 @@ final class Notebook: Bridge {
         }
     }
 
+    @Test func theWallpaperPickerOpensAndIsOfferedForClicks() {
+        #expect(Actions.perform("wallpaper.pick", by: .stranger) && notes.said == ["panel wallpapers"])
+        #expect(Actions.choices.contains { $0.name == "wallpaper.pick" && $0.title == "Pick a wallpaper" })
+    }
+
     // MARK: actions that need a word more
     /// Another program gets no answer, so instead of nothing the place opens where it can be chosen.
     @Test(arguments: [

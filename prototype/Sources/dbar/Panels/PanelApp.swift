@@ -3,9 +3,11 @@ import SwiftUI
 /// The panel program. The bar starts it when the pointer arrives and tells it what to open; it ends after a quiet while.
 final class PanelApp: NSObject, NSApplicationDelegate {
     private static let patience = 45.0
+    private static let patienceAfterPictures = 5.0  // nobody picks a wallpaper twice in a row, and pictures leave a lot of memory behind
     let file: SettingsFile
     private let input = FileHandle.standardInput
-    private var shows = "", window: PanelWindow?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?, escape: EscapeKey?
+    private var shows = "", window: PanelWindow?, picker: WallpaperPicker?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?,
+        escape: EscapeKey?
 
     init(file: URL) {
         self.file = SettingsFile(file)
@@ -35,7 +37,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             WifiSource.wake()
         }
         DispatchQueue.main.async { [self] in
-            guard window == nil, Toasts.shared.isEmpty else { return }
+            guard !isOpen, Toasts.shared.isEmpty else { return }
             Skin.use(settings)
             let sample = PanelRequest(kind: SessionPanel.name, anchor: .zero, bar: .zero, edge: "top")
             let view = NSHostingView(rootView: SessionPanel.body(sample).font(face(13)).fixedSize())
@@ -72,16 +74,37 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     }
 
     // MARK: one panel at a time
+    private var isOpen: Bool { window != nil || picker != nil }
     private func open(_ request: PanelRequest) {
         let config = settings
         Skin.use(config)
         use(config)
         if let feed = request.feed { FeedModel.shared.load(feed, trusted: request.trusted) }
         if let past = request.past { SystemSource.shared.begin(with: past) }
+        Motion.use(config)
+        shows = request.kind
+        rest?.invalidate()
+        escape = EscapeKey { [weak self] in self?.close() }
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }  // the bar decides about its own clicks
+        }
+        picker?.leave()
+        picker = nil
+        if request.kind == PanelRequest.wallpapers { openPicker(request, config) } else { openPanel(request, config) }
+    }
+    private func openPicker(_ request: PanelRequest, _ config: Config) {
+        window?.leave()
+        window = nil
+        keep = nil
+        let new = WallpaperPicker(config, bar: request.bar, edge: request.edge) { [weak self] in self?.close() }
+        new.previewed = { [weak self] in self?.reply(.preview($0)) }
+        picker = new
+        new.show()
+    }
+    private func openPanel(_ request: PanelRequest, _ config: Config) {
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
-        shows = request.kind
-        Motion.use(config)
         // One panel turns into the next. Only at another bar a new one begins.
         if let old = window, old.place != .init(request) {
             old.leave()
@@ -92,35 +115,32 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         let content = kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”."))
         stage.show(
             AnyView(content.font(face(13)).foregroundStyle(ink("on_surface")).padding(config.num("panel", "padding"))), at: request.anchor)
-        if let clicks { NSEvent.removeMonitor(clicks) }
-        rest?.invalidate()
-        escape = EscapeKey { [weak self] in self?.close() }
-        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }  // the bar decides about its own clicks
-        }
     }
     private func toast(_ note: Note, _ place: PanelOrder.Place) {
-        if window == nil { Skin.use(settings) }
+        if !isOpen { Skin.use(settings) }
         rest?.invalidate()
         Toasts.shared.empty = { [weak self] in self?.restSoon() }
         Toasts.shared.show(note, at: place) { [weak self] in self?.reply(.note($0, $1)) }
     }
     func close(tell: Bool = true) {
-        guard let old = window else { return }
-        window = nil
-        old.leave()
+        guard isOpen else { return }
+        if picker?.applied == true { reply(.previewKept) }
+        window?.leave()
+        picker?.leave()
+        let patience = picker == nil ? Self.patience : Self.patienceAfterPictures
+        (window, picker) = (nil, nil)
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
         escape = nil
         keep = nil
         if tell { reply(.closed) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }  // a panel's worth of memory goes back to macOS
-        restSoon()
+        restSoon(patience)
     }
-    private func restSoon() {
-        guard window == nil, Toasts.shared.isEmpty else { return }
+    private func restSoon(_ patience: Double = patience) {
+        guard !isOpen, Toasts.shared.isEmpty else { return }
         rest?.invalidate()
-        rest = .scheduledTimer(withTimeInterval: Self.patience, repeats: false) { _ in exit(0) }
+        rest = .scheduledTimer(withTimeInterval: patience, repeats: false) { _ in exit(0) }
     }
     fileprivate func reply(_ reply: PanelReply) { try? FileHandle.standardOutput.write(contentsOf: Wire.line(reply) + [10]) }
 }
