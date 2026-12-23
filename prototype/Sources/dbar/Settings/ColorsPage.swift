@@ -167,25 +167,6 @@ private struct CommunityList: View {
 }
 
 // MARK: wallpapers
-final class Thumbs: ObservableObject {
-    @Published var images: [URL: NSImage] = [:]
-    private var asked: Set<URL> = []
-    private let queue = DispatchQueue(label: "thumbs", qos: .utility)
-    func want(_ url: URL) {
-        guard asked.insert(url).inserted else { return }
-        queue.async {
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                let image = CGImageSourceCreateThumbnailAtIndex(
-                    source, 0,
-                    [
-                        kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                        kCGImageSourceThumbnailMaxPixelSize: 340,
-                    ] as CFDictionary)
-            else { return }
-            DispatchQueue.main.async { self.images[url] = NSImage(cgImage: image, size: NSSize(width: image.width / 2, height: image.height / 2)) }
-        }
-    }
-}
 private struct WallpaperCard: View {
     @ObservedObject var m: SettingsModel
     @StateObject private var thumbs = Thumbs()
@@ -195,7 +176,7 @@ private struct WallpaperCard: View {
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter {
             Self.kinds.contains($0.pathExtension.lowercased())
         }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-        let now = ThemeJob.wallpaper
+        let now = ThemeJob.wallpaper?.lastPathComponent
         Card(title: "Wallpapers") {
             if let url = m.picked { picked(url).padding(14) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
@@ -206,7 +187,7 @@ private struct WallpaperCard: View {
                         picture(url).frame(height: 92).clipShape(RoundedRectangle(cornerRadius: 8))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 8).strokeBorder(
-                                    ink(m.picked == url ? "tertiary" : now?.lastPathComponent == url.lastPathComponent ? "primary" : "none"), lineWidth: 3)
+                                    ink(m.picked == url ? "tertiary" : now == url.lastPathComponent ? "primary" : "none"), lineWidth: 3)
                             ).contentShape(Rectangle())
                     }.buttonStyle(.plain).onAppear { thumbs.want(url) }.help(url.lastPathComponent)
                 }
@@ -214,7 +195,7 @@ private struct WallpaperCard: View {
             if files.isEmpty {
                 Text("There are no pictures in \(folder.path).").foregroundStyle(ink("on_surface_variant")).padding([.horizontal, .bottom], 16)
             }
-        }
+        }.onAppear { thumbs.keepOnly(files) }
     }
     private func picture(_ url: URL) -> some View {
         ink("on_surface/0.08").overlay { if let image = thumbs.images[url] { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) } }

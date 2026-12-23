@@ -13,7 +13,9 @@ import Testing
             #expect(Palette.contrast(side[text]!, side[behind]!) >= least, "\(text) on \(behind), \(what)")
         }
     }
-    @Test(arguments: [("surface", 1.0, false, true), ("surface", 0.3, false, false), ("surface/0.3", 1, false, false), ("surface", 0.3, true, true), ("none", 1, false, true)])
+    @Test(arguments: [
+        ("surface", 1.0, false, true), ("surface", 0.3, false, false), ("surface/0.3", 1, false, false), ("surface", 0.3, true, true), ("none", 1, false, true),
+    ])
     func aShadowNeedsSomethingThatCastsIt(background: String, opacity: Double, blur: Bool, wanted: Bool) throws {
         let config = try Home().config("[bar]\nshadow = true\nbackground = \"\(background)\"\nbackground_opacity = \(opacity)\nblur = \(blur)\n")
         #expect(Theme(config: config).shadow("bar", config) == wanted)
@@ -155,7 +157,9 @@ extension UsingTheHomeFolder {
             let app = try theme()
             home.write("my own", to: "app/themes/dbar")
             let themes = AppThemes(all: [app], template: template)
-            func lock(_ mode: Int) throws { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: home.folder.appendingPathComponent("app").path) }
+            func lock(_ mode: Int) throws {
+                try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: home.folder.appendingPathComponent("app").path)
+            }
             try lock(0o500)  // its settings can be read but not changed
             #expect(themes.apply(["x"]).count == 1)
             try lock(0o700)

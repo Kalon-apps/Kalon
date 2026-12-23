@@ -84,7 +84,8 @@ import Testing
         #expect(MenuBarArt.capture([]).isEmpty)
     }
     @Test func anUpdatedAppGetsANewPicture() {
-        let old = Date(timeIntervalSince1970: 100), new = Date(timeIntervalSince1970: 200)
+        let old = Date(timeIntervalSince1970: 100)
+        let new = Date(timeIntervalSince1970: 200)
         #expect(MenuBarArt.isGood(new, for: old) && !MenuBarArt.isGood(old, for: new) && !MenuBarArt.isGood(nil, for: old) && MenuBarArt.isGood(old, for: nil))
     }
     @Test func aPlainIconKeepsItsShape() {
