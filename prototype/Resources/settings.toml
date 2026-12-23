@@ -45,6 +45,24 @@ default = ["privacy", "tray", "brightness", "volume", "wifi", "control", "batter
 hidden = true
 [[setting]]
 in = ["bar"]
+section = "With the rest of your Mac"
+key = "hide_apple_menu"
+words = "apple macos menu bar hover top hide file edit reveal"
+name = "Keep Apple’s menu bar away"
+help = "It no longer comes down when the pointer touches the top of the screen. Also in the menu of a right click on the bar."
+type = "switch"
+default = false
+[[setting]]
+in = ["bar"]
+section = "With the rest of your Mac"
+key = "omniwm_room"
+words = "omniwm overlap gap windows tiling side left right"
+name = "Keep OmniWM’s windows clear of the bar"
+help = "Moves OmniWM’s outer gaps along when the bar changes its edge or its size. Off leaves them as they are."
+type = "switch"
+default = false
+[[setting]]
+in = ["bar"]
 section = "See-through"
 key = "background_opacity"
 words = "transparency transparent see-through translucent alpha"

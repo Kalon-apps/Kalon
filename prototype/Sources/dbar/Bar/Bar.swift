@@ -15,7 +15,7 @@ final class Bar: NSView {
         self.screen = screen
         position = config.str("bar", "position")
         let vertical = ["left", "right"].contains(position)
-        look = Look(config: config, theme: theme, vertical: vertical, thickness: max(10, config.num("bar", "thickness")) + (vertical ? 6 : 0))
+        look = Look(config: config, theme: theme, vertical: vertical, thickness: Self.thickness(config))
         home = Self.frame(on: screen, position, look)
         let look = look
         ProblemKind.problem = problem ?? ""
@@ -37,6 +37,14 @@ final class Bar: NSView {
     private final class Panel: NSPanel {
         override var canBecomeKey: Bool { false }
         override func constrainFrameRect(_ frame: NSRect, to: NSScreen?) -> NSRect { frame }  // macOS would push it below the menu bar
+    }
+    /// How much of the screen's edge the bar keeps for itself. One that hides needs none.
+    static func room(_ config: Config) -> Double {
+        if config.flag("bar", "auto_hide") { return 0 }
+        return Double(thickness(config) + config.num("bar", "margin"))
+    }
+    private static func thickness(_ config: Config) -> CGFloat {
+        max(10, config.num("bar", "thickness")) + (["left", "right"].contains(config.str("bar", "position")) ? 6 : 0)
     }
     private static func frame(on screen: NSScreen, _ position: String, _ look: Look) -> NSRect {
         let all = screen.frame
@@ -231,6 +239,7 @@ final class Bar: NSView {
 
     // MARK: the mouse
     override func mouseEntered(with event: NSEvent) {
+        AppleMenuBar.remind()
         show(true, after: 0.05)
         // A pointer that stays is likely to click, so the panel program gets ready.
         warm?.invalidate()

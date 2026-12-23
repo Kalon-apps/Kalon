@@ -7,17 +7,14 @@ import AppKit
 /// their full strength back afterwards. If dbar ended halfway, macOS would undo all of it by itself.
 enum MenuBarPeek {
     private typealias Show = @convention(c) (Int32, CGDirectDisplayID, Bool) -> Int32
-    private typealias Fade = @convention(c) (Int32, Double, Double, Float) -> Int32
-    private static let library = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
-    private static let me = PrivateCall.function(library, "SLSMainConnectionID", as: (@convention(c) () -> Int32).self)?() ?? 0
-    private static let show = PrivateCall.function(library, "SLSSetMenuBarVisibilityOverrideOnDisplay", as: Show.self)
-    private static let fade = PrivateCall.function(library, "SLSSetMenuBarInsetAndAlpha", as: Fade.self)
+    private static let me = AppleMenuBar.me
+    private static let show = PrivateCall.function(AppleMenuBar.library, "SLSSetMenuBarVisibilityOverrideOnDisplay", as: Show.self)
     static let faint: Float = 0.1
 
     /// Not in a rehearsal, not over a full screen app, not while the bar is on show anyway, and not when the pointer is
     /// so close that somebody might click there.
     static var allowed: Bool {
-        guard !Rehearsal.quiet, show != nil, fade != nil, CGPreflightScreenCaptureAccess(), let screen = NSScreen.screens.first else { return false }
+        guard !Rehearsal.quiet, show != nil, AppleMenuBar.canFade, CGPreflightScreenCaptureAccess(), let screen = NSScreen.screens.first else { return false }
         let pointer = NSEvent.mouseLocation
         let near = screen.frame.contains(pointer) && pointer.y > screen.frame.maxY - 70
         return !near && NSEvent.pressedMouseButtons == 0 && !Spaces.fullScreen && MenuBarArt.windows().isEmpty
@@ -25,21 +22,21 @@ enum MenuBarPeek {
 
     /// Pictures of all icons that are there. Takes about half a second, so never on the main queue.
     static func look() -> [(window: MenuBarArt.Window, picture: CGImage)] {
-        guard let show, let fade else { return [] }
+        guard let show else { return [] }
         let display = CGMainDisplayID()
         var found: [(MenuBarArt.Window, CGImage)] = []
-        _ = fade(me, 0, 1, 0)
+        AppleMenuBar.set(0)
         _ = show(me, display, true)
         if wait(0.6, until: { !MenuBarArt.windows().isEmpty }) {
             usleep(60_000)  // the last ones arrive a moment later
             let windows = MenuBarArt.windows()
-            _ = fade(me, 0, 1, faint)
+            AppleMenuBar.set(faint)
             found = MenuBarArt.capture(windows)
-            _ = fade(me, 0, 1, 0)
+            AppleMenuBar.set(0)
         }
         _ = show(me, display, false)
         _ = wait(0.8) { !MenuBarArt.barIsOnScreen }
-        _ = fade(me, 0, 1, 1)
+        AppleMenuBar.settle()
         return found
     }
     private static func wait(_ seconds: Double, until ready: () -> Bool) -> Bool {

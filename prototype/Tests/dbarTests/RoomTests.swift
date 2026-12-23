@@ -1,0 +1,93 @@
+import AppKit
+import Testing
+
+@testable import dbar
+
+/// The bar at another edge: OmniWM's gaps go along, and what the person chose stays.
+@Suite struct RoomForTheBar {
+    private let file = """
+        local settings = {
+            dwindle = { useGlobalGaps = true },
+            gaps = {
+                fullscreenUsesOuterGaps = true,
+                outer = {
+                    bottom = 8,
+                    left = 14,
+                    right = 15.5,
+                    top = 46,
+                },
+                size = 10,
+            },
+            monitorGapOverrides = {},
+            other = { top = 3 },
+        }
+        """
+    @Test func roundTheScreenAndBack() throws {
+        let start = try #require(OmniWMRoom.read(file))
+        #expect(start == ["top": 46, "bottom": 8, "left": 14, "right": 15.5])
+        func taken(_ edge: String) -> OmniWMRoom.Edges { OmniWMRoom.taken(edge, bar: ["left", "right"].contains(edge) ? 45 : 39, notch: 32) }
+        // The gap at the top has room for the bar already, so turning it on changes nothing.
+        let known = OmniWMRoom.guess(start, taken("top"))
+        #expect(OmniWMRoom.moved(start, from: known, to: taken("top")) == start)
+        let left = OmniWMRoom.moved(start, from: known, to: taken("left"))
+        #expect(left == ["top": 39, "bottom": 8, "left": 59, "right": 15.5])  // still below the notch
+        let right = OmniWMRoom.moved(left, from: taken("left"), to: taken("right"))
+        #expect(right["left"] == 14 && right["right"] == 60.5)
+        let text = OmniWMRoom.write(right, into: file)
+        #expect(OmniWMRoom.read(text) == right && text.contains("other = { top = 3 }") && text.contains("right = 60.5,") && text.contains("size = 10"))
+        #expect(OmniWMRoom.write(OmniWMRoom.moved(right, from: taken("right"), to: taken("top")), into: text) == file)
+    }
+    @Test func smallGapsAreMadeLarger() {
+        let gaps = ["top": 8.0, "bottom": 8, "left": 8, "right": 8]
+        let taken = OmniWMRoom.taken("left", bar: 45, notch: 0)
+        #expect(OmniWMRoom.moved(gaps, from: OmniWMRoom.guess(gaps, taken), to: taken) == ["top": 8, "bottom": 8, "left": 53, "right": 8])
+    }
+    @Test(arguments: ["", "gaps = {}", "gaps = { outer = { top = 1 } }", "gaps = { outer = { top = x, bottom = 1, left = 1, right = 1 } }"])
+    func aFileItDoesNotKnowIsLeftAlone(_ text: String) {
+        #expect(OmniWMRoom.read(text) == nil)
+    }
+    /// Reads the person's real file, when there is one, and writes nothing.
+    @Test func theRealFileIsUnderstood() throws {
+        guard let text = try? String(contentsOfFile: NSHomeDirectory() + "/.config/omniwm/settings.luau", encoding: .utf8) else { return }
+        #expect(OmniWMRoom.write(try #require(OmniWMRoom.read(text)), into: text) == text)
+    }
+}
+
+@MainActor @Suite struct LongLines {
+    init() { #expect(Project.ready) }
+    private func widget(_ feed: String, vertical: Bool = false) -> ContentWidget {
+        let config = Config(user: [:], dir: Project.store)
+        let look = Look(config: config, theme: Theme(config: config), vertical: vertical, thickness: 40)
+        let name = "line-\(UUID().uuidString)"
+        FeedSource.shared.accept(Feed(Data(feed.utf8)), for: name)
+        let widget = ContentWidget(Style(name: name, look: look), ExtensionKind.self)
+        widget.refresh()
+        widget.setFrameSize(vertical ? NSSize(width: 40, height: widget.length) : NSSize(width: widget.length, height: 40))
+        widget.layout()
+        return widget
+    }
+    private func moving<T>(_ widget: ContentWidget, _: T.Type) -> T? { widget.layer?.sublayers?.lazy.compactMap { $0 as? T }.first }
+    private let long = String(repeating: "Now we are one in everlasting peace ", count: 3)
+
+    @Test func onlyALineThatIsTooLongGlides() {
+        let gliding = widget(#"{"text":"\#(long)","seconds":5}"#)
+        let first = moving(gliding, GlideLayer.self)
+        #expect(first != nil || Motion.still)
+        gliding.refresh()
+        gliding.layout()
+        #expect(moving(gliding, GlideLayer.self) === first, "the same line must not begin again")
+        #expect(moving(widget(#"{"text":"Short","seconds":5}"#), GlideLayer.self) == nil)
+        #expect(moving(widget(#"{"text":"\#(long)"}"#), GlideLayer.self) == nil)
+        for seconds in [0.3, 2, 5, 60] {
+            let times = GlideLayer.times(distance: 200, seconds: seconds)
+            #expect(times.wait > 0 && times.move > 0 && times.wait + times.move < seconds)
+        }
+    }
+    @Test func aBarAtTheSideShowsAWave() {
+        let playing = widget(#"{"text":"\#(long)","seconds":5,"wave":true}"#, vertical: true)
+        #expect(moving(playing, WaveLayer.self)?.dances == true && playing.length < 60)
+        #expect(moving(widget(#"{"wave":false}"#, vertical: true), WaveLayer.self)?.dances == false)
+        #expect(moving(widget(#"{"text":"\#(long)","wave":true}"#), WaveLayer.self) == nil)
+        #expect(widget(#"{"wave":true}"#).length == 0)  // at the top there is nothing to say
+    }
+}

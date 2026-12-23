@@ -54,6 +54,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_: Notification) {
         panels.quit()
         LidSource.shared.release()
+        AppleMenuBar.use(false)
         AppVolumes.shared.stop()
         Notifications.shared.stop()
         Feeders.shared.stop()
@@ -110,6 +111,9 @@ final class BarApp: NSObject, NSApplicationDelegate {
         shelf.use(config, theme)
         trail.use(config)
         LoginItem.use(config.flag("bar", "start_at_login"))
+        AppleMenuBar.use(config.flag("bar", "hide_apple_menu"))
+        OmniWMRoom.use(
+            config.flag("bar", "omniwm_room"), config.str("bar", "position"), bar: Bar.room(config), notch: Double(screens.first?.safeAreaInsets.top ?? 0))
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
@@ -132,6 +136,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
     }
 
+    func flip(_ key: String) { write("bar", key, !config.flag("bar", key)) }
     /// Shows or hides one of other apps' icons.
     func icon(_ name: String, shown: Bool) {
         let hidden = (config.root.get(["widget", "tray", "hide"]) as? [Any] ?? []).compactMap { $0 as? String }.filter { $0 != name }

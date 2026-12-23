@@ -71,6 +71,8 @@ extension Actions {
 
     static let system = [
         Action(name: "raymarch.open", title: "Open the launcher") { if let keys = Raymarch.hotkey { Keys.press(keys) } },
+        Action(name: "mac.about", title: "About This Mac") { openApp("/System/Library/CoreServices/Applications/About This Mac.app") },
+        Action(name: "mac.settings", title: "Open System Settings") { openApp("/System/Applications/System Settings.app") },
         Action(name: "bar.toggle", title: "Hide or show the bar") { Bridges.current.bar(.toggle) },
         Action(name: "bar.reload", title: "Reload the bar", listed: false) { Bridges.current.bar(.reload) },
         Action(name: "bar.config", title: "Edit the settings file", listed: false) { Bridges.current.bar(.config) },
@@ -104,3 +106,4 @@ extension Fresh {
         turn(on: false)
     }
 }
+private func openApp(_ path: String) { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }

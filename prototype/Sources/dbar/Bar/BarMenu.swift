@@ -5,10 +5,15 @@ enum BarMenu {
     static func make() -> NSMenu {
         let menu = NSMenu()
         let config = BarApp.shared.config
+        menu.addItem(Item("About This Mac", "mac.about"))
+        menu.addItem(Item("System Settings…", "mac.settings"))
+        menu.addItem(.separator())
         let looks = Shelf.names("looks", "toml", in: [config.dir, Shelf.folder])
         menu.addItem(choices("Position", "position", ["top", "bottom", "left", "right"], config.str("bar", "position")))
         menu.addItem(choices("Look", "look", looks, config.str("bar", "look")))
         if let icons { menu.addItem(icons) }
+        if AppleMenuBar.canFade { menu.addItem(toggle("Keep Apple’s menu bar away", "hide_apple_menu")) }
+        if OmniWMRoom.possible { menu.addItem(toggle("Keep OmniWM’s windows clear of the bar", "omniwm_room")) }
         menu.addItem(.separator())
         for (title, action) in [("Settings…", "settings.open"), ("Edit the settings file", "bar.config"), ("Reload", "bar.reload"), ("Quit dbar", "bar.quit")] {
             menu.addItem(Item(title, action))
@@ -30,6 +35,11 @@ enum BarMenu {
             choice.state = off ? .off : .on
             item.submenu?.addItem(choice)
         }
+        return item
+    }
+    private static func toggle(_ title: String, _ key: String) -> NSMenuItem {
+        let item = Item(title) { BarApp.shared.flip(key) }
+        item.state = BarApp.shared.config.flag("bar", key) ? .on : .off
         return item
     }
     private static func choices(_ title: String, _ key: String, _ values: [String], _ current: String) -> NSMenuItem {
