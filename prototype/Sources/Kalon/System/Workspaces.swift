@@ -38,7 +38,7 @@ final class ManagedWorkspaces: WorkspaceKeeper {
 
     func start(_ heard: @escaping ([Workspace]) -> Void) {
         let channels = "workspace-bar,layout-changed,windows-changed"
-        stream = LineProcess(.init(program: tool, arguments: ["subscribe", channels, "--reconnect", "--format", "ndjson"])) { [weak self] in
+        stream = LineProcess(.init(program: tool, arguments: ["subscribe", channels, "--reconnect", "--format", "ndjson"], environment: SpareMemory.environment)) { [weak self] in
             guard let self, let new = Self.read($0, after: list) else { return }
             list = new
             heard(new)

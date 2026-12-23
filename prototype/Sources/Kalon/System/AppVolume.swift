@@ -70,7 +70,7 @@ final class AppVolumes {
     private static let store = UserDefaults(suiteName: "dev.kalon.volumes"), key = "levels"
     static var saved: [String: Float] { (store?.dictionary(forKey: key) ?? [:]).compactMapValues { ($0 as? NSNumber)?.floatValue } }
     private lazy var helper: LineProcess = {
-        let helper = LineProcess(.init(program: Bundle.main.executablePath!, arguments: ["--mixer"])) { _ in }
+        let helper = LineProcess(.init(program: Bundle.main.executablePath!, arguments: ["--mixer"], environment: SpareMemory.environment)) { _ in }
         helper.started = { [weak self] in self?.tell() }
         return helper
     }()

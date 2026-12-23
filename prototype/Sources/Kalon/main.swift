@@ -4,6 +4,7 @@ import AppKit
 signal(SIGPIPE, SIG_IGN)  // a helper that stops listening must not end Kalon
 
 let words = Array(CommandLine.arguments.dropFirst())
+if words.first?.hasPrefix("--") ?? true { SpareMemory.giveBack() }  // the bar, its panels, the sound helper and the settings app
 func option(_ name: String) -> String? { words.firstIndex(of: name).flatMap { words.indices.contains($0 + 1) ? words[$0 + 1] : nil } }
 /// The words that are not about which settings file to use.
 let asked = words.indices.filter { words[$0] != "--config" && ($0 == 0 || words[$0 - 1] != "--config") }.map { words[$0] }

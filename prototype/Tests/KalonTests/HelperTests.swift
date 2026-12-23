@@ -509,3 +509,15 @@ private func running(_ mark: String) -> Int {
                 && words(feed).contains("Read again from memory | 220"), "\(words(feed))")
     }
 }
+
+@Suite struct SpareMemoryTests {
+    /// What the person's own commands and the extensions start with is not changed by how Kalon keeps its memory.
+    @Test func onlyKalonsOwnProgramsGiveMemoryBackAtOnce() {
+        setenv("MallocSpaceEfficient", "1", 1)
+        SpareMemory.giveBack()
+        #expect(getenv("MallocSpaceEfficient") == nil)
+        #expect(helperEnvironment["MallocSpaceEfficient"] == nil)
+        #expect(SpareMemory.environment["MallocSpaceEfficient"] == "1")
+        #expect(SpareMemory.environment["PATH"] == helperEnvironment["PATH"])
+    }
+}

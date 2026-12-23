@@ -16,7 +16,7 @@ final class PanelClient {
     /// Tests start something else.
     init(
         _ recipe: @escaping () -> Child.Recipe = {
-            .init(program: Bundle.main.executablePath!, arguments: ["--panels", "--config", BarApp.shared.file.url.path])
+            .init(program: Bundle.main.executablePath!, arguments: ["--panels", "--config", BarApp.shared.file.url.path], environment: SpareMemory.environment)
         }
     ) { self.recipe = recipe }
 
