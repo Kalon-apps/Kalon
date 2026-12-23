@@ -73,11 +73,12 @@ struct BarPlaces {
         }
     }
     func place(_ index: Int) -> (home: CGRect, away: CGRect)? { frames[index].map { ($0, away(index)) } }
-    /// Where a bar that hides waits: behind the edge, or behind the bars that stand there. Two points stay out and notice the pointer.
+    /// Where a bar that hides waits: past the edge of the screen, also when others stand there, because those may be see-through or shorter.
+    /// Two points stay and notice the pointer. Where another bar lies over them, that one notices it and calls this one.
     func away(_ index: Int) -> CGRect {
         guard let home = frames[index] else { return .zero }
         let edge = wishes[index].edge
-        let back = Self.reach(home, edge, screen) - taken[edge]! - 2
+        let back = Self.reach(home, edge, screen) - 2
         switch edge {
         case "bottom": return home.offsetBy(dx: 0, dy: -back)
         case "left": return home.offsetBy(dx: -back, dy: 0)

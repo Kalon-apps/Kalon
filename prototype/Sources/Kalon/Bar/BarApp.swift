@@ -123,7 +123,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private func showBars() {
         hidden.forget(allBut: config.barsOn.map(\.name))
         var old = bars
-        bars = Bar.all(config, panels.preview.theme ?? theme, problem: problem, on: NSScreen.screens, after: &old)
+        bars = Bar.all(config, panels.preview.theme ?? theme, problem: problem, on: NSScreen.screens, hidden: hidden.names, after: &old)
         for bar in bars where !isInSight(bar) { bar.panel.orderOut(nil) }
         old.forEach { $0.remove() }
     }
@@ -136,6 +136,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private func turn(_ name: String?) {
         hidden.turn(name, of: config.barsOn.map(\.name))
         if !bars.allSatisfy(isInSight) { panels.close() }
+        if problem != nil { showBars() }  // another bar may have to say it now
         bars.forEach { if !isInSight($0) { $0.panel.orderOut(nil) } }
         Bar.bringForward(bars.filter(isInSight))
     }

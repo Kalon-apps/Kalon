@@ -57,11 +57,22 @@ import Testing
         defer { all.forEach { $0.remove() } }
         #expect(all.map { $0.widgets.filter { $0.name == "error" }.count } == [1, 0] && ProblemKind.problem == "a mistake")
     }
-    /// It slides behind the bar that stands at its edge, and must not take the clicks meant for that one.
-    @Test func aHidingBarWaitsBehindTheOneThatStands() throws {
+    /// The words about a mistake are where they can be seen: not in a bar that is hidden, nor in one that hides by itself while another stands.
+    @Test func aMistakeIsSaidWhereItIsSeen() throws {
+        let config = try home.config("[bar]\nauto_hide = true\n[bars.a]\nposition = \"left\"\nauto_hide = false\n[bars.b]\nposition = \"right\"\nauto_hide = false\n")
+        func teller(_ hidden: Set<String>) -> [String] {
+            var none: [Bar] = []
+            let all = Bar.all(config, Theme(config: config), problem: "a mistake", on: [screen], hidden: hidden, after: &none)
+            defer { all.forEach { $0.remove() } }
+            return all.filter { $0.widgets.contains { $0.name == "error" } }.map(\.name)
+        }
+        #expect(teller([]) == ["a"] && teller(["a"]) == ["b"] && teller(["a", "b"]) == ["main"] && teller(["main", "a", "b"]) == ["main"])
+    }
+    /// It slides past the bar that stands at its edge to the edge itself, and must not take the clicks meant for that one.
+    @Test func aHidingBarWaitsAtTheEdgeBehindTheOneThatStands() throws {
         let all = try bars("[bar]\n[bars.more]\nauto_hide = true\nthickness = 28\nleft = [\"clock\"]\n")
         defer { all.forEach { $0.remove() } }
-        #expect(all[1].panel.frame.minY == all[0].panel.frame.minY - 2 && all[1].panel.frame.height == 28)
+        #expect(all[1].panel.frame.minY == screen.frame.maxY - 2 && all[1].panel.frame.height == 28)
         let order = NSWindow.windowNumbers(options: [.allSpaces]) ?? []
         if let one = order.firstIndex(of: all[0].panel.windowNumber as NSNumber), let two = order.firstIndex(of: all[1].panel.windowNumber as NSNumber) {
             #expect(one < two, "the standing one is in front")

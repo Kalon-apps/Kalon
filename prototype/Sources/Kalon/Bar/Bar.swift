@@ -253,19 +253,25 @@ final class Bar: NSView, NSWindowDelegate {
 
 extension Bar {
     /// Every bar on every screen, each after the one of its name that was there. `old` keeps those that are no longer wanted.
-    static func all(_ config: Config, _ theme: Theme, problem: String?, on screens: [NSScreen], after old: inout [Bar]) -> [Bar] {
+    static func all(_ config: Config, _ theme: Theme, problem: String?, on screens: [NSScreen], hidden: Set<String> = [], after old: inout [Bar]) -> [Bar] {
         let wanted = config.barsOn
         let new = screens.enumerated().flatMap { number, screen -> [Bar] in
             let here = wanted.filter { $0.isOn(screen: screen.localizedName, isMain: number == 0) }
             let places = BarPlaces(here.map(BarPlaces.Wish.init), on: screen.frame, notch: screen.safeAreaInsets.top)
+            let teller = teller(of: here.indices.filter { places.place($0) != nil }.map { here[$0] }, hidden)
             return here.enumerated().compactMap { index, own in
                 guard let place = places.place(index) else { return nil }  // no room for it
                 let last = old.firstIndex { $0.name == own.name && $0.screen.frame == screen.frame }.map { old.remove(at: $0) }
-                return Bar(screen: screen, config: own, theme: theme, problem: index == 0 ? problem : nil, at: place, after: last)
+                return Bar(screen: screen, config: own, theme: theme, problem: own.name == teller ? problem : nil, at: place, after: last)
             }
         }
         bringForward(new)
         return new
+    }
+    /// The bar that says what is wrong with the settings: the first that is in sight all the time, or else the first in sight.
+    private static func teller(of bars: [Config], _ hidden: Set<String>) -> String? {
+        let seen = bars.filter { !hidden.contains($0.name) }
+        return (seen.first { !$0.flag("bar", "auto_hide") } ?? seen.first ?? bars.first)?.name
     }
     /// The bar with the widget that opens this panel, named or by what a click on it does. Otherwise the main one, or the first there is.
     static func opening(_ kind: String, _ widget: String?, in bars: [Bar]) -> Bar? {
@@ -282,7 +288,7 @@ extension Bar {
             $0[$1.position] = max($0[$1.position] ?? 0, Double(BarPlaces.reach($1.home, $1.position, $1.screen.frame)))
         }
     }
-    /// One that hides waits behind those that stand at its edge.
+    /// The two points of one that hides lie under those that stand at its edge.
     static func bringForward(_ bars: [Bar]) {
         for bar in bars.filter(\.hidesItself) + bars.filter({ !$0.hidesItself }) { bar.panel.orderFrontRegardless() }
     }

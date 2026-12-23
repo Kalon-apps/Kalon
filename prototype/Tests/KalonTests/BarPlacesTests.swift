@@ -53,13 +53,20 @@ import Testing
             }
         }
     }
-    /// Slid out of sight, two points of it still notice the pointer: at the edge, or beside the bar that stands there.
+    /// Slid out of sight, two points of it still notice the pointer, always at the edge itself. A bar that stands there may be see-through,
+    /// shorter or thinner, so nothing can wait behind it.
     @Test func whereAHiddenOneWaits() {
         let both = BarPlaces([wish("top"), wish("top", 30, hides: true)], on: laptop, notch: 38)
-        #expect(both.away(1).minY == 940 && both.away(1).height == 30)
+        #expect(both.away(1).minY == 980 && both.away(1).height == 30)
         #expect(BarPlaces([wish("left", hides: true)], on: laptop, notch: 38).away(0).maxX == 2)
         #expect(BarPlaces([wish("right", hides: true)], on: beside, notch: 0).away(0).minX == beside.maxX - 2)
-        #expect(BarPlaces([wish("bottom", 30, hides: true), wish("bottom", 20)], on: beside, notch: 0).away(0).maxY == beside.minY + 22)
+        #expect(BarPlaces([wish("bottom", 30, hides: true), wish("bottom", 20)], on: beside, notch: 0).away(0).maxY == beside.minY + 2)
+        for edge in BarPlaces.edges {
+            for stands in [wish(edge, 30, margin: 8, ends: 200), wish(edge, 14), wish(edge, 60)] {
+                let seen = BarPlaces([stands, wish(edge, 32, margin: 5, hides: true)], on: beside, notch: 0).away(1).intersection(beside)
+                #expect(min(seen.width, seen.height) == 2, "\(edge)")
+            }
+        }
     }
     /// Every combination of up to four bars, on two screens: no overlap, nobody outside, and the room is what they take.
     @Test func manyCombinations() {
