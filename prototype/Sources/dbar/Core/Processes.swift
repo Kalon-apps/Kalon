@@ -175,6 +175,7 @@ final class LineProcess {
     var finished: (() -> Void)?
 
     private let recipe: Child.Recipe, log: LogFile?, restarts: Bool, heard: (Data) -> Void
+    var isRunning: Bool { child != nil }
     private var child: Child?, buffer = Data(), failures = 0, wanted = false, flood = (since: Date(), bytes: 0)
     private static let longestLine = 4 << 20  // a cover picture fits
     private static let mostInTenSeconds = 24 << 20

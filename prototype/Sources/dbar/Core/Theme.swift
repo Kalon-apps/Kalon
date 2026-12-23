@@ -11,6 +11,11 @@ enum Skin {
         theme = Theme(config: new)
         if last?.roles != theme.roles || last?.dark != theme.dark { version += 1 }
     }
+    /// Other colours for a moment, until the settings are read again.
+    static func wear(_ other: Theme) {
+        theme = other
+        version += 1
+    }
 }
 
 /// Colours by role name ("primary"), role with opacity ("primary/0.2"), "#hex" or "none".
@@ -18,7 +23,8 @@ struct Theme {
     var roles: [String: NSColor] = [:]
     let dark: Bool
 
-    init(config: Config, file: URL? = nil, data given: Data? = nil, dark side: Bool? = nil) {
+    /// `worn`: the given colours are for the bar itself, and not only to be looked at.
+    init(config: Config, file: URL? = nil, data given: Data? = nil, dark side: Bool? = nil, worn: Bool = false) {
         dark = side ?? Theme.isDark(config)
         let fallback =
             dark
@@ -37,7 +43,7 @@ struct Theme {
             all.merge(side) { $1 }
         }
         // Colours that are only looked at are shown the way they are.
-        if given == nil, file == nil, config.flag("theme", "eink") { all = EInk.side(all, dark: dark) }
+        if worn || (given == nil && file == nil), config.flag("theme", "eink") { all = EInk.side(all, dark: dark) }
         roles = all.compactMapValues(Theme.hex)
     }
     static func isDark(_ config: Config) -> Bool {

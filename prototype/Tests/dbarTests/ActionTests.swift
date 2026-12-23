@@ -21,6 +21,7 @@ final class Notebook: Bridge {
     func held(_ act: HeldAct) { said.append("held \(act)") }
     func bar(_ order: BarOrder) { said.append("bar \(order.rawValue)") }
     func icon(_: String, shown _: Bool) {}
+    func star(wallpaper name: String) { said.append("star \(name)") }
     func put(_ key: String, _ literal: String, of widget: String) { said.append("put \(widget).\(key) = \(literal)") }
     func set(volume: Float, of app: String) { said.append("volume \(volume) of \(app)") }
 }

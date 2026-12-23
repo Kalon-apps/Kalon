@@ -3,9 +3,19 @@ import AppKit
 /// The bar's side of panels. They live in a program of their own, so the bar never loads what panels need and stays small,
 /// and a fault in a panel cannot take the bar down. That program ends by itself after a quiet while.
 final class PanelClient {
-    private(set) var open: PanelRequest?
+    /// Whatever ends the picker ends its colours: another panel, a click on the bar, or a program that is gone.
+    private(set) var open: PanelRequest? { didSet { if open?.kind != PanelRequest.wallpapers { preview.end() } } }
+    let preview = ColorPreview()
     var isOpen: Bool { open != nil }
+    var isRunning: Bool { program.isRunning }
     private lazy var program = makeProgram()
+    private let recipe: () -> Child.Recipe
+    /// Tests start something else.
+    init(
+        _ recipe: @escaping () -> Child.Recipe = {
+            .init(program: Bundle.main.executablePath!, arguments: ["--panels", "--config", BarApp.shared.file.url.path])
+        }
+    ) { self.recipe = recipe }
 
     /// Starts the panel program ahead of a click, so the first panel is there at once.
     func prepare() { program.start() }
@@ -90,16 +100,14 @@ final class PanelClient {
     private func tell(_ order: PanelOrder) { program.send(Wire.line(order)) }
 
     private func makeProgram() -> LineProcess {
-        let program = LineProcess(
-            .init(program: Bundle.main.executablePath!, arguments: ["--panels", "--config", BarApp.shared.file.url.path]), restarts: false
-        ) { [weak self] in
+        let program = LineProcess(recipe(), restarts: false) { [weak self] in
             if let reply = Wire.read(PanelReply.self, $0) { self?.hear(reply) }
         }
         program.finished = { [weak self] in self?.open = nil }
         return program
     }
     private func hear(_ reply: PanelReply) {
-        let app = BarApp.shared!
+        var app: BarApp { BarApp.shared }
         switch reply {
         case .closed: open = nil
         case .openPanel(let kind, let widget): toggle(kind, from: nil, widget: widget)
@@ -112,6 +120,9 @@ final class PanelClient {
         case .bar(let order): BarOrder(rawValue: order).map(app.bar)
         case .note(let act, let id): app.note(act, id)
         case .held(let act): app.held(act)
+        case .preview(let colors): if open?.kind == PanelRequest.wallpapers { preview.wear(colors) }  // it may be closed by now
+        case .previewKept: preview.keep()
+        case .star(let name): app.star(wallpaper: name)
         case .put(let widget, let key, let literal): app.put(key, literal, of: widget)
         case .volume(let name, let level): app.set(volume: level, of: name)
         }

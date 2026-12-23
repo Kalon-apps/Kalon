@@ -45,6 +45,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(forName: SettingsFile.changed, object: nil, queue: .main) { [weak self] in
             if let self, $0.object as? String == file.url.real.path { reload() }
         }
+        panels.preview.changed = { [weak self] in if let self, !hidden { showBars() } }
         Command.listen { [weak self] in self?.obey($0) }
         for kind in [SIGTERM, SIGINT] {
             signal(kind, SIG_IGN)
@@ -83,6 +84,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         shown = state
         config = next
         theme = Theme(config: next)
+        panels.preview.use(config, theme)
         show(restart: restart)
     }
     private func show(restart: Bool) {
@@ -100,14 +102,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
             DispatchQueue.global(qos: .utility).async { Launcher.paint(theme, config) }
         }
 
-        var old = bars
-        let screens = config.str("bar", "screens") == "main" ? Array(NSScreen.screens.prefix(1)) : NSScreen.screens
-        bars = screens.map { screen in
-            let last = old.firstIndex { $0.screen.frame == screen.frame }.map { old.remove(at: $0) }
-            return Bar(screen: screen, config: config, theme: theme, problem: problem, after: last)
-        }
-        if hidden { bars.forEach { $0.panel.orderOut(nil) } }
-        old.forEach { $0.remove() }
+        showBars()
         PopUps.shared.use(config, theme)
         Notifications.shared.use(config)
         listen()
@@ -121,7 +116,18 @@ final class BarApp: NSObject, NSApplicationDelegate {
         AppleMenuBar.use(config.flag("bar", "hide_apple_menu"))
         OmniWMRoom.use(
             config.flag("bar", "omniwm_room"), config.str("bar", "position"), bar: Bar.room(config), gap: Double(config.num("bar", "omniwm_gap")),
-            notch: Double(screens.first?.safeAreaInsets.top ?? 0))
+            notch: Double(NSScreen.screens.first?.safeAreaInsets.top ?? 0))
+    }
+    /// One on each screen, in its own colours or in those being tried on.
+    private func showBars() {
+        var old = bars
+        let screens = config.str("bar", "screens") == "main" ? Array(NSScreen.screens.prefix(1)) : NSScreen.screens
+        bars = screens.map { screen in
+            let last = old.firstIndex { $0.screen.frame == screen.frame }.map { old.remove(at: $0) }
+            return Bar(screen: screen, config: config, theme: panels.preview.theme ?? theme, problem: problem, after: last)
+        }
+        if hidden { bars.forEach { $0.panel.orderOut(nil) } }
+        old.forEach { $0.remove() }
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
@@ -208,6 +214,7 @@ extension BarApp: Bridge {
         }
     }
     func held(_ act: HeldAct) { HeldFiles.shared.perform(act) }
+    func star(wallpaper name: String) { switching { write("wallpaper", "favorites", config.favorites("wallpaper", turning: name) as [Any]) } }
     func note(_ act: NoteAct, _ id: String?) { Notifications.shared.perform(act, on: id) }
     func set(volume: Float, of app: String) { AppVolumes.shared.set(app, volume) }
     func bar(_ order: BarOrder) {

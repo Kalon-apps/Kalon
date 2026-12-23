@@ -26,12 +26,18 @@ enum PanelReply: Codable {
     case volume(String, Float)
     case note(NoteAct, String?)
     case held(HeldAct)
+    /// The colours of the wallpaper being looked at, and that this one was taken. Without the second they end with the picker.
+    case preview(Data)
+    case previewKept
+    case star(wallpaper: String)
     /// A setting of one widget, written as it stands in the file.
     case put(widget: String, key: String, literal: String)
 }
 
 /// Which panel, and where it belongs.
 struct PanelRequest: Codable {
+    /// The one that is no panel at the bar, but fills the screen below it.
+    static let wallpapers = "wallpapers"
     /// A page of it may follow, as in "control.sound".
     var kind: String, widget = ""
     /// The widget that asked, and the bar it is in, in screen coordinates.

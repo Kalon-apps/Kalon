@@ -144,6 +144,8 @@ protocol Bridge {
     func set(volume: Float, of app: String)
     func note(_ act: NoteAct, _ id: String?)
     func held(_ act: HeldAct)
+    /// Puts a wallpaper among the favourites, or takes it out.
+    func star(wallpaper name: String)
     /// Changes one setting of one widget in the person's file.
     func put(_ key: String, _ literal: String, of widget: String)
 }
@@ -168,5 +170,6 @@ struct NoBridge: Bridge {
     func set(volume _: Float, of _: String) {}
     func note(_: NoteAct, _: String?) {}
     func held(_: HeldAct) {}
+    func star(wallpaper _: String) {}
     func put(_: String, _: String, of _: String) {}
 }
