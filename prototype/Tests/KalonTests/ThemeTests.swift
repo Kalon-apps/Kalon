@@ -142,7 +142,7 @@ import Testing
 }
 
 extension UsingTheHomeFolder {
-    @MainActor @Suite(.serialized) struct AppsInDbarsColors {
+    @MainActor @Suite(.serialized) struct AppsInKalonsColors {
         private let home = Home("")
         private let template = Template(dark: ["primary": "#ff8000", "surface": "#101010"], light: ["primary": "#0000ff", "surface": "#ffffff"], isDark: true)
         init() { HomeFolder.path = home.folder.path }
@@ -174,7 +174,7 @@ extension UsingTheHomeFolder {
             var filled = 0
             for (id, value) in table {
                 let theme = try #require(AppTheme(id, value as! Table, folder: store.appendingPathComponent("themes")))
-                #expect(!theme.files.isEmpty && theme.files.allSatisfy { $0.to.hasPrefix("~/") && $0.to.contains("dbar") || theme.id == "eza" })
+                #expect(!theme.files.isEmpty && theme.files.allSatisfy { $0.to.hasPrefix("~/") && $0.to.contains("kalon") || theme.id == "eza" })
                 for palette in palettes {
                     let sides = try #require(Palette.read(Data(contentsOf: palette)), "\(palette.lastPathComponent)")
                     for file in theme.files where file.md5 == nil {
@@ -196,7 +196,7 @@ extension UsingTheHomeFolder {
                 AppTheme(
                     "x",
                     Toml.parse(
-                        "needs = \"~/app\"\nfiles = [{ from = \"t\", to = \"~/app/themes/dbar\" }]\nline = { file = \"~/app/config\", text = \"theme = dbar\", instead = \"theme\" }\nvalues = [{ file = \"~/app/more.toml\", table = \"ui\", key = \"theme\", value = \"dbar\" }]"
+                        "needs = \"~/app\"\nfiles = [{ from = \"t\", to = \"~/app/themes/kalon\" }]\nline = { file = \"~/app/config\", text = \"theme = kalon\", instead = \"theme\" }\nvalues = [{ file = \"~/app/more.toml\", table = \"ui\", key = \"theme\", value = \"kalon\" }]"
                     ), folder: home.folder.appendingPathComponent("themes")))
         }
         @Test func onAndOffGivesBackWhatWasThere() throws {
@@ -204,11 +204,11 @@ extension UsingTheHomeFolder {
             let app = try theme()
             let themes = AppThemes(all: [app], template: template)
             #expect(
-                themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && home.text("app/config") == "theme = dbar\nsize = 1\n"
-                    && home.text("app/more.toml")!.contains("theme = \"dbar\""))
+                themes.apply(["x"]) == [] && home.text("app/themes/kalon") == "bg=#101010" && home.text("app/config") == "theme = kalon\nsize = 1\n"
+                    && home.text("app/more.toml")!.contains("theme = \"kalon\""))
             #expect(themes.apply(["x"]) == [] && AppThemes.active == ["x"])  // again changes nothing
             #expect(
-                themes.apply([]) == [] && home.text("app/themes/dbar") == nil && home.text("app/config") == "theme = old\nsize = 1\n"
+                themes.apply([]) == [] && home.text("app/themes/kalon") == nil && home.text("app/config") == "theme = old\nsize = 1\n"
                     && home.text("app/more.toml") == "[ui]\ntheme = \"mine\" # note\n" && AppThemes.active == [])
         }
         @Test func whetherAnAppIsInStep() throws {
@@ -222,7 +222,7 @@ extension UsingTheHomeFolder {
             #expect(next.fit(app) == .older)
             home.write("theme = newer\n", to: "app/config")
             #expect(themes.fit(app) == .elsewhere)
-            home.write("theme = dbar\n", to: "app/config")
+            home.write("theme = kalon\n", to: "app/config")
             home.write("[ui]\ntheme = \"newer\"\n", to: "app/more.toml")
             #expect(themes.fit(app) == .elsewhere)
         }
@@ -239,9 +239,9 @@ extension UsingTheHomeFolder {
             defer { finish() }
             let app = try theme()
             let themes = AppThemes(all: [app], template: template)
-            home.write("my own", to: "app/themes/dbar")
+            home.write("my own", to: "app/themes/kalon")
             #expect(
-                themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
+                themes.apply(["x"]) == [] && home.text("app/themes/kalon") == "bg=#101010" && themes.apply([]) == [] && home.text("app/themes/kalon") == "my own")
         }
         /// Many keep such files in a dotfiles folder, with a link to them.
         @Test func aThemeThatIsALinkIsNotWrittenThrough() throws {
@@ -249,11 +249,11 @@ extension UsingTheHomeFolder {
             let app = try theme()
             home.write("my own", to: "dotfiles/theme")
             home.write("", to: "app/themes/other")
-            let place = home.folder.appendingPathComponent("app/themes/dbar").path
+            let place = home.folder.appendingPathComponent("app/themes/kalon").path
             try FileManager.default.createSymbolicLink(atPath: place, withDestinationPath: "../../dotfiles/theme")
             let themes = AppThemes(all: [app], template: template)
-            #expect(themes.apply(["x"]) == [] && home.text("app/themes/dbar") == "bg=#101010" && home.text("dotfiles/theme") == "my own")
-            #expect(themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
+            #expect(themes.apply(["x"]) == [] && home.text("app/themes/kalon") == "bg=#101010" && home.text("dotfiles/theme") == "my own")
+            #expect(themes.apply([]) == [] && home.text("app/themes/kalon") == "my own")
             #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: place)) == "../../dotfiles/theme")
         }
         @Test(arguments: ["[ui]\ntheme = { light = \"a\", dark = \"b\" }\n", "[ui.theme]\nlight = \"a\"\n"])
@@ -263,12 +263,12 @@ extension UsingTheHomeFolder {
             home.write(text, to: "app/more.toml")
             let themes = AppThemes(all: [app], template: template)
             #expect(themes.apply(["x"]).count == 1 && home.text("app/more.toml") == text && home.text("app/config") == "theme = old\nsize = 1\n")
-            #expect(home.text("app/themes/dbar") == nil && AppThemes.active == [])
+            #expect(home.text("app/themes/kalon") == nil && AppThemes.active == [])
         }
         @Test func whatFailedOnceIsTriedAgain() throws {
             defer { finish() }
             let app = try theme()
-            home.write("my own", to: "app/themes/dbar")
+            home.write("my own", to: "app/themes/kalon")
             let themes = AppThemes(all: [app], template: template)
             func lock(_ mode: Int) throws {
                 try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: home.folder.appendingPathComponent("app").path)
@@ -276,9 +276,9 @@ extension UsingTheHomeFolder {
             try lock(0o500)  // its settings can be read but not changed
             #expect(themes.apply(["x"]).count == 1)
             try lock(0o700)
-            #expect(AppThemes.active == [] && home.text("app/themes/dbar") == "my own" && home.text("app/config") == "theme = old\nsize = 1\n")
-            #expect(themes.apply(["x"]) == [] && home.text("app/config") == "theme = dbar\nsize = 1\n")
-            #expect(themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
+            #expect(AppThemes.active == [] && home.text("app/themes/kalon") == "my own" && home.text("app/config") == "theme = old\nsize = 1\n")
+            #expect(themes.apply(["x"]) == [] && home.text("app/config") == "theme = kalon\nsize = 1\n")
+            #expect(themes.apply([]) == [] && home.text("app/themes/kalon") == "my own")
         }
         /// A program beside the format does what a signal cannot. It is told which side is in use.
         @Test func aProgramBesideTheFormat() throws {
@@ -293,14 +293,14 @@ extension UsingTheHomeFolder {
             home.write("{{ oh no }}", to: "themes/t")
             #expect(
                 AppThemes(all: [app], template: template).apply(["x"]).count == 1 && home.text("app/config") == "theme = old\nsize = 1\n"
-                    && home.text("app/themes/dbar") == nil)
+                    && home.text("app/themes/kalon") == nil)
         }
         @Test func aWordThatOnlyBeginsTheSameIsNotReplaced() {
             defer { finish() }
-            let line = AppTheme.Line(file: "", text: "theme = dbar", instead: "theme")
+            let line = AppTheme.Line(file: "", text: "theme = kalon", instead: "theme")
             #expect(
-                AppThemes.add(line, to: "themes-dir = x") == "themes-dir = x\ntheme = dbar\n"
-                    && AppThemes.remove(line, from: "a\ntheme = dbar\n", before: nil) == "a\n")
+                AppThemes.add(line, to: "themes-dir = x") == "themes-dir = x\ntheme = kalon\n"
+                    && AppThemes.remove(line, from: "a\ntheme = kalon\n", before: nil) == "a\n")
         }
         /// matugen's own list, and the one that leaves the text colour out.
         @Test func otherWaysToWriteAPalette() {

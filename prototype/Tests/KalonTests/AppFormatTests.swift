@@ -17,21 +17,21 @@ extension UsingTheHomeFolder {
         }
         private func own() -> [AppTheme] { AppTheme.all(home.folder).filter { $0.added != nil } }
 
-        @Test func dbarsOwnForm() throws {
+        @Test func kalonsOwnForm() throws {
             defer { finish() }
             home.write("x = 1\n", to: "foo/config")
             let one = try #require(
                 try read(
-                    "[foo]\nname = \"Foo\"\nneeds = \"~/foo\"\nfiles = [{ from = \"t.conf\", to = \"~/foo/dbar.conf\" }]\nline = { file = \"~/foo/config\", text = \"include dbar.conf\" }\nrun = \"touch ~/x\"\n"
+                    "[foo]\nname = \"Foo\"\nneeds = \"~/foo\"\nfiles = [{ from = \"t.conf\", to = \"~/foo/kalon.conf\" }]\nline = { file = \"~/foo/config\", text = \"include kalon.conf\" }\nrun = \"touch ~/x\"\n"
                 ).first)
-            #expect(one.deeds == ["Writes ~/foo/dbar.conf", "Changes a line in ~/foo/config", "Then runs: touch ~/x"])
-            #expect(own().isEmpty && home.text("foo/dbar.conf") == nil, "nothing happens before the person says yes")
+            #expect(one.deeds == ["Writes ~/foo/kalon.conf", "Changes a line in ~/foo/config", "Then runs: touch ~/x"])
+            #expect(own().isEmpty && home.text("foo/kalon.conf") == nil, "nothing happens before the person says yes")
             try one.add(to: home.folder, template)
             try FileManager.default.removeItem(at: home.folder.appendingPathComponent("got"))  // it does not need the original any more
             let app = try #require(own().first)
             #expect(app.id == "foo" && app.name == "Foo" && app.present && app.run == "touch ~/x")
             #expect(AppThemes(all: [app], template: template).apply(["foo"]) == [])
-            #expect(home.text("foo/dbar.conf") == "c=#ff8000" && home.text("foo/config") == "x = 1\ninclude dbar.conf\n")
+            #expect(home.text("foo/kalon.conf") == "c=#ff8000" && home.text("foo/config") == "x = 1\ninclude kalon.conf\n")
         }
         @Test func theFormOfNoctaliaAndMatugen() throws {
             defer { finish() }
