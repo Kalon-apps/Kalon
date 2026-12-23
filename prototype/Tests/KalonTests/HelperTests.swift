@@ -528,4 +528,38 @@ private func running(_ mark: String) -> Int {
         #expect(SpareMemory.environment["MallocSpaceEfficient"] == "1")
         #expect(SpareMemory.environment["PATH"] == helperEnvironment["PATH"])
     }
+    /// A small program made of the real lines says who it is before and after them.
+    @Test func aProgramStartsOnceMoreInItsOwnPlace() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-restart-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let main = folder.appendingPathComponent("main.swift"), program = folder.appendingPathComponent("small")
+        try """
+        import Foundation
+        let helperEnvironment: [String: String] = [:]
+        func say(_ when: String) {
+            let word = getenv("MallocSpaceEfficient") == nil ? "without" : "with"
+            FileHandle.standardOutput.write(Data("\\(when) \\(getpid()) \\(CommandLine.arguments.dropFirst()) \\(word)\\n".utf8))
+        }
+        say("begins")
+        SpareMemory.giveBack()
+        say("goes on")
+        """.write(to: main, atomically: true, encoding: .utf8)
+        func start(_ path: String, _ words: [String]) throws -> (number: pid_t, said: String) {
+            let process = Process(), output = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")  // it ends whatever would go on forever
+            process.arguments = ["-e", "alarm 40; exec @ARGV", path] + words
+            process.environment = helperEnvironment
+            process.standardOutput = output
+            try process.run()
+            let said = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            return (process.processIdentifier, said)
+        }
+        let real = Project.folder.appendingPathComponent("Sources/Kalon/Core/SpareMemory.swift").path
+        _ = try start("/usr/bin/swiftc", [real, main.path, "-o", program.path])
+        let (number, said) = try start(program.path, ["--some", "two words"])
+        let who = "\(number) [\"--some\", \"two words\"]"
+        #expect(said == "begins \(who) without\nbegins \(who) with\ngoes on \(who) without\n")
+    }
 }
