@@ -40,11 +40,20 @@ import Testing
 }
 
 @Suite(.serialized) @MainActor struct TheLauncherFile {
-    /// Works on a copy in a temporary folder. The person's own file is only read.
-    private let home = Home(), real = try? String(contentsOfFile: NSHomeDirectory() + "/.config/raymarch/config.toml", encoding: .utf8)
+    /// Everything is in a temporary folder. The person's own file is not even read.
+    private let home = Home()
     init() {
-        Raymarch.home = home.folder.appendingPathComponent("raymarch")
+        LauncherApp.home = home.folder.appendingPathComponent(LauncherApp.word)
         SettingsList.launcherFile = Project.folder.appendingPathComponent("Resources/launcher.toml")
+    }
+    /// The settings file as the launcher writes it when it starts for the first time.
+    private func firstFile() async throws -> String {
+        let folder = home.folder.appendingPathComponent("first")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var done = false
+        run(status: try #require(LauncherApp.program), ["--check"], extra: ["XDG_CONFIG_HOME": folder.path, "XDG_DATA_HOME": folder.path]) { _ in done = true }
+        _ = await wait(8) { done }
+        return try #require(home.text("first/thyra/config.toml"))
     }
     private func set(_ model: SettingsModel, _ path: [String], _ key: String, _ value: Any?) async -> Bool {
         var answer: Bool?
@@ -52,26 +61,24 @@ import Testing
         _ = await wait(8) { answer != nil }
         return answer ?? false
     }
-    @Test func changesAndUndo() async {
-        guard let real else { return }
-        home.write(real, to: "raymarch/config.toml")
+    @Test(.enabled(if: Project.hasLauncher)) func changesAndUndo() async throws {
+        let real = try await firstFile()
+        home.write(real, to: "thyra/config.toml")
         home.write("")
         let model = SettingsModel(file: home.file)
-        func text() -> String { home.text("raymarch/config.toml") ?? "" }
+        func text() -> String { home.text("thyra/config.toml") ?? "" }
         #expect(model.launcher.features.count > 10 && model.launcher.rest(["keybinds"]).count > 10)
         #expect(await set(model, ["appearance"], "corner_radius", 14.0))
         #expect(model.launcher.table.get(["appearance", "corner_radius"]) as? Double == 14)
         #expect(zip(text().components(separatedBy: "\n"), real.components(separatedBy: "\n")).filter { $0 != $1 }.count == 1)
         model.undo()
         #expect(await wait { text() == real })
-        #expect(await set(model, [], "hotkey", "alt+space"))
-        #expect(model.launcher.table["hotkey"] as? String == "alt+space")
-        if Launcher.program != nil {
-            let before = text()
-            #expect(await !set(model, [], "hotkey", "banana+nothing"))
-            #expect(text() == before && model.note != nil)
-        }
-        #expect(home.text("raymarch/config.toml.before-dbar") == real)
+        #expect(await set(model, [], "hotkey", "alt+d"))
+        #expect(model.launcher.table["hotkey"] as? String == "alt+d")
+        let before = text()
+        #expect(await !set(model, [], "hotkey", "banana+nothing"))
+        #expect(text() == before && model.note != nil)
+        #expect(home.text("thyra/config.toml.before-dbar") == real)
         Launcher.paint(Theme(config: model.config), model.config)
         model.launcher.read()
         #expect(model.launcher.table.get(["appearance", "accent"]) as? String != Launcher.hex("primary", Theme(config: model.config)))  // only when asked
@@ -101,9 +108,9 @@ import Testing
         return launcher
     }
     /// Its own program says what there is, so nothing is missing here, also after an update of the launcher.
-    @Test func everySettingCanBeReached() async {
-        guard let real, Launcher.program != nil else { return }
-        home.write(real, to: "raymarch/config.toml")
+    @Test(.enabled(if: Project.hasLauncher)) func everySettingCanBeReached() async throws {
+        let real = try await firstFile()
+        home.write(real, to: "thyra/config.toml")
         let launcher = await learned()
         #expect(leaves(launcher.start).count > 150)
         let reach = launcher.reach
@@ -111,12 +118,11 @@ import Testing
             !reach.contains { $0 == path || ($0.last == "*" && path.starts(with: $0.dropLast())) }
         }
         #expect(lost.isEmpty, "\(lost.map { $0.joined(separator: ".") }.sorted())")
-        #expect(home.text("raymarch/config.toml") == real)  // looking changes nothing
+        #expect(home.text("thyra/config.toml") == real)  // looking changes nothing
     }
     /// A setting that is not in the file yet shows with the value it has, and can be changed.
-    @Test func whatTheFileLeavesOutIsThereToo() async {
-        guard Launcher.program != nil else { return }
-        home.write("hotkey = \"alt+d\"\n", to: "raymarch/config.toml")
+    @Test(.enabled(if: Project.hasLauncher)) func whatTheFileLeavesOutIsThereToo() async {
+        home.write("hotkey = \"alt+d\"\n", to: "thyra/config.toml")
         home.write("")
         let model = SettingsModel(file: home.file)
         var done = false
@@ -125,27 +131,25 @@ import Testing
         let found = model.launcher.settings(["extensions", "clipboard"]).first { $0.key == "max_items" }
         #expect(found?.fallback as? Double == 200 && model.launcher.features.contains("clipboard"))
         #expect(await set(model, ["extensions", "clipboard"], "max_items", 50.0))
-        #expect(home.text("raymarch/config.toml") == "hotkey = \"alt+d\"\n\n[extensions.clipboard]\nmax_items = 50\n")
+        #expect(home.text("thyra/config.toml") == "hotkey = \"alt+d\"\n\n[extensions.clipboard]\nmax_items = 50\n")
     }
-    @Test func everyCommandHasANameAndAPlace() async {
-        guard Launcher.program != nil else { return }
-        home.write("[scripts.hello]\nrun = \"echo hi\"\n[link_groups.work]\nTracker = \"https://example.com\"\n", to: "raymarch/config.toml")
-        home.write("--[[raymarch\nname = \"Copy Slug\"\nsymbol = \"link\"\n]]\nreturn 1\n", to: "raymarch/commands/slug.lua")
+    @Test(.enabled(if: Project.hasLauncher)) func everyCommandHasANameAndAPlace() async {
+        home.write("[scripts.hello]\nrun = \"echo hi\"\n[link_groups.work]\nTracker = \"https://example.com\"\n", to: "thyra/config.toml")
+        home.write("--[[thyra\nname = \"Copy Slug\"\nsymbol = \"link\"\n]]\nreturn 1\n", to: "thyra/commands/slug.lua")
         let launcher = await learned()
         let all = launcher.commands
         #expect(all.count > 40 && Set(all.map(\.id)).count == all.count && all.allSatisfy { !$0.name.isEmpty })
         func owner(_ id: String) -> String? { all.first { $0.id == id }?.owner }
-        #expect(owner("clipboard:history") == "clipboard" && owner("words:dictionary") == "dictionary" && owner("ai:self_modify") == "raymarch")
+        #expect(owner("clipboard:history") == "clipboard" && owner("words:dictionary") == "dictionary" && owner("thyra:settings") == "thyra")
         #expect(owner("script:hello") == Launcher.yours && owner("work:search") == Launcher.yours && owner("script:lua:slug") == Launcher.yours)
         #expect(all.first { $0.id == "script:lua:slug" }?.name == "Copy Slug")
         for feature in launcher.features { #expect(launcher.about(feature).about.isEmpty == false, "\(feature) has no words of its own") }
     }
-    @Test func aCommandIsSwitchedOffHiddenAndNamed() async {
-        guard Launcher.program != nil else { return }
-        home.write("[commands]\ndisabled = [\"macos:sleep\"]\n", to: "raymarch/config.toml")
+    @Test(.enabled(if: Project.hasLauncher)) func aCommandIsSwitchedOffHiddenAndNamed() async {
+        home.write("[commands]\ndisabled = [\"macos:sleep\"]\n", to: "thyra/config.toml")
         home.write("")
         let model = SettingsModel(file: home.file)
-        func text() -> String { home.text("raymarch/config.toml") ?? "" }
+        func text() -> String { home.text("thyra/config.toml") ?? "" }
         #expect(model.launcher.has("macos:sleep", in: ["commands", "disabled"]))
         model.launcherList(["commands", "disabled"], "macos:ports", true)
         #expect(
@@ -162,7 +166,7 @@ extension TheLauncherFile {
     @Suite(.serialized) @MainActor struct OneListOfExtensions {
         private let home = Home()
         init() {
-            Raymarch.home = home.folder.appendingPathComponent("raymarch")
+            LauncherApp.home = home.folder.appendingPathComponent(LauncherApp.word)
             SettingsList.launcherFile = Project.folder.appendingPathComponent("Resources/launcher.toml")
             home.write("[bar]\nleft = [\"clock\"]\ncenter = []\nright = [\"hello\"]\n")
             home.write("name = \"Hello\"\ndescription = \"Says hello.\"\n", to: "extensions/hello/extension.toml")
@@ -170,7 +174,7 @@ extension TheLauncherFile {
         }
         /// Those for the bar and those for the launcher stand in one list and are switched the same way.
         @Test func barAndLauncherTogether() async {
-            home.write("[extensions.clipboard]\nenabled = true\n[scripts.say]\nname = \"Speak\"\nrun = \"say hi\"\n", to: "raymarch/config.toml")
+            home.write("[extensions.clipboard]\nenabled = true\n[scripts.say]\nname = \"Speak\"\nrun = \"say hi\"\n", to: "thyra/config.toml")
             let model = SettingsModel(file: home.file)
             let list = model.addOns
             #expect(list.map(\.name) == list.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending })
@@ -184,13 +188,13 @@ extension TheLauncherFile {
             #expect(await wait { !model.isOn(one("launcher.clipboard")) })
             model.turn(one("script.say"), on: false)
             #expect(await wait { !model.isOn(one("script.say")) })
-            #expect(home.text("raymarch/config.toml")?.contains("run = \"say hi\"") == true)  // off is not gone
+            #expect(home.text("thyra/config.toml")?.contains("run = \"say hi\"") == true)  // off is not gone
         }
         @Test func withoutTheLauncherOnlyTheBarsShow() {
             #expect(SettingsModel(file: home.file).addOns.allSatisfy { $0.place == "Bar" })
         }
         @Test func searchFindsThem() {
-            home.write("[extensions.clipboard]\nenabled = true\nmax_items = 200\n", to: "raymarch/config.toml")
+            home.write("[extensions.clipboard]\nenabled = true\nmax_items = 200\n", to: "thyra/config.toml")
             let model = SettingsModel(file: home.file)
             #expect(model.find("clipboard").jumps.contains { $0.open == "extensions.launcher.clipboard" })
             #expect(model.find("hello").jumps.contains { $0.open == "extensions.bar.hello" })

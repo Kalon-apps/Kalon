@@ -344,11 +344,11 @@ struct ActionControl: View {
     let put: (String?) -> Void
     @State private var custom = false
     var body: some View {
-        let known = Actions.choices.first { $0.name == value }
+        let known = Actions.choice(value)
         VStack(alignment: .trailing, spacing: 6) {
             let none = value.isEmpty ? unset : nil
             Picked(title: known?.title ?? none ?? "Own command", width: 240) {
-                ForEach(Actions.choices.filter { $0.name != "raymarch.open" || Raymarch.installed }, id: \.name) { choice in
+                ForEach(Actions.choices.filter { $0.name != "launcher.open" || LauncherApp.installed }, id: \.name) { choice in
                     Button(choice.title) {
                         custom = false
                         put(choice.name)

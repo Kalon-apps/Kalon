@@ -27,7 +27,7 @@ case "draw-icons":
 case "theme":
     if let home = option("--home") { HomeFolder.path = home }
     ThemeJob.main(settingsFile, wallpaper: option("--wallpaper"))
-// "wallpaper next", "wallpaper PICTURE", or the picture alone: that is all a wallpaper picker such as raymarch's gives.
+// "wallpaper next", "wallpaper PICTURE", or the picture alone: that is all the wallpaper picker of another program gives.
 case let word? where word == "wallpaper" && asked.count == 2 || word.hasPrefix("/"):
     do {
         if asked.last == "next" { try ThemeJob.useNextWallpaper(settingsFile) } else { try ThemeJob.use(wallpaper: URL(fileURLWithPath: asked.last!)) }
@@ -44,10 +44,10 @@ case "shrink":
 case "settings-list":
     print(SettingsList.reference(), terminator: "")
     exit(0)
-case "raymarch" where isSettingsApp && asked.count == 2:
+case "launcher" where isSettingsApp && asked.count == 2:
     let model = SettingsModel(file: settingsFile)
-    model.raymarch(asked[1] == "on")
-    print(model.note ?? (Raymarch.connected(model.store) ? "connected" : "not connected"))
+    model.launcherCommands(asked[1] == "on")
+    print(model.note ?? (LauncherCommands.connected(model.store) ? "connected" : "not connected"))
     exit(0)
 // "set bar.gap 12" and "change top gap 20". Whatever a line of text cannot do is shown in the Settings app.
 case "set" where isSettingsApp && asked.count > 1, "change" where isSettingsApp && asked.count > 1:

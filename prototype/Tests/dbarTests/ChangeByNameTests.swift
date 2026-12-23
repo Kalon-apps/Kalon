@@ -54,7 +54,7 @@ import Testing
         }
         #expect(all.values.contains { $0.contains("widget.clock.format") } && !all.values.contains { $0.contains("widget.wifi.") })
         for text in all.values {
-            let head = text.components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[raymarch\n", with: "")
+            let head = text.components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[thyra\n", with: "")
             #expect(try Toml.parse(head)["name"] as? String != nil)
         }
         #expect(all.keys.contains { $0.contains("top") && $0.contains("gap") })

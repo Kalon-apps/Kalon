@@ -6,12 +6,7 @@ final class Launcher {
     /// What everything is set to when the file says nothing. Empty until the launcher was asked; see learn.
     private(set) var start: Table = [:]
     private var said: [String: String] = [:]
-    static var file: SettingsFile { SettingsFile(Raymarch.home.appendingPathComponent("config.toml")) }
-    static var program: String? {
-        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.raymarch.Raymarch") ?? URL(fileURLWithPath: "/Applications/Raymarch.app")
-        let path = app.appendingPathComponent("Contents/MacOS/raymarch").path
-        return FileManager.default.isExecutableFile(atPath: path) ? path : nil
-    }
+    static var file: SettingsFile { SettingsFile(LauncherApp.file) }
 
     init() { read() }
     func read() {
@@ -27,18 +22,18 @@ final class Launcher {
     }
     /// The first change ever also keeps a spare copy beside the file.
     func write(_ new: String) throws {
-        let spare = Raymarch.home.appendingPathComponent("config.toml.before-dbar")
+        let spare = LauncherApp.home.appendingPathComponent("config.toml.before-dbar")
         if !FileManager.default.fileExists(atPath: spare.path) { try Data(text.utf8).write(to: spare, options: .atomic) }
         try Self.file.write(new, over: text)
         read()
     }
     /// Asks the launcher itself whether its file is fine. When it is not installed, nobody objects.
     static func accepts(_ done: @escaping (Bool) -> Void) {
-        guard let program else {
+        guard let program = LauncherApp.program else {
             done(true)
             return
         }
-        run(status: program, ["--check"], extra: ["XDG_CONFIG_HOME": Raymarch.home.deletingLastPathComponent().path]) { done($0 == 0) }
+        run(status: program, ["--check"], extra: ["XDG_CONFIG_HOME": LauncherApp.home.deletingLastPathComponent().path]) { done($0 == 0) }
     }
 
     /// The explanations written in the file itself: "appearance.width" -> what it says next to it or above it.

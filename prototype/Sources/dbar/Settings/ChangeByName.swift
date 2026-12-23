@@ -115,11 +115,12 @@ extension SettingsModel {
                 var simple = true
                 if case .cannot = s.value("x", now: nil) { simple = false }
                 let place = [.bar].contains(spot.target) ? "" : spot.place + ": "
-                all[file] = Raymarch.command(
+                all[file] = LauncherCommands.command(
                     name: "dbar: " + place + s.name,
                     about: (["Change this setting of the dbar status bar."] + [s.help].filter { !$0.isEmpty }).joined(separator: " "),
                     symbol: "slider.horizontal.3", output: simple ? "notify" : "silent", hint: simple && s.type != "switch" ? s.hint : nil,
-                    run: "return (raymarch.exec({\(Raymarch.quoted(program)), \"set\", \(Raymarch.quoted(address)), raymarch.query}))")
+                    run: "return ("
+                        + LauncherCommands.exec([LauncherCommands.quoted(program), "\"set\"", LauncherCommands.quoted(address), LauncherCommands.typed]) + ")")
             }
         }
         return all

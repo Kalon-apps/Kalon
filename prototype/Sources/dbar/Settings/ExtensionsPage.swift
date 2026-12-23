@@ -16,21 +16,21 @@ struct ExtensionsPage: View {
     }
     @ViewBuilder private var list: some View {
         HStack {
-            if Raymarch.installed { Segments(options: ["all", "bar", "launcher"], value: place) { place = $0 } }
+            if LauncherApp.installed { Segments(options: ["all", "bar", "launcher"], value: place) { place = $0 } }
             Spacer()
             Menu("Make your own") {
                 Button("A widget for the bar") { create() }
-                if Raymarch.installed { Button("A command for the launcher") { m.newCommand() } }
+                if LauncherApp.installed { Button("A command for the launcher") { m.newCommand() } }
                 Divider()
                 Button("Open the folder of the bar's") { show(m.dir.appendingPathComponent("extensions")) }
-                if Raymarch.installed { Button("Open the folder of the launcher's") { show(Raymarch.home.appendingPathComponent("commands")) } }
+                if LauncherApp.installed { Button("Open the folder of the launcher's") { show(LauncherCommands.folder) } }
             }.fixedSize()
         }
         Card { rows(m.addOns.filter(fits)) }
         let more = m.moreAddOns.filter(fits)
         if !more.isEmpty { Card(title: "Not installed yet") { rows(more) } }
     }
-    private func fits(_ one: AddOn) -> Bool { place == "all" || !Raymarch.installed || one.place.lowercased() == place }
+    private func fits(_ one: AddOn) -> Bool { place == "all" || !LauncherApp.installed || one.place.lowercased() == place }
     private func rows(_ list: [AddOn]) -> some View {
         ForEach(Array(list.enumerated()), id: \.element.id) { index, one in
             if index > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 64) }

@@ -97,20 +97,20 @@ extension Launcher {
     private static func owner(_ id: String, _ features: Set<String>) -> String {
         let first = id.split(separator: ":").first.map(String.init) ?? id
         if first == "words" { return "dictionary" }
-        if first == "ai", id.contains("self_modify") { return "raymarch" }
         return features.contains(first) ? first : itself
     }
 
     /// The person's own Lua commands: a file each, with a few words about itself on top.
     static var files: [(id: String, name: String, about: String, symbol: String, file: URL)] {
-        let folder = Raymarch.home.appendingPathComponent("commands")
+        let folder = LauncherCommands.folder
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter {
-            $0.pathExtension == "lua" && !Raymarch.isMade($0.lastPathComponent)  // one for everything in the bar would hide the rest
+            $0.pathExtension == "lua" && !LauncherCommands.isMade($0.lastPathComponent)  // one for everything in the bar would hide the rest
         }.map {
             file in
             let id = file.deletingPathExtension().lastPathComponent
             let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            let head = text.hasPrefix("--[[raymarch") ? text.components(separatedBy: "]]")[0].split(separator: "\n").dropFirst().joined(separator: "\n") : ""
+            let head =
+                text.hasPrefix(LauncherCommands.head) ? text.components(separatedBy: "]]")[0].split(separator: "\n").dropFirst().joined(separator: "\n") : ""
             let said = (try? Toml.parse(head)) ?? [:]
             return (id, said["name"] as? String ?? title(id), said["description"] as? String ?? "", said["symbol"] as? String ?? "terminal", file)
         }.sorted { $0.id < $1.id }
@@ -119,14 +119,16 @@ extension Launcher {
     // MARK: asking the launcher itself
     /// Lets the installed launcher write down everything it knows, in an empty folder, and reads that. It opens nothing.
     func learn(_ done: @escaping () -> Void = {}) {
-        guard start.isEmpty, let program = Self.program else {
+        guard start.isEmpty, let program = LauncherApp.program else {
             done()
             return
         }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dbar-launcher-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         run(status: program, ["--check"], extra: ["XDG_CONFIG_HOME": folder.path]) { [weak self] _ in
-            if let self, let text = try? String(contentsOf: folder.appendingPathComponent("raymarch/config.toml"), encoding: .utf8) { begin(with: text) }
+            if let self, let text = try? String(contentsOf: folder.appendingPathComponent(LauncherApp.word + "/config.toml"), encoding: .utf8) {
+                begin(with: text)
+            }
             try? FileManager.default.removeItem(at: folder)
             done()
         }

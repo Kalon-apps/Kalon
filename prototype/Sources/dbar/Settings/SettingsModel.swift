@@ -393,16 +393,16 @@ final class SettingsModel: ObservableObject {
         return FileManager.default.fileExists(atPath: own.path) ? own : store.appendingPathComponent(p)
     }
 
-    func raymarch(_ on: Bool) {
+    func launcherCommands(_ on: Bool) {
         if !on {
-            Raymarch.disconnect(store: store)
+            LauncherCommands.disconnect(store: store)
             objectWillChange.send()
             return
         }
         let bar = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("dbar.app/Contents/MacOS/dbar").path
         let settings = Bundle.main.executablePath ?? bar
         do {
-            try Raymarch.connect(
+            try LauncherCommands.connect(
                 store: store, bar: bar, settings: settings, looks: names("looks", "toml"), palettes: names("palettes", "json"),
                 more: (config.flag("launcher", "bar_settings") ? commands(program: settings) : [:]).merging(
                     actionCommands(program: bar, beside: store)

@@ -1,4 +1,4 @@
-# The launcher settings shown first, in our own words. Everything else in raymarch's file appears by itself under "Show every setting".
+# The launcher settings shown first, in our own words. Everything else in the launcher's file appears by itself under "Show every setting".
 [[setting]]
 in = ["launcher.appearance"]
 key = "width"

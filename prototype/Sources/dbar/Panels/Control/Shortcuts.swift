@@ -35,7 +35,7 @@ struct Shortcut: Identifiable {
         button("screenshot", "Screenshot", "Picture or video", "camera.viewfinder", "screenshot.open"),
         button("lock", "Lock", "Lock the screen", "lock.fill", "session.lock"),
         button("session", "Session", "Sleep, restart…", "power", "panel.session"),
-        button("launcher", "Launcher", "Search anything", "magnifyingglass", "raymarch.open"),
+        button("launcher", "Launcher", "Search anything", "magnifyingglass", "launcher.open"),
         button("settings", "Settings", "Change the bar", "gearshape.fill", "settings.open"),
     ]
 

@@ -38,7 +38,7 @@ struct Mark: View {
         if name == "bluetooth" || NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil {
             Symbol(name: name, size: size)
         } else {
-            Text(name == "raymarch" ? "◆" : String(name.prefix(2))).font(.system(size: size))
+            Text(name == LauncherApp.word ? "◆" : String(name.prefix(2))).font(.system(size: size))
         }
     }
 }

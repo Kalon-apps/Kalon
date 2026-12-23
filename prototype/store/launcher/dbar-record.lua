@@ -1,4 +1,4 @@
---[[raymarch
+--[[@LAUNCHER@
 name = "Record Screen"
 description = "Start a video recording of the whole screen, or stop the one that runs. Screen recording, record video, stop recording."
 symbol = "record.circle"
@@ -6,7 +6,7 @@ output = "notify"
 timeout = 30
 ]]
 -- The same command starts and stops. The video is on the Desktop, as with the recorder of macOS.
-local said, why = raymarch.exec({"/bin/sh", "-c", [[
+local said, why = @LAUNCHER@.exec({"/bin/sh", "-c", [[
 note="${TMPDIR:-/tmp}/dbar-record"
 if [ -f "$note" ]; then
   { read -r pid; read -r file; } < "$note"
@@ -14,7 +14,7 @@ if [ -f "$note" ]; then
   if ps -p "$pid" -o comm= | grep -q screencapture; then
     kill -INT "$pid"
     for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
-    [ -s "$file" ] || { echo "Nothing was recorded. raymarch needs Screen Recording in System Settings."; exit; }
+    [ -s "$file" ] || { echo "Nothing was recorded. The launcher needs Screen Recording in System Settings."; exit; }
     open -R "$file"
     echo "Saved on the Desktop: ${file##*/}"
     exit

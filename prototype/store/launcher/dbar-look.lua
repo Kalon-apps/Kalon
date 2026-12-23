@@ -1,11 +1,11 @@
---[[raymarch
+--[[@LAUNCHER@
 name = "Bar Look"
 description = "Change the style of the dbar status bar: flat, capsules, floating, islands, outline."
 symbol = "paintbrush"
 argument = "flat, capsules, floating…"
 output = "notify"
 ]]
-local typed = raymarch.query:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-")
+local typed = @LAUNCHER@.query:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-")
 local names = {@LOOKS@}
 -- A few letters are enough, as long as they fit only one name.
 local hit, count = nil, 0
@@ -14,5 +14,5 @@ for _, n in ipairs(names) do
   if typed ~= "" and n:sub(1, #typed) == typed then hit, count = n, count + 1 end
 end
 if count ~= 1 then return "Choose one of: " .. table.concat(names, ", ") end
-raymarch.exec({"@DBAR@", "do", "bar.look." .. hit})
+@LAUNCHER@.exec({"@DBAR@", "do", "bar.look." .. hit})
 return "Bar look: " .. hit

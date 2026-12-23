@@ -78,7 +78,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
     /// The launcher's list of settings follows the widgets in the bar.
-    func applicationWillTerminate(_: Notification) { if Raymarch.connected(m.store) { m.raymarch(true) } }
+    func applicationWillTerminate(_: Notification) { if LauncherCommands.connected(m.store) { m.launcherCommands(true) } }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
     /// While you type it takes back your typing, and otherwise your last change.
     @objc private func undo() {

@@ -45,7 +45,7 @@ extension SettingsModel {
         add(SettingsList.of("theme"), .theme, "Colours", "colors")
         add(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
         add(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
-        if Raymarch.installed {
+        if LauncherApp.installed {
             for part in Launcher.parts {
                 for path in launcher.sections(part) { add(launcher.settings(path), .launcher(path), "Launcher", "launcher." + part) }
             }
@@ -141,7 +141,7 @@ extension SettingsModel {
         for n in names("palettes", "json") { jump(n.replacingOccurrences(of: "-", with: " ").capitalized, "circle.lefthalf.filled", "colors", "palette theme") }
         for one in addOns { jump(one.name, one.icon, "extensions." + one.id, "extension " + one.words) }
         for one in moreAddOns { jump(one.name, one.icon, "extensions", "extension install") }
-        if Raymarch.installed {
+        if LauncherApp.installed {
             for c in launcher.commands where c.owner != Launcher.yours { jump(c.name, "command", "launcher.commands", c.id + " command launcher") }
         }
         let sorted = out.enumerated().sorted { ($1.element[0].score, $0.offset) < ($0.element[0].score, $1.offset) }.map(\.element)

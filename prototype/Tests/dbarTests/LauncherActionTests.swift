@@ -13,12 +13,12 @@ import Testing
         all = SettingsModel(file: home.file).actionCommands(program: "/a \"b\"/dbar", beside: Project.store)
     }
     private func head(_ text: String) throws -> Table {
-        try Toml.parse(text.components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[raymarch\n", with: ""))
+        try Toml.parse(text.components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[thyra\n", with: ""))
     }
     private func runs(_ action: String) -> Bool { all.values.contains { $0.contains("\"do\", \"\(action)\"})") } }
     /// The commands that came with dbar before, a file each.
     private var fixed: String {
-        let folder = Project.store.appendingPathComponent("raymarch")
+        let folder = Project.store.appendingPathComponent("launcher")
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).compactMap {
             try? String(contentsOf: $0, encoding: .utf8)
         }.joined()
@@ -30,7 +30,7 @@ import Testing
             let wanted = !action.personal && action.launcher && !fixed.contains("\"do\", \"\(action.name)\"")
             #expect(runs(action.name) == wanted, "\(action.name)")
         }
-        for action in Actions.typed { #expect(all.values.contains { $0.contains("\"do\", \"\(action.name).\" .. raymarch.query})") }, "\(action.name)") }
+        for action in Actions.typed { #expect(all.values.contains { $0.contains("\"do\", \"\(action.name).\" .. thyra.query})") }, "\(action.name)") }
         for page in Page.all { #expect(runs("settings." + page.id), "\(page.id)") }
         #expect(runs("panel.hello") && !runs("panel.away"))  // what is in the bar
         #expect(runs("night_light.toggle") && runs("bar.reload") && runs("panel.session"))
@@ -52,8 +52,8 @@ import Testing
             #expect((said["description"] as? String)?.isEmpty == false && ["silent"].contains(said["output"] as? String), "\(name)")
             let symbol = try #require(said["symbol"] as? String)
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(name): there is no picture \(symbol)")
-            #expect(text.contains("raymarch.exec({\"/a \\\"b\\\"/dbar\", \"do\", "))
-            #expect((said["argument"] != nil) == text.contains("raymarch.query"), "\(name)")
+            #expect(text.contains("thyra.exec({\"/a \\\"b\\\"/dbar\", \"do\", "))
+            #expect((said["argument"] != nil) == text.contains("thyra.query"), "\(name)")
         }
     }
 
@@ -63,7 +63,7 @@ import Testing
         let text = try #require(
             SettingsModel(file: home.file).actionCommands(program: "/dbar", beside: Project.store).values.first { $0.contains("panel.hello") })
         let parts = text.components(separatedBy: "]]")
-        #expect(parts.count == 2 && parts[1] == "\nraymarch.exec({\"/dbar\", \"do\", \"panel.hello\"})\n", "\(text)")
+        #expect(parts.count == 2 && parts[1] == "\nthyra.exec({\"/dbar\", \"do\", \"panel.hello\"})\n", "\(text)")
         #expect((try head(text)["description"] as? String)?.contains("evil") == true)
     }
 
@@ -123,28 +123,28 @@ import Testing
 extension TheLauncherFile {
     @Suite(.serialized) @MainActor struct TheCommandsFolder {
         private let home = Home("")
-        init() { Raymarch.home = home.folder.appendingPathComponent("raymarch") }
+        init() { LauncherApp.home = home.folder.appendingPathComponent(LauncherApp.word) }
         private var files: Set<String> {
-            Set((try? FileManager.default.contentsOfDirectory(atPath: Raymarch.home.appendingPathComponent("commands").path)) ?? [])
+            Set((try? FileManager.default.contentsOfDirectory(atPath: LauncherCommands.folder.path)) ?? [])
         }
         private func connect(_ more: [String: String]) throws {
-            try Raymarch.connect(store: Project.store, bar: "/dbar", settings: "/settings", looks: [], palettes: [], more: more)
+            try LauncherCommands.connect(store: Project.store, bar: "/dbar", settings: "/settings", looks: [], palettes: [], more: more)
         }
         @Test func comeAndGoWithoutTouchingYours() throws {
-            home.write("return 1\n", to: "raymarch/commands/mine.lua")
-            home.write("return 2\n", to: "raymarch/commands/dbar-mine.lua")
-            home.write("return 3\n", to: "raymarch/commands/dbar-do-notes.txt")
+            home.write("return 1\n", to: "thyra/commands/mine.lua")
+            home.write("return 2\n", to: "thyra/commands/dbar-mine.lua")
+            home.write("return 3\n", to: "thyra/commands/dbar-do-notes.txt")
             let yours: Set = ["mine.lua", "dbar-mine.lua", "dbar-do-notes.txt"]
             try connect(["dbar-do-old": "return 1", "dbar-set-gap": "return 1"])
             #expect(files.isSuperset(of: yours.union(["dbar-do-old.lua", "dbar-set-gap.lua", "dbar-toggle.lua"])))
             try connect(["dbar-do-new": "return 1", "dbar-set-gap": "return 1"])
             #expect(files.contains("dbar-do-new.lua") && files.contains("dbar-set-gap.lua") && !files.contains("dbar-do-old.lua"))
-            Raymarch.disconnect(store: Project.store)
+            LauncherCommands.disconnect(store: Project.store)
             #expect(files == yours)
         }
         /// One line for each would bury the person's own commands in the Settings app.
         @Test func doNotFillTheListsOfTheSettingsApp() throws {
-            home.write("return 1\n", to: "raymarch/commands/mine.lua")
+            home.write("return 1\n", to: "thyra/commands/mine.lua")
             try connect(["dbar-do-old": "return 1", "dbar-set-gap": "return 1"])
             #expect(Launcher.files.map(\.id).contains("mine") && !Launcher.files.contains { $0.id.hasPrefix("dbar-do-") || $0.id.hasPrefix("dbar-set-") })
         }

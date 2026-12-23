@@ -33,8 +33,13 @@ enum Actions {
     static let all: [Action] = music + levels + workspaces + connections + screen + notes + session + system
     private static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
 
+    /// Earlier names of actions, as they may still stand in a settings file.
+    private static let earlier = ["raymarch.open": "launcher.open"]
+    static func current(_ action: String) -> String { earlier[action] ?? action }
+
     /// Whether these words are an action of dbar's own, rather than a command for the shell.
-    static func isNamed(_ action: String) -> Bool {
+    static func isNamed(_ given: String) -> Bool {
+        let action = current(given)
         let parts = action.split(separator: ".", maxSplits: 1).map(String.init)
         guard byName[action] == nil, action != "none", !action.isEmpty else { return true }
         guard parts.count == 2 else { return false }
@@ -55,7 +60,8 @@ enum Actions {
     }
     /// `false` when a stranger asked for something only the person may do.
     @discardableResult
-    static func perform(_ action: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
+    static func perform(_ given: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
+        let action = current(given)
         if action.isEmpty || action == "none" { return true }
         if let known = byName[action] {
             if known.personal, origin != .person {

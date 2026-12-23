@@ -167,7 +167,7 @@ extension SettingsModel {
             return nil
         }
         use(palette: name)
-        if Raymarch.connected(store) { raymarch(true) }  // the launcher's list has them too
+        if LauncherCommands.connected(store) { launcherCommands(true) }  // the launcher's list has them too
         return name
     }
     func choosePalette() {

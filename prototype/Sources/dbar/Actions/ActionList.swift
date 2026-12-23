@@ -113,7 +113,7 @@ extension Actions {
     ]
 
     static let system = [
-        Action(name: "raymarch.open", title: "Open the launcher", launcher: false) { if let keys = Raymarch.hotkey { Keys.press(keys) } },
+        Action(name: "launcher.open", title: "Open the launcher", launcher: false) { if let keys = LauncherApp.hotkey { Keys.press(keys) } },
         Action(name: "mac.about", title: "About This Mac", symbol: "info.circle", words: "macos version model") {
             openApp("/System/Library/CoreServices/Applications/About This Mac.app")
         },
@@ -231,6 +231,8 @@ extension Actions {
         list += all.filter(\.listed).map { ($0.name, $0.title) }
         return list + [("settings.open", "Open bar settings")]
     }()
+    /// The choice behind a name in the settings file.
+    static func choice(_ name: String) -> (name: String, title: String)? { choices.first { $0.name == current(name) } }
 }
 
 protocol Fresh: Source {}

@@ -5,15 +5,15 @@ extension SettingsModel {
     /// because the launcher looks there too. It also remembers a command by that name: other words lose a shortcut the person gave it.
     /// Left out is what a fixed command in `store` does already, and what the bar refuses to do for another program.
     func actionCommands(program: String, beside store: URL) -> [String: String] {
-        let fixed = Raymarch.files(store).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+        let fixed = LauncherCommands.files(store).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
         var all: [String: String] = [:]
         func add(_ action: String, _ title: String, _ symbol: String, words: String = "", about: String = "", hint: String? = nil) {
             let parts = (action + " " + words).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
             let file = "dbar-do-" + String(parts.joined(separator: "-").filter { $0.isASCII }.prefix(150))
-            let asked = hint == nil ? Raymarch.quoted(action) : Raymarch.quoted(action + ".") + " .. raymarch.query"
-            all[file] = Raymarch.command(
+            let asked = hint == nil ? LauncherCommands.quoted(action) : LauncherCommands.quoted(action + ".") + " .. " + LauncherCommands.typed
+            all[file] = LauncherCommands.command(
                 name: title, about: "\(about.isEmpty ? "Also called " + parts.joined(separator: " ") + "." : about) Done by the dbar status bar.",
-                symbol: symbol, output: "silent", hint: hint, run: "raymarch.exec({\(Raymarch.quoted(program)), \"do\", \(asked)})")
+                symbol: symbol, output: "silent", hint: hint, run: LauncherCommands.exec([LauncherCommands.quoted(program), "\"do\"", asked]))
         }
         for one in Actions.panels + Actions.all where one.launcher && !one.personal && !fixed.contains("\"do\", \"\(one.name)\"") {
             add(one.name, one.title, one.symbol, words: one.words + (one.title.hasSuffix(" on or off") ? " turn" : ""))  // "turn on night light"

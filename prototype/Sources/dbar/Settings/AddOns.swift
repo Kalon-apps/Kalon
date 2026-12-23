@@ -43,7 +43,7 @@ extension SettingsModel {
         var list = Extension.list(dir.appendingPathComponent("extensions")).map(AddOn.init)
         list.append(
             AddOn(id: "shelf", kind: .shelf, name: "Notch shelf", icon: "tray", about: "Drag a file to the notch and it waits there.", words: "files drop"))
-        if Raymarch.installed {
+        if LauncherApp.installed {
             list.append(
                 AddOn(
                     id: "bar-commands", kind: .barCommands, name: "Bar commands", icon: "menubar.rectangle",
@@ -82,8 +82,8 @@ extension SettingsModel {
         switch one.kind {
         case .bar(let ext): config.widgets.contains(ext.id)
         case .shelf: config.flag("shelf", "enabled")
-        case .barCommands: Raymarch.connected(store)
-        case .barSettings: Raymarch.connected(store) && config.flag("launcher", "bar_settings")
+        case .barCommands: LauncherCommands.connected(store)
+        case .barSettings: LauncherCommands.connected(store) && config.flag("launcher", "bar_settings")
         case .launcher(let id): launcher.section(["extensions", id])["enabled"] as? Bool ?? false
         case .script(let id): !launcher.has("script:" + id, in: ["commands", "disabled"])
         case .file(let id, _): !launcher.has("script:lua:" + id, in: ["commands", "disabled"])
@@ -93,10 +93,10 @@ extension SettingsModel {
         switch one.kind {
         case .bar(let ext): move("w:" + ext.id, to: on ? .end("right") : .out)
         case .shelf: set(.shelf, "enabled", on)
-        case .barCommands: raymarch(on)
+        case .barCommands: launcherCommands(on)
         case .barSettings:
             set(.pair, "bar_settings", on)
-            if on || Raymarch.connected(store) { raymarch(true) }
+            if on || LauncherCommands.connected(store) { launcherCommands(true) }
         case .launcher(let id): setLauncher(["extensions", id], "enabled", on)
         case .script(let id): launcherList(["commands", "disabled"], "script:" + id, !on)
         case .file(let id, _): launcherList(["commands", "disabled"], "script:lua:" + id, !on)

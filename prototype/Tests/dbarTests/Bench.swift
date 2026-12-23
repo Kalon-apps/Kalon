@@ -10,10 +10,16 @@ enum Project {
     /// The tests run outside the app, so they say where the lists of settings are. Whoever comes first reads them for all.
     static let ready: Bool = {
         HomeFolder.path = UsingTheHomeFolder.nowhere
+        LauncherApp.home = URL(fileURLWithPath: UsingTheHomeFolder.nowhere + "/launcher")
+        if FileManager.default.fileExists(atPath: builtLauncher.path) { LauncherApp.app = builtLauncher }
         SettingsList.file = folder.appendingPathComponent("Resources/settings.toml")
         SettingsList.launcherFile = folder.appendingPathComponent("Resources/launcher.toml")
         return SettingsList.all.count > 80
     }()
+    /// The launcher as its own project beside this one built it, so that the tests need nothing installed.
+    private static let builtLauncher = folder.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Thyra/.build/Thyra.app")
+    /// Some tests ask the launcher itself. Where there is none they are skipped, and the test run says so.
+    static var hasLauncher: Bool { ready && LauncherApp.program != nil }
 }
 /// Tests that move the home folder take turns, and none of them ever sees the person's own.
 @Suite(.serialized) struct UsingTheHomeFolder {

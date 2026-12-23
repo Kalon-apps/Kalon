@@ -34,7 +34,7 @@ extension SettingsModel {
     }
     /// Reads its file again, and the first time asks it for everything it knows.
     func meetLauncher() {
-        guard Raymarch.installed else { return }
+        guard LauncherApp.installed else { return }
         launcher.read()
         objectWillChange.send()
         if launcher.start.isEmpty { launcher.learn { [weak self] in self?.objectWillChange.send() } }
@@ -59,7 +59,7 @@ extension SettingsModel {
 struct LauncherPage: View {
     @ObservedObject var m: SettingsModel
     var body: some View {
-        if Raymarch.installed {
+        if LauncherApp.installed {
             Segments(options: Launcher.parts, value: m.launcherPart) { m.launcherPart = $0 }
             switch m.launcherPart {
             case "search": sections
@@ -92,9 +92,12 @@ struct LauncherPage: View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
                 Text("The launcher is optional").font(.system(size: 15, weight: .semibold))
-                Text("dbar works fully without it. With raymarch installed, you can set it up here, give it the bar's colours and control the bar from it.")
-                    .foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
-                Button("See raymarch") { NSWorkspace.shared.open(URL(string: "https://github.com/SylvanFranklin/raymarch")!) }
+                Text(
+                    "dbar works fully without it. When \(LauncherApp.name) is installed and was opened once, you can set it up here, give it the bar's colours "
+                        + "and control the bar from it."
+                )
+                .foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
+                if let link = LauncherApp.link { Button("See \(LauncherApp.name)") { NSWorkspace.shared.open(link) } }
             }.padding(18)
         }
     }
