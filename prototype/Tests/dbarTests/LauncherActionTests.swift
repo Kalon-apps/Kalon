@@ -142,6 +142,27 @@ extension TheLauncherFile {
             LauncherCommands.disconnect(store: Project.store)
             #expect(files == yours)
         }
+        /// All of them, one for every setting included, read by the launcher itself. It also has its Lua look at each, and runs none.
+        @Test(.enabled(if: Project.hasLauncher)) func theLauncherReadsEachOfThem() async throws {
+            home.write("[launcher]\nbar_settings = true\n")
+            let model = SettingsModel(file: home.file)
+            model.store = Project.store
+            model.launcherCommands(true)
+            #expect(files.count > 150 && files.allSatisfy { $0.hasPrefix("dbar-") })
+            var said: String?
+            let folder = home.folder.path
+            let program = try #require(LauncherApp.program)
+            run("/usr/bin/env", ["XDG_CONFIG_HOME=" + folder, "XDG_DATA_HOME=" + folder, program, "--check"]) { said = String(decoding: $0, as: UTF8.self) }
+            #expect(await wait(30) { said != nil })
+            let read = Set(
+                (said ?? "").split(separator: "\n").filter { $0.hasPrefix(LauncherCommands.ids) }.map { String($0.dropFirst("script:lua:".count)) + ".lua" })
+            #expect(read == files && said?.contains("config ok") == true, "\(files.subtracting(read).sorted().prefix(5))")
+            // It takes a file with another beginning too, and then knows nothing about it. So one with a mistake in that part must be noticed.
+            home.write(LauncherCommands.command(name: "Wrong", about: "", symbol: "", output: "banana", run: "return 1"), to: "thyra/commands/wrong.lua")
+            var fine: Bool?
+            Launcher.accepts { fine = $0 }
+            #expect(await wait(30) { fine != nil } && fine == false)
+        }
         /// One line for each would bury the person's own commands in the Settings app.
         @Test func doNotFillTheListsOfTheSettingsApp() throws {
             home.write("return 1\n", to: "thyra/commands/mine.lua")
