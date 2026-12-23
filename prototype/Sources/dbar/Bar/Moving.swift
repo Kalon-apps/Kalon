@@ -60,26 +60,33 @@ final class GlideLayer: CALayer {
 
 /// Bars that dance while something plays. They do not listen to the sound: that would need a recording, and work all the time.
 final class WaveLayer: CALayer {
-    static let count = 6, width: CGFloat = 3, space: CGFloat = 2.5
-    static let size = NSSize(width: CGFloat(count) * width + CGFloat(count - 1) * space, height: 22)
+    /// Large stands for the text on a bar at the side. Small is an icon beside the text.
+    enum Shape {
+        case large, small
+        var count: Int { self == .large ? 6 : 4 }
+        var width: CGFloat { self == .large ? 3 : 2.5 }
+        var space: CGFloat { self == .large ? 2.5 : 2 }
+        var size: NSSize { NSSize(width: CGFloat(count) * width + CGFloat(count - 1) * space, height: self == .large ? 22 : 14) }
+    }
     let dances: Bool, color: NSColor
 
-    init(_ color: NSColor, dances: Bool) {
+    init(_ color: NSColor, dances: Bool, shape: Shape = .large) {
         self.dances = dances
         self.color = color
         super.init()
-        bounds.size = Self.size
-        for index in 0..<Self.count {
+        let size = shape.size
+        bounds.size = size
+        for index in 0..<shape.count {
             let bar = CALayer()
             bar.backgroundColor = color.cgColor
-            bar.cornerRadius = Self.width / 2
-            bar.frame = NSRect(x: CGFloat(index) * (Self.width + Self.space), y: 0, width: Self.width, height: Self.size.height)
+            bar.cornerRadius = shape.width / 2
+            bar.frame = NSRect(x: CGFloat(index) * (shape.width + shape.space), y: 0, width: shape.width, height: size.height)
             let rest = [0.35, 0.6, 0.9, 0.7, 0.5, 0.3][index]
-            bar.bounds.size.height = Self.size.height * (dances ? rest : 0.2)
+            bar.bounds.size.height = max(shape.width, size.height * (dances ? rest : 0.2))
             addSublayer(bar)
             guard dances, !Motion.still else { continue }
             let dance = CAKeyframeAnimation(keyPath: "bounds.size.height")
-            dance.values = Self.steps(index).map { $0 * Self.size.height }
+            dance.values = Self.steps(index).map { $0 * size.height }
             dance.calculationMode = .cubic
             dance.duration = 2.2 + Double(index) * 0.37  // never in step with each other
             dance.repeatCount = .infinity

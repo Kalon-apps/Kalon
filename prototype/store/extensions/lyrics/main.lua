@@ -29,6 +29,8 @@ local function find(s)
   return list
 end
 
+local pictures = { wave = "wave", cover = "cover", note = "music.note", bubble = "quote.bubble" }
+
 local function step()
   if timer then dbar.cancel(timer); timer = nil end
   if not song or not song.title then dbar.show {}; return end
@@ -44,10 +46,10 @@ local function step()
   for i = first, math.min(#lines, first + around - 1) do
     panel[#panel + 1] = { type = i == at and "text" or "note", strong = i == at, align = "center", text = lines[i].text ~= "" and lines[i].text or "♪" }
   end
-  local text = at > 0 and lines[at].text or ""
+  local text = at > 0 and lines[at].text or ""                  -- between two lines only the picture is there
   -- How long the line is sung, so a long one can glide to its end in that time.
   local left = song.playing and dbar.settings.glide and (lines[at + 1] and lines[at + 1].at - now or 6) or nil
-  dbar.show { icon = dbar.settings.icon and "quote.bubble" or nil, text = text ~= "" and text or "♪", panel = panel, wave = song.playing, seconds = left }
+  dbar.show { icon = pictures[dbar.settings.picture], text = text, panel = panel, wave = song.playing, seconds = left }
   if song.playing and lines[at + 1] then timer = dbar.after(math.max(0.05, lines[at + 1].at - now), step) end
 end
 

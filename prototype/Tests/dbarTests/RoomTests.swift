@@ -105,6 +105,17 @@ import Testing
             #expect(times.wait > 0 && times.move > 0 && times.wait + times.move < seconds)
         }
     }
+    @Test func aWaveCanBeTheIcon() {
+        let short = widget(#"{"text":"Short","icon":"wave","wave":true}"#)
+        let wave = moving(short, WaveLayer.self)
+        #expect(wave?.dances == true && short.length > widget(#"{"text":"Short"}"#).length)
+        #expect((wave?.frame.maxX ?? 99) < short.length / 2, "it stands before the words")
+        let both = widget(#"{"text":"\#(long)","icon":"wave","wave":true,"seconds":5}"#)
+        #expect(moving(both, WaveLayer.self) != nil && (moving(both, GlideLayer.self) != nil || Motion.still))
+        let alone = widget(#"{"icon":"wave","wave":false}"#)
+        #expect(moving(alone, WaveLayer.self)?.dances == false && alone.length > 0)
+        #expect(widget(#"{"text":"Short","icon":"cover"}"#).length > widget(#"{"text":"Short"}"#).length)  // a note until the cover is there
+    }
     @Test func aBarAtTheSideShowsAWave() {
         let playing = widget(#"{"text":"\#(long)","seconds":5,"wave":true}"#, vertical: true)
         #expect(moving(playing, WaveLayer.self)?.dances == true && playing.length < 60)

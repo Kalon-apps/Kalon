@@ -58,7 +58,16 @@ enum FeedKind: WidgetKind {
         if style.vertical, let wave = feed.wave { return WidgetContent(color: feed.color, hint: feed.text.isEmpty ? nil : feed.text, wave: wave) }
         guard !(feed.text.isEmpty && feed.icon == nil) else { return nil }
         let hasIcon = (feed.icon ?? style.option("icon") as String?) != nil
-        return WidgetContent(icon: feed.icon, text: style.vertical && hasIcon && feed.text.count > 4 ? "" : feed.text, color: feed.color, seconds: feed.seconds)
+        var content = WidgetContent(
+            icon: feed.icon, text: style.vertical && hasIcon && feed.text.count > 4 ? "" : feed.text, color: feed.color, seconds: feed.seconds)
+        switch feed.icon {  // two that are more than a symbol
+        case "wave": content.wave = feed.wave ?? false
+        case "cover":
+            content.icon = "music.note"
+            content.image = MusicSource.shared.song?.art.map { Icons.rounded($0, size: style.number("icon_size") + 3, radius: 4) }
+        default: break
+        }
+        return content
     }
 }
 

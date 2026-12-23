@@ -342,6 +342,9 @@ private func running(_ mark: String) -> Int {
         #expect(paused.text == "First" && words(paused).contains("♪ | \nLast"), "\(words(paused))")
         let playing = try await store("lyrics", answers, until: { $0.text == "Second" }) { $0.send("music", song(1.2, true)) }
         #expect(playing.text == "Second")  // moves on by itself
+        #expect(playing.icon == "wave" && playing.wave == true && paused.wave == false)
+        let between = try await store("lyrics", answers, until: { !$0.panel.isEmpty && $0.text.isEmpty }) { $0.send("music", song(55, true)) }
+        #expect(between.icon == "wave", "only the picture between two lines")
         let chorus =
             #"dbar.http = function(u) if u:find('/get') then return '{"syncedLyrics":"[00:01.00][00:03.00] Again\\n[00:02.00] Between"}' end end"#
         #expect(try await store("lyrics", chorus, until: { $0.text == "Again" }) { $0.send("music", song(3.5, false)) }.text == "Again")

@@ -12,7 +12,7 @@ struct Feed {
     var text = "", icon: String?, color: String?, panel: [Table] = []
     /// How long this text is there. One that is too long for the bar glides to its end in that time.
     var seconds: Double?
-    /// Moving bars in place of the text, on a bar at the side of the screen. false: they stand still.
+    /// Moving bars in place of the text, on a bar at the side of the screen, and as the icon named "wave". false: they stand still.
     var wave: Bool?
     /// Only a command the person wrote into their own settings may have buttons that run commands.
     var trusted = false
