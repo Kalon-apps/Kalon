@@ -33,7 +33,7 @@ end
 -- To add one, add an entry, and its name to `show` in extension.toml.
 local services = {
   {
-    id = "claude", name = "Claude", icon = "sparkle",
+    id = "claude", name = "Claude", icon = "claude.svg",
     find = function() return exists(".claude.json") end,
     read = function()
       local kept = dbar.json.read(dbar.run("/usr/bin/plutil -extract cachedUsageUtilization json -o - " .. quoted(home .. "/.claude.json") .. " 2>/dev/null")) or {}
@@ -66,7 +66,7 @@ local services = {
     end,
   },
   {
-    id = "codex", name = "Codex", icon = "chevron.left.forwardslash.chevron.right",
+    id = "codex", name = "Codex", icon = "codex.svg",
     find = function() return dbar.run("[ -d " .. quoted(home .. "/.codex/sessions") .. " ] && echo yes") ~= "" end,
     read = function()
       -- Each answer is logged with the limits as they were then. The newest one is looked for from the end of the newest logs.
@@ -95,7 +95,7 @@ local services = {
     end,
   },
   {
-    id = "antigravity", name = "Antigravity", icon = "atom",
+    id = "antigravity", name = "Antigravity", icon = "antigravity.svg",
     find = function() return has("agy") end,
     read = function()
       local t = dbar.json.read(dbar.run("agy usage --json 2>/dev/null"))
@@ -117,7 +117,7 @@ local services = {
     end,
   },
   {
-    id = "copilot", name = "GitHub Copilot", icon = "airplane",
+    id = "copilot", name = "GitHub Copilot", icon = "copilot.svg",
     find = function() return has("gh") end,
     read = function()
       local t = dbar.json.read(dbar.run("gh api /copilot_internal/user 2>/dev/null"))
@@ -136,7 +136,7 @@ local services = {
     end,
   },
   {
-    id = "grok", name = "Grok", icon = "xmark",
+    id = "grok", name = "Grok", icon = "grok.svg",
     find = function() return has("grok") end,
     read = function()
       local t = dbar.json.read(dbar.run("grok usage --json 2>/dev/null"))

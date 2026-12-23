@@ -26,6 +26,14 @@ enum FeedPanel: PanelKind {
         }
     }
 
+    /// Only from the extension's own folder.
+    static func picture(_ name: String, of widget: String, in folder: URL) -> NSImage? {
+        guard name.hasSuffix(".svg") || name.hasSuffix(".png"), let name = Shelf.safe(name), let widget = Shelf.safe(widget) else { return nil }
+        let own = folder.appendingPathComponent("extensions/\(widget)").real
+        let file = own.appendingPathComponent(name).real
+        return file.path.hasPrefix(own.path + "/") ? NSImage(contentsOf: file) : nil
+    }
+
     /// A strong line with an icon begins a new part.
     static func begins(_ row: Table) -> Bool { row["strong"] as? Bool == true && row["icon"] != nil }
 
@@ -74,11 +82,22 @@ enum FeedPanel: PanelKind {
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             default:
                 HStack(spacing: 9) {
-                    if let icon = row["icon"] as? String { Symbol(name: icon, size: 13).frame(width: 20) }
+                    if let icon = row["icon"] as? String { Picture(name: icon, widget: widget).frame(width: 20) }
                     Text(text).fontWeight(row["strong"] as? Bool == true ? .semibold : .regular).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
                     Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant")).monospacedDigit()
                 }
+            }
+        }
+    }
+    /// One of Apple's symbols, or a picture the extension brought along, such as "logo.svg", in the colour of the text.
+    private struct Picture: View {
+        let name: String, widget: String
+        var body: some View {
+            if let own = FeedPanel.picture(name, of: widget, in: Skin.config.dir) {
+                Image(nsImage: own).renderingMode(.template).resizable().scaledToFit().frame(width: 16, height: 16)
+            } else {
+                Symbol(name: name, size: 13)
             }
         }
     }
