@@ -101,7 +101,7 @@ import Testing
         #expect(look.place(10, chosen: 10, at: 10).drift == 0 && look.place(10, chosen: 10, at: 8).drift < 0)
     }
     @Test func eachLookCanBeChosenInTheSettings() throws {
-        let setting = try #require(SettingsList.of("wallpaper").first { $0.key == "look" })
+        let setting = try #require(SettingsList.of("picker").first { $0.key == "look" })
         #expect(setting.options == PickerLooks.all.map { $0.name } && setting.fallback as? String == "honeycomb" && !setting.hidden)
     }
 }

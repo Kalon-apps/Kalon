@@ -92,7 +92,8 @@ enum SettingsList {
             ].map { ("widget.\($0)", $0 == "script" ? "[widget.YOUR_OWN]" : "[widget.\($0)]") }
             + [
                 ("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("control", "[control]"),
-                ("weather", "[weather]"), ("notifications", "[notifications]"), ("popups", "[popups]"), ("shelf", "[shelf]"), ("theme", "[theme]"),
+                ("weather", "[weather]"), ("notifications", "[notifications]"), ("popups", "[popups]"), ("shelf", "[shelf]"), ("picker", "[picker]"),
+                ("theme", "[theme]"),
                 ("wallpaper", "[wallpaper]"), ("launcher", "[launcher]"),
             ]
         for (place, title) in titles {

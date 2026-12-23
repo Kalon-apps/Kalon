@@ -31,7 +31,7 @@ final class PickerModel: ObservableObject {
 
     /// What changes something outside of the picker.
     struct Hands {
-        var apply: (URL) throws -> Void, star: (String) -> Void, look: (String) -> Void
+        var apply: (URL) throws -> Void, star: (String) -> Void, look: (String) -> Void, settings: () -> Void
     }
     private let hands: Hands
     init(_ choice: WallpaperChoice, look: String, folder: URL, _ hands: Hands) {
@@ -41,6 +41,7 @@ final class PickerModel: ObservableObject {
     func obey(_ order: PickerOrder) {
         switch (mode, order) {
         case (.taking, _), (.gone, _): break
+        case (_, .settings): hands.settings()
         case (.preview, .back), (.preview, .look): show(.tiles)
         case (.preview, .move(let way)): if way == .left || way == .right { go(to: choice.index + (way == .right ? 1 : -1)) }
         case (.preview, .turn): break

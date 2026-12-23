@@ -28,11 +28,11 @@ import Testing
     @Test func theSettingsAndTheCodeBeginAlike() throws {
         let config = Config(user: [:], dir: Project.store)
         #expect(PickerWish(config) == PickerWish() && Backdrop(config) == Backdrop())
-        #expect(try #require(SettingsList.of("wallpaper").first { $0.key == "background" }).options == Backdrop.Kind.allCases.map(\.rawValue))
+        #expect(try #require(SettingsList.of("picker").first { $0.key == "background" }).options == Backdrop.Kind.allCases.map(\.rawValue))
     }
     @Test func whatIsSetArrives() {
         let config = Config(
-            user: ["wallpaper": ["tile_size": 150.0, "tile_gap": 20.0, "rows": 3.0, "columns": 7.0, "beside": 2.0, "dim": 0.2, "background": "nothing"]],
+            user: ["picker": ["tile_size": 150.0, "tile_gap": 20.0, "rows": 3.0, "columns": 7.0, "beside": 2.0, "dim": 0.2, "background": "nothing"]],
             dir: Project.store)
         #expect(PickerWish(config) == PickerWish(size: 1.5, gap: 20, rows: 3, columns: 7, beside: 2, dim: 0.2) && Backdrop(config).kind == .nothing)
     }

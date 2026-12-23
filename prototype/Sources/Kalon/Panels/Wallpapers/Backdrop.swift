@@ -28,7 +28,7 @@ struct Backdrop: Equatable {
 extension Backdrop {
     init(_ config: Config) {
         self.init(
-            kind: Kind(rawValue: config.str("wallpaper", "background")) ?? .blur, blur: Int(config.num("wallpaper", "blur")),
-            tint: config.num("wallpaper", "tint"))
+            kind: Kind(rawValue: config.str("picker", "background")) ?? .blur, blur: Int(config.num("picker", "blur")),
+            tint: config.num("picker", "tint"))
     }
 }

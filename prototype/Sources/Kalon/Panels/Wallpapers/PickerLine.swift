@@ -23,6 +23,7 @@ struct PickerLine: View {
                     hint(["right click", "space"], "look at it first")
                     hint(["S"], "favourite")
                     hint(["tab"], "another layout")
+                    hint([","], "settings")
                     hint(["esc"], "close")
                 }
             }

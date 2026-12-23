@@ -44,6 +44,7 @@ extension SettingsModel {
         add(SettingsList.of("shelf"), .shelf, "Notch shelf", "extensions.shelf")
         add(SettingsList.of("theme"), .theme, "Colours", "colors")
         add(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
+        add(SettingsList.of("picker"), .picker, "Wallpaper picker", PanelRequest.pickerPage)
         add(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
         if LauncherApp.installed {
             add(launcher.rows.map(\.setting), .shows, "What the launcher shows", "launcher." + Launcher.shown)
@@ -169,6 +170,9 @@ extension SettingsModel {
                 lookPart = parts[1]
                 UserDefaults.standard.set(true, forKey: "everything")
             }
+        case "colors":
+            page = first
+            colorsPart = parts.count > 1 ? "wallpaper" : "colours"
         case "extensions":
             page = first
             if parts.count > 1 { addOn = parts.dropFirst().joined(separator: ".") }

@@ -35,7 +35,7 @@ import Testing
                 Wallpapers.pictures(in: folder), favorites: config.favorites("wallpaper"), now: start.map(folder.appendingPathComponent))
             var use: (URL) -> Void = { _ in }
             model = PickerModel(
-                choice, look: config.str("wallpaper", "look"), folder: folder, .init(apply: { use($0) }, star: { _ in }, look: { _ in }))
+                choice, look: config.str("picker", "look"), folder: folder, .init(apply: { use($0) }, star: { _ in }, look: { _ in }, settings: {}))
             let room = PickerStage.room(on: CGRect(origin: .zero, size: size), notch: 0, bar: bar, edge: config.str("bar", "position"))
             stage = PickerStage(model, config, screen: size, room: room, scale: 2)
             window = NSWindow(
@@ -104,7 +104,7 @@ import Testing
     /// No large picture is read and no colours are worked out for it.
     @Test(arguments: PickerLooks.all.map { $0.name }) func movingOverTilesChangesNothingElse(_ look: String) async throws {
         try twoPictures()
-        let shown = try open("look = \"\(look)\"", start: "a.png")
+        let shown = try open("[picker]\nlook = \"\(look)\"", start: "a.png")
         defer { shown.close() }
         shown.mouse(.mouseMoved, try shown.spot(1))
         #expect(
@@ -280,7 +280,7 @@ import Testing
         ] {
             let shown = Shown(
                 try home.config(
-                    "[bar]\nposition = \"\(edge)\"\n[theme]\nmode = \"dark\"\n[wallpaper]\nlook = \"\(look)\"\nfolder = \"\(home.folder.path)/all\""),
+                    "[bar]\nposition = \"\(edge)\"\n[theme]\nmode = \"dark\"\n[picker]\nlook = \"\(look)\"\n[wallpaper]\nfolder = \"\(home.folder.path)/all\""),
                 CGSize(width: 1200, height: 800), bar: bar, start: "c30.png")
             defer { shown.close() }
             try? await Task.sleep(for: .milliseconds(250))
@@ -356,7 +356,7 @@ import Testing
         let folder = Self.folder!, size = CGSize(width: 1512, height: 982)
         var user = try Toml.parse(String(contentsOf: folder.appendingPathComponent("kalon.toml"), encoding: .utf8))
         let look = ProcessInfo.processInfo.environment["KALON_LOOK"] ?? "honeycomb"
-        user = (["theme": ["mode": "dark"], "wallpaper": ["look": look]] as Table).merged(over: user)
+        user = (["theme": ["mode": "dark"], "picker": ["look": look]] as Table).merged(over: user)
         let shown = Shown(Config(user: user, dir: folder), size, bar: CGRect(x: 0, y: 944, width: 1512, height: 38), start: "tangerines.jpg")
         shown.window.contentView = nil
         let host = CALayer()
@@ -389,7 +389,7 @@ import Testing
         for job in (ProcessInfo.processInfo.environment["KALON_SHOW"] ?? "").components(separatedBy: ";") {
             let words = job.split(separator: " ").map(String.init)
             var user = try Toml.parse(text)
-            user = (["theme": ["mode": words[0]], "wallpaper": ["look": words[1]], "bar": ["position": words[2]]] as Table).merged(over: user)
+            user = (["theme": ["mode": words[0]], "picker": ["look": words[1]], "bar": ["position": words[2]]] as Table).merged(over: user)
             let config = Config(user: user, dir: folder)
             let start = HomeFolder.full(config.str("wallpaper", "folder")).appendingPathComponent(words[3])
             Skin.use(config)

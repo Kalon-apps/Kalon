@@ -48,7 +48,7 @@ import Testing
         func order(_ code: UInt16, _ letter: String = "") -> PickerOrder? { PickerOrder(key: code, letter: letter) }
         #expect(order(123) == .move(.left) && order(124) == .move(.right) && order(126) == .move(.up) && order(125) == .move(.down))
         #expect(order(4, "h") == .move(.left) && order(37, "l") == .move(.right) && order(40, "k") == .move(.up) && order(38, "j") == .move(.down))
-        #expect(order(36) == .use && order(76) == .use && order(49, " ") == .look && order(48) == .turn && order(53) == .back && order(1, "s") == .star)
+        #expect(order(36) == .use && order(76) == .use && order(49, " ") == .look && order(48) == .turn && order(53) == .back && order(1, "s") == .star && order(43, ",") == .settings)
         #expect(order(115) == .first && order(119) == .last && order(0, "a") == nil)
         #expect(PickerOrder.move(.up).repeats && !PickerOrder.use.repeats && !PickerOrder.turn.repeats, "a key held down moves on, and does nothing else twice")
     }
@@ -68,7 +68,7 @@ import Testing
         func take() { said.append("take") }
         func leave() { said.append("leave") }
     }
-    private final class Heard { var used: [URL] = [], starred: [String] = [], looks: [String] = [] }
+    private final class Heard { var used: [URL] = [], starred: [String] = [], looks: [String] = [], settings = 0 }
     private func open(_ choice: WallpaperChoice, look: String = "honeycomb", fails: Bool = false) -> (PickerModel, Heard, Screen) {
         let (heard, screen) = (Heard(), Screen())
         let model = PickerModel(
@@ -77,7 +77,7 @@ import Testing
                 apply: {
                     if fails { throw Template.Problem(what: "“x” is not a picture.") }
                     heard.used.append($0)
-                }, star: { heard.starred.append($0) }, look: { heard.looks.append($0) }))
+                }, star: { heard.starred.append($0) }, look: { heard.looks.append($0) }, settings: { heard.settings += 1 }))
         model.screen = screen
         screen.model = model
         return (model, heard, screen)
@@ -155,6 +155,20 @@ import Testing
         for _ in PickerLooks.all { model.obey(.turn) }
         #expect(heard.looks == ["depth", "slices", "wall", "honeycomb"] && model.look == "honeycomb" && screen.said.filter { $0 == "turned" }.count == 4)
         #expect(model.choice.chosen == url("b"))
+    }
+    /// Its settings are one key away, also while one picture is large and when there is none at all.
+    @Test func aCommaOpensItsSettings() {
+        for before: [PickerOrder] in [[], [.look]] {
+            let (model, heard, _) = open(choice(now: "b"))
+            for order in before + [.settings] { model.obey(order) }
+            #expect(heard.settings == 1 && heard.used.isEmpty)
+        }
+        let (empty, heard, _) = open(choice(""))
+        empty.obey(.settings)
+        #expect(heard.settings == 1)
+        let (taking, busy, _) = open(choice(now: "a"))
+        for order: PickerOrder in [.go(1), .use, .settings] { taking.obey(order) }
+        #expect(busy.settings == 0, "the picture is on its way to the desktop")
     }
     @Test func anEmptyFolderCanOnlyBeClosed() {
         let (model, heard, screen) = open(choice(""))

@@ -4,8 +4,12 @@
 #   ./run.sh stop     only stops it
 # Started from the terminal on purpose: it then uses the terminal's Accessibility and Screen Recording permissions.
 cd "$(dirname "$0")"
-pkill -f "^(/Applications|$PWD/build)/Kalon.app/Contents/MacOS/kalon( --config.*)?$" && sleep 0.5
+places="^(/Applications|$PWD/build)"
+pkill -f "$places/Kalon.app/Contents/MacOS/kalon( --config.*)?$" && sleep 0.5
 [ "${1:-}" = stop ] && exit 0
 apps=/Applications; [ "${1:-}" = build ] && apps=$PWD/build
 [ -x "$apps/Kalon.app/Contents/MacOS/kalon" ] || { echo "There is no Kalon in $apps. Run ./build.sh, and ./install.sh to install it."; exit 1; }
+# An open settings window of the last build would go on writing settings the way that build knew them.
+pkill -f "$places/Kalon Settings.app/Contents/MacOS/kalon( --config.*)?$" && sleep 0.5 && reopen=1
 nohup "$apps/Kalon.app/Contents/MacOS/kalon" > /dev/null 2>&1 &
+[ -z "${reopen:-}" ] || open "$apps/Kalon Settings.app" --args --config ~/.config/kalon/kalon.toml

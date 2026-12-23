@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// A way to lay out the small wallpapers: where each is, what shape it has and how it moves. Everything else exists once, for all of them.
-/// To add one, write a file in Looks and add it to `PickerLooks.all`, and its name to the setting `wallpaper.look`.
+/// To add one, write a file in Looks and add it to `PickerLooks.all`, and its name to the setting `picker.look`.
 ///
 /// `at` is how far a person has moved through them. What it counts is up to the look. y runs upwards.
 protocol PickerLook {
@@ -71,7 +71,7 @@ struct PickerWish: Equatable {
 }
 extension PickerWish {
     init(_ config: Config) {
-        func number(_ key: String) -> CGFloat { config.num("wallpaper", key) }
+        func number(_ key: String) -> CGFloat { config.num("picker", key) }
         self.init(
             size: max(0.3, min(3, number("tile_size") / 100)), gap: number("tile_gap"), rows: Int(number("rows")), columns: Int(number("columns")), beside: Int(number("beside")),
             dim: number("dim"))

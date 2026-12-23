@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Where a setting is being edited.
 enum Target: Hashable {
-    case bar, style, panel, control, weather, notifications, popups, shelf, theme, wallpaper, pair
+    case bar, style, panel, control, weather, notifications, popups, shelf, picker, theme, wallpaper, pair
     case launcher([String])
     /// The kinds of rows in the launcher's list.
     case shows
@@ -19,6 +19,7 @@ enum Target: Hashable {
         case .notifications: ["notifications"]
         case .popups: ["popups"]
         case .shelf: ["shelf"]
+        case .picker: ["picker"]
         case .theme: ["theme"]
         case .wallpaper: ["wallpaper"]
         case .pair: ["launcher"]
@@ -63,6 +64,7 @@ final class SettingsModel: ObservableObject {
     @Published var query = ""
     @Published var searching = 0  // goes up when ⌘F is pressed
     @Published var lookPart = "bar"
+    @Published var colorsPart = "colours"
     @Published var launcherPart = Launcher.shown
     let launcher = Launcher()
     enum Step {

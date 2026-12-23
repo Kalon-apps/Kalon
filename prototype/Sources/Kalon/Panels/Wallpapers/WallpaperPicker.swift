@@ -14,10 +14,11 @@ final class WallpaperPicker: NSPanel {
         let folder = wallpapers.folder(isDark: Skin.theme.dark)
         let choice = WallpaperChoice(Wallpapers.pictures(in: folder), favorites: config.favorites("wallpaper"), now: ThemeJob.wallpaper)
         model = PickerModel(
-            choice, look: config.str("wallpaper", "look"), folder: folder,
+            choice, look: config.str("picker", "look"), folder: folder,
             .init(
                 apply: { if !Rehearsal.quiet { try ThemeJob.use(wallpaper: $0, filling: true) } }, star: { Bridges.current.star(wallpaper: $0) },
-                look: { Bridges.current.use(pickerLook: $0) }))
+                look: { Bridges.current.use(pickerLook: $0) },
+                settings: { Bridges.current.openSettings(PanelRequest.pickerPage) }))
         let bar = bar.offsetBy(dx: -frame.minX, dy: -frame.minY)
         stage = PickerStage(
             model, config, screen: frame.size,
