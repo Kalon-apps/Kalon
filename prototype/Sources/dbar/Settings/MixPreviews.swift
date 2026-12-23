@@ -10,7 +10,7 @@ final class MixPreviews: ObservableObject {
         (shown, colors) = (picture, [:])
         guard let picture else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let source = WallpaperColors.source(of: picture)
+            let source = PictureColors(picture)
             let all = source.map { source in
                 Dictionary(uniqueKeysWithValues: WallpaperColors.Style.allCases.map { ($0.rawValue, WallpaperColors.palette(source, $0) ?? Data()) })
             }

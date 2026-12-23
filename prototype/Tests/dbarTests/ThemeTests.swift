@@ -7,6 +7,7 @@ import Testing
     private func check(_ side: [String: String], _ what: String) {
         for (text, behind, least) in [
             ("on_surface", "surface", 7.0), ("on_surface", "surface_container_highest", 7), ("on_surface_variant", "surface", 4.5),
+            ("on_surface_variant", "surface_container_highest", 4.5), ("primary", "surface_container_high", 4.5),
             ("on_primary", "primary", 4.5), ("on_primary_container", "primary_container", 4.5), ("primary", "surface", 4.5), ("error", "surface", 4.5),
             ("terminal_normal_blue", "surface", 4.5), ("terminal_normal_yellow", "surface", 4.5),
         ] {
@@ -32,9 +33,9 @@ import Testing
     @Test func thePictureDecides() {
         let red = Lab(red: 0.8, green: 0.15, blue: 0.1)
         let gray = Lab(red: 0.5, green: 0.5, blue: 0.5)
-        let found = WallpaperColors.strongest([Lab](repeating: gray, count: 800) + [Lab](repeating: red, count: 200))
+        let found = PictureColors([Lab](repeating: gray, count: 800) + [Lab](repeating: red, count: 200))
         #expect(abs(found.hue - red.hue) < 4 && found.chroma > 0.1)
-        let plain = WallpaperColors.side(WallpaperColors.strongest([Lab](repeating: gray, count: 100)), .vivid, dark: true)["primary"]!
+        let plain = WallpaperColors.side(PictureColors([Lab](repeating: gray, count: 100)), .vivid, dark: true)["primary"]!
         let c = Theme.hex(plain)!
         #expect(
             max(c.redComponent, c.greenComponent, c.blueComponent) - min(c.redComponent, c.greenComponent, c.blueComponent) < 0.06,
@@ -42,9 +43,9 @@ import Testing
     }
     @Test func theSecondColourIsClearlyDifferent() throws {
         let (red, blue, orange) = (Lab(red: 0.8, green: 0.15, blue: 0.1), Lab(red: 0.1, green: 0.3, blue: 0.8), Lab(red: 0.85, green: 0.3, blue: 0.1))
-        let found = WallpaperColors.strongest([Lab](repeating: red, count: 500) + [Lab](repeating: orange, count: 300) + [Lab](repeating: blue, count: 100))
+        let found = PictureColors([Lab](repeating: red, count: 500) + [Lab](repeating: orange, count: 300) + [Lab](repeating: blue, count: 100))
         #expect(abs(try #require(found.second) - blue.hue) < 8)
-        #expect(WallpaperColors.strongest([Lab](repeating: red, count: 500)).second == nil)
+        #expect(PictureColors([Lab](repeating: red, count: 500)).second == nil)
     }
     @Test func noTwoWaysLookTheSame() {
         for dark in [true, false] {
@@ -55,10 +56,38 @@ import Testing
             #expect(Set(looks).count == looks.count)
         }
     }
+    /// A green picture gives a green bar, and not a white or black one with a breath of green.
+    @Test func theBackgroundWearsTheColour() throws {
+        func colour(_ style: WallpaperColors.Style, own: Double = 0.12, hue: Double, dark: Bool) throws -> Double {
+            let c = try #require(Theme.hex(WallpaperColors.side(.init(hue: hue, chroma: own, second: nil), style, dark: dark)["surface"]!))
+            return Lab(red: c.redComponent, green: c.greenComponent, blue: c.blueComponent).chroma
+        }
+        for hue in stride(from: 0.0, to: 360, by: 30) {
+            for dark in [true, false] {
+                let (muted, soft, vivid) = (
+                    try colour(.muted, hue: hue, dark: dark), try colour(.soft, hue: hue, dark: dark), try colour(.vivid, hue: hue, dark: dark)
+                )
+                #expect(muted > 0.01 && soft > muted * 1.3 && vivid > soft * 1.1 && vivid > muted * 2 && vivid > 0.04, "\(hue) \(dark): \(muted) \(soft) \(vivid)")
+                #expect(try colour(.vivid, own: 0.03, hue: hue, dark: dark) < 0.025, "a pale picture stays pale")
+            }
+        }
+    }
+    /// A wood under a pale sky is green, although the sky is larger.
+    @Test func strengthCountsMoreThanSize() throws {
+        let (sky, leaf, trunk) = (Lab(red: 0.93, green: 0.98, blue: 0.91), Lab(red: 0.5, green: 0.72, blue: 0.25), Lab(red: 0.22, green: 0.18, blue: 0.12))
+        let found = PictureColors([Lab](repeating: sky, count: 600) + [Lab](repeating: leaf, count: 250) + [Lab](repeating: trunk, count: 150))
+        #expect(abs(found.hue - leaf.hue) < 3 && abs(found.chroma - leaf.chroma) < 0.01)
+        #expect(try #require(found.common).chroma < leaf.chroma)  // the faithful way shows what covers the most
+    }
+    @Test func everyWayCanBeChosen() throws {
+        for style in WallpaperColors.Style.allCases {
+            #expect(try Home("").config("[theme]\nstyle = \"\(style.rawValue)\"\n").problems == [], "\(style)")
+        }
+    }
     @Test func aWallpaperCanHaveItsOwnWay() throws {
         let home = Home("")
         let own = ColorMix(config: try home.config("[theme]\nstyle = \"muted\"\n[wallpaper.own_styles]\n\"a b.jpg\" = \"vivid\"\n\"c.jpg\" = \"nonsense\"\n"))
-        #expect(own.config.problems == [] && own.names.count == 10 && own.general == "muted")
+        #expect(own.config.problems == [] && own.names.count == WallpaperColors.Style.allCases.count && own.general == "muted")
         #expect(own.style(URL(fileURLWithPath: "/x/a b.jpg")) == "vivid" && own.style(URL(fileURLWithPath: "/x/c.jpg")) == "muted" && own.style(nil) == "muted")
         #expect(ColorMix(config: try home.config("[theme]\ncolors = \"/x\"\n")).names.isEmpty)  // the colours come from somewhere else
     }

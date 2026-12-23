@@ -1050,9 +1050,9 @@ in = ["theme"]
 key = "style"
 words = "scheme vivid saturation pastel material"
 name = "Colours of the wallpaper"
-help = "Faithful stays closest to the picture."
+help = "Vivid gives the most colour, also in the backgrounds. Faithful stays closest to the picture. Material looks like matugen."
 type = "choice"
-options = ["soft", "muted", "vivid", "faithful", "duet", "playful", "bold", "rainbow", "opposite", "gray"]
+options = ["vivid", "soft", "muted", "faithful", "duet", "playful", "bold", "opposite", "material", "rainbow", "gray"]
 default = "soft"
 hidden = true
 [[setting]]
