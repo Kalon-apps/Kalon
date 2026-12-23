@@ -29,6 +29,12 @@ import Testing
         #expect(list.map(\.windows) == [0, 2] && list.map(\.focused) == [true, false])
         #expect(OmniWM.read(Data(#"{"result":{"kind":"subscribed","payload":{}}}"#.utf8), after: list) == nil)
     }
+    /// While a launcher, a screenshot or an empty workspace has the keyboard, no workspace is "focused", but one is still in front.
+    @Test func theWorkspaceInFrontStaysMarkedWithoutAFocusedWindow() throws {
+        let line =
+            #"{"result":{"kind":"workspaces","payload":{"workspaces":[{"number":1,"isFocused":false,"isVisible":false},{"number":9,"isFocused":false,"isVisible":true}]}}}"#
+        #expect(try #require(OmniWM.read(Data(line.utf8))).map(\.focused) == [false, true])
+    }
     /// Two screens, each with its own current Space, and a full screen app between two Spaces.
     @Test func spacesAreNumberedLikeMissionControl() {
         func space(_ id: Int, _ type: Int = 0) -> Table { ["id64": id, "type": type] }
