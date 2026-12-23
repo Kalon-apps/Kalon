@@ -1,44 +1,61 @@
 import Foundation
 
+/// What the model asks of the screen, which knows where things are.
+protocol PickerScreen: AnyObject {
+    /// Another one was chosen.
+    func moved()
+    func starred()
+    /// The tiles are laid out in another way.
+    func turned()
+    /// The chosen one fills the screen, or no longer does.
+    func previewed()
+    func next(_ way: Way) -> Int?
+    /// Shows the chosen one on the whole screen for good, and then calls `finish` or `failed`.
+    func take()
+    func leave()
+}
+
 /// What happens in the picker, apart from how it looks. Nothing is changed before a person takes a picture.
 final class PickerModel: ObservableObject {
+    enum Mode { case tiles, preview, taking, gone }
     @Published private(set) var choice: WallpaperChoice
+    @Published private(set) var mode = Mode.tiles
+    /// The name of the way the tiles are laid out.
+    @Published private(set) var look: String
     /// Why the chosen one could not be used.
     @Published private(set) var problem: String?
     let folder: URL
     /// The wallpaper was changed, so its colours are on their way.
     private(set) var applied = false
-    var moved: () -> Void = {}
-    var starred: () -> Void = {}
-    var left: () -> Void = {}
-    /// Shows these colours in the bar and in the picker itself.
-    var preview: (Data) -> Void = { _ in }
-    /// How long a picture has to stay in sight for that. Someone flipping through twenty would only see the bar flicker.
-    var pause = 0.12
-    /// The person stopped at a picture.
-    private(set) var settled = false
-    private let apply: (URL) throws -> Void, passStar: (String) -> Void
-    private var colors: [URL: Data] = [:], shown: URL?, timer: Timer?, closing = false
+    weak var screen: PickerScreen?
 
-    init(_ choice: WallpaperChoice, folder: URL, apply: @escaping (URL) throws -> Void, star: @escaping (String) -> Void) {
-        (self.choice, self.folder, self.apply, passStar) = (choice, folder, apply, star)
-        settle()
+    /// What changes something outside of the picker.
+    struct Hands {
+        var apply: (URL) throws -> Void, star: (String) -> Void, look: (String) -> Void
+    }
+    private let hands: Hands
+    init(_ choice: WallpaperChoice, look: String, folder: URL, _ hands: Hands) {
+        (self.choice, self.look, self.folder, self.hands) = (choice, PickerLooks.find(look).name, folder, hands)
     }
 
     func obey(_ order: PickerOrder) {
-        guard !closing else { return }
-        switch order {
-        case .step(let by): go(to: choice.index + by)
-        case .go(let place): go(to: place)
-        case .first: go(to: 0)
-        case .last: go(to: choice.pictures.count - 1)
-        case .star:
-            guard let name = choice.chosen?.lastPathComponent else { return }
-            choice.star()
-            passStar(name)
-            starred()
-        case .use: use()
-        case .leave: leave()
+        switch (mode, order) {
+        case (.taking, _), (.gone, _): break
+        case (.preview, .back), (.preview, .look): show(.tiles)
+        case (.preview, .move(let way)): if way == .left || way == .right { go(to: choice.index + (way == .right ? 1 : -1)) }
+        case (.preview, .turn): break
+        case (_, .back): leave()
+        case (_, .look): if choice.chosen != nil { show(.preview) }
+        case (_, .turn): turn()
+        case (_, .move(let way)): if let next = screen?.next(way) { go(to: next) }
+        case (_, .go(let place)): go(to: place)
+        case (_, .first): go(to: 0)
+        case (_, .last): go(to: choice.pictures.count - 1)
+        case (_, .star): star()
+        case (_, .use):
+            guard choice.chosen != nil else { return }
+            (mode, problem) = (.taking, nil)
+            screen?.take()
         }
     }
     private func go(to place: Int) {
@@ -46,44 +63,46 @@ final class PickerModel: ObservableObject {
         choice.go(to: place)
         guard choice.index != before else { return }
         problem = nil
-        settle()
-        moved()
+        screen?.moved()
     }
-    private func use() {
-        guard let picture = choice.chosen else { return }
-        if !choice.isNow {
-            do { try apply(picture) } catch {
-                problem = error.localizedDescription
-                return
-            }
-            applied = true
-        }
-        show()
-        leave()
+    private func show(_ mode: Mode) {
+        (self.mode, problem) = (mode, nil)
+        screen?.previewed()
     }
-    private func leave() {
-        closing = true
-        timer?.invalidate()
-        left()
+    private func turn() {
+        look = PickerLooks.after(look).name
+        hands.look(look)
+        screen?.turned()
+    }
+    private func star() {
+        guard let name = choice.chosen?.lastPathComponent else { return }
+        choice.star()
+        hands.star(name)
+        screen?.starred()
     }
 
-    // MARK: its colours
-    /// They are worked out in the background and may come before or after the picture is in sight.
-    func found(colors data: Data, of picture: URL) {
-        colors[picture] = data
-        if settled { show() }
-    }
-    private func settle() {
-        settled = false
-        timer?.invalidate()
-        timer = .scheduledTimer(withTimeInterval: pause, repeats: false) { [weak self] _ in
-            self?.settled = true
-            self?.show()
+    // MARK: taking it
+    /// The picture is on the whole screen, so nobody sees the real one change behind it.
+    func finish() {
+        guard mode == .taking, let picture = choice.chosen else { return }
+        if !choice.isNow {
+            do { try hands.apply(picture) } catch { return failed(error.localizedDescription) }
+            applied = true
         }
+        leave()
     }
-    private func show() {
-        guard !closing, let picture = choice.chosen, picture != shown, let data = colors[picture] else { return }
-        shown = picture
-        preview(data)
+    func failed(_ why: String) {
+        guard mode == .taking || mode == .preview else { return }
+        show(.tiles)
+        problem = why
+    }
+    private func leave() {
+        mode = .gone
+        screen?.leave()
+    }
+    /// Something else closes it. What was taken counts, though its circle is still growing.
+    func end() {
+        if mode == .taking, let picture = choice.chosen, !choice.isNow { applied = (try? hands.apply(picture)) != nil }
+        mode = .gone
     }
 }

@@ -3,14 +3,15 @@ import Testing
 
 @testable import dbar
 
-/// The whole picker in a window nobody sees, with the bar as it would be above it.
+/// The whole picker in a window nobody sees, with real clicks.
 /// `DBAR_PICTURES=FOLDER` saves what it looks like there, with the settings in FOLDER/dbar.toml.
-@MainActor @Suite(.serialized) struct TheLookOfThePicker {
+@MainActor @Suite(.serialized) struct ThePickerItself {
     private nonisolated static let folder = ProcessInfo.processInfo.environment["DBAR_PICTURES"].map { URL(fileURLWithPath: $0) }
     private let home = Home("")
     init() {
         #expect(Project.ready)
         Rehearsal.unseen = true
+        Motion.pace = 1
     }
     private func paint(_ color: NSColor, _ name: String) throws {
         let image = NSImage(size: NSSize(width: 300, height: 200), flipped: false) {
@@ -23,23 +24,53 @@ import Testing
         try FileManager.default.createDirectory(at: home.folder.appendingPathComponent("all"), withIntermediateDirectories: true)
         try picture.write(to: home.folder.appendingPathComponent("all/" + name))
     }
-    private struct Shown { let stage: PickerStage, model: PickerModel, window: NSWindow, previewed: () -> [Data] }
-    private func open(_ config: Config, on size: CGSize, bar: CGRect, start: String?) -> Shown {
-        Skin.use(config)
-        let folder = Wallpapers(config).folder(isDark: Skin.theme.dark)
-        let choice = WallpaperChoice(Wallpapers.pictures(in: folder), favorites: config.favorites("wallpaper"), now: start.map(folder.appendingPathComponent))
-        let model = PickerModel(choice, folder: folder, apply: { _ in Issue.record("nothing is taken here") }, star: { _ in })
-        let room = PickerStage.room(on: CGRect(origin: .zero, size: size), notch: 0, bar: bar, edge: config.str("bar", "position"))
-        let stage = PickerStage(model, config, screen: size, room: room, scale: 2)
-        var said: [Data] = []
-        stage.previewed = { said.append($0) }
-        let window = NSWindow(
-            contentRect: CGRect(x: -9000, y: -9000, width: size.width, height: size.height), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.alphaValue = 0
-        window.contentView = stage
-        window.orderFrontRegardless()
-        return Shown(stage: stage, model: model, window: window, previewed: { said })
+    @MainActor private final class Shown {
+        let stage: PickerStage, model: PickerModel, window: NSWindow
+        var tried: [Data?] = [], used: [String] = [], left = 0
+        init(_ config: Config, _ size: CGSize, bar: CGRect, start: String?, theme: Theme? = nil) {
+            theme.map(Skin.wear) ?? Skin.use(config)
+            let folder = Wallpapers(config).folder(isDark: Skin.theme.dark)
+            let choice = WallpaperChoice(
+                Wallpapers.pictures(in: folder), favorites: config.favorites("wallpaper"), now: start.map(folder.appendingPathComponent))
+            var use: (URL) -> Void = { _ in }
+            model = PickerModel(
+                choice, look: config.str("wallpaper", "look"), folder: folder, .init(apply: { use($0) }, star: { _ in }, look: { _ in }))
+            let room = PickerStage.room(on: CGRect(origin: .zero, size: size), notch: 0, bar: bar, edge: config.str("bar", "position"))
+            stage = PickerStage(model, config, screen: size, room: room, scale: 2)
+            window = NSWindow(
+                contentRect: CGRect(x: -9000, y: -9000, width: size.width, height: size.height), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.alphaValue = 0
+            window.contentView = stage
+            window.orderFrontRegardless()
+            use = { [weak self] in self?.used.append($0.lastPathComponent) }
+            stage.tried = { [weak self] in self?.tried.append($0) }
+            stage.left = { [weak self] in self?.left += 1 }
+        }
+        func mouse(_ kind: NSEvent.EventType, _ spot: CGPoint) {
+            let event = NSEvent.mouseEvent(
+                with: kind, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1)!
+            switch kind {
+            case .leftMouseDown: stage.mouseDown(with: event)
+            case .rightMouseDown: stage.rightMouseDown(with: event)
+            default: stage.mouseMoved(with: event)
+            }
+        }
+        /// The middle of a tile, on the screen.
+        func spot(_ tile: Int) throws -> CGPoint {
+            let field = try #require(stage.field)
+            let place = field.look.place(tile, chosen: field.chosen, at: field.at)
+            return CGPoint(x: place.middle.x + field.layer.frame.minX, y: place.middle.y + field.layer.frame.minY)
+        }
+        func close() {
+            stage.reader.stop()
+            window.contentView = nil
+            window.close()
+        }
+    }
+    private func open(_ settings: String = "", size: CGSize = CGSize(width: 1200, height: 800), bar: CGRect = .zero, start: String? = nil) throws -> Shown {
+        Shown(try home.config("[theme]\nmode = \"dark\"\n[wallpaper]\nfolder = \"\(home.folder.path)/all\"\n" + settings), size, bar: bar, start: start)
     }
     private func picture(_ view: NSView, scale: CGFloat = 2) throws -> CGImage {
         view.layoutSubtreeIfNeeded()
@@ -50,106 +81,294 @@ import Testing
                 data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.scaleBy(x: scale, y: scale)
-        if view.isFlipped {
-            context.translateBy(x: 0, y: size.height)
-            context.scaleBy(x: 1, y: -1)
-        }
+        // Drawn like this, layers lie in their order and not by their height as on the screen.
+        let tiles = (view as? PickerStage)?.field?.layer
+        tiles?.sublayers?.sort { $0.zPosition < $1.zPosition }
         try #require(view.layer).render(in: context)
         return try #require(context.makeImage())
     }
-
-    @Test func thePictureFillsTheScreenAndItsColoursAreTold() async throws {
-        try paint(.systemRed, "a.png")
-        try paint(.systemBlue, "b.png")
-        let config = try home.config("[theme]\nmode = \"dark\"\n[wallpaper]\nfolder = \"\(home.folder.path)/all\"")
-        let shown = open(config, on: CGSize(width: 1200, height: 800), bar: .zero, start: "a.png")
-        defer { shown.window.close() }
-        #expect(await wait(20) { shown.previewed().count == 1 })
-        shown.model.obey(.step(1))
-        #expect(await wait(20) { shown.previewed().count == 2 })
-        let blue = Theme(config: config, data: shown.previewed()[1], worn: true)
-        try? await Task.sleep(for: .milliseconds(400))
+    /// The colour at this spot, counted from below as everything in the picker.
+    private func color(_ shown: Shown, _ spot: CGPoint) throws -> NSColor {
         let image = NSBitmapImageRep(cgImage: try picture(shown.stage, scale: 1))
-        let top = try #require(image.colorAt(x: 600, y: 40)?.usingColorSpace(.sRGB))
-        #expect(top.blueComponent > 0.8 && top.redComponent < 0.5, "\(top)")
-        let (box, surface) = try (#require(image.colorAt(x: 600, y: 770)?.usingColorSpace(.sRGB)), blue.color("surface"))
-        #expect(abs(box.blueComponent - surface.blueComponent) < 0.08 && box.blueComponent > box.redComponent, "the controls wear them too: \(box)")
+        return try #require(image.colorAt(x: Int(spot.x), y: image.pixelsHigh - 1 - Int(spot.y))?.usingColorSpace(.sRGB))
+    }
+    private func isBlue(_ color: NSColor) -> Bool { color.blueComponent > 0.8 && color.redComponent < 0.3 }
+    private func isRed(_ color: NSColor) -> Bool { color.redComponent > 0.8 && color.blueComponent < 0.4 }
+    private func twoPictures() throws {
+        try paint(NSColor(srgbRed: 1, green: 0.2, blue: 0.2, alpha: 1), "a.png")
+        try paint(NSColor(srgbRed: 0.1, green: 0.2, blue: 1, alpha: 1), "b.png")
+    }
+
+    // MARK: looking around
+    /// No large picture is read and no colours are worked out for it.
+    @Test(arguments: PickerLooks.all.map { $0.name }) func movingOverTilesChangesNothingElse(_ look: String) async throws {
+        try twoPictures()
+        let shown = try open("look = \"\(look)\"", start: "a.png")
+        defer { shown.close() }
+        shown.mouse(.mouseMoved, try shown.spot(1))
+        #expect(
+            shown.stage.field?.look.middleIsChosen == true ? shown.model.choice.index == 0 && shown.stage.field?.pointed == 1 : shown.model.choice.index == 1)
+        for order: PickerOrder in [.first, .last, .move(.left), .move(.right)] { shown.model.obey(order) }
+        try? await Task.sleep(for: .milliseconds(400))
+        #expect(shown.tried.isEmpty && shown.stage.reader.url == nil && shown.used.isEmpty && shown.left == 0)
+        #expect(isBlue(try color(shown, try shown.spot(1))), "its small picture is there, at its full light")
+    }
+    @Test func onlyTilesNearbyExist() async throws {
+        try twoPictures()
+        for index in 0..<400 {
+            try FileManager.default.copyItem(at: home.folder.appendingPathComponent("all/a.png"), to: home.folder.appendingPathComponent("all/c\(index).png"))
+        }
+        Motion.pace = 0.1
+        let shown = try open()
+        defer { shown.close() }
+        let count = { shown.stage.field?.layer.sublayers?.count ?? 0 }
+        #expect(count() > 10 && count() < 60)
+        shown.model.obey(.last)
+        #expect(await wait(20) { count() < 60 }, "those that left are gone after the movement")
+        #expect(shown.stage.field?.tile(at: CGPoint(x: 600, y: 400)).map { $0 > 300 } == true)
+    }
+    @Test func aStarShowsAtOnce() throws {
+        try twoPictures()
+        let shown = try open(start: "a.png")
+        defer { shown.close() }
+        func all(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(all) }
+        let stars = { all(shown.stage.layer!).filter { $0.bounds.size == CGSize(width: 22, height: 22) && $0.contents != nil }.count }
+        #expect(stars() == 0)
+        shown.model.obey(.star)
+        #expect(stars() == 1)
+        shown.model.obey(.star)
+        #expect(stars() == 0)
+    }
+    @Test func tabLaysTheSamePicturesOutAnew() async throws {
+        try twoPictures()
+        let shown = try open(start: "b.png")
+        defer { shown.close() }
+        for name in ["depth", "slices", "wall"] {
+            shown.model.obey(.turn)
+            #expect(shown.stage.field.map { type(of: $0.look).name } == name && shown.stage.field?.chosen == 1)
+        }
+    }
+    @Test func aClickBesideTheTilesCloses() throws {
+        try twoPictures()
+        let shown = try open()
+        defer { shown.close() }
+        shown.mouse(.rightMouseDown, CGPoint(x: 20, y: 400))
+        #expect(shown.left == 0)
+        shown.mouse(.leftMouseDown, CGPoint(x: 20, y: 400))
+        #expect(shown.left == 1 && shown.used.isEmpty)
+    }
+
+    // MARK: the preview
+    @Test func aRightClickShowsItOnTheWholeScreenAndTellsItsColours() async throws {
+        try twoPictures()
+        let shown = try open(start: "a.png")
+        defer { shown.close() }
+        let before = Skin.theme.roles
+        shown.mouse(.rightMouseDown, try shown.spot(1))
+        #expect(await wait(20) { shown.tried.count == 1 })
+        try? await Task.sleep(for: .milliseconds(400))
+        for spot in [CGPoint(x: 5, y: 795), CGPoint(x: 1195, y: 5), CGPoint(x: 600, y: 400)] { #expect(isBlue(try color(shown, spot))) }
+        #expect(Skin.theme.roles != before && shown.used.isEmpty)
+        shown.model.obey(.move(.left))
+        #expect(await wait(20) { shown.tried.count == 2 })
+        #expect(shown.tried[0] != shown.tried[1])
+        shown.mouse(.rightMouseDown, CGPoint(x: 5, y: 5))
+        #expect(shown.tried.count == 3 && shown.tried[2] == nil && Skin.theme.roles == before, "the bar and the picker have their own colours again")
+        try? await Task.sleep(for: .milliseconds(400))
+        let corner = try color(shown, CGPoint(x: 5, y: 795))
+        #expect(!isRed(corner) && shown.left == 0)
+    }
+    @Test func someoneFlippingThroughHearsOnlyTheLast() async throws {
+        try twoPictures()
+        try paint(.systemGreen, "c.png")
+        let shown = try open(start: "a.png")
+        defer { shown.close() }
+        for order: PickerOrder in [.look, .move(.right), .move(.right)] { shown.model.obey(order) }
+        #expect(await wait(20) { !shown.tried.isEmpty })
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(shown.tried.count == 1 && shown.stage.reader.url?.lastPathComponent == "c.png")
     }
     @Test func withAFixedPaletteNothingIsTold() async throws {
-        try paint(.systemRed, "a.png")
+        try twoPictures()
         let config = try home.config("[theme]\nsource = \"nord\"\n[wallpaper]\nfolder = \"\(home.folder.path)/all\"")
-        let shown = open(config, on: CGSize(width: 1200, height: 800), bar: .zero, start: nil)
-        defer { shown.window.close() }
-        try? await Task.sleep(for: .milliseconds(500))
-        #expect(shown.previewed().isEmpty)
-    }
-    @Test func itIsGoneWhenItCloses() async throws {
-        try paint(.systemRed, "a.png")
-        weak var stage: PickerStage?
-        weak var model: PickerModel?
-        try autoreleasepool {
-            let config = try home.config("[wallpaper]\nfolder = \"\(home.folder.path)/all\"")
-            let shown = open(config, on: CGSize(width: 1200, height: 800), bar: .zero, start: nil)
-            (stage, model) = (shown.stage, shown.model)
-            shown.stage.leave {}
-            shown.window.contentView = nil
-            shown.window.close()
-        }
-        #expect(await wait(20) { stage == nil && model == nil })
+        let shown = Shown(config, CGSize(width: 1200, height: 800), bar: .zero, start: nil)
+        defer { shown.close() }
+        shown.model.obey(.look)
+        try? await Task.sleep(for: .milliseconds(600))
+        shown.model.obey(.back)
+        #expect(shown.tried.isEmpty)
     }
 
-    /// The strip shows a star at once, though the order stays.
-    @Test func aStarShowsInTheStrip() async throws {
-        try paint(.systemRed, "a.png")
-        let config = try home.config("[wallpaper]\nfolder = \"\(home.folder.path)/all\"")
-        let shown = open(config, on: CGSize(width: 1200, height: 800), bar: .zero, start: nil)
-        defer { shown.window.close() }
-        func all(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(all) }
-        let places = { all(shown.stage.layer!).filter { $0.bounds.size == CGSize(width: 20, height: 20) } }
-        #expect(await wait(20) { places().count == 1 }, "macOS puts the layers of the views together a moment later")
-        #expect(places().first?.contents == nil)
-        shown.model.obey(.star)
-        #expect(places().first?.contents != nil)
-        shown.model.obey(.star)
-        #expect(places().first?.contents == nil)
+    // MARK: taking one
+    @Test func oneClickTakesIt() async throws {
+        try twoPictures()
+        let shown = try open(start: "a.png")
+        defer { shown.close() }
+        shown.mouse(.leftMouseDown, try shown.spot(1))
+        #expect(shown.used.isEmpty && shown.stage.taken == nil, "not before the picture covers everything")
+        #expect(await wait(20) { shown.left == 1 })
+        #expect(shown.used == ["b.png"] && shown.model.applied && shown.stage.taken != nil)
+        #expect(shown.stage.taken?.width == 2400 && shown.stage.taken?.height == 1600, "as sharp as the screen")
+        for spot in [CGPoint(x: 5, y: 795), CGPoint(x: 1195, y: 5)] { #expect(isBlue(try color(shown, spot))) }
+    }
+    @Test func whatIsLookedAtIsTakenWithoutACircle() async throws {
+        try twoPictures()
+        let shown = try open(start: "a.png")
+        defer { shown.close() }
+        for order: PickerOrder in [.last, .look] { shown.model.obey(order) }
+        #expect(await wait(20) { shown.tried.count == 1 })
+        #expect(await wait(20) { shown.stage.taken == nil && shown.stage.reader.url != nil })
+        try? await Task.sleep(for: .milliseconds(300))
+        shown.mouse(.leftMouseDown, CGPoint(x: 5, y: 5))
+        #expect(shown.used == ["b.png"] && shown.left == 1)
+    }
+    /// With movement turned off it fades in and is taken all the same.
+    @Test func withoutMovement() async throws {
+        try twoPictures()
+        Motion.pace = 0
+        defer { Motion.pace = 1 }
+        let shown = try open(start: "a.png")
+        defer { shown.close() }
+        for order: PickerOrder in [.last, .use] { shown.model.obey(order) }
+        #expect(await wait(20) { shown.left == 1 })
+        #expect(shown.used == ["b.png"] && shown.stage.taken != nil)
+    }
+    @Test func aFileThatIsNoPicture() async throws {
+        try twoPictures()
+        try Data("no".utf8).write(to: home.folder.appendingPathComponent("all/c.png"))
+        let shown = try open(start: "a.png")
+        defer { shown.close() }
+        for order: PickerOrder in [.last, .use] {
+            shown.model.obey(order)
+            #expect(shown.model.mode != .preview)
+        }
+        #expect(await wait(20) { shown.model.problem == "“c.png” is not a picture." })
+        #expect(shown.model.mode == .tiles && shown.left == 0 && shown.used.isEmpty)
+        for order: PickerOrder in [.first, .use] { shown.model.obey(order) }
+        #expect(await wait(20) { shown.left == 1 })
+    }
+    @Test func theCircleShowsTheNewOneInsideAndTheTilesOutside() throws {
+        let big = BigPicture(CGSize(width: 400, height: 300))
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        view.wantsLayer = true
+        view.layer!.addSublayer(big.layer)
+        big.show(
+            try #require(
+                Pictures.draw(CGSize(width: 400, height: 300)) {
+                    $0.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+                    $0.fill(CGRect(x: -200, y: -150, width: 200, height: 300))
+                    $0.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+                    $0.fill(CGRect(x: 0, y: -150, width: 200, height: 300))
+                }), nil)
+        big.cut(50, at: CGPoint(x: 200, y: 100), nil)
+        let image = NSBitmapImageRep(cgImage: try picture(view, scale: 1))
+        func at(_ x: Int, _ y: Int) -> NSColor? { image.colorAt(x: x, y: 299 - y)?.usingColorSpace(.sRGB) }
+        #expect(at(160, 100)?.redComponent ?? 0 > 0.9 && at(240, 100)?.blueComponent ?? 0 > 0.9, "the picture itself does not move")
+        for (x, y) in [(140, 100), (260, 100), (160, 140), (240, 60), (200, 160)] { #expect(at(x, y)?.alphaComponent == 0, "\(x) \(y)") }
+    }
+
+    // MARK: the bar, and the end
+    @Test(arguments: PickerLooks.all.map { $0.name }) func noTileLiesUnderTheBar(_ look: String) async throws {
+        try twoPictures()
+        for index in 0..<60 {
+            try FileManager.default.copyItem(at: home.folder.appendingPathComponent("all/b.png"), to: home.folder.appendingPathComponent("all/c\(index).png"))
+        }
+        for (edge, bar) in [
+            ("top", CGRect(x: 0, y: 760, width: 1200, height: 40)), ("bottom", CGRect(x: 0, y: 0, width: 1200, height: 40)),
+            ("left", CGRect(x: 0, y: 0, width: 40, height: 800)), ("right", CGRect(x: 1160, y: 0, width: 40, height: 800)),
+        ] {
+            let shown = Shown(
+                try home.config(
+                    "[bar]\nposition = \"\(edge)\"\n[theme]\nmode = \"dark\"\n[wallpaper]\nlook = \"\(look)\"\nfolder = \"\(home.folder.path)/all\""),
+                CGSize(width: 1200, height: 800), bar: bar, start: "c30.png")
+            defer { shown.close() }
+            try? await Task.sleep(for: .milliseconds(250))
+            let image = NSBitmapImageRep(cgImage: try picture(shown.stage, scale: 1))
+            let empty = Skin.theme.color("surface/0.93").usingColorSpace(.sRGB)!
+            for part in stride(from: 0.02, to: 1, by: 0.05) {
+                let (x, y) = (bar.minX + bar.width * (bar.width > bar.height ? part : 0.9), bar.minY + bar.height * (bar.width > bar.height ? 0.5 : part))
+                let seen = try #require(image.colorAt(x: Int(x), y: 799 - Int(y)))
+                #expect(abs(seen.blueComponent - empty.blueComponent) < 0.06, "\(edge) \(x) \(y) \(seen)")
+            }
+        }
+    }
+    @Test func itIsGoneWhenItCloses() async throws {
+        try twoPictures()
+        weak var stage: PickerStage?
+        weak var model: PickerModel?
+        weak var field: TileField?
+        weak var picture: IOSurface?
+        var shown: Shown? = try open()
+        shown?.model.obey(.look)
+        #expect(await wait(20) { shown?.tried.isEmpty == false })
+        try? await Task.sleep(for: .milliseconds(300))
+        autoreleasepool {
+            (stage, model, field) = (shown?.stage, shown?.model, shown?.stage.field)
+            shown?.model.obey(.use)
+            picture = shown?.stage.taken
+            #expect(picture != nil)
+            shown?.stage.depart {}
+            shown?.close()
+            shown = nil
+        }
+        #expect(await wait(20) { stage == nil && model == nil && field == nil })
+        #expect(await wait(20) { picture == nil }, "and so is the large picture")
     }
 
     // MARK: to look at
+    /// `DBAR_SHOW="dark honeycomb top leaves.jpg tiles; …"`. The last word is tiles, preview or circle. Codes of keys to press first may follow, as in `124,125`.
     @Test(.enabled(if: folder != nil)) func save() async throws {
         let folder = Self.folder!
+        let screen = try #require(NSScreen.screens.first)
         let text = try String(contentsOf: folder.appendingPathComponent("dbar.toml"), encoding: .utf8)
-        let jobs = ProcessInfo.processInfo.environment["DBAR_SHOW"] ?? "dark a_close_up_of_leaves.jpg top"
-        for job in jobs.components(separatedBy: ";") {
+        WorkspaceSource.shared.turn(on: true)
+        _ = await wait(3) { !WorkspaceSource.shared.list.isEmpty }
+        WorkspaceSource.shared.turn(on: false)
+        for job in (ProcessInfo.processInfo.environment["DBAR_SHOW"] ?? "").components(separatedBy: ";") {
             let words = job.split(separator: " ").map(String.init)
             var user = try Toml.parse(text)
-            user = (["theme": ["mode": words[0]], "bar": ["position": words[2]]] as Table).merged(over: user)
+            user = (["theme": ["mode": words[0]], "wallpaper": ["look": words[1]], "bar": ["position": words[2]]] as Table).merged(over: user)
             let config = Config(user: user, dir: folder)
-            let screen = try #require(NSScreen.screens.first)
-            WorkspaceSource.shared.turn(on: true)
-            _ = await wait(3) { !WorkspaceSource.shared.list.isEmpty }
-            WorkspaceSource.shared.turn(on: false)
+            let start = HomeFolder.full(config.str("wallpaper", "folder")).appendingPathComponent(words[3])
             Skin.use(config)
-            let first = Bar(screen: screen, config: config, theme: Skin.theme, problem: nil)
+            let own = Theme(config: config, data: ThemeJob.colors(of: start, config), worn: true)
+            Skin.wear(own)
+            let first = Bar(screen: screen, config: config, theme: own, problem: nil)
             let frame = first.panel.frame
             first.remove()
-            let shown = open(config, on: screen.frame.size, bar: frame, start: words[1])
-            defer { shown.window.close() }
-            if words.count > 3 { shown.model.obey(.step(Int(words[3]) ?? 0)) }
-            _ = await wait(20) { !shown.previewed().isEmpty || !ThemeJob.makesOwn(config) }
-            try? await Task.sleep(for: .milliseconds(1200))
+            let shown = Shown(config, screen.frame.size, bar: frame, start: words[3], theme: own)
+            defer { shown.close() }
+            if words.count > 5 {
+                for key in words[5].split(separator: ",").compactMap({ UInt16($0) }) { PickerOrder(key: key, letter: nil).map(shown.model.obey) }
+            }
+            if words[4] == "preview" {
+                shown.model.obey(.look)
+                _ = await wait(20) { !shown.tried.isEmpty }
+            }
+            try? await Task.sleep(for: .milliseconds(1500))
+            if words[4] == "circle" {
+                shown.model.obey(.use)
+                _ = await wait(20) { shown.left == 1 }
+                shown.stage.big.cut(screen.frame.width * 0.3, at: try shown.spot(shown.model.choice.index), nil)
+            }
             let whole = try picture(shown.stage)
             let bar = Bar(screen: screen, config: config, theme: Skin.theme, problem: nil)
             defer { bar.remove() }
             bar.layoutSubtreeIfNeeded()
             let above = try #require(bar.bitmapImageRepForCachingDisplay(in: bar.bounds))
             bar.cacheDisplay(in: bar.bounds, to: above)
+            let desktop = try #require(Pictures.read(start, filling: CGSize(width: 3024, height: 1964)))
             let all = NSImage(size: screen.frame.size, flipped: false) { box in
+                let scale = max(box.width / CGFloat(desktop.width), box.height / CGFloat(desktop.height))
+                let size = CGSize(width: CGFloat(desktop.width) * scale, height: CGFloat(desktop.height) * scale)
+                NSImage(cgImage: desktop, size: size).draw(in: box.centered(size))
                 NSImage(cgImage: whole, size: box.size).draw(in: box)
                 above.draw(in: frame)
                 return true
             }
             let bits = try #require(all.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
-            try #require(bits.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(words.joined(separator: "-") + ".png"))
+            let name = [words[1], words[4], words[2], words[0]].joined(separator: "-")
+            try #require(bits.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name + ".png"))
         }
     }
 }

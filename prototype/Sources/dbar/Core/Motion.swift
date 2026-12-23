@@ -8,6 +8,8 @@ struct Motion {
     static let quickPlace = Motion(x1: 0.42, y1: 1.67, x2: 0.21, y2: 0.9, time: 0.35)
     static let fade = Motion(x1: 0.34, y1: 0.8, x2: 0.34, y2: 1, time: 0.2)
     static let leave = Motion(x1: 0.3, y1: 0, x2: 0.2, y2: 1, time: 0.3)
+    /// Something that grows over the whole screen.
+    static let spread = Motion(x1: 0.4, y1: 0, x2: 0.3, y2: 1, time: 0.7)
 
     /// The person's own speed, where 1 is the normal one and 0 is no movement at all.
     static var pace = 1.0

@@ -16,6 +16,11 @@ enum Rehearsal {
         window.ignoresMouseEvents = true
     }
 
+    /// Says when something happened in a hidden copy, for measuring.
+    static func mark(_ words: String) {
+        if quiet { FileHandle.standardError.write(Data("\(words) \(CACurrentMediaTime() * 1000)\n".utf8)) }
+    }
+
     static func play(_ script: String) {
         let pace = ProcessInfo.processInfo.environment["DBAR_PACE"].flatMap(Double.init) ?? 2
         for (index, step) in script.components(separatedBy: ";").map({ $0.trimmingCharacters(in: .whitespaces) }).enumerated() {

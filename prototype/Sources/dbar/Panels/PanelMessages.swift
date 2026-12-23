@@ -26,10 +26,13 @@ enum PanelReply: Codable {
     case volume(String, Float)
     case note(NoteAct, String?)
     case held(HeldAct)
-    /// The colours of the wallpaper being looked at, and that this one was taken. Without the second they end with the picker.
+    /// The colours of the wallpaper being looked at, that this is over, and that this one was taken. Without the last they end with the picker.
     case preview(Data)
+    case previewEnded
     case previewKept
     case star(wallpaper: String)
+    /// How the wallpaper picker lays out its tiles from now on.
+    case pickerLook(String)
     /// A setting of one widget, written as it stands in the file.
     case put(widget: String, key: String, literal: String)
 }

@@ -28,8 +28,6 @@ final class Thumbs: ObservableObject {
             }
         }
     }
-    /// Lets go of the pictures nobody looks at any more. On the disk they stay.
-    func forget(except near: Set<URL>) { images = images.filter { near.contains($0.key) } }
     /// Removes what was kept of pictures that are gone or have changed.
     func keepOnly(_ urls: [URL]) {
         queue.addOperation { [folder] in
@@ -56,11 +54,13 @@ final class Thumbs: ObservableObject {
                     kCGImageSourceThumbnailMaxPixelSize: 400,
                 ] as CFDictionary)
         else { return nil }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let data = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.85]) {
-            try? data.write(to: kept, options: .atomic)
-        }
+        keep(image, as: kept)
         return image
+    }
+    @discardableResult static func keep(_ image: CGImage, as file: URL) -> Bool {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard let data = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.85]) else { return false }
+        return (try? data.write(to: file, options: .atomic)) != nil
     }
     /// The name says which picture it is and when it was last changed, so an old one is never shown for a new picture.
     static func kept(_ url: URL, in folder: URL) -> URL {
