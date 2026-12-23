@@ -91,6 +91,7 @@ final class TileField {
     func tile(at spot: CGPoint) -> Int? {
         look.near(at).map { (index: $0, place: look.place($0, chosen: chosen, at: at)) }.sorted { $0.place.front > $1.place.front }
             .first { _, place in
+                guard place.shown > 0.5 else { return false }
                 let (x, y) = ((spot.x - place.middle.x) / place.scale, (spot.y - place.middle.y) / place.scale)
                 return look.outline(place.size).contains(CGPoint(x: x - look.lean * y, y: y))
             }?.index
@@ -181,6 +182,7 @@ private final class Tile {
         }
         if old?.light != new.light { picture.glide("opacity", to: Float(new.light), motion.map { _ in .fade }) }
         if old?.drift != new.drift { picture.glide("position", to: CGPoint(x: new.drift, y: 0), motion) }
+        if old?.shown != new.shown { layer.glide("opacity", to: Float(new.shown), motion) }
         if old?.front != new.front { layer.glide("zPosition", to: new.front, nil) }
         if old?.size != new.size {
             window.glide("bounds", to: CGRect(x: -new.size.width / 2, y: -new.size.height / 2, width: new.size.width, height: new.size.height), motion)

@@ -285,7 +285,7 @@ import Testing
             defer { shown.close() }
             try? await Task.sleep(for: .milliseconds(250))
             let image = NSBitmapImageRep(cgImage: try picture(shown.stage, scale: 1))
-            let empty = Skin.theme.color("surface/0.93").usingColorSpace(.sRGB)!
+            let empty = Skin.theme.color("surface/\(Backdrop().strength)").usingColorSpace(.sRGB)!
             for part in stride(from: 0.02, to: 1, by: 0.05) {
                 let (x, y) = (bar.minX + bar.width * (bar.width > bar.height ? part : 0.9), bar.minY + bar.height * (bar.width > bar.height ? 0.5 : part))
                 let seen = try #require(image.colorAt(x: Int(x), y: 799 - Int(y)))

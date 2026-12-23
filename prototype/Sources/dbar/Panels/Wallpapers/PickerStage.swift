@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything in the picker's window: the small pictures over the dimmed screen, and one of them on the whole screen when it is looked at or taken.
+/// Everything in the picker's window: the small pictures over the person's screen, and one of them on the whole screen when it is looked at or taken.
 final class PickerStage: NSView {
     private let model: PickerModel, config: Config, room: CGRect, scale: CGFloat
     private let veil = CALayer()
@@ -62,7 +62,8 @@ final class PickerStage: NSView {
     private func layOut() {
         let old = field
         let space = PickerSpace(
-            size: room.size, count: model.choice.pictures.count, ratio: bounds.width / bounds.height, radius: PanelLook(config, Skin.theme).radius)
+            size: room.size, count: model.choice.pictures.count, ratio: bounds.width / bounds.height, radius: PanelLook(config, Skin.theme).radius,
+            wish: PickerWish(config))
         let new = TileField(PickerLooks.find(model.look).init(space), model.choice, size: room.size, scale: scale)
         new.layer.frame = room
         new.arrived = { Rehearsal.mark("tile") }
@@ -79,7 +80,7 @@ final class PickerStage: NSView {
         CATransaction.commit()
     }
     private func addLine() {
-        let line = Host(rootView: AnyView(PickerLine(model: model)))
+        let line = Host(rootView: AnyView(PickerLine(model: model, hints: config.flag("wallpaper", "hints"))))
         line.sizingOptions = []
         line.frame = CGRect(x: room.minX, y: room.minY + 16, width: room.width, height: 36)
         line.wantsLayer = true
@@ -108,7 +109,7 @@ final class PickerStage: NSView {
     private final class Host: NSHostingView<AnyView> { override func hitTest(_: NSPoint) -> NSView? { nil } }
 
     private func paint(_ motion: Motion?) {
-        veil.glide("backgroundColor", to: Skin.theme.color("surface/0.93").cgColor, motion)
+        veil.glide("backgroundColor", to: Skin.theme.color("surface/\(Backdrop(config).strength)").cgColor, motion)
         field?.paint(starred: model.choice.starred)
         model.objectWillChange.send()
     }
@@ -149,8 +150,7 @@ final class PickerStage: NSView {
 
     // MARK: coming and going
     func arrive() {
-        layer!.opacity = 0
-        layer!.glide("opacity", to: Float(1), .fade)
+        fade(to: 1, .fade)
         guard !Motion.still, let tiles = field?.layer else { return }
         let grow = CABasicAnimation(keyPath: "transform.scale")
         (grow.fromValue, grow.toValue, grow.duration, grow.timingFunction) = (0.94, 1, Motion.quickPlace.seconds, Motion.quickPlace.timing)
@@ -160,10 +160,15 @@ final class PickerStage: NSView {
     var taken: IOSurface? { covered ? big.image : nil }
     func depart(_ done: @escaping () -> Void) {
         reader.stop()
-        CATransaction.begin()
-        CATransaction.setCompletionBlock(done)
-        layer!.glide("opacity", to: Float(0), .leave)
-        CATransaction.commit()
+        fade(to: 0, .leave, done)
+    }
+    /// The whole window, because the blur behind it comes and goes only with that.
+    private func fade(to alpha: CGFloat, _ motion: Motion, _ done: (() -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup({
+            $0.duration = motion.seconds
+            $0.timingFunction = motion.timing
+            window?.animator().alphaValue = alpha
+        }, completionHandler: done)
     }
 
     // MARK: the mouse
