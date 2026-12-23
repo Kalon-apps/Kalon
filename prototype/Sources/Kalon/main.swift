@@ -9,12 +9,8 @@ func option(_ name: String) -> String? { words.firstIndex(of: name).flatMap { wo
 let asked = words.indices.filter { words[$0] != "--config" && ($0 == 0 || words[$0 - 1] != "--config") }.map { words[$0] }
 let isSettingsApp = Bundle.main.bundleIdentifier == "dev.kalon.Settings"
 
-/// The file given, or the one the running bar uses, or the usual place.
-let settingsFile: URL = {
-    if let given = option("--config") { return URL(fileURLWithPath: given) }
-    let used = UserDefaults(suiteName: "dev.kalon.shared")?.string(forKey: "config").flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
-    return URL(fileURLWithPath: used ?? NSHomeDirectory() + "/.config/kalon/kalon.toml")
-}()
+let settingsFile = SettingsPlace.file(
+    given: option("--config"), isBar: !isSettingsApp && asked.isEmpty, lastUsed: SettingsPlace.shared?.string(forKey: "config"))
 
 switch asked.first {
 case "do", "push", "notify":
@@ -74,8 +70,8 @@ app.delegate = delegate
 if delegate is BarApp {
     if let rehearsal = option("--do") {
         Rehearsal.play(rehearsal)
-    } else {
-        UserDefaults(suiteName: "dev.kalon.shared")?.set(settingsFile.path, forKey: "config")
+    } else if !Rehearsal.quiet {
+        SettingsPlace.shared?.set(settingsFile.path, forKey: "config")
     }
 }
 app.run()
