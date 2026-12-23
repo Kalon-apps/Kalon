@@ -12,8 +12,8 @@ let isSettingsApp = Bundle.main.bundleIdentifier == "dev.kalon.Settings"
 /// The file given, or the one the running bar uses, or the usual place.
 let settingsFile: URL = {
     if let given = option("--config") { return URL(fileURLWithPath: given) }
-    let used = UserDefaults(suiteName: "dev.dbar.shared")?.string(forKey: "config").flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
-    return URL(fileURLWithPath: used ?? NSHomeDirectory() + "/.config/dbar/dbar.toml")
+    let used = UserDefaults(suiteName: "dev.kalon.shared")?.string(forKey: "config").flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
+    return URL(fileURLWithPath: used ?? NSHomeDirectory() + "/.config/kalon/kalon.toml")
 }()
 
 switch asked.first {
@@ -75,7 +75,7 @@ if delegate is BarApp {
     if let rehearsal = option("--do") {
         Rehearsal.play(rehearsal)
     } else {
-        UserDefaults(suiteName: "dev.dbar.shared")?.set(settingsFile.path, forKey: "config")
+        UserDefaults(suiteName: "dev.kalon.shared")?.set(settingsFile.path, forKey: "config")
     }
 }
 app.run()

@@ -91,7 +91,7 @@ import Testing
         client.toggle("wallpapers", under: .zero)
         #expect(await wait(20) { client.preview.theme != nil })
         #expect(client.isOpen && home.text() == before)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: home.folder.path).sorted() == ["dbar.toml", "lines"], "nothing was written")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: home.folder.path).sorted() == ["kalon.toml", "lines"], "nothing was written")
         client.held()  // says nothing to a picker
         client.toggle("shelf", under: .zero)
         #expect(client.preview.theme == nil, "another panel took its place")

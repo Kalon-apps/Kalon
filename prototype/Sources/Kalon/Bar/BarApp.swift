@@ -39,7 +39,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) {
             [weak self] _ in self?.reload(force: true)
         }
-        DistributedNotificationCenter.default().addObserver(forName: .init("dbar.approved"), object: nil, queue: .main) { [weak self] _ in
+        DistributedNotificationCenter.default().addObserver(forName: .init("kalon.approved"), object: nil, queue: .main) { [weak self] _ in
             self?.reload(force: true)
         }
         DistributedNotificationCenter.default().addObserver(forName: SettingsFile.changed, object: nil, queue: .main) { [weak self] in
@@ -198,7 +198,7 @@ extension BarApp: Bridge {
         panels.close()
         let start = NSWorkspace.OpenConfiguration()
         start.arguments = ["--config", file.url.path, "--page", page]
-        DistributedNotificationCenter.default().postNotificationName(.init("dbar.page"), object: page, userInfo: nil, deliverImmediately: true)
+        DistributedNotificationCenter.default().postNotificationName(.init("kalon.page"), object: page, userInfo: nil, deliverImmediately: true)
         NSWorkspace.shared.openApplication(
             at: Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Kalon Settings.app"), configuration: start)
     }

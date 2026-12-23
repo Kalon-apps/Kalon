@@ -15,7 +15,7 @@ final class WindowRoom {
     private var wish: Wish?, files: FileWatch?, apps: AppWatch?
 
     init(
-        memory: URL = HomeFolder.full("~/Library/Application Support/dbar/wm-room.json"), delay: Double = 0.6,
+        memory: URL = HomeFolder.full("~/Library/Application Support/Kalon/wm-room.json"), delay: Double = 0.6,
         file: @escaping () -> URL? = { WindowManager.inUse()?.file }
     ) {
         self.memory = memory
@@ -52,7 +52,7 @@ final class WindowRoom {
     }
     /// The file as it was before dbar touched it the first time stays beside it.
     private static func save(_ text: String, to file: URL) throws {
-        let copy = file.deletingLastPathComponent().appendingPathComponent("settings.luau.before-dbar")
+        let copy = file.deletingLastPathComponent().appendingPathComponent("settings.luau.before-kalon")
         if !FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.copyItem(at: file, to: copy) }
         let rights = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]
         try Data(text.utf8).write(to: file, options: .atomic)

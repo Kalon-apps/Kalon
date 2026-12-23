@@ -75,7 +75,7 @@ private final class AppTap {
         wish.isPrivate = true
         guard AudioHardwareCreateProcessTap(wish, &tap) == noErr else { return nil }
         let recipe: Table = [
-            kAudioAggregateDeviceNameKey: "dbar volume", kAudioAggregateDeviceUIDKey: "dev.dbar.volume." + UUID().uuidString,
+            kAudioAggregateDeviceNameKey: "dbar volume", kAudioAggregateDeviceUIDKey: "dev.kalon.volume." + UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceMainSubDeviceKey: output, kAudioAggregateDeviceTapAutoStartKey: true,
             kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output]],

@@ -10,8 +10,8 @@ enum HeldAct: Codable, Equatable {
 /// Things that were never files, such as a picture from a web page, are saved in a folder of dbar's own.
 final class HeldFiles: Source {
     static let shared = HeldFiles()
-    static var notes: URL { HomeFolder.full("~/Library/Application Support/dbar/held-files.json") }
-    static var folder: URL { HomeFolder.full("~/Library/Application Support/dbar/held") }
+    static var notes: URL { HomeFolder.full("~/Library/Application Support/Kalon/held-files.json") }
+    static var folder: URL { HomeFolder.full("~/Library/Application Support/Kalon/held") }
     @Published private(set) var paths: [String] = []
 
     func read() {
@@ -44,7 +44,7 @@ final class HeldFiles: Source {
 
     // MARK: what was dropped
     /// Marks a drag that began in dbar itself.
-    static let own = NSPasteboard.PasteboardType("dev.dbar.held")
+    static let own = NSPasteboard.PasteboardType("dev.kalon.held")
     static let kinds: [NSPasteboard.PasteboardType] = [.fileURL, .URL, .png, .tiff, .string] + NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) }
     static func canTake(_ board: NSPasteboard) -> Bool {
         let types = board.types ?? []

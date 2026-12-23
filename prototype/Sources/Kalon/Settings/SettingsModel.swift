@@ -353,7 +353,7 @@ final class SettingsModel: ObservableObject {
     func accept(_ ext: Extension) {
         ext.approve()
         if isInstalled(ext) {
-            DistributedNotificationCenter.default().postNotificationName(.init("dbar.approved"), object: ext.id, userInfo: nil, deliverImmediately: true)
+            DistributedNotificationCenter.default().postNotificationName(.init("kalon.approved"), object: ext.id, userInfo: nil, deliverImmediately: true)
             objectWillChange.send()
             return
         }

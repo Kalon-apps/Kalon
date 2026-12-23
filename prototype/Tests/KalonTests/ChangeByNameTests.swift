@@ -32,12 +32,12 @@ import Testing
         #expect(model.change("look isl") != nil && now("bar.look") as? String == "islands" && now("bar.thickness") as? Double == 44)
     }
     @Test func whatIsNotClearChangesNothing() {
-        let before = home.text("dbar.toml")
+        let before = home.text("kalon.toml")
         for words in ["", "size 14", "top gap", "banana 3", "thickness banana", "clock"] { #expect(model.change(words) == nil, "\(words)") }
         #expect(model.set("bar.margin", to: "banana")?.contains("0 to 30") == true)
         #expect(model.set("bar.margin", to: "9999") != nil && model.set("bar.nothing", to: "1") != nil)
         #expect(model.set("theme.mode", to: "purple")?.contains("auto, light, dark") == true)
-        #expect(home.text("dbar.toml") == before)
+        #expect(home.text("kalon.toml") == before)
     }
     @Test func aSwitchTurnsAround() {
         #expect(model.set("bar.shadow", to: "") != nil)

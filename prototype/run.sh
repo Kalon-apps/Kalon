@@ -4,5 +4,5 @@
 cd "$(dirname "$0")"
 pkill -f "$PWD/build/Kalon.app/Contents/MacOS/kalon( --config.*)?$" && sleep 0.5
 [ "${1:-}" = stop ] && exit 0
-[ -f config/dbar.toml ] && set -- --config "$PWD/config/dbar.toml" || set --                    # without one: ~/.config/dbar/dbar.toml
+[ -f config/kalon.toml ] && set -- --config "$PWD/config/dbar.toml" || set --                    # without one: ~/.config/kalon/kalon.toml
 nohup "$PWD/build/Kalon.app/Contents/MacOS/kalon" "$@" > /dev/null 2>&1 &

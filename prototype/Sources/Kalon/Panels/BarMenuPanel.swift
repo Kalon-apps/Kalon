@@ -5,7 +5,7 @@ enum BarMenuPanel: PanelKind {
     static let name = "bar", width: CGFloat? = 300
     static func view(_: PanelRequest) -> some View {
         let config = Skin.config ?? Config(user: [:], dir: Shelf.folder)
-        return Details(config: config, saved: SavedBars((NSApp.delegate as? PanelApp)?.file ?? SettingsFile(config.dir.appendingPathComponent("dbar.toml"))))
+        return Details(config: config, saved: SavedBars((NSApp.delegate as? PanelApp)?.file ?? SettingsFile(config.dir.appendingPathComponent("kalon.toml"))))
     }
 
     struct Details: View {

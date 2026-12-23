@@ -58,7 +58,7 @@ final class Child {
     deinit { stop() }
 
     /// In order, but never on the caller's time: a helper that is busy talking itself does not listen, and both would wait for ever.
-    private let mail = DispatchQueue(label: "dbar mail")
+    private let mail = DispatchQueue(label: "kalon mail")
     func send(_ line: Data) { mail.async { [input] in try? input.fileHandleForWriting.write(contentsOf: line + [10]) } }
     func closeInput() { mail.async { [input] in try? input.fileHandleForWriting.close() } }
     /// Asks it to end, and insists a moment later.

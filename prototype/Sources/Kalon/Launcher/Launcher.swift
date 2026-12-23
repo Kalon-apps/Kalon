@@ -22,7 +22,7 @@ final class Launcher {
     }
     /// The first change ever also keeps a spare copy beside the file.
     func write(_ new: String) throws {
-        let spare = LauncherApp.home.appendingPathComponent("config.toml.before-dbar")
+        let spare = LauncherApp.home.appendingPathComponent("config.toml.before-kalon")
         if !FileManager.default.fileExists(atPath: spare.path) { try Data(text.utf8).write(to: spare, options: .atomic) }
         try Self.file.write(new, over: text)
         read()

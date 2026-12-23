@@ -47,7 +47,7 @@ struct SettingsFile {
         DistributedNotificationCenter.default().postNotificationName(Self.changed, object: target.path, userInfo: nil, deliverImmediately: true)
     }
     /// Told by dbar's own programs, so that a click in the settings shows in the bar at once. Other programs only change the file.
-    static let changed = Notification.Name("dbar.changed")
+    static let changed = Notification.Name("kalon.changed")
     /// Changes one setting. A table inside another is written "widget.tray".
     func put(_ table: String, _ key: String, _ value: Any) throws { try edit { TomlEdit.set($0, table.components(separatedBy: "."), key, value) } }
     /// Reads, changes and writes in one go.

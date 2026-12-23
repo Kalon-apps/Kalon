@@ -231,9 +231,9 @@ private func running(_ mark: String) -> Int {
     /// macOS writes preferences for whoever asks, and dbar's own list of what was allowed is one of them.
     @Test func noExtensionAllowsItselfMore() async {
         let feed = await show(
-            "dbar.show { text = dbar.run('/usr/bin/defaults write dev.dbar.sandboxprobe a b 2>/dev/null; echo $?') }", permissions: ["commands"])
-        let kept = UserDefaults(suiteName: "dev.dbar.sandboxprobe")?.string(forKey: "a")
-        UserDefaults.standard.removePersistentDomain(forName: "dev.dbar.sandboxprobe")
+            "dbar.show { text = dbar.run('/usr/bin/defaults write dev.kalon.sandboxprobe a b 2>/dev/null; echo $?') }", permissions: ["commands"])
+        let kept = UserDefaults(suiteName: "dev.kalon.sandboxprobe")?.string(forKey: "a")
+        UserDefaults.standard.removePersistentDomain(forName: "dev.kalon.sandboxprobe")
         #expect(feed != nil && feed?.text.hasPrefix("0") == false && kept == nil)
     }
     /// A link can carry anything that was read along to its address.
@@ -256,8 +256,8 @@ private func running(_ mark: String) -> Int {
         #expect(await show("dbar.show { text = 'token ' .. tostring(os.getenv('MY_SECRET_TOKEN')) }")?.text == "token nil")
     }
     @Test(arguments: [
-        ("io.open(os.getenv('HOME') .. '/.zshrc')", "home"), ("io.open(os.getenv('HOME') .. '/dbar-test-x', 'w')", "write"),
-        ("io.open('/tmp/dbar-test-x', 'w')", "tmp"), ("io.popen('echo x'):read('a') ~= ''", "run"), ("os.execute('/usr/bin/open -a Calculator')", "open"),
+        ("io.open(os.getenv('HOME') .. '/.zshrc')", "home"), ("io.open(os.getenv('HOME') .. '/kalon-test-x', 'w')", "write"),
+        ("io.open('/tmp/kalon-test-x', 'w')", "tmp"), ("io.popen('echo x'):read('a') ~= ''", "run"), ("os.execute('/usr/bin/open -a Calculator')", "open"),
         ("io.open('/Users')  and io.open('/etc/passwd')", "etc"),
     ])
     func theSandboxRefuses(_ code: String, _ name: String) async {

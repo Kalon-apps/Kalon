@@ -129,7 +129,7 @@ extension Launcher {
             done()
             return
         }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dbar-launcher-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-launcher-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         run(status: program, ["--check"], extra: ["XDG_CONFIG_HOME": folder.path]) { [weak self] _ in
             if let self, let text = try? String(contentsOf: folder.appendingPathComponent(LauncherApp.word + "/config.toml"), encoding: .utf8) {

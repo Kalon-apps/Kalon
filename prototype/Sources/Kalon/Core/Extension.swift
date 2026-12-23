@@ -32,9 +32,9 @@ struct Extension: Identifiable {
     static func symbol(_ permission: String) -> String {
         ["network": "globe", "commands": "terminal", "files": "folder", "music": "music.note", "system": "cpu"][permission] ?? "questionmark"
     }
-    var data: URL { HomeFolder.full("~/Library/Application Support/dbar/\(id)") }
+    var data: URL { HomeFolder.full("~/Library/Application Support/Kalon/\(id)") }
     /// Written by the bar, so not where the extension could put a link in its place.
-    var log: URL { HomeFolder.full("~/Library/Logs/dbar/\(id).log") }
+    var log: URL { HomeFolder.full("~/Library/Logs/Kalon/\(id).log") }
     /// Where its files really are, also when the settings folder is a link into a dotfiles folder.
     var folder: URL { dir.real }
     /// Changes when its code does, so an edit is picked up.
@@ -46,7 +46,7 @@ struct Extension: Identifiable {
 
     // MARK: what it may do
     static let knownPermissions = ["network", "commands", "files", "music", "system"]
-    private static let approvals = UserDefaults(suiteName: "dev.dbar.extensions")
+    private static let approvals = UserDefaults(suiteName: "dev.kalon.extensions")
     /// What the person agreed to. An update that asks for more has to ask again.
     var approved: Set<String> { Set(Self.approvals?.stringArray(forKey: id) ?? []) }
     func approve() { Self.approvals?.set(permissions, forKey: id) }

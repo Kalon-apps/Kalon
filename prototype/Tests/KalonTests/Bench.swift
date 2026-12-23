@@ -23,22 +23,22 @@ enum Project {
 }
 /// Tests that move the home folder take turns, and none of them ever sees the person's own.
 @Suite(.serialized) struct UsingTheHomeFolder {
-    static let nowhere = FileManager.default.temporaryDirectory.appendingPathComponent("dbar-test-home").path
+    static let nowhere = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-test-home").path
     @Test func neverTheRealOne() { #expect(Project.ready && HomeFolder.path != HomeFolder.real) }
 }
 final class Home {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dbar-test-\(UUID().uuidString)")
-    var file: URL { folder.appendingPathComponent("dbar.toml") }
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-test-\(UUID().uuidString)")
+    var file: URL { folder.appendingPathComponent("kalon.toml") }
     init(_ text: String? = nil) {
         #expect(Project.ready)
         if let text { write(text) }
     }
     deinit { try? FileManager.default.removeItem(at: folder) }
-    func write(_ text: String, to path: String = "dbar.toml") {
+    func write(_ text: String, to path: String = "kalon.toml") {
         let url = folder.appendingPathComponent(path)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try! Data(text.utf8).write(to: url)
     }
-    func text(_ path: String = "dbar.toml") -> String? { try? String(contentsOf: folder.appendingPathComponent(path), encoding: .utf8) }
+    func text(_ path: String = "kalon.toml") -> String? { try? String(contentsOf: folder.appendingPathComponent(path), encoding: .utf8) }
     func config(_ text: String) throws -> Config { Config(user: try Toml.parse(text), dir: folder) }
 }

@@ -6,7 +6,7 @@ import Testing
 
 /// `dbar shrink`, as its own program, with a clipboard of its own.
 @MainActor @Suite(.serialized) struct ShrinkingAFile {
-    private let home = Home(), board = NSPasteboard(name: .init("dbar.test.\(UUID().uuidString)"))
+    private let home = Home(), board = NSPasteboard(name: .init("kalon.test.\(UUID().uuidString)"))
 
     init() throws { try FileManager.default.createDirectory(at: home.folder, withIntermediateDirectories: true) }
 

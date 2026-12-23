@@ -87,7 +87,7 @@ enum Video {
         writer.startSession(atSourceTime: .zero)
         await withTaskGroup(of: Void.self) { group in
             for (index, (output, input)) in pairs.enumerated() {
-                group.addTask { await pour(output, into: input, DispatchQueue(label: "dbar.shrink.\(index)")) }
+                group.addTask { await pour(output, into: input, DispatchQueue(label: "kalon.shrink.\(index)")) }
             }
         }
         guard reader.status == .completed else {

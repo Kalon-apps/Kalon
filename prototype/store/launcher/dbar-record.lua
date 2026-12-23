@@ -7,7 +7,7 @@ timeout = 30
 ]]
 -- The same command starts and stops. The video is on the Desktop, as with the recorder of macOS.
 local said, why = @LAUNCHER@.exec({"/bin/sh", "-c", [[
-note="${TMPDIR:-/tmp}/dbar-record"
+note="${TMPDIR:-/tmp}/kalon-record"
 if [ -f "$note" ]; then
   { read -r pid; read -r file; } < "$note"
   rm -f "$note"

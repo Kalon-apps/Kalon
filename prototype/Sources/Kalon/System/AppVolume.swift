@@ -67,7 +67,7 @@ final class AppVolumeSource: Source {
 /// What the person chose, kept until they set it back to full. A helper program does the work, and runs only while an app is turned down.
 final class AppVolumes {
     static let shared = AppVolumes()
-    private static let store = UserDefaults(suiteName: "dev.dbar.volumes"), key = "levels"
+    private static let store = UserDefaults(suiteName: "dev.kalon.volumes"), key = "levels"
     static var saved: [String: Float] { (store?.dictionary(forKey: key) ?? [:]).compactMapValues { ($0 as? NSNumber)?.floatValue } }
     private lazy var helper: LineProcess = {
         let helper = LineProcess(.init(program: Bundle.main.executablePath!, arguments: ["--mixer"])) { _ in }

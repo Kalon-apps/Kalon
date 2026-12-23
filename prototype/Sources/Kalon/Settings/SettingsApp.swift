@@ -34,7 +34,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.delegate = self
         if !CommandLine.arguments.contains("--snapshot") {
             window.center()
-            window.setFrameAutosaveName("dbar.settings")
+            window.setFrameAutosaveName("kalon.settings")
         }
         menus()
         let args = CommandLine.arguments
@@ -56,7 +56,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
-        DistributedNotificationCenter.default().addObserver(forName: .init("dbar.page"), object: nil, queue: .main) { [weak self] n in
+        DistributedNotificationCenter.default().addObserver(forName: .init("kalon.page"), object: nil, queue: .main) { [weak self] n in
             self?.go(n.object as? String ?? "")
             self?.window.makeKeyAndOrderFront(nil)
         }

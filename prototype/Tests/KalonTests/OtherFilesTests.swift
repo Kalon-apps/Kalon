@@ -78,7 +78,7 @@ import Testing
         let before = text()
         #expect(await !set(model, [], "hotkey", "banana+nothing"))
         #expect(text() == before && model.note != nil)
-        #expect(home.text("thyra/config.toml.before-dbar") == real)
+        #expect(home.text("thyra/config.toml.before-kalon") == real)
         Launcher.paint(Theme(config: model.config), model.config)
         model.launcher.read()
         #expect(model.launcher.table.get(["appearance", "accent"]) as? String != Launcher.hex("primary", Theme(config: model.config)))  // only when asked

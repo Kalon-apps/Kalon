@@ -5,7 +5,7 @@ enum Command {
     case act(String)
     case push(widget: String, text: String)
     case notify(title: String, text: String)
-    private static let channel = Notification.Name("dbar.command")
+    private static let channel = Notification.Name("kalon.command")
 
     init?(_ words: [String]) {
         switch (words.first, words.count) {

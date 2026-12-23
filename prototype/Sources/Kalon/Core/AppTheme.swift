@@ -62,7 +62,7 @@ struct AppTheme: Identifiable {
     var present: Bool { FileManager.default.fileExists(atPath: HomeFolder.full(needs).path) }
 
     // MARK: the templates
-    private static var fetched: URL { HomeFolder.full("~/Library/Application Support/dbar/templates") }
+    private static var fetched: URL { HomeFolder.full("~/Library/Application Support/Kalon/templates") }
     /// One with a checksum is the community's, and is downloaded when the app is switched on.
     private func place(_ file: File) -> URL { file.md5 == nil ? folder.appendingPathComponent(file.from) : Self.fetched.appendingPathComponent(file.from) }
     private static func fits(_ data: Data, _ md5: String) -> Bool { Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined() == md5 }
@@ -96,7 +96,7 @@ struct AppThemes {
     let all: [AppTheme], template: Template
     /// What was there before, for each app that is on.
     private struct Before: Codable { var line: String?, values: [String?] = [] }
-    private static var notes: URL { HomeFolder.full("~/Library/Application Support/dbar/themed-apps.json") }
+    private static var notes: URL { HomeFolder.full("~/Library/Application Support/Kalon/themed-apps.json") }
     private static func read() -> [String: Before] {
         (try? Data(contentsOf: notes)).flatMap { try? JSONDecoder().decode([String: Before].self, from: $0) } ?? [:]
     }
@@ -182,7 +182,7 @@ struct AppThemes {
             throw Template.Problem(what: "\(spare.lastPathComponent) is in the way. Move it somewhere else first.")
         }
     }
-    private static func spare(_ place: URL) -> URL { place.deletingLastPathComponent().appendingPathComponent(place.lastPathComponent + ".before-dbar") }
+    private static func spare(_ place: URL) -> URL { place.deletingLastPathComponent().appendingPathComponent(place.lastPathComponent + ".before-kalon") }
 
     // MARK: the app's own settings
     private func remember(_ theme: AppTheme) throws -> Before {

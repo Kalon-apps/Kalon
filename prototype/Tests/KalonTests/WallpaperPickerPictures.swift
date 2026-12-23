@@ -5,7 +5,7 @@ import Testing
 @testable import Kalon
 
 /// The whole picker in a window nobody sees, with real clicks.
-/// `KALON_PICTURES=FOLDER` saves what it looks like there, with the settings in FOLDER/dbar.toml.
+/// `KALON_PICTURES=FOLDER` saves what it looks like there, with the settings in FOLDER/kalon.toml.
 @MainActor @Suite(.serialized) struct ThePickerItself {
     private nonisolated static let folder = ProcessInfo.processInfo.environment["KALON_PICTURES"].map { URL(fileURLWithPath: $0) }
     private let home = Home("")
@@ -354,7 +354,7 @@ import Testing
     /// Ten times slower than usual: one move to the right, and then that one is taken. `KALON_LOOK` says in which look.
     @Test(.enabled(if: folder != nil)) func film() async throws {
         let folder = Self.folder!, size = CGSize(width: 1512, height: 982)
-        var user = try Toml.parse(String(contentsOf: folder.appendingPathComponent("dbar.toml"), encoding: .utf8))
+        var user = try Toml.parse(String(contentsOf: folder.appendingPathComponent("kalon.toml"), encoding: .utf8))
         let look = ProcessInfo.processInfo.environment["KALON_LOOK"] ?? "honeycomb"
         user = (["theme": ["mode": "dark"], "wallpaper": ["look": look]] as Table).merged(over: user)
         let shown = Shown(Config(user: user, dir: folder), size, bar: CGRect(x: 0, y: 944, width: 1512, height: 38), start: "tangerines.jpg")
@@ -382,7 +382,7 @@ import Testing
     @Test(.enabled(if: folder != nil)) func save() async throws {
         let folder = Self.folder!
         let screen = try #require(NSScreen.screens.first)
-        let text = try String(contentsOf: folder.appendingPathComponent("dbar.toml"), encoding: .utf8)
+        let text = try String(contentsOf: folder.appendingPathComponent("kalon.toml"), encoding: .utf8)
         WorkspaceSource.shared.turn(on: true)
         _ = await wait(3) { !WorkspaceSource.shared.list.isEmpty }
         WorkspaceSource.shared.turn(on: false)
