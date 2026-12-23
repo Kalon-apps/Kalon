@@ -9,7 +9,7 @@ final class SystemSource: Source {
     }
     @Published private(set) var load = Load()
     /// The last minute, oldest first.
-    @Published private(set) var history: [Load] = []
+    @Published private(set) var history: [LoadTrail.Moment] = []
     /// Asked for once: each time counts as one more hold on it.
     private static let host = mach_host_self()
     static let memory = ProcessInfo.processInfo.physicalMemory
@@ -18,7 +18,7 @@ final class SystemSource: Source {
     override func start() {
         ticks = Self.ticks()
         traffic = Self.traffic()
-        read()
+        read(first: true)
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.read() }
         timer.tolerance = 0.4
         RunLoop.main.add(timer, forMode: .common)
@@ -30,7 +30,13 @@ final class SystemSource: Source {
         history = []
     }
 
-    private func read() {
+    /// What the bar noticed before the panel opened.
+    func begin(with past: [LoadTrail.Moment]) {
+        history = past
+        if let last = past.last { load.processor = Double(last.processor) }
+    }
+
+    private func read(first: Bool = false) {
         var new = load
         if let now = Self.ticks() {
             if let old = ticks, now.all > old.all { new.processor = Double(now.busy &- old.busy) / Double(now.all - old.all) }
@@ -56,11 +62,15 @@ final class SystemSource: Source {
             new.diskFree = free
         }
         load = new
-        history = (history + [new]).suffix(31)
+        // The first reading has no time to compare with, so it is no news after a past.
+        if !first || history.isEmpty {
+            history = (history + [.init(processor: Float(new.processor), memory: Float(new.memory), graphics: new.graphics.map(Float.init))]).suffix(
+                LoadTrail.length)
+        }
         changed()
     }
 
-    private static func ticks() -> (busy: UInt64, all: UInt64)? {
+    fileprivate static func ticks() -> (busy: UInt64, all: UInt64)? {
         var info = host_cpu_load_info()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) {
@@ -72,7 +82,7 @@ final class SystemSource: Source {
         return (busy, busy + UInt64(idle))
     }
     /// What Activity Monitor calls "Memory Used": what apps hold, what cannot be moved, and what is squeezed together.
-    private static func memoryUsed() -> UInt64? {
+    fileprivate static func memoryUsed() -> UInt64? {
         var info = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) {
@@ -87,7 +97,7 @@ final class SystemSource: Source {
         var size = MemoryLayout<xsw_usage>.size
         return sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0 ? usage.xsu_used : 0
     }
-    private static func graphics() -> Double? {
+    fileprivate static func graphics() -> Double? {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOAccelerator"))
         guard service != 0 else { return nil }
         defer { IOObjectRelease(service) }
@@ -134,4 +144,42 @@ final class SystemSource: Source {
         sysctlbyname("machdep.cpu.brand_string", &text, &size, nil, 0)
         return String(cString: text)
     }()
+}
+
+/// Lets the graphs start with a past. The bar takes three numbers every two seconds, which costs it some millionths of a second
+/// and less than a kilobyte. Everything else about the system waits until a panel is open.
+final class LoadTrail {
+    static let length = 31
+    struct Moment: Codable, Equatable { var processor: Float, memory: Float, graphics: Float? }
+    private(set) var past: [Moment] = []
+    private var ticks = SystemSource.ticks(), timer: DispatchSourceTimer?
+
+    static func wanted(_ config: Config) -> Bool {
+        config.flag("control", "remember") && (config.root.get(["control", "pages"]) as? [Any] ?? []).contains { $0 as? String == "system" }
+    }
+    func use(_ config: Config) {
+        guard Self.wanted(config) else {
+            timer?.cancel()
+            timer = nil
+            past = []
+            return
+        }
+        guard timer == nil else { return }
+        let new = DispatchSource.makeTimerSource(queue: .main)
+        new.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(500))  // macOS may do it together with other work
+        new.setEventHandler { [weak self] in self?.note() }
+        new.resume()
+        timer = new
+    }
+    func note() {
+        guard let now = SystemSource.ticks() else { return }
+        let passed = now.all - min(now.all, ticks?.all ?? now.all)
+        let busy = passed == 0 ? Double(past.last?.processor ?? 0) : Double(now.busy &- (ticks?.busy ?? 0)) / Double(passed)
+        ticks = now
+        if past.count >= Self.length { past.removeFirst(past.count - Self.length + 1) }
+        past.append(
+            Moment(
+                processor: Float(busy), memory: Float(Double(SystemSource.memoryUsed() ?? 0) / Double(SystemSource.memory)),
+                graphics: SystemSource.graphics().map(Float.init)))
+    }
 }

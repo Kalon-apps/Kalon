@@ -21,6 +21,7 @@ struct Shortcut: Identifiable {
         plain("dark_mode", "Dark mode", "circle.lefthalf.filled", page: "screen", [ScreenSource.shared]) { ScreenSource.shared.dark },
         plain("night_light", "Night Shift", "moon.fill", page: "screen", [ScreenSource.shared]) { ScreenSource.shared.warm ?? false },
         plain("awake", "Keep awake", "cup.and.saucer.fill", page: "battery", [AwakeSource.shared]) { AwakeSource.shared.on },
+        plain("lid", "Lid closed", "laptopcomputer", page: "battery", [LidSource.shared]) { LidSource.shared.on },
         Shortcut(id: "microphone", title: "Microphone", action: "microphone.mute", page: "sound", needs: [SoundSource.input]) {
             SoundSource.input.muted ? ("mic.slash.fill", "Muted", true) : ("mic.fill", "Ready", false)
         },

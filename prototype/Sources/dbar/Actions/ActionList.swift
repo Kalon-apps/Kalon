@@ -50,6 +50,7 @@ extension Actions {
         Action(name: "night_light.toggle", title: "Night Shift on or off") { ScreenSource.shared.toggleWarm() },
         Action(name: "true_tone.toggle", title: "True Tone on or off") { ScreenSource.shared.toggleTrueTone() },
         Action(name: "awake.toggle", title: "Keep the Mac awake") { Bridges.current.bar(.awake) },
+        Action(name: "lid.toggle", title: "Keep running with the lid closed") { Bridges.current.bar(.lid) },
         Action(name: "screenshot.open", title: "Take a screenshot or recording") {
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app"))
         },

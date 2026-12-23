@@ -832,9 +832,10 @@ default = 10
 [[setting]]
 in = ["widget.tray"]
 key = "hide"
-name = "Hide these apps"
-help = "App names, separated by commas."
-type = "list"
+words = "show hide individual icons apps"
+name = "Icons to show"
+help = "Also in the menu when you right-click an empty part of the bar."
+type = "shown"
 [[setting]]
 in = ["widget.tray"]
 key = "icons"
@@ -1198,11 +1199,11 @@ default = ["me", "shortcuts", "levels", "music", "day"]
 in = ["control"]
 section = "First page"
 key = "shortcuts"
-words = "buttons toggles tiles quick settings dark mode night shift awake caffeine"
+words = "buttons toggles tiles quick settings dark mode night shift awake caffeine lid closed"
 name = "Buttons"
 help = "A right click on one opens its page."
 type = "arrange"
-options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone", "sound", "music", "quiet", "screenshot", "lock", "session", "launcher", "settings"]
+options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "lid", "microphone", "sound", "music", "quiet", "screenshot", "lock", "session", "launcher", "settings"]
 default = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone"]
 [[setting]]
 in = ["control"]
@@ -1222,6 +1223,16 @@ help = "Taken out here, a page can still be opened by a click on its widget."
 type = "arrange"
 options = ["sound", "screen", "wifi", "bluetooth", "music", "notifications", "calendar", "weather", "system", "battery"]
 default = ["sound", "screen", "wifi", "bluetooth", "music", "notifications", "calendar", "weather", "system", "battery"]
+[[setting]]
+in = ["control"]
+section = "Pages"
+key = "remember"
+words = "graph history system processor memory last minute"
+name = "Keep the last minute of the graphs"
+help = "So the system page opens with full graphs. Costs next to nothing."
+type = "switch"
+default = true
+advanced = true
 [[setting]]
 in = ["control"]
 section = "Pages"

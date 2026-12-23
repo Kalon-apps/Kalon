@@ -6,11 +6,13 @@ import AppKit
 /// started with `draw-icons`, looks inside the apps once, saves small pictures and ends. The bar only ever opens those.
 enum MenuBarArt {
     private static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("dev.dbar/menu-bar-icons")
+    static let names = folder.appendingPathComponent("seen.json")
     private static let height = 48  // pixels: sharp up to 24 points
     private static func file(_ bundle: String) -> URL { folder.appendingPathComponent(bundle.replacingOccurrences(of: "/", with: "_") + ".png") }
 
     /// A copy of the real icon if there ever was one, or else the drawing found inside the app.
     static func picture(of icon: MenuBarIcon) -> NSImage? { saved(copy(icon)) ?? (icon.index == 0 ? saved(file(icon.bundle)) : nil) }
+    static func picture(id: String, bundle: String) -> NSImage? { saved(file("\(id).copy")) ?? saved(file(bundle)) }
     /// Whether there is a copy from after the app's last update.
     static func copied(_ icon: MenuBarIcon) -> Bool { isGood(date(copy(icon), .contentModificationDateKey), for: icon.updated) }
     static func isGood(_ copied: Date?, for updated: Date?) -> Bool { copied.map { $0 >= updated ?? .distantPast } ?? false }

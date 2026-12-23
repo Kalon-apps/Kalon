@@ -112,7 +112,7 @@ enum SentValue: Codable, Equatable {
     case number(Double)
     case text(String)
 }
-enum BarOrder: String { case toggle, reload, config, quit, awake }
+enum BarOrder: String { case toggle, reload, config, quit, awake, lid }
 enum Bridges { static var current: Bridge = NoBridge() }
 
 /// Used by the settings app, which only lists actions.

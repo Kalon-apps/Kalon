@@ -60,6 +60,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         Skin.use(config)
         use(config)
         if let feed = request.feed { FeedModel.shared.load(feed, trusted: request.trusted) }
+        if let past = request.past { SystemSource.shared.begin(with: past) }
         let kind = PanelKinds.find(request.kind)
         keep = Keep(kind?.needs ?? [])
         shows = request.kind
@@ -109,6 +110,7 @@ extension PanelApp: Bridge {
     func bar(_ order: BarOrder) {
         reply(.bar(order.rawValue))
         if order == .awake { AwakeSource.shared.soon() }
+        if order == .lid { LidSource.shared.soon() }
     }
     func set(volume: Float, of app: String) { reply(.volume(app, volume)) }
     func note(_ act: NoteAct, _ id: String?) { reply(.note(act, id)) }

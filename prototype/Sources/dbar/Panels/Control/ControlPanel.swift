@@ -3,6 +3,8 @@ import SwiftUI
 /// The control center: a column of pages, and the page in use. "panel.control.sound" opens it on its sound page.
 enum ControlPanel: PanelKind {
     static let name = "control", width: CGFloat? = nil
+    /// The graphs go on while other pages are open, so they have no gap when somebody comes back.
+    static var needs: [Source] { LoadTrail.wanted(Skin.config) ? [SystemSource.shared] : [] }
     static func view(_ request: PanelRequest) -> some View { Center(page: request.page ?? "home") }
 
     /// What the person chose in [control], with only things that exist.

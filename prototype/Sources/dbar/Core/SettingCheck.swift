@@ -24,6 +24,7 @@ extension Setting {
         case "layout":
             return (value as? [Any])?.allSatisfy { $0 is String || ($0 as? [Any])?.allSatisfy { $0 is String } == true || $0 is Table } == true
                 ? nil : "needs a list of widget names"
+        case "shown": return value is [Any] ? nil : "needs a list of names"
         case "icons": return (value as? Table)?.values.allSatisfy { $0 is String } == true ? nil : "needs names with an icon each"
         case "action":
             return (value as? String).map { !Actions.looksMisspelt($0) } == true

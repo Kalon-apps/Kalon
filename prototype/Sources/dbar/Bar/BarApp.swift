@@ -3,7 +3,7 @@ import AppKit
 /// The bar as a program: reads the settings, keeps one bar on each screen, and starts again when something changed.
 final class BarApp: NSObject, NSApplicationDelegate {
     static var shared: BarApp!
-    let file: SettingsFile, panels = PanelClient(), themer = Themer(), shelf = NotchShelf()
+    let file: SettingsFile, panels = PanelClient(), themer = Themer(), shelf = NotchShelf(), trail = LoadTrail()
     private(set) var bars: [Bar] = [], problem: String?
     private(set) var config: Config, theme: Theme
     private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = false, shown = Data()
@@ -31,6 +31,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         Notifications.shared.show = { [weak self] in self?.panels.toast($0) }
         FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
         reload()
+        if !Rehearsal.quiet { LidSource.tidy() }
         AppVolumes.shared.start()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             self?.reload(force: true)
@@ -52,6 +53,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     }
     func applicationWillTerminate(_: Notification) {
         panels.quit()
+        LidSource.shared.release()
         AppVolumes.shared.stop()
         Notifications.shared.stop()
         Feeders.shared.stop()
@@ -106,12 +108,15 @@ final class BarApp: NSObject, NSApplicationDelegate {
         Feeders.shared.use(config, restart: restart)
         themer.use(config, file.url)
         shelf.use(config, theme)
+        trail.use(config)
         LoginItem.use(config.flag("bar", "start_at_login"))
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
     private func listen() {
-        let needed = config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs } + PopUps.shared.needs + Feeders.needs(config)
+        let needed =
+            config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs } + PopUps.shared.needs + Feeders.needs(config)
+            + (LidSource.shared.on ? [BatterySource.shared] : [])
         for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
         running = needed
         running.forEach { $0.turn(on: true) }
@@ -125,6 +130,12 @@ final class BarApp: NSObject, NSApplicationDelegate {
             problem = error.localizedDescription
             show(restart: false)
         }
+    }
+
+    /// Shows or hides one of other apps' icons.
+    func icon(_ name: String, shown: Bool) {
+        let hidden = (config.root.get(["widget", "tray", "hide"]) as? [Any] ?? []).compactMap { $0 as? String }.filter { $0 != name }
+        write("widget.tray", "hide", (shown ? hidden : hidden + [name]) as [Any])
     }
 
     // MARK: other programs
@@ -177,6 +188,9 @@ extension BarApp: Bridge {
         case .config: NSWorkspace.shared.open(file.url)
         case .quit: NSApp.terminate(nil)
         case .awake: AwakeSource.toggle()
+        case .lid:
+            LidSource.shared.toggle()
+            listen()  // it has to know the battery
         }
     }
 }

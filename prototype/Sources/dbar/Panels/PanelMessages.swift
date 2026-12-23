@@ -37,6 +37,8 @@ struct PanelRequest: Codable {
     var menu: AppMenu?
     /// A script's or an extension's own panel, and whether its buttons may run commands.
     var feed: Data?, trusted = false
+    /// The last minute of the graphs, for the control center.
+    var past: [LoadTrail.Moment]?
 
     struct AppMenu: Codable, Equatable { let pid: pid_t, index: Int, name: String }
     var page: String? { kind.split(separator: ".", maxSplits: 1).dropFirst().first.map(String.init) }

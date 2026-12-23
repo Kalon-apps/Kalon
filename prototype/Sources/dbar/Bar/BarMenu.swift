@@ -8,11 +8,29 @@ enum BarMenu {
         let looks = Shelf.names("looks", "toml", in: [config.dir, Shelf.folder])
         menu.addItem(choices("Position", "position", ["top", "bottom", "left", "right"], config.str("bar", "position")))
         menu.addItem(choices("Look", "look", looks, config.str("bar", "look")))
+        if let icons { menu.addItem(icons) }
         menu.addItem(.separator())
         for (title, action) in [("Settings…", "settings.open"), ("Edit the settings file", "bar.config"), ("Reload", "bar.reload"), ("Quit dbar", "bar.quit")] {
             menu.addItem(Item(title, action))
         }
         return menu
+    }
+    /// Each of the other apps' icons, to show or hide.
+    private static var icons: NSMenuItem? {
+        let hidden = (BarApp.shared.config.root.get(["widget", "tray", "hide"]) as? [Any] ?? []).compactMap { $0 as? String }
+        let all = SeenIcon.list(MenuBarIconsSource.shared.icons)
+        guard !all.isEmpty else { return nil }
+        let item = NSMenuItem(title: "Menu bar icons", action: nil, keyEquivalent: "")
+        item.submenu = NSMenu()
+        for icon in all {
+            let off = icon.isHidden(by: hidden)
+            let choice = Item(icon.hint.isEmpty ? icon.name : icon.hint) {
+                BarApp.shared.icon(off ? hidden.first { [icon.id, icon.name, icon.bundle].contains($0) } ?? icon.id : icon.id, shown: off)
+            }
+            choice.state = off ? .off : .on
+            item.submenu?.addItem(choice)
+        }
+        return item
     }
     private static func choices(_ title: String, _ key: String, _ values: [String], _ current: String) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
@@ -26,13 +44,14 @@ enum BarMenu {
         return item
     }
     private final class Item: NSMenuItem {
-        private let name: String
-        init(_ title: String, _ action: String) {
-            name = action
+        private let act: () -> Void
+        convenience init(_ title: String, _ action: String) { self.init(title) { Actions.perform(action) } }
+        init(_ title: String, _ act: @escaping () -> Void) {
+            self.act = act
             super.init(title: title, action: #selector(choose), keyEquivalent: "")
             target = self
         }
         required init(coder: NSCoder) { fatalError("made in code only") }
-        @objc private func choose() { Actions.perform(name) }
+        @objc private func choose() { act() }
     }
 }

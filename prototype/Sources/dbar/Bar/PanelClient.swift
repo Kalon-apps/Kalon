@@ -64,7 +64,11 @@ final class PanelClient {
         }
         open = request
         prepare()
-        if request.kind.hasPrefix("control") { tell(.notes(NoteSource.shared.state)) }
+        var request = request
+        if request.kind.hasPrefix("control") {
+            tell(.notes(NoteSource.shared.state))
+            request.past = BarApp.shared.trail.past
+        }
         if request.kind == "shelf" {
             HeldFiles.shared.load(HeldFiles.shared.paths)
             tell(.held(HeldFiles.shared.paths))

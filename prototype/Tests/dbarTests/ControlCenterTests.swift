@@ -1,5 +1,5 @@
+import AppKit
 import CoreAudio
-import Foundation
 import Testing
 
 @testable import dbar
@@ -98,7 +98,9 @@ import Testing
     }
     /// Some devices hand over left and right one after the other instead of side by side.
     @Test func leftAndRightMayComeApart() {
-        var left = [Float](repeating: 0.2, count: 8), right = [Float](repeating: 0.6, count: 8), out = [Float](repeating: 7, count: 16)
+        var left = [Float](repeating: 0.2, count: 8)
+        var right = [Float](repeating: 0.6, count: 8)
+        var out = [Float](repeating: 7, count: 16)
         left.withUnsafeMutableBytes { left in
             right.withUnsafeMutableBytes { right in
                 out.withUnsafeMutableBytes { out in
@@ -151,5 +153,58 @@ import Testing
     }
     @Test func aBrokenAnswerIsNoWeather() {
         #expect(WeatherSource.read(Data("{}".utf8), place: "", asked: "") == nil && WeatherSource.read(Data("<html>".utf8), place: "", asked: "") == nil)
+    }
+}
+
+@Suite(.serialized) struct GraphsAndLid {
+    @Test func theGraphIsThereWhenThePageOpens() throws {
+        let trail = LoadTrail()
+        for _ in 0..<40 { trail.note() }
+        #expect(trail.past.count == LoadTrail.length)
+        #expect(trail.past.allSatisfy { (0...1).contains($0.processor) && $0.memory > 0 })
+        // It travels to the panel with the request, small enough not to matter.
+        var request = PanelRequest(kind: "control.system", anchor: .zero, bar: .zero, edge: "top")
+        request.past = trail.past
+        let line = Wire.line(PanelOrder.open(request))
+        #expect(line.count < 4000)
+        guard case .open(let read)? = Wire.read(PanelOrder.self, line) else {
+            Issue.record("not an open order")
+            return
+        }
+        let source = SystemSource()
+        source.begin(with: read.past ?? [])
+        source.turn(on: true)
+        #expect(source.history.count == LoadTrail.length && source.load.processor == Double(trail.past.last!.processor))
+        source.turn(on: false)
+        #expect(source.history.isEmpty)
+    }
+    @Test func nothingIsKeptWhenNobodyCanSeeIt() throws {
+        func wanted(_ text: String) throws -> Bool { LoadTrail.wanted(Config(user: try Toml.parse(text), dir: URL(fileURLWithPath: "/tmp"))) }
+        #expect(try wanted(""))
+        #expect(try !wanted("[control]\npages = [\"sound\"]"))
+        #expect(try !wanted("[control]\nremember = false"))
+    }
+    @Test func theLidLetsGoBeforeTheBatteryIsEmpty() {
+        #expect(LidSource.mayStay(Battery(percent: 60)))
+        #expect(!LidSource.mayStay(Battery(percent: LidSource.reserve)))
+        #expect(LidSource.mayStay(Battery(percent: 3, plugged: true)))
+        #expect(LidSource.mayStay(nil))
+    }
+}
+
+@Suite struct ChoosingIcons {
+    @Test func eachIconHasASwitchAndTheHiddenOnesStayInTheList() {
+        func icon(_ app: String, _ index: Int, of count: Int) -> MenuBarIcon {
+            MenuBarIcon(
+                id: MenuBarIcon.name("com.\(app)", index, of: count), name: app, bundle: "com.\(app)", pid: 1, index: index,
+                element: AXUIElementCreateSystemWide(), hint: "\(app): \(index)")
+        }
+        let icons = [icon("One", 0, of: 1), icon("Two", 0, of: 2), icon("Two", 1, of: 2)]
+        let seen = SeenIcon.list(icons)
+        #expect(Set(seen.map(\.id)).count == 3 && seen[0].id == "One")
+        // Hiding one of an app's icons leaves the other. An app's name still hides all of it.
+        #expect(icons.filter { !$0.isHidden(by: [seen[1].id]) }.count == 2)
+        #expect(icons.filter { !$0.isHidden(by: ["Two"]) }.count == 1)
+        #expect(SeenIcon.all(hidden: ["An app that is gone"]).last?.name == "An app that is gone")
     }
 }

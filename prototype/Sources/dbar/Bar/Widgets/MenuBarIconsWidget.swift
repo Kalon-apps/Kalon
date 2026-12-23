@@ -19,7 +19,7 @@ final class MenuBarIconsWidget: Widget {
 
     override func refresh() {
         let hidden = Set((style.option("hide", []) as [Any]).compactMap { $0 as? String })
-        items = source.icons.filter { !hidden.contains($0.bundle) && !hidden.contains($0.name) }.map {
+        items = source.icons.filter { !$0.isHidden(by: hidden) }.map {
             Item(icon: $0, picture: picture($0), hint: $0.hint as NSString)
         }
         addHints()

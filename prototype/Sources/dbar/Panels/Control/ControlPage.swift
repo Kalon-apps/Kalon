@@ -19,7 +19,10 @@ struct ControlPage: Identifiable {
         page("sound", "Sound", "speaker.wave.2.fill", settings: "volume.settings", needs: [SoundSource.output, SoundSource.input, AppVolumeSource.shared]) {
             _, _ in SoundPage()
         },
-        page("screen", "Screen", "sun.max.fill", settings: "screen.settings", needs: [BrightnessSource.shared, ScreenSource.shared]) { _, _ in ScreenPage() },
+        page(
+            "screen", "Screen", "sun.max.fill", settings: "screen.settings",
+            needs: [BrightnessSource.shared, ScreenSource.shared, AwakeSource.shared, LidSource.shared]
+        ) { _, _ in ScreenPage() },
         page("wifi", "Wi-Fi", "wifi", settings: "wifi.settings", needs: [WifiSource.shared]) { _, _ in WifiPage() },
         page("bluetooth", "Bluetooth", "bluetooth", settings: "bluetooth.settings", needs: [BluetoothSource.shared]) { _, _ in
             PanelCard { BluetoothPanel.Details(link: false) }
@@ -30,7 +33,8 @@ struct ControlPage: Identifiable {
         page("weather", "Weather", "cloud.sun.fill", needs: [WeatherSource.shared]) { _, _ in WeatherPage() },
         page("system", "System", "cpu", needs: [SystemSource.shared]) { _, _ in SystemPage() },
         page(
-            "battery", "Battery", "battery.75percent", settings: "battery.settings", needs: [BatterySource.shared, BluetoothSource.shared, AwakeSource.shared],
+            "battery", "Battery", "battery.75percent", settings: "battery.settings",
+            needs: [BatterySource.shared, BluetoothSource.shared, AwakeSource.shared, LidSource.shared],
             exists: { BatterySource.present }
         ) { _, _ in BatteryPage() },
     ]
@@ -138,6 +142,26 @@ struct ScreenPage: View {
                 }
             }
         }
+        AwakeCard()
+    }
+}
+
+/// Both ways to keep the Mac from sleeping. On the screen page and on the battery page.
+struct AwakeCard: View {
+    @ObservedObject var awake = AwakeSource.shared
+    @ObservedObject var lid = LidSource.shared
+    var body: some View {
+        PanelCard {
+            VStack(spacing: 14) {
+                SwitchRow(icon: "cup.and.saucer.fill", title: "Keep the screen on", detail: "Until you turn this off", on: awake.on) {
+                    Actions.perform("awake.toggle")
+                }
+                SwitchRow(
+                    icon: "laptopcomputer", title: "Keep running with the lid closed",
+                    detail: "It can get warm. Stops at \(LidSource.reserve)% battery", on: lid.on
+                ) { Actions.perform("lid.toggle") }
+            }
+        }
     }
 }
 
@@ -241,12 +265,12 @@ struct SystemPage: View {
     private func size(_ bytes: UInt64, _ style: ByteCountFormatter.CountStyle = .memory) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: style)
     }
-    private func meter(_ title: String, _ value: Double, _ detail: String, _ past: ((SystemSource.Load) -> Double)?) -> some View {
+    private func meter(_ title: String, _ value: Double, _ detail: String, _ past: ((LoadTrail.Moment) -> Float)?) -> some View {
         PanelCard {
             VStack(alignment: .leading, spacing: 5) {
                 Heading(title, "\(Int((value * 100).rounded()))%")
                 if let past {
-                    Graph(values: source.history.map(past)).frame(height: 38)
+                    Graph(values: source.history.map { Double(past($0)) }).frame(height: 38)
                 } else {
                     Slide(value: value, height: 7) { _ in }.allowsHitTesting(false).frame(height: 38)
                 }
@@ -267,7 +291,6 @@ extension Date {
 }
 
 struct BatteryPage: View {
-    @ObservedObject var awake = AwakeSource.shared
     @ObservedObject var bluetooth = BluetoothSource.shared
     var body: some View {
         PanelCard { BatteryPanel.Details(link: false) }
@@ -282,10 +305,6 @@ struct BatteryPage: View {
         }
         let others = bluetooth.devices.filter { $0.connected && $0.battery != nil }
         if !others.isEmpty { PanelCard { VStack(spacing: 10) { ForEach(others) { Fact($0.name, "\($0.battery ?? 0)%") } } } }
-        PanelCard {
-            SwitchRow(icon: "cup.and.saucer.fill", title: "Keep awake", detail: "The screen stays on until you turn this off", on: awake.on) {
-                Actions.perform("awake.toggle")
-            }
-        }
+        AwakeCard()
     }
 }

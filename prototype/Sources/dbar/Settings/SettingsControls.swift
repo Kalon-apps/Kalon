@@ -105,6 +105,7 @@ struct SettingRow: View {
             Entry(value: (v as? [Any] ?? []).compactMap { $0 as? String }.joined(separator: ", "), width: 260) { t in
                 put(t.isEmpty ? nil : t.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } as [Any])
             }
+        case "shown": ShownControl(hidden: (v as? [Any] ?? []).compactMap { $0 as? String }) { put($0.isEmpty ? nil : $0 as [Any]) }
         case "icons": IconsControl(value: v as? Table ?? [:], m: m, t: t, key: s.key)
         default:
             Entry(value: s.shown(v as? String ?? ""), width: 260) { put(s.typed($0)) }
@@ -328,6 +329,31 @@ struct ActionControl: View {
     }
 }
 /// App name to symbol, one per line.
+/// One switch for each icon in the menu bar.
+struct ShownControl: View {
+    let hidden: [String], put: ([String]) -> Void
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 9) {
+            ForEach(SeenIcon.all(hidden: hidden)) { icon in
+                let off = icon.isHidden(by: hidden)
+                HStack(spacing: 10) {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(icon.name).lineLimit(1)
+                        if !icon.hint.isEmpty { Text(icon.hint).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).lineLimit(1) }
+                    }
+                    Group {
+                        if let picture = icon.picture {
+                            Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit)
+                        } else {
+                            Text(icon.name.prefix(1)).fontWeight(.semibold)
+                        }
+                    }.frame(width: 26, height: 18).opacity(off ? 0.4 : 1)
+                    Switch(on: !off, label: icon.name) { put(hidden.filter { ![icon.id, icon.name, icon.bundle].contains($0) } + (off ? [] : [icon.id])) }
+                }
+            }
+        }.frame(maxWidth: 280, alignment: .trailing)
+    }
+}
 struct IconsControl: View {
     let value: Table
     @ObservedObject var m: SettingsModel

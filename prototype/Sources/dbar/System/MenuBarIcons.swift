@@ -15,6 +15,7 @@ struct MenuBarIcon: Identifiable {
     /// An app that adds or removes an icon moves its others along. The number of them is therefore part of the name,
     /// or the picture kept for one would turn up on another.
     static func name(_ bundle: String, _ index: Int, of count: Int) -> String { "\(bundle)#\(index)" + (count > 1 ? " of \(count)" : "") }
+    func isHidden(by list: Set<String>) -> Bool { list.contains(bundle) || list.contains(name) || list.contains(id) }
     var isAlone: Bool { id == Self.name(bundle, index, of: 1) }
     /// The same icon after an update of its app is worth a new picture.
     var edition: String { "\(id) \(updated?.timeIntervalSince1970 ?? 0)" }
@@ -97,6 +98,7 @@ final class MenuBarIconsSource: Source {
             return icon
         }
         changed()
+        SeenIcon.remember(icons)
         // Once for each new icon: some can never be copied, for example those macOS hides behind the notch.
         let new = lasting.filter { !MenuBarArt.copied($0) && !uncopied.contains($0.edition) }
         if !new.isEmpty {
