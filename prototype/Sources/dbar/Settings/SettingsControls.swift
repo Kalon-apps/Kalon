@@ -313,7 +313,7 @@ struct FontControl: View {
         .buttonStyle(.plain).popover(isPresented: $open, arrowEdge: .bottom) {
             VStack(spacing: 8) {
                 TextField("Search fonts", text: $search).textFieldStyle(.roundedBorder)
-                ScrollView {
+                Scroller {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(
                             (["system", "mono", "rounded"] + Self.families).filter { search.isEmpty || title($0).localizedCaseInsensitiveContains(search) },

@@ -197,7 +197,7 @@ private struct CommunityList: View {
             } else if community.entries.isEmpty {
                 ProgressView().controlSize(.small)
             }
-            ScrollView {
+            Scroller {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
                     ForEach(shown) { entry in
                         PaletteTile(name: fetching == entry.name ? "Getting it…" : entry.name, config: m.config, data: entry.colors, on: false) {

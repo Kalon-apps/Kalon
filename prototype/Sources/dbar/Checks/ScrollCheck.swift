@@ -45,7 +45,7 @@ enum ScrollCheck {
             exit(0)
         }
     }
-    private static func find(_ view: NSView) -> NSScrollView? {
+    static func find(_ view: NSView) -> NSScrollView? {
         if let scroll = view as? NSScrollView, (scroll.documentView?.frame.height ?? 0) > scroll.frame.height { return scroll }
         return view.subviews.lazy.compactMap(find).first
     }

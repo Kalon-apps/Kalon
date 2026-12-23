@@ -131,7 +131,7 @@ struct SettingsWindow: View {
         }
     }
     private func scroll<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        ScrollView {
+        Scroller {
             VStack(alignment: .leading, spacing: 20) { c() }.padding(.horizontal, 26).padding(.bottom, 30).frame(maxWidth: .infinity, alignment: .leading)
         }
     }

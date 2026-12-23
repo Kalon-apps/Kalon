@@ -161,6 +161,47 @@ import Testing
         #expect(taker === host && taker.acceptsFirstMouse(for: nil))
     }
 
+    // MARK: scrolling
+    @Test func whatScrollsStopsWhereItEnds() async throws {
+        final class Shown: ObservableObject { @Published var rows = 30 }
+        struct List: View {
+            @ObservedObject var shown: Shown
+            var body: some View { Scroller { VStack { ForEach(0..<shown.rows, id: \.self) { Text("\($0)").frame(height: 20) } } } }
+        }
+        let shown = Shown()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: List(shown: shown))
+        Rehearsal.hide(window)
+        defer { window.close() }
+        for rows in [30, 40] {
+            shown.rows = rows
+            #expect(await wait(1) { window.contentView.flatMap(ScrollCheck.find)?.documentView.map { $0.frame.height >= CGFloat(rows * 20) } ?? false })
+            let scroll = try #require(window.contentView.flatMap(ScrollCheck.find))
+            var reached: CGFloat = 0
+            func push(_ distance: Double, _ times: Int, phase: Int64 = 0, gliding: Int64 = 0) async throws {
+                for _ in 0..<times {
+                    GlideCheck.push(scroll, distance, phase: phase, gliding: gliding)
+                    try await Task.sleep(for: .milliseconds(8))
+                    reached = max(reached, scroll.contentView.bounds.minY)
+                }
+            }
+            // Let go before the end, so that the glide runs into it. After that, fingers that go on pushing.
+            scroll.contentView.scroll(to: .zero)
+            try await push(-2, 1, phase: 1)
+            try await push(-40, 8, phase: 2)
+            try await push(0, 1, phase: 4)
+            try await push(-60, 1, gliding: 1)
+            try await push(-60, 20, gliding: 2)
+            try await push(0, 1, gliding: 3)
+            try await push(-2, 1, phase: 1)
+            try await push(-40, 10, phase: 2)
+            try await push(0, 1, phase: 4)
+            let end = (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height
+            #expect(abs(reached - end) < 1, "it got to \(reached), and ends at \(end)")
+        }
+    }
+
     // MARK: the bar
     private func bar(_ text: String, after old: Bar? = nil) throws -> Bar {
         let config = try Home().config(text)

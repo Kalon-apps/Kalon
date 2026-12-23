@@ -46,6 +46,10 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ScrollCheck.run(window, NSSize(width: w, height: h)) { [m] in m.objectWillChange.send() }
             return
         }
+        if let i = args.firstIndex(of: "--glide"), args.count > i + 2, let w = Double(args[i + 1]), let h = Double(args[i + 2]) {
+            GlideCheck.run(window, NSSize(width: w, height: h))
+            return
+        }
         if let i = args.firstIndex(of: "--drag"), args.count > i + 4, let w = Double(args[i + 2]), let h = Double(args[i + 3]) {
             DragCheck.run(window, args[i + 1], NSSize(width: w, height: h), args[i + 4])
             return

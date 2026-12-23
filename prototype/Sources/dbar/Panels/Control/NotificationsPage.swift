@@ -21,7 +21,7 @@ struct NotificationsPage: View {
                 Spacer()
                 Button("Clear all") { act(.clear) }.buttonStyle(.plain).font(face(11, .medium)).foregroundStyle(ink("primary"))
             }
-            ScrollView {
+            Scroller {
                 VStack(spacing: 8) { ForEach(bundles, id: \.0) { bundle($0, $1) } }.onGeometryChange(for: CGFloat.self, of: \.size.height) { high = $0 }
             }.scrollIndicators(.never).frame(height: min(440, high))
         }

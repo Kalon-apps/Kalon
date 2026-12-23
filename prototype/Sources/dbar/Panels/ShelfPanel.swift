@@ -26,7 +26,7 @@ enum ShelfPanel: PanelKind {
                 if held.paths.isEmpty {
                     Text("Drag a file to the notch and let go.").foregroundStyle(ink("on_surface_variant")).frame(width: 280, height: 70)
                 } else {
-                    ScrollView {
+                    Scroller {
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(88), spacing: 8), count: columns), spacing: 8) {
                             ForEach(held.paths, id: \.self) { Tile(path: $0) }
                         }

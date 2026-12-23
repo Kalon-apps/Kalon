@@ -5,7 +5,7 @@ import SwiftUI
 extension View {
     /// As tall as it needs to be, up to what fits below the bar of any Mac. Anything longer scrolls, and shows for a moment that it does.
     func scrollsWhenTall() -> some View {
-        ScrollView { self }.scrollIndicatorsFlash(onAppear: true).frame(maxHeight: 620).fixedSize(horizontal: false, vertical: true)
+        Scroller { self }.scrollIndicatorsFlash(onAppear: true).frame(maxHeight: 620).fixedSize(horizontal: false, vertical: true)
     }
 }
 
