@@ -105,6 +105,7 @@ import Testing
             heard.over.append("\(item) \(Int(spot.x))")
         } drop: {
             heard.drops += 1
+            return nil
         } held: { _ in
             Color.red
         } content: {

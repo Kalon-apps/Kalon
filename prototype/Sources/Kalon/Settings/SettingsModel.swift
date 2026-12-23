@@ -62,6 +62,8 @@ final class SettingsModel: ObservableObject {
     private(set) var shown: Config
     var bar: Target { .bar(called: picked) }
     var hasSeveralBars: Bool { config.names.count > 1 }
+    /// The picked bar in the middle of a sentence.
+    var wordsForBar: String { hasSeveralBars ? "the " + Bars.fullTitle(picked).lowercased() : "the bar" }
     @Published var page = "bar"
     /// The widget or group being changed, such as "widget.clock". nil shows the whole bar.
     @Published var widget: String?

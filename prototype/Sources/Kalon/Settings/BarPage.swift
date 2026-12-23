@@ -3,30 +3,51 @@ import SwiftUI
 struct BarPage: View {
     @ObservedObject var m: SettingsModel
     var body: some View {
-        SavedBarsCard(m: m)
+        // With one bar there is nothing to pick. With several, the row of bars comes first, because all below is about the picked one.
+        if m.hasSeveralBars {
+            Arrangement(m: m)
+            SavedBarsCard(m: m)
+        } else {
+            SavedBarsCard(m: m)
+            VStack(alignment: .leading, spacing: 10) {
+                EdgeCard(m: m)
+                Button {
+                    withAnimation(.snappy) { m.addBar() }
+                } label: {
+                    HStack(spacing: 7) {
+                        Symbol(name: "plus", size: 10)
+                        Text("Add a bar").font(.system(size: 12))
+                    }.padding(.horizontal, 6).frame(height: 24).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(ink("on_surface_variant")).help("One more bar, at another edge")
+            }
+            Arrangement(m: m)
+        }
+        SettingCards(m: m, list: SettingsList.starting, t: .bar, title: "Starting")
+    }
+}
+/// Where the picked bar is.
+private struct EdgeCard: View {
+    @ObservedObject var m: SettingsModel
+    var body: some View {
         Card(title: "Screen edge") {
             HStack(spacing: 14) {
-                ForEach(["top", "bottom", "left", "right"], id: \.self) { p in
-                    let on = m.config.str("bar", "position") == p
+                ForEach(BarPlaces.edges, id: \.self) { p in
+                    let on = m.shown.str("bar", "position") == p
                     Button {
-                        m.set(.bar, "position", p)
+                        m.set(m.bar, "position", p)
                     } label: {
                         VStack(spacing: 7) {
-                            RoundedRectangle(cornerRadius: 6).fill(ink("on_surface/0.06")).frame(width: 92, height: 58)
-                                .overlay(alignment: ["top": .top, "bottom": .bottom, "left": .leading, "right": .trailing][p]!) {
-                                    RoundedRectangle(cornerRadius: 2).fill(ink(on ? "primary" : "on_surface/0.35")).frame(
-                                        width: p == "left" || p == "right" ? 7 : nil, height: p == "left" || p == "right" ? nil : 7
-                                    ).padding(3)
-                                }
-                                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ink(on ? "primary" : "outline_variant"), lineWidth: on ? 2 : 1))
+                            EdgePicture(edge: p, on: on)
                             Text(p.capitalized).font(.system(size: 12, weight: on ? .semibold : .regular))
                         }.contentShape(Rectangle())
                     }.buttonStyle(Pressed())
                 }
             }.padding(16)
+            if m.hasSeveralBars, let screens = SettingsList.of("bars").first(where: { $0.key == "screens" }) {
+                Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14)
+                SettingRow(m: m, s: screens, t: m.bar)
+            }
         }
-        Arrangement(m: m)
-        SettingCards(m: m, list: SettingsList.starting, t: .bar, title: "Starting")
     }
 }
 /// What is in the bar and what is not. Things are moved between the two, and within, by hand.
@@ -42,7 +63,7 @@ private struct Arrangement: View {
         let lanes = carry.item.flatMap { item in place.flatMap { SettingsModel.arranged(now, item, to: $0) } } ?? now
         let shown = Set(lanes.values.joined().flatMap(\.widgets))
         let rest = (carry.item == nil ? m.addable : all).filter { !shown.contains($0) }
-        let upright = ["left", "right"].contains(m.config.str("bar", "position"))
+        let upright = ["left", "right"].contains(m.shown.str("bar", "position"))
         CarryArea(carry: carry) {
             // A widget lies on its group, so it comes first.
             (shown.map { "w:" + $0 } + rest.map { "w:" + $0 }) + lanes.values.joined().compactMap { $0.group.map { "g:" + $0 } }
@@ -51,8 +72,10 @@ private struct Arrangement: View {
             let new = SettingsModel.place(of: item, at: spot, in: lanes, carry.frames)
             if new != place { withAnimation(.snappy(duration: Motion.still ? 0 : 0.22)) { place = new } }
         } drop: {
-            if let item = carry.item, let place { m.move(item, to: place) }
             all = []
+            guard let item = carry.item, let place else { return nil }
+            m.move(item, to: place)
+            return goal.flatMap { $0 == m.picked ? nil : "bar:" + $0 }
         } held: { item in
             let name = String(item.dropFirst(2))
             if item.hasPrefix("w:") {
@@ -62,7 +85,11 @@ private struct Arrangement: View {
             }
         } content: {
             VStack(alignment: .leading, spacing: 20) {
-                Card(title: "In the bar") {
+                if m.hasSeveralBars {
+                    BarRow(m: m, carry: carry, goal: goal)
+                    EdgeCard(m: m)
+                }
+                Card(title: "In " + m.wordsForBar) {
                     HStack(alignment: .top, spacing: 12) {
                         ForEach(SettingsModel.sides, id: \.self) { side in
                             Lane(
@@ -71,20 +98,22 @@ private struct Arrangement: View {
                                 entries: lanes[side]!)
                         }
                     }.padding(14).contentShape(Rectangle()).stands("lanes", in: carry)
-                    Text("Drag to move. Right-click for more.").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).padding(
+                    Text(m.hasSeveralBars ? "Drag to move, also onto another bar above. Right-click for more." : "Drag to move. Right-click for more.").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).padding(
                         [.horizontal, .bottom], 16)
                 }
-                Card(title: "Not in the bar") {
+                Card(title: "Not in " + m.wordsForBar) {
                     Flow(spacing: 8) {
                         ForEach(rest, id: \.self) { w in Chip(m: m, w: w, inBar: false).slot("w:" + w, in: carry, radius: 8) }
                         new
-                        if rest.isEmpty { Text("Everything is in the bar.").foregroundStyle(ink("on_surface_variant")) }
+                        if rest.isEmpty { Text("Everything is in \(m.wordsForBar).").foregroundStyle(ink("on_surface_variant")) }
                     }.padding(14).frame(maxWidth: .infinity, minHeight: 60, alignment: .leading).contentShape(Rectangle()).stands("out", in: carry)
                 }
             }
         }
         .onChange(of: carry.item) { if carry.item == nil { place = nil } }
     }
+    /// The bar that what is in the hand would go into.
+    private var goal: String? { if case .bar(let name)? = place { name } else { nil } }
     private var new: some View {
         Menu {
             Button("Another clock") { m.add("clock") }
@@ -150,6 +179,16 @@ private struct GroupBox: View {
             ForEach(SettingsModel.sides, id: \.self) { side in
                 Button("Move to \(side)") { withAnimation(.snappy) { m.move("g:" + name, to: .end(side)) } }
             }
+            ToOtherBars(m: m, item: "g:" + name)
+        }
+    }
+}
+/// The way to another bar without dragging.
+private struct ToOtherBars: View {
+    let m: SettingsModel, item: String
+    var body: some View {
+        ForEach(m.config.names.filter { $0 != m.picked }, id: \.self) { name in
+            Button("Move to the \(Bars.fullTitle(name).lowercased())") { withAnimation(.snappy) { m.move(item, to: .bar(name)) } }
         }
     }
 }
@@ -173,13 +212,13 @@ struct Chip: View {
                     withAnimation(.snappy) { m.move("w:" + w, to: .out) }
                 } label: {
                     Symbol(name: "xmark", size: 9).frame(width: 16, height: 16).contentShape(Rectangle())
-                }.buttonStyle(.plain).opacity(over ? 0.7 : 0).help("Take out of the bar")
+                }.buttonStyle(.plain).opacity(over ? 0.7 : 0).help("Take out of \(m.wordsForBar)")
             } else {
                 Button {
                     withAnimation(.snappy) { m.move("w:" + w, to: .end("right")) }
                 } label: {
                     Symbol(name: "plus", size: 10).frame(width: 16, height: 16).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Add to the bar")
+                }.buttonStyle(.plain).help("Add to \(m.wordsForBar)")
             }
         }.padding(.horizontal, 10).frame(height: 32).background(ink("surface"), in: RoundedRectangle(cornerRadius: 8)).overlay(
             RoundedRectangle(cornerRadius: 8).strokeBorder(ink(over ? "primary" : "outline_variant"))
@@ -187,10 +226,11 @@ struct Chip: View {
         .contentShape(Rectangle()).onHover { over = $0 }.onTapGesture { m.open("widget." + w) }
         .contextMenu {
             Button("Options…") { m.open("widget." + w) }
-            if inBar, m.config.groupOf[w] == nil { Button("Put in a new group") { withAnimation(.snappy) { m.group(w) } } }
+            if inBar, m.shown.groupOf[w] == nil { Button("Put in a new group") { withAnimation(.snappy) { m.group(w) } } }
             Divider()
             ForEach(SettingsModel.sides, id: \.self) { s in Button("Move to \(s)") { withAnimation(.snappy) { m.move("w:" + w, to: .end(s)) } } }
-            if inBar { Button("Take out of the bar") { withAnimation(.snappy) { m.move("w:" + w, to: .out) } } }
+            ToOtherBars(m: m, item: "w:" + w)
+            if inBar { Button("Take out of \(m.wordsForBar)") { withAnimation(.snappy) { m.move("w:" + w, to: .out) } } }
             if m.canDelete(w) { Button("Delete") { m.delete(w) } }
         }
     }

@@ -24,9 +24,9 @@ final class Carry: ObservableObject {
         hand.corner = box.origin
         self.item = item
     }
-    /// It glides into its place. Only then the real one shows there.
-    fileprivate func land() {
-        guard let item, !hand.landing else { return }
+    /// It glides into its place, or into what took it. Only then the real one shows there.
+    fileprivate func land(in goal: String?) {
+        guard let item = goal ?? item, !hand.landing else { return }
         hand.landing = true
         withAnimation(.snappy(duration: Motion.still ? 0 : 0.2)) {
             hand.corner = frames[item]?.origin ?? hand.corner
@@ -65,7 +65,8 @@ struct CarryArea<Content: View, Held: View>: View {
     let names: () -> [String]
     /// Over here now. Called again and again.
     let over: (String, CGPoint) -> Void
-    let drop: () -> Void
+    /// Says what took it, when that is not a place in this area.
+    let drop: () -> String?
     @ViewBuilder let held: (String) -> Held
     @ViewBuilder let content: Content
     @GestureState private var down = false
@@ -89,8 +90,7 @@ struct CarryArea<Content: View, Held: View>: View {
     }
     private func finish() {
         guard carry.item != nil, !carry.hand.landing else { return }
-        drop()
-        carry.land()
+        carry.land(in: drop())
     }
     /// The page scrolls along when the pointer leaves it at the top or the bottom.
     private func follow() {

@@ -23,14 +23,14 @@ struct WidgetPage: View {
         let ext = Extension.installed(name, m.dir)
         title(
             about.name, about.icon,
-            ext?.about ?? "Faded values come from \(m.config.groupOf[name].map { "the group “\($0)” or " } ?? "")the look of the whole bar.")
+            ext?.about ?? "Faded values come from \(m.shown.groupOf[name].map { "the group “\($0)” or " } ?? "")the look of the whole bar.")
         let own = ext?.settings ?? SettingsList.of("widget." + type)
         if !own.isEmpty { Card { SettingRows(m: m, list: own.filter { !$0.hidden }, t: .widget(name)) } }
         if type == "workspaces" { states }
         SettingCards(m: m, list: SettingsList.shared(with: type), t: .widget(name), basics: ["click", "right_click"])
         HStack {
-            let shown = m.config.widgets.contains(name)
-            Button(shown ? "Take out of the bar" : "Put in the bar") {
+            let shown = m.shown.widgets.contains(name)
+            Button(shown ? "Take out of \(m.wordsForBar)" : "Put in \(m.wordsForBar)") {
                 m.move("w:" + name, to: shown ? .out : .end("right"))
                 if shown { m.widget = nil }
             }

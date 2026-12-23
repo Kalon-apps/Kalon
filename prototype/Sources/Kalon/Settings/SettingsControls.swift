@@ -10,7 +10,7 @@ struct SettingRow: View {
     }
     /// An opacity without a background to fade cannot do anything: say so instead of sitting there.
     private var idle: Bool {
-        guard s.key == "background_opacity", t != .bar,
+        guard s.key == "background_opacity", !t.isBar,
             let b = SettingsList.all.first(where: { $0.key == "background" && !$0.hidden && $0.places.contains("style") })
         else { return false }
         return ["none", ""].contains((t == .panel ? m.config.str("panel", "background") : (m.own(t, "background") ?? m.inherited(t, b)) as? String ?? "none"))
@@ -71,7 +71,7 @@ private struct SettingLine: View, Equatable {
     private func end(_ own: Any?, _ value: Any?) -> some View {
         HStack(spacing: 10) {
             if let prefix { PrefixBox(m: m, key: s.key, name: s.name, prefix: prefix) }
-            control(value).opacity(idle ? 0.3 : own == nil && inherits ? 0.62 : 1).allowsHitTesting(!idle)
+            control(value).opacity(idle ? 0.3 : own == nil && inherits ? 0.62 : 1).allowsHitTesting(!idle).help(own == nil && fromMain ? "From the main bar" : "")
             reset(own)
         }
     }
@@ -83,7 +83,7 @@ private struct SettingLine: View, Equatable {
             Symbol(name: "arrow.uturn.backward", size: 11).frame(width: 20, height: 20).contentShape(Rectangle())
         }
         .buttonStyle(.plain).foregroundStyle(ink("primary")).opacity(back(own) ? 1 : 0).disabled(!back(own)).help(
-            inherits ? "Use the shared setting again" : "Back to the look's own value")
+            fromMain ? "The same as the main bar again" : inherits ? "Use the shared setting again" : "Back to the look's own value")
     }
     private var ours: Bool { t.isLauncher }
     /// The launcher's file spells everything out, so there the arrow shows only when a value differs from its start value.
@@ -93,10 +93,11 @@ private struct SettingLine: View, Equatable {
     }
     private var inherits: Bool {
         switch t {
-        case .widget, .group, .state: true
+        case .widget, .group, .state, .bars: true
         default: false
         }
     }
+    private var fromMain: Bool { if case .bars = t { true } else { false } }
     private func put(_ v: Any?) { m.set(t, s.key, v) }
 
     @ViewBuilder private func control(_ v: Any?) -> some View {
@@ -129,6 +130,7 @@ private struct SettingLine: View, Equatable {
             Entry(value: (v as? [Any] ?? []).compactMap { $0 as? String }.joined(separator: ", "), width: 260) { t in
                 put(t.isEmpty ? nil : t.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } as [Any])
             }
+        case "screens": ScreensControl(value: v, put: put)
         case "folder": FolderControl(value: v as? String ?? "") { put($0) }
         case "shown": ShownControl(hidden: (v as? [Any] ?? []).compactMap { $0 as? String }) { put($0.isEmpty ? nil : $0 as [Any]) }
         case "icons": IconsControl(value: v as? Table ?? [:], m: m, t: t, key: s.key)
@@ -177,6 +179,35 @@ struct Entry: View {
             .onAppear { draft = value }.onChange(of: value) { if !on { draft = $1 } }.onSubmit(save).onChange(of: on) { if !$1 { save() } }
     }
     private func save() { if draft != value { put(draft) } }
+}
+/// All screens, the main one, or some by their names.
+struct ScreensControl: View {
+    let value: Any?, put: (Any?) -> Void
+    var body: some View {
+        let wish = ((value as? [Any]) ?? [value ?? "all"]).compactMap { $0 as? String }
+        let here = NSScreen.screens.map(\.localizedName).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let away = wish.filter { name in !["all", "main"].contains(name) && !here.contains { $0.localizedCaseInsensitiveContains(name) } }
+        Picked(title: Self.title(wish), width: 190) {
+            choice("All screens", wish.contains("all")) { put("all") }
+            choice("Main screen", wish == ["main"]) { put("main") }
+            Divider()
+            ForEach(here, id: \.self) { name in
+                choice(name, wish.contains { !["all", "main"].contains($0) && name.localizedCaseInsensitiveContains($0) }) { put(Self.turned(name, in: wish)) }
+            }
+            ForEach(away, id: \.self) { name in choice(name + " (not connected)", true) { put(Self.turned(name, in: wish)) } }
+        }
+    }
+    private func choice(_ name: String, _ on: Bool, _ take: @escaping () -> Void) -> some View { Toggle(name, isOn: Binding(get: { on }, set: { _ in take() })) }
+    static func title(_ wish: [String]) -> String {
+        wish.contains("all") ? "All screens" : wish == ["main"] ? "Main screen" : wish.isEmpty ? "No screen" : wish.count == 1 ? wish[0] : "\(wish.count) screens"
+    }
+    /// One screen more or less. Without any it is on all of them again, because a bar that is nowhere would be a riddle.
+    static func turned(_ name: String, in wish: [String]) -> Any {
+        let named = wish.filter { !["all", "main"].contains($0) }
+        let rest = named.filter { !name.localizedCaseInsensitiveContains($0) }
+        let new = rest.count < named.count ? rest : named + [name]
+        return new.isEmpty ? "all" as Any : new.count == 1 ? new[0] as Any : new as Any
+    }
 }
 /// A folder, typed or picked. Empty is a choice as well.
 struct FolderControl: View {
@@ -548,6 +579,7 @@ struct ArrangeControl: View {
             if new != shown { withAnimation(.snappy(duration: Motion.still ? 0 : 0.22)) { order = new } }
         } drop: {
             if let order, order != value { put(order) }
+            return nil
         } held: { name in
             chip(name, on: true).background(ink("surface_container_high"), in: Capsule())
         } content: {

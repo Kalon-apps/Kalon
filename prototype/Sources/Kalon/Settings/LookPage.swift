@@ -25,12 +25,27 @@ struct LookPage: View {
             switch m.lookPart {
             case "panels": SettingCards(m: m, list: SettingsList.of("panel"), t: .panel)
             case "text and boxes": SettingCards(m: m, list: SettingsList.of("style"), t: .style)
-            default: SettingCards(m: m, list: SettingsList.look, t: .bar)
+            default: bar { SettingCards(m: m, list: $0, t: $1, folds: $2) }
             }
         } else {
-            Card { line(SettingsList.look, .bar) }
+            bar { list, target, _ in Card { line(list, target) } }
             Card { line(SettingsList.of("style"), .style) }
             EverythingButton(more: (SettingsList.look + SettingsList.of("style") + SettingsList.of("panel")).filter { !$0.hidden && $0.advanced }.count)
+        }
+    }
+    /// The settings of the bar. With several there is a row to pick one, and what is about all of them stands below.
+    @ViewBuilder private func bar<C: View>(@ViewBuilder _ cards: (_ list: [Setting], _ target: Target, _ last: Bool) -> C) -> some View {
+        if m.hasSeveralBars {
+            let one = Set(SettingsList.looksOfOne.map(\.key))
+            BarRow(m: m)
+            if m.picked != Config.main {
+                Text("Faded values come from the main bar.").font(.system(size: 12)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4)
+            }
+            cards(SettingsList.looksOfOne, m.bar, false)
+            Text("All bars").font(.system(size: 14, weight: .semibold))
+            cards(SettingsList.look.filter { !one.contains($0.key) }, .bar, true)
+        } else {
+            cards(SettingsList.look, .bar, true)
         }
     }
     /// Only the settings most people touch, and those changed already.

@@ -76,7 +76,7 @@ struct SavedBarsCard: View {
 }
 
 /// Return takes the name, Escape or a click elsewhere leaves it.
-private struct NameField: View {
+struct NameField: View {
     let start: String, done: (String?) -> Void
     @State private var text = ""
     @FocusState private var on: Bool

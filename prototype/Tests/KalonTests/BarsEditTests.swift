@@ -178,3 +178,13 @@ import Testing
         #expect(all.values.contains { $0.contains("\"bar.thickness\"") } && !all.values.contains { $0.contains("bars.side.wm_gap") })
     }
 }
+
+@Suite struct ChoosingScreens {
+    @Test func oneMoreOrLess() {
+        func turned(_ name: String, _ wish: [String]) -> String { TomlEdit.literal(ScreensControl.turned(name, in: wish)) }
+        #expect(turned("Dell U2720Q", ["all"]) == #""Dell U2720Q""# && turned("LG", ["main"]) == #""LG""#)
+        #expect(turned("LG", ["Dell"]) == #"["Dell", "LG"]"# && turned("Dell U2720Q", ["Dell", "LG"]) == #""LG""#, "a part of the name is that screen")
+        #expect(turned("LG", ["LG"]) == #""all""#)
+        #expect([["all"], ["main"], ["LG"], ["LG", "Dell"], []].map(ScreensControl.title) == ["All screens", "Main screen", "LG", "2 screens", "No screen"])
+    }
+}
