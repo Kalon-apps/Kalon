@@ -3,7 +3,7 @@ version = "1.0.0"
 author = "dbar"
 description = "Measures how fast your internet is, when you ask."
 icon = "gauge.with.dots.needle.67percent"
-permissions = ["commands"]
+permissions = ["commands", "network"]
 
 [[setting]]
 key = "result"

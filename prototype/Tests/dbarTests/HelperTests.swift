@@ -465,6 +465,8 @@ private func running(_ mark: String) -> Int {
         let idle = try await store("speed-test", "", until: { !$0.panel.isEmpty })
         #expect(idle.text.isEmpty && idle.panel.contains { $0["action"] as? String == "send.test" }, "it measures nothing by itself")
         #expect(words(idle).contains("MB"), "says what a test costs")
+        let ext = try #require(Extension(Project.store.appendingPathComponent("extensions/speed-test")))
+        #expect(!ext.sandbox(host: "/bin/sh").contains("(deny network*)"), "without the internet there is nothing to measure")
         let answer =
             #"dbar.run = function(c) assert(c:find('networkQuality')) return '{"dl_throughput":131183168,"ul_throughput":21500000,"base_rtt":28.6,"responsiveness":812.4}' end"#
         let done = try await store("speed-test", answer, until: { $0.text.contains("131") }) { $0.send("test", nil) }
