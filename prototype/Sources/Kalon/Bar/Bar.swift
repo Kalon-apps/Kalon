@@ -6,20 +6,25 @@ final class Bar: NSView, NSWindowDelegate {
     private let lanes: (left: [WidgetGroup], center: [WidgetGroup], right: [WidgetGroup])
     var groups: [WidgetGroup] { lanes.left + lanes.center + lanes.right }
     var widgets: [Widget] { groups.flatMap(\.widgets) }
-    private let home: NSRect
+    /// Where it stands, and where it waits while it hides.
+    let home: NSRect
+    private let away: NSRect
     private var slide: Timer?, warm: Timer?
 
     override var isFlipped: Bool { true }
 
-    /// The bar that stood here before, if any, is taken away.
-    init(screen: NSScreen, config: Config, theme: Theme, problem: String?, after old: Bar? = nil) {
+    var name: String { look.config.name }
+
+    /// `config` is what applies to this bar. Without a place it stands alone. The one that stood here before, if any, is taken away.
+    init(screen: NSScreen, config: Config, theme: Theme, problem: String?, at spot: (home: NSRect, away: NSRect)? = nil, after old: Bar? = nil) {
         self.screen = screen
         position = config.str("bar", "position")
-        let vertical = ["left", "right"].contains(position)
-        look = Look(config: config, theme: theme, vertical: vertical, thickness: Self.thickness(config))
-        home = Self.frame(on: screen, position, look)
+        let wish = BarPlaces.Wish(config)
+        let spot = spot ?? BarPlaces([wish], on: screen.frame, notch: screen.safeAreaInsets.top).place(0) ?? (.zero, .zero)
+        (home, away) = spot
+        look = Look(config: config, theme: theme, vertical: wish.isUpright, thickness: wish.isUpright ? home.width : home.height)
         let look = look
-        ProblemKind.problem = problem ?? ""
+        if let problem { ProblemKind.problem = problem }
         func lane(_ side: String) -> [WidgetGroup] { config.groups(side).map { WidgetGroup($0.name, $0.widgets, look) } }
         let home = home
         lanes = (lane("left"), lane("center"), (problem == nil ? [] : [WidgetGroup(nil, ["error"], look)]) + lane("right"))
@@ -47,27 +52,6 @@ final class Bar: NSView, NSWindowDelegate {
     private final class Panel: NSPanel {
         override var canBecomeKey: Bool { false }
         override func constrainFrameRect(_ frame: NSRect, to: NSScreen?) -> NSRect { frame }  // macOS would push it below the menu bar
-    }
-    /// How much of the screen's edge the bar keeps for itself. One that hides needs none.
-    static func room(_ config: Config) -> Double {
-        if config.flag("bar", "auto_hide") { return 0 }
-        return Double(thickness(config) + config.num("bar", "margin"))
-    }
-    private static func thickness(_ config: Config) -> CGFloat {
-        max(10, config.num("bar", "thickness")) + (["left", "right"].contains(config.str("bar", "position")) ? 6 : 0)
-    }
-    private static func frame(on screen: NSScreen, _ position: String, _ look: Look) -> NSRect {
-        let all = screen.frame
-        let thick = look.thickness
-        let away = look.config.num("bar", "margin")
-        let ends = look.config.num("bar", "margin_ends")
-        let long = max(thick, (look.vertical ? all.height - screen.safeAreaInsets.top : all.width) - 2 * ends)
-        switch position {
-        case "bottom": return NSRect(x: all.minX + ends, y: all.minY + away, width: long, height: thick)
-        case "left": return NSRect(x: all.minX + away, y: all.minY + ends, width: thick, height: long)
-        case "right": return NSRect(x: all.maxX - away - thick, y: all.minY + ends, width: thick, height: long)
-        default: return NSRect(x: all.minX + ends, y: all.maxY - away - thick, width: long, height: thick)
-        }
     }
     private func setUpPanel() {
         let config = look.config
@@ -224,23 +208,17 @@ final class Bar: NSView, NSWindowDelegate {
     }
 
     // MARK: hiding at the edge
-    private var hidesItself: Bool { look.config.flag("bar", "auto_hide") }
-    /// Off the screen except for a strip two points wide, which notices the pointer.
-    private var away: NSRect {
-        let all = screen.frame
-        switch position {
-        case "bottom": return home.offsetBy(dx: 0, dy: all.minY + 2 - home.maxY)
-        case "left": return home.offsetBy(dx: all.minX + 2 - home.maxX, dy: 0)
-        case "right": return home.offsetBy(dx: all.maxX - 2 - home.minX, dy: 0)
-        default: return home.offsetBy(dx: 0, dy: all.maxY - 2 - home.minY)
-        }
+    fileprivate var hidesItself: Bool { look.config.flag("bar", "auto_hide") }
+    /// Those that hide at the same edge come and go together, because only one of them lies under the pointer there.
+    private var companions: [Bar] {
+        BarApp.shared?.bars.filter { $0 === self || $0.hidesItself && $0.screen == screen && $0.position == position } ?? [self]
     }
     private func show(_ on: Bool, after delay: Double) {
         guard hidesItself else { return }
         slide?.invalidate()
         slide = .scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             guard let self else { return }
-            if !on, BarApp.shared.panels.isOpen || panel.frame.contains(NSEvent.mouseLocation) {
+            if !on, BarApp.shared.panels.isOpen || companions.contains(where: { $0.panel.frame.contains(NSEvent.mouseLocation) }) {
                 show(false, after: 0.5)
                 return
             }
@@ -255,14 +233,14 @@ final class Bar: NSView, NSWindowDelegate {
     // MARK: the mouse
     override func mouseEntered(with event: NSEvent) {
         AppleMenuBar.remind()
-        show(true, after: 0.05)
+        companions.forEach { $0.show(true, after: 0.05) }
         // A pointer that stays is likely to click, so the panel program gets ready.
         warm?.invalidate()
         warm = .scheduledTimer(withTimeInterval: 0.06, repeats: false) { _ in BarApp.shared.panels.prepare() }
         if MenuBarIconsSource.shared.running { MenuBarIconsSource.shared.look() }
     }
     override func mouseExited(with event: NSEvent) {
-        show(false, after: 0.5)
+        companions.forEach { $0.show(false, after: 0.5) }
         warm?.invalidate()
     }
     override func mouseUp(with event: NSEvent) { BarApp.shared.panels.close() }
@@ -271,4 +249,43 @@ final class Bar: NSView, NSWindowDelegate {
     func widget(_ name: String) -> Widget? { widgets.first { $0.name == name && !$0.isHidden } }
     /// Opens another app's menu by name, for example from a shortcut.
     func openMenu(of app: String) { for case let widget as MenuBarIconsWidget in widgets { widget.open(app: app) } }
+}
+
+extension Bar {
+    /// Every bar on every screen, each after the one of its name that was there. `old` keeps those that are no longer wanted.
+    static func all(_ config: Config, _ theme: Theme, problem: String?, on screens: [NSScreen], after old: inout [Bar]) -> [Bar] {
+        let wanted = config.bars.filter { $0.flag("bar", "enabled") }
+        let new = screens.enumerated().flatMap { number, screen -> [Bar] in
+            let here = wanted.filter { $0.isOn(screen: screen.localizedName, isMain: number == 0) }
+            let places = BarPlaces(here.map(BarPlaces.Wish.init), on: screen.frame, notch: screen.safeAreaInsets.top)
+            return here.enumerated().compactMap { index, own in
+                guard let place = places.place(index) else { return nil }  // no room for it
+                let last = old.firstIndex { $0.name == own.name && $0.screen.frame == screen.frame }.map { old.remove(at: $0) }
+                return Bar(screen: screen, config: own, theme: theme, problem: index == 0 ? problem : nil, at: place, after: last)
+            }
+        }
+        bringForward(new)
+        return new
+    }
+    var standing: Standing { Standing(frame: home, edge: position) }
+    /// How much of each edge the bars keep for themselves, on the screen where it is most. One that hides needs none.
+    static func room(_ bars: [Bar]) -> WindowRoom.Edges {
+        bars.filter { !$0.hidesItself }.reduce(into: [:]) {
+            $0[$1.position] = max($0[$1.position] ?? 0, Double(BarPlaces.reach($1.home, $1.position, $1.screen.frame)))
+        }
+    }
+    /// One that hides waits behind those that stand at its edge.
+    static func bringForward(_ bars: [Bar]) {
+        for bar in bars.filter(\.hidesItself) + bars.filter({ !$0.hidesItself }) { bar.panel.orderFrontRegardless() }
+    }
+}
+
+/// Which bars the person has put out of sight, until the next start.
+struct OutOfSight {
+    private(set) var names: Set<String> = []
+    /// All bars, or the one of this name. All go while one is still there, and all come back when none is.
+    mutating func turn(_ name: String?, of all: [String]) {
+        let asked = name.map { [$0] } ?? all
+        names = asked.allSatisfy(names.contains) ? names.subtracting(asked) : names.union(asked)
+    }
 }

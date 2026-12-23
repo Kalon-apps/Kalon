@@ -1,12 +1,12 @@
 import AppKit
 
-/// The bar as a program: reads the settings, keeps one bar on each screen, and starts again when something changed.
+/// The bar as a program: reads the settings, keeps the bars on each screen, and starts again when something changed.
 final class BarApp: NSObject, NSApplicationDelegate {
     static var shared: BarApp!
     let file: SettingsFile, panels = PanelClient(), themer = Themer(), wallpapers = WallpaperTurn(), shelf = NotchShelf(), trail = LoadTrail()
     private(set) var bars: [Bar] = [], problem: String?
     private(set) var config: Config, theme: Theme
-    private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = false, shown = Data()
+    private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = OutOfSight(), shown = Data()
 
     init(file: URL) {
         self.file = SettingsFile(file)
@@ -45,7 +45,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(forName: SettingsFile.changed, object: nil, queue: .main) { [weak self] in
             if let self, $0.object as? String == file.url.real.path { reload() }
         }
-        panels.preview.changed = { [weak self] in if let self, !hidden { showBars() } }
+        panels.preview.changed = { [weak self] in if let self, bars.contains(where: isInSight) { showBars() } }
         Command.listen { [weak self] in self?.obey($0) }
         for kind in [SIGTERM, SIGINT] {
             signal(kind, SIG_IGN)
@@ -89,7 +89,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     }
     private func show(restart: Bool) {
         if !switching { panels.close() }
-        ClockSource.shared.showsSeconds = config.widgets.contains { widget in
+        ClockSource.shared.showsSeconds = config.inUse.contains { widget in
             config.type(widget) == "clock" && ["format", "vertical_format"].contains { (config.own(widget, $0) as? String ?? "").contains("s") }
         }
         MenuBarIconsSource.shared.peeks = config.own("tray", "real_icons") as? Bool ?? true
@@ -115,25 +115,29 @@ final class BarApp: NSObject, NSApplicationDelegate {
         LoginItem.use(config.flag("bar", "start_at_login"))
         AppleMenuBar.use(config.flag("bar", "hide_apple_menu"))
         WindowRoom.shared.use(
-            config.flag("bar", "wm_room"), config.str("bar", "position"), bar: Bar.room(config), gap: Double(config.num("bar", "wm_gap")),
+            config.flag("bar", "wm_room"), bars: Bar.room(bars), gap: Double(config.num("bar", "wm_gap")),
             notch: Double(NSScreen.screens.first?.safeAreaInsets.top ?? 0))
     }
-    /// One on each screen, in its own colours or in those being tried on.
+    /// In their own colours, or in those being tried on.
     private func showBars() {
         var old = bars
-        let screens = config.str("bar", "screens") == "main" ? Array(NSScreen.screens.prefix(1)) : NSScreen.screens
-        bars = screens.map { screen in
-            let last = old.firstIndex { $0.screen.frame == screen.frame }.map { old.remove(at: $0) }
-            return Bar(screen: screen, config: config, theme: panels.preview.theme ?? theme, problem: problem, after: last)
-        }
-        if hidden { bars.forEach { $0.panel.orderOut(nil) } }
+        bars = Bar.all(config, panels.preview.theme ?? theme, problem: problem, on: NSScreen.screens, after: &old)
+        for bar in bars where !isInSight(bar) { bar.panel.orderOut(nil) }
         old.forEach { $0.remove() }
+    }
+    private func isInSight(_ bar: Bar) -> Bool { !hidden.names.contains(bar.name) }
+    /// Hides or shows all bars, or one.
+    private func turn(_ name: String?) {
+        hidden.turn(name, of: config.bars.filter { $0.flag("bar", "enabled") }.map(\.name))
+        if !bars.allSatisfy(isInSight) { panels.close() }
+        bars.forEach { if !isInSight($0) { $0.panel.orderOut(nil) } }
+        Bar.bringForward(bars.filter(isInSight))
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
     private func listen() {
         let needed =
-            config.widgets.flatMap { WidgetKinds.find(config.type($0)).needs($0, config) } + PopUps.shared.needs + Feeders.needs(config)
+            config.inUse.flatMap { WidgetKinds.find(config.type($0)).needs($0, config) } + PopUps.shared.needs + Feeders.needs(config)
             + (LidSource.shared.on ? [BatterySource.shared] : [])
         for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
         running = needed
@@ -220,10 +224,7 @@ extension BarApp: Bridge {
     func set(volume: Float, of app: String) { AppVolumes.shared.set(app, volume) }
     func bar(_ order: BarOrder) {
         switch order {
-        case .toggle:
-            hidden.toggle()
-            if hidden { panels.close() }
-            bars.forEach { hidden ? $0.panel.orderOut(nil) : $0.panel.orderFrontRegardless() }
+        case .toggle: turn(nil)
         case .reload: reload(restart: true)
         case .config: NSWorkspace.shared.open(file.url)
         case .quit: NSApp.terminate(nil)

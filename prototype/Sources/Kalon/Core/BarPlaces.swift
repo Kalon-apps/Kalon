@@ -72,6 +72,7 @@ struct BarPlaces {
         default: screen.maxY - frame.minY
         }
     }
+    func place(_ index: Int) -> (home: CGRect, away: CGRect)? { frames[index].map { ($0, away(index)) } }
     /// Where a bar that hides waits: behind the edge, or behind the bars that stand there. Two points stay out and notice the pointer.
     func away(_ index: Int) -> CGRect {
         guard let home = frames[index] else { return .zero }

@@ -1,15 +1,15 @@
 import AppKit
 
-/// Moves the outer gaps of the window manager along with the bar, so no window lies under it.
+/// Moves the outer gaps of the window manager along with the bars, so no window lies under one.
 ///
-/// Only the four numbers in its settings file are changed, and only by what the bar takes: the person's own gaps stay what they were.
+/// Only the four numbers in its settings file are changed, and only by what the bars take: the person's own gaps stay what they were.
 /// It is done again when that file changes, when it appears, and when another window manager starts.
 final class WindowRoom {
     typealias Edges = [String: Double]
     static let shared = WindowRoom()
     /// What Kalon added to each edge, and the gaps that came out. A gap that is another one now was changed by someone else.
     private struct Memory: Codable, Equatable { var added: Edges, gaps: Edges }
-    private struct Wish { var position: String, bar: Double, gap: Double, notch: Double }
+    private struct Wish { var bars: Edges, gap: Double, notch: Double }
 
     private let memory: URL, delay: Double, file: () -> URL?
     private var wish: Wish?, files: FileWatch?, apps: AppWatch?
@@ -23,9 +23,9 @@ final class WindowRoom {
         self.file = file
     }
 
-    /// Off leaves the gaps as they are.
-    func use(_ on: Bool, _ position: String, bar: Double, gap: Double, notch: Double) {
-        wish = on ? Wish(position: position, bar: bar, gap: gap, notch: notch) : nil
+    /// `bars` is what they take of each edge. Off leaves the gaps as they are.
+    func use(_ on: Bool, bars: Edges, gap: Double, notch: Double) {
+        wish = on ? Wish(bars: bars, gap: gap, notch: notch) : nil
         if !on {
             (files, apps) = (nil, nil)
             try? FileManager.default.removeItem(at: memory)
@@ -39,9 +39,9 @@ final class WindowRoom {
         files = FileWatch([file, file.deletingLastPathComponent()], delay: delay) { [weak self] in self?.settle() }
         guard let text = try? String(contentsOf: file, encoding: .utf8), let gaps = Self.read(text) else { return }
         let known = (try? Data(contentsOf: memory)).flatMap { try? JSONDecoder().decode(Memory.self, from: $0) }
-        let guess = Self.guess(gaps, Self.taken(wish.position, bar: wish.bar, notch: wish.notch))
+        let guess = Self.guess(gaps, Self.taken(wish.bars, notch: wish.notch))
         let before = guess.reduce(into: Edges()) { $0[$1.key] = known?.gaps[$1.key] == gaps[$1.key] ? known?.added[$1.key] : $1.value }
-        let added = Self.added(gaps, before: before, wish.position, bar: wish.bar, gap: wish.gap, notch: wish.notch)
+        let added = Self.added(gaps, before: before, wish.bars, gap: wish.gap, notch: wish.notch)
         let next = Memory(added: added, gaps: Self.moved(gaps, from: before, to: added))
         do {
             if next.gaps != gaps { try Self.save(Self.write(next.gaps, into: text), to: file.real) }
@@ -61,21 +61,20 @@ final class WindowRoom {
 
     // MARK: how much
 
-    /// What is not free at each edge: the bar, and the camera notch when the bar is somewhere else.
-    static func taken(_ position: String, bar: Double, notch: Double) -> Edges {
-        var all: Edges = ["top": notch, "bottom": 0, "left": 0, "right": 0]
-        all[position] = max(all[position] ?? 0, bar)
-        return all
+    /// What is not free at each edge: the bars, and at the top the camera notch.
+    static func taken(_ bars: Edges, notch: Double) -> Edges {
+        ["top": notch, "bottom": 0, "left": 0, "right": 0].merging(bars) { max($0, $1) }
     }
     /// Nobody knows whether gaps that Kalon did not write already make room. They do when they are at least as large as what is taken.
     static func guess(_ gaps: Edges, _ taken: Edges) -> Edges {
         taken.reduce(into: [:]) { $0[$1.key] = (gaps[$1.key] ?? 0) >= $1.value ? $1.value : 0 }
     }
-    /// What to add at each edge. Beside the bar the windows keep exactly `gap`, whatever gap the person has there without it.
-    static func added(_ gaps: Edges, before: Edges, _ position: String, bar: Double, gap: Double, notch: Double) -> Edges {
-        var all = taken(position, bar: bar, notch: notch)
-        if bar > 0 { all[position] = max(bar + gap, notch) - ((gaps[position] ?? 0) - (before[position] ?? 0)) }
-        return all
+    /// What to add at each edge. Beside a bar the windows keep exactly `gap`, whatever gap the person has there without it.
+    static func added(_ gaps: Edges, before: Edges, _ bars: Edges, gap: Double, notch: Double) -> Edges {
+        taken(bars, notch: notch).reduce(into: [:]) { all, edge in
+            let bar = bars[edge.key] ?? 0
+            all[edge.key] = bar > 0 ? max(bar + gap, edge.key == "top" ? notch : 0) - ((gaps[edge.key] ?? 0) - (before[edge.key] ?? 0)) : edge.value
+        }
     }
     static func moved(_ gaps: Edges, from old: Edges, to new: Edges) -> Edges {
         gaps.reduce(into: [:]) { $0[$1.key] = max(0, $1.value - (old[$1.key] ?? 0) + (new[$1.key] ?? 0)) }

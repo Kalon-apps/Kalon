@@ -25,7 +25,7 @@ import Testing
     @Test func theSpaceBesideTheBarIsTheOneAskedFor() {
         let own: WindowRoom.Edges = ["top": 14, "bottom": 8, "left": 14, "right": 15]
         func go(_ gaps: WindowRoom.Edges, _ before: WindowRoom.Edges, _ edge: String, _ gap: Double) -> (WindowRoom.Edges, WindowRoom.Edges) {
-            let new = WindowRoom.added(gaps, before: before, edge, bar: 45, gap: gap, notch: 32)
+            let new = WindowRoom.added(gaps, before: before, [edge: 45], gap: gap, notch: 32)
             return (WindowRoom.moved(gaps, from: before, to: new), new)
         }
         var (gaps, added) = go(own, [:], "left", 6)
@@ -38,12 +38,26 @@ import Testing
         #expect(gaps == ["top": 46, "bottom": 8, "left": 14, "right": 45])
         (gaps, added) = go(gaps, added, "top", 10)
         #expect(gaps == ["top": 55, "bottom": 8, "left": 14, "right": 15])
-        #expect(WindowRoom.added(own, before: [:], "left", bar: 0, gap: 20, notch: 32)["left"] == 0)  // a bar that hides itself takes nothing
+        #expect(WindowRoom.added(own, before: [:], [:], gap: 20, notch: 32)["left"] == 0)  // a bar that hides itself takes nothing
+    }
+    /// Bars at three edges, one more, one less, and none at all: each edge has room for what stands there, and the person's own gaps come back.
+    @Test func severalBarsAtOnce() {
+        let own: WindowRoom.Edges = ["top": 14, "bottom": 8, "left": 14, "right": 15]
+        var (gaps, before): (WindowRoom.Edges, WindowRoom.Edges) = (own, [:])
+        for (bars, wanted) in [
+            (["top": 40.0, "left": 46], ["top": 46.0, "bottom": 8, "left": 52, "right": 15]), (["top": 80, "left": 46, "bottom": 30], ["top": 86, "bottom": 36, "left": 52, "right": 15]),
+            (["bottom": 30], ["top": 46, "bottom": 36, "left": 14, "right": 15]), ([:], ["top": 46, "bottom": 8, "left": 14, "right": 15]),
+        ] {
+            let added = WindowRoom.added(gaps, before: before, bars, gap: 6, notch: 32)
+            (gaps, before) = (WindowRoom.moved(gaps, from: before, to: added), added)
+            #expect(gaps == wanted, "\(bars)")
+        }
+        #expect(WindowRoom.moved(gaps, from: before, to: [:]) == own)
     }
     @Test func roundTheScreenAndBack() throws {
         let start = try #require(WindowRoom.read(file))
         #expect(start == ["top": 46, "bottom": 8, "left": 14, "right": 15.5])
-        func taken(_ edge: String) -> WindowRoom.Edges { WindowRoom.taken(edge, bar: ["left", "right"].contains(edge) ? 45 : 39, notch: 32) }
+        func taken(_ edge: String) -> WindowRoom.Edges { WindowRoom.taken([edge: ["left", "right"].contains(edge) ? 45 : 39], notch: 32) }
         // The gap at the top has room for the bar already, so turning it on changes nothing.
         let known = WindowRoom.guess(start, taken("top"))
         #expect(WindowRoom.moved(start, from: known, to: taken("top")) == start)
@@ -57,7 +71,7 @@ import Testing
     }
     @Test func smallGapsAreMadeLarger() {
         let gaps = ["top": 8.0, "bottom": 8, "left": 8, "right": 8]
-        let taken = WindowRoom.taken("left", bar: 45, notch: 0)
+        let taken = WindowRoom.taken(["left": 45], notch: 0)
         #expect(WindowRoom.moved(gaps, from: WindowRoom.guess(gaps, taken), to: taken) == ["top": 8, "bottom": 8, "left": 53, "right": 8])
     }
     @Test(arguments: ["", "gaps = {}", "gaps = { outer = { top = 1 } }", "gaps = { outer = { top = x, bottom = 1, left = 1, right = 1 } }"])
@@ -75,7 +89,7 @@ import Testing
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: file, options: .atomic)
         }
-        func ask(_ edge: String) { room.use(true, edge, bar: 45, gap: 6, notch: 32) }
+        func ask(_ edge: String) { room.use(true, bars: [edge: 45], gap: 6, notch: 32) }
         @MainActor func become(_ wanted: WindowRoom.Edges) async throws -> Bool {
             for _ in 0..<100 where gaps != wanted { try await Task.sleep(for: .milliseconds(20)) }
             return gaps == wanted
@@ -116,7 +130,7 @@ import Testing
         let place = Place()
         try place.put(text(14, 8, 14, 15))
         place.ask("left")
-        place.room.use(false, "left", bar: 45, gap: 6, notch: 32)
+        place.room.use(false, bars: ["left": 45], gap: 6, notch: 32)
         try place.put(text(1, 2, 3, 4))
         try await Task.sleep(for: .milliseconds(200))
         #expect(place.gaps == ["top": 1, "bottom": 2, "left": 3, "right": 4])

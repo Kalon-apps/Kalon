@@ -24,7 +24,7 @@ final class Feeders {
     func use(_ config: Config, restart: Bool = false) {
         var old = active
         active = [:]
-        for widget in Set(config.widgets) {
+        for widget in config.inUse {
             guard let new = Self.feeder(widget, config) else { continue }
             if !restart, let same = old[widget], same.recipe == new.recipe {
                 active[widget] = same
@@ -51,7 +51,7 @@ final class Feeders {
     func heard(_ source: Source) { active.values.forEach { $0.heard(source) } }
     /// What the extensions in the bar may hear about, so that it runs.
     static func needs(_ config: Config) -> [Source] {
-        Set(config.widgets).filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }.filter { $0.missing == nil }.flatMap(
+        config.inUse.filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }.filter { $0.missing == nil }.flatMap(
             \.permissions
         ).compactMap { ExtensionFeeder.sources[$0] }
     }
