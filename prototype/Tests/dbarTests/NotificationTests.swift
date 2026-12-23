@@ -13,9 +13,6 @@ import Testing
     }
 
     /// The names inside both windows, as macOS 26 gave them for a real banner and for the opened Notification Centre.
-    @Test func aMomentMayHavePartsOfASecond() {
-        #expect(MusicSource.time("2026-01-01T00:00:00Z") == MusicSource.time("2026-01-01T00:00:00.000Z") && MusicSource.time("now") == nil)
-    }
     @Test func aBannerIsNotTheNotificationCentre() {
         let banner = ["381941CE-9BC6-4C3D-BFC4-879BD3644651", "title", "subtitle", "body", "widgets-overlay-view"]
         let center = ["AXNotificationListItems", "title", "body", "widget-editor-button", "xmark", "widgets-overlay-view"]
@@ -82,5 +79,30 @@ import Testing
             return
         }
         #expect(Command(["notify"]) == nil)
+    }
+}
+
+@MainActor @Suite struct Playing {
+    private func facts(_ app: String?, at second: Double = 0, since: Double = 0) -> Table {
+        var facts: Table = ["title": "A", "artist": "B", "playing": true, "durationMicros": 200_000_000.0]
+        facts["elapsedTimeMicros"] = second * 1e6
+        facts["timestampEpochMicros"] = since * 1e6
+        facts["bundleIdentifier"] = app
+        return facts
+    }
+    @Test func thePositionIsExactToPartsOfASecond() {
+        let song = Song(facts("x", at: 63.094, since: 1000.59))
+        #expect(abs(song.position(at: Date(timeIntervalSince1970: 1002.09)) - 64.594) < 0.001 && song.length == 200)
+    }
+    /// macOS tells of a jump inside a song, Spotify does not. What other apps play in the meantime is nobody's business.
+    @Test func onlyTheChosenPlayerIsHeard() {
+        let spotify = MusicSource.spotify
+        #expect(MusicSource.concerns(facts(spotify), spotify) && !MusicSource.concerns(facts("iina"), spotify))
+        #expect(!MusicSource.concerns([:], spotify))  // another app ended; Spotify says itself when it does
+        #expect(MusicSource.concerns([:], "org.videolan.vlc") && MusicSource.concerns(facts("iina"), MusicSource.any))
+    }
+    @Test func macOSIsListenedToOnlyWhenNeeded() {
+        #expect(!MusicSource.listens(to: MusicSource.spotify, following: false) && MusicSource.listens(to: MusicSource.spotify, following: true))
+        #expect(MusicSource.listens(to: MusicSource.any, following: false) && MusicSource.listens(to: "org.videolan.vlc", following: false))
     }
 }

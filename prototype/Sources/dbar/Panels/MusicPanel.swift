@@ -15,7 +15,7 @@ enum MusicPanel: PanelKind {
                     if large { sleeve(song) } else { heading(song) }
                     if song.length > 0 { progress(song) }
                     buttons(song)
-                }
+                }.onAppear { source.read() }  // somebody may have jumped inside the song since
             } else {
                 Text("Nothing is playing").foregroundStyle(ink("on_surface_variant"))
             }

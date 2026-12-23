@@ -2,13 +2,29 @@ import AppKit
 
 struct Song {
     var title = "", artist = "", album = "", app = "", playing = false, length = 0.0, art: NSImage?
-    fileprivate(set) var elapsed = 0.0, measured = Date()
+    private var elapsed = 0.0, measured = Date()
     func position(at now: Date) -> Double { min(length, elapsed + (playing ? now.timeIntervalSince(measured) : 0)) }
+}
+extension Song {
+    /// From what macOS says about it, all but the cover.
+    init(_ facts: Table) {
+        func text(_ key: String) -> String { facts[key] as? String ?? "" }
+        func seconds(_ key: String) -> Double? { (facts[key] as? Double).map { $0 / 1_000_000 } }
+        title = text("title")
+        artist = text("artist")
+        album = text("album")
+        app = MusicSource.app(facts) ?? ""
+        playing = facts["playing"] as? Bool ?? false
+        length = seconds("durationMicros") ?? 0
+        elapsed = seconds("elapsedTimeMicros") ?? 0
+        measured = seconds("timestampEpochMicros").map(Date.init(timeIntervalSince1970:)) ?? Date()
+    }
 }
 
 /// What is playing: in one chosen player (Spotify unless changed), or in whichever app plays.
 ///
-/// With Spotify or Apple Music no helper stays running. The player announces each change and its details are read once.
+/// With Spotify or Apple Music no helper stays running, unless something `follows` the song. The player announces each change
+/// and its details are read once.
 final class MusicSource: Source {
     static let shared = MusicSource()
     static let spotify = "com.spotify.client", any = "any"
@@ -23,33 +39,37 @@ final class MusicSource: Source {
             }
         }
     }
+    /// Whether to notice jumps inside a song too. Players do not announce those. macOS knows, but tells only a helper that keeps listening.
+    var follows = false {
+        didSet { if running, follows != oldValue { listen() } }
+    }
     /// How large to keep the cover, in pixels. A bar needs far less than a panel.
     var artSize = 64
 
     private var announcements: NSObjectProtocol?, quits: AppWatch?
     private lazy var stream = Adapter.stream { [weak self] facts in
-        guard let self else { return }
-        let app = facts["parentApplicationBundleIdentifier"] as? String ?? facts["bundleIdentifier"] as? String
-        if player == Self.any || app == player || app == nil { accept(facts) }  // another app's song is nobody's business
+        if let self, Self.concerns(facts, player) { accept(facts) }
     }
     /// Players that tell everyone about each change. The others need a helper that keeps listening.
     private static let announcements = [spotify: "com.spotify.client.PlaybackStateChanged", "com.apple.Music": "com.apple.Music.playerInfo"]
 
+    static func app(_ facts: Table) -> String? { facts["parentApplicationBundleIdentifier"] as? String ?? facts["bundleIdentifier"] as? String }
+    /// Another app's song is nobody's business. That nothing plays any more matters only for a player that does not say so itself.
+    static func concerns(_ facts: Table, _ player: String) -> Bool {
+        player == any || app(facts).map { $0 == player } ?? (announcements[player] == nil)
+    }
+    static func listens(to player: String, following: Bool) -> Bool { following || announcements[player] == nil }
+    private func listen() { Self.listens(to: player, following: follows) ? stream.start() : stream.stop() }
+
     override func start() {
-        guard player != Self.any else {
-            stream.start()
-            return
-        }
-        guard let announcement = Self.announcements[player] else {
-            stream.start()
-            read()
-            return
-        }
+        listen()
+        guard player != Self.any else { return }
+        read()
+        guard let announcement = Self.announcements[player] else { return }
         announcements = DistributedNotificationCenter.default().addObserver(forName: .init(announcement), object: nil, queue: .main) { [weak self] _ in
             for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }  // the cover arrives a little later
         }
         quits = AppWatch(ended: { [weak self] in if let self, $0.contains(where: { $0.bundleIdentifier == self.player }) { accept([:]) } })
-        read()
     }
     override func stop() {
         stream.stop()
@@ -63,13 +83,16 @@ final class MusicSource: Source {
     func toggle() { player == Self.spotify ? tellSpotify("playpause") : Adapter.send("2") }
     func next() { player == Self.spotify ? tellSpotify("next track") : Adapter.send("4") }
     func previous() { player == Self.spotify ? tellSpotify("previous track") : Adapter.send("5") }
-    func seek(to seconds: Double) { player == Self.spotify ? tellSpotify("set player position to \(seconds)") : Adapter.seek(seconds) }
+    func seek(to seconds: Double) {
+        player == Self.spotify ? tellSpotify("set player position to \(seconds)") : Adapter.seek(seconds)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.read() }  // nobody announces this
+    }
     func openApp() { if let id = song?.app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.open(url) } }
     private func tellSpotify(_ words: String) { run("/usr/bin/osascript", ["-e", "tell application \"Spotify\" to \(words)"]) }
 
     // MARK: reading
-    private func read() {
-        guard running, !NSRunningApplication.runningApplications(withBundleIdentifier: player).isEmpty else { return }
+    func read() {
+        guard running, player != Self.any, !NSRunningApplication.runningApplications(withBundleIdentifier: player).isEmpty else { return }
         Adapter.get(player) { [weak self] in self?.accept($0) }
     }
     private func accept(_ facts: Table) {
@@ -77,22 +100,9 @@ final class MusicSource: Source {
         song = facts["title"] is String ? read(facts) : nil
         changed()
     }
-    /// With or without parts of a second.
-    static func time(_ text: String) -> Date? {
-        let reader = ISO8601DateFormatter()
-        if let whole = reader.date(from: text) { return whole }
-        reader.formatOptions.insert(.withFractionalSeconds)
-        return reader.date(from: text)
-    }
     private func read(_ facts: Table) -> Song {
-        func text(_ key: String) -> String? { facts[key] as? String }
-        var new = Song(
-            title: text("title") ?? "", artist: text("artist") ?? "", album: text("album") ?? "",
-            app: text("parentApplicationBundleIdentifier") ?? text("bundleIdentifier") ?? "",
-            playing: facts["playing"] as? Bool ?? false, length: facts["duration"] as? Double ?? 0)
-        new.elapsed = facts["elapsedTime"] as? Double ?? 0
-        if let at = text("timestamp").flatMap(Self.time) { new.measured = at }
-        if let art = text("artworkData").flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }) {
+        var new = Song(facts)
+        if let art = (facts["artworkData"] as? String).flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }) {
             new.art = NSImage.thumbnail(art, pixels: artSize)
         } else if let old = song, old.title == new.title, old.artist == new.artist {
             new.art = old.art
@@ -107,10 +117,10 @@ final class MusicSource: Source {
         static func send(_ command: String) { run("/usr/bin/perl", base + ["send", command]) }
         static func seek(_ seconds: Double) { run("/usr/bin/perl", base + ["seek", "\(Int(seconds * 1_000_000))"]) }
         static func get(_ player: String, _ done: @escaping (Table) -> Void) {
-            run("/usr/bin/perl", base + ["get", "--bundle-id=\(player)"]) { done((try? JSONSerialization.jsonObject(with: $0) as? [Table])?.first ?? [:]) }
+            run("/usr/bin/perl", base + ["get", "--micros", "--bundle-id=\(player)"]) { done((try? JSONSerialization.jsonObject(with: $0) as? [Table])?.first ?? [:]) }
         }
         static func stream(_ heard: @escaping (Table) -> Void) -> LineProcess {
-            LineProcess(.init(program: "/usr/bin/perl", arguments: base + ["stream", "--no-diff", "--debounce=80"])) { line in
+            LineProcess(.init(program: "/usr/bin/perl", arguments: base + ["stream", "--micros", "--no-diff", "--debounce=80"])) { line in
                 if let facts = (try? JSONSerialization.jsonObject(with: line) as? Table)?["payload"] as? Table { heard(facts) }
             }
         }

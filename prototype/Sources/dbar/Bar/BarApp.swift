@@ -86,6 +86,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
         MenuBarIconsSource.shared.peeks = config.own("tray", "real_icons") as? Bool ?? true
         MusicSource.shared.player = config.player
+        MusicSource.shared.follows = Feeders.needs(config).contains { $0 === MusicSource.shared }  // lyrics must notice a jump
         PrivacySource.shared.watchesScreen = config.watchesScreen
         if ["match_colors", "match_shape"].contains(where: { config.root.get(["launcher", $0]) as? Bool == true }), !Rehearsal.quiet {
             let theme = theme
