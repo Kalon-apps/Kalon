@@ -129,6 +129,17 @@ enum WallpaperColors {
             all["terminal_normal_" + name] = Lab.hex(tone: dark ? 74 : 42, chroma: chroma, hue: turned)
             all["terminal_bright_" + name] = Lab.hex(tone: dark ? 83 : 34, chroma: chroma, hue: turned)
         }
+        // The same ones for code and changes. The last four stay as they are, so that they can always be told apart.
+        for (name, hue) in [("orange", 55.0), ("pink", 0), ("purple", 295), ("teal", 180)] {
+            all[name] = Lab.hex(tone: dark ? 74 : 42, chroma: style == .gray ? 0.05 : 0.13, hue: hue)
+        }
+        for name in Palette.named {
+            let color = all[name] ?? all["terminal_normal_" + name]!
+            all[name] = color
+            all["on_" + name] = dark ? Lab.hex(tone: 12, chroma: 0.02, hue: hue) : "#ffffff"
+            all[name + "_container"] = Palette.mix(all["surface"]!, color, dark ? 0.32 : 0.22)
+            all["on_\(name)_container"] = Palette.mix(all["on_surface"]!, color, 0.15)
+        }
         return Palette.complete(all, dark: dark)
     }
 }

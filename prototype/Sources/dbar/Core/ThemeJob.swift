@@ -6,10 +6,18 @@ enum ThemeJob {
     static func isNeeded(_ config: Config) -> Bool {
         makesOwn(config) || !chosen(config).isEmpty || !config.str("theme", "command").isEmpty || !AppThemes.active.isEmpty
     }
-    /// Whether dbar itself reads the wallpaper, because no other tool does.
+    /// Whether the wallpaper has to be read, and not a palette or a file that something else writes.
     static func makesOwn(_ config: Config) -> Bool { ["wallpaper", ""].contains(config.str("theme", "source")) && config.str("theme", "colors").isEmpty }
     private static func chosen(_ config: Config) -> [String] { (config.root.get(["theme", "apps"]) as? [Any] ?? []).compactMap { $0 as? String } }
     static var wallpaper: URL? { (NSScreen.screens.first ?? NSScreen.main).flatMap { NSWorkspace.shared.desktopImageURL(for: $0) } }
+
+    /// The bar sees it change and takes its colours from it.
+    static func use(wallpaper picture: URL) throws {
+        guard CGImageSourceCreateWithURL(picture as CFURL, nil).map({ CGImageSourceGetCount($0) > 0 }) == true else {
+            throw Template.Problem(what: "“\(picture.lastPathComponent)” is not a picture.")
+        }
+        for screen in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(picture, for: screen) }
+    }
 
     /// Prints one line for each problem.
     static func main(_ file: URL, wallpaper given: String?) -> Never {
@@ -34,12 +42,12 @@ enum ThemeJob {
             }
         }
         let colors = Theme.file(config)
-        if let data = try? Data(contentsOf: colors), let template = Template(data, isDark: Theme.isDark(config)) {
+        if let data = try? Data(contentsOf: colors), let template = Template(config) {
             let isDark = template.isDark
             problems += AppThemes(all: AppTheme.all(config.dir), template: template).apply(chosen(config))
             let command = config.str("theme", "command")
             let mark = folder.appendingPathComponent("theme-command")
-            let now = Data((command + (isDark ? "1" : "0")).utf8) + data
+            let now = Data((command + (isDark ? "1" : "0") + (config.flag("theme", "eink") ? "e" : "")).utf8) + data
             if !command.isEmpty, now != (try? Data(contentsOf: mark)) {
                 try? now.write(to: mark, options: .atomic)
                 AppThemes.start("/bin/sh", ["-c", command, "dbar", colors.path, isDark ? "dark" : "light"])

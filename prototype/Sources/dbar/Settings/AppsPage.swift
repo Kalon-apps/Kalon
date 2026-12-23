@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Every app that can wear the colours, in one list: those dbar colours and those the person's own tool colours.
+/// An app that can wear the colours.
 struct ColoredApp: Identifiable, Equatable {
     enum State: Equatable {
         case off, good
@@ -10,9 +10,6 @@ struct ColoredApp: Identifiable, Equatable {
     let id: String, name: String, state: State, colors: [String]
     /// What is left to do by hand, once.
     var tip: String?
-    /// The bar reads the same colours, so this one cannot be switched off.
-    var fixed = false
-    let isOurs: Bool
 
     /// The colours a file uses most, in the order they first appear.
     static func colors(_ texts: [String]) -> [String] {
@@ -27,11 +24,6 @@ struct ColoredApp: Identifiable, Equatable {
         let most = Set(order.enumerated().sorted { (times[$1.element]!, $0.offset) < (times[$0.element]!, $1.offset) }.prefix(6).map(\.element))
         return order.filter(most.contains)
     }
-    /// The tool writes all its files in one go. One that is much older than the newest was left out.
-    static func state(written: [Date?], newest: Date?) -> State {
-        guard let newest, !written.isEmpty, !written.contains(nil) else { return .behind("Its colours were never written") }
-        return written.compactMap { $0 }.contains { newest.timeIntervalSince($0) > 90 } ? .behind("It still has older colours") : .good
-    }
 }
 
 /// Looks at the apps' files, away from the main thread.
@@ -42,24 +34,13 @@ final class ColoredApps: ObservableObject {
     private let queue = DispatchQueue(label: "apps", qos: .userInitiated)
 
     func look(_ m: SettingsModel) {
-        let (theirs, shared, files) = (m.themedApps, m.sharedApp, ThemedApps.files(m.appsText))
         let ours = m.ownThemes.map { (theme: $0, on: m.wears($0)) }
-        let template = (try? Data(contentsOf: Theme.file(m.config))).flatMap { Template($0, isDark: Theme.isDark(m.config)) }
+        let template = Template(m.config)
         let troubles = troubles
         queue.async { [weak self] in
             func read(_ url: URL) -> String { (try? String(contentsOf: url, encoding: .utf8)) ?? "" }
-            func date(_ url: URL) -> Date? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
-            let newest = files.values.joined().compactMap(date).max()
-            var found = theirs.map { app in
-                let own = files[app.name] ?? []
-                let fixed = app.name == shared
-                return ColoredApp(
-                    id: "tool." + app.name, name: AppPicture.name(app.name),
-                    state: app.on || fixed ? ColoredApp.state(written: own.map(date), newest: newest) : .off,
-                    colors: ColoredApp.colors(own.map(read)), fixed: fixed && !app.on, isOurs: false)
-            }
             let themes = template.map { AppThemes(all: ours.map(\.theme), template: $0) }
-            found += ours.map { theme, on in
+            let found = ours.map { theme, on in
                 var state = ColoredApp.State.off
                 if on {
                     switch themes?.fit(theme) {
@@ -70,7 +51,7 @@ final class ColoredApps: ObservableObject {
                 }
                 return ColoredApp(
                     id: theme.id, name: theme.name, state: state, colors: on ? ColoredApp.colors(theme.files.map { read(HomeFolder.full($0.to)) }) : [],
-                    tip: on ? theme.tip : nil, isOurs: true)
+                    tip: on ? theme.tip : nil)
             }
             let sorted = found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             DispatchQueue.main.async { if self?.all != sorted { self?.all = sorted } }
@@ -120,7 +101,6 @@ struct AppsPage: View {
         }
         Text(
             "An app that is switched off here looks the way it did before."
-                + (m.themedApps.isEmpty ? "" : " Those that your own wallpaper tool colours keep the colours they have.")
         ).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4)
             .onAppear { apps.look(m) }.onReceive(m.objectWillChange.debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { apps.look(m) }
     }
@@ -180,7 +160,7 @@ struct AppsPage: View {
                 }
             }.opacity(app.state == .off ? 0.35 : 1).accessibilityHidden(true)
             if case .behind = app.state { Button("Try again") { again() }.controlSize(.small) }
-            if let folder = m.ownThemes.first(where: { $0.id == app.id && app.isOurs })?.added {
+            if let folder = m.ownThemes.first(where: { $0.id == app.id })?.added {
                 Menu {
                     Button("Open its folder") { NSWorkspace.shared.open(folder) }
                     Button("Remove it") { m.remove(app.id, folder) { apps.troubles = $0 } }
@@ -188,26 +168,16 @@ struct AppsPage: View {
                     Symbol(name: "ellipsis", size: 13)
                 }.menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26).accessibilityLabel("More for \(app.name)")
             }
-            if app.fixed {
-                Text("Always on").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).help("The bar uses the same colours")
-            } else {
-                Switch(on: app.state != .off, label: app.name) { turn(app) }
-            }
+            Switch(on: app.state != .off, label: app.name) { turn(app) }
         }.padding(.horizontal, 14).padding(.vertical, 9)
     }
     private func small(_ text: String, _ color: String = "on_surface_variant") -> some View {
         Text(text).font(.system(size: 11)).foregroundStyle(ink(color)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
     }
     private func turn(_ app: ColoredApp) {
-        let on = app.state == .off
-        if !app.isOurs {
-            if let theirs = m.themedApps.first(where: { "tool." + $0.name == app.id }) { m.follow(theirs.name, on) }
-        } else if let theme = m.ownThemes.first(where: { $0.id == app.id }) {
-            m.wear(theme, on) { apps.troubles = $0 }
-        }
+        if let theme = m.ownThemes.first(where: { $0.id == app.id }) { m.wear(theme, app.state == .off) { apps.troubles = $0 } }
     }
     private func again() {
-        m.colorAgain()
         m.colorApps { apps.troubles = $0 }
     }
 }
@@ -236,23 +206,15 @@ struct AppPicture: View {
 }
 
 extension SettingsModel {
-    /// The apps on this Mac that dbar can colour, without those that a tool of the person's own already colours.
-    var ownThemes: [AppTheme] {
-        func plain(_ name: String) -> String { name.lowercased().filter(\.isLetter) }
-        let taken = Set(themedApps.filter(\.on).map { plain($0.name) })
-        return AppTheme.all(dir).filter { theme in theme.present && (wears(theme) || !taken.contains { plain(theme.name).hasPrefix($0) }) }
-    }
+    /// The apps on this Mac that dbar can colour.
+    var ownThemes: [AppTheme] { AppTheme.all(dir).filter(\.present) }
     func add(_ formats: [AppFormat]) {
-        let template = (try? Data(contentsOf: Theme.file(config))).flatMap { Template($0, isDark: Theme.isDark(config)) }
+        let template = Template(config)
         do {
             for one in formats { try one.add(to: dir, template) }
-            let known = Set(ownThemes.map(\.id))
             note =
-                formats.first { !known.contains($0.id) }.map { one in
-                    one.theme.present
-                        ? "\(one.theme.name) was added. Your own wallpaper tool colours it now: switch that off first."
-                        : "\(one.theme.name) was added. It shows up here once the app is on this Mac."
-                } ?? "Added. Switch it on to colour it."
+                formats.first { !$0.theme.present }.map { "\($0.theme.name) was added. It shows up here once the app is on this Mac." }
+                ?? "Added. Switch it on to colour it."
         } catch { note = error.localizedDescription }
         objectWillChange.send()
     }

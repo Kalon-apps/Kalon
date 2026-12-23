@@ -17,6 +17,13 @@ struct Template {
         }
         self.init(dark: dark, light: light, isDark: isDark)
     }
+    /// The colours that are in use now.
+    init?(_ config: Config) {
+        guard let data = try? Data(contentsOf: Theme.file(config)), let plain = Template(data, isDark: Theme.isDark(config)) else { return nil }
+        let eink = config.flag("theme", "eink")
+        self.init(
+            dark: eink ? EInk.side(plain.dark, dark: true) : plain.dark, light: eink ? EInk.side(plain.light, dark: false) : plain.light, isDark: plain.isDark)
+    }
 
     func fill(_ text: String) throws -> String {
         if text.contains("<*") { throw Problem(what: "This template uses blocks (<* … *>), which dbar does not know.") }
@@ -97,6 +104,7 @@ struct Template {
             switch format {
             case "hex": return "#" + String(format: "%02x%02x%02x", r, g, b)
             case "hex_stripped": return String(format: "%02x%02x%02x", r, g, b)
+            case "floats": return [red, green, blue].map { String(format: "%.3f", $0) }.joined(separator: " ")
             case "rgb": return "rgb(\(r), \(g), \(b))"
             case "rgb_csv": return "\(r),\(g),\(b)"
             case "rgba": return "rgba(\(r), \(g), \(b), \(see))"

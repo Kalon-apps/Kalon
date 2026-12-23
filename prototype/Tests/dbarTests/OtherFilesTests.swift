@@ -3,43 +3,6 @@ import Testing
 
 @testable import dbar
 
-@MainActor @Suite struct AppsThatFollowTheWallpaper {
-    private let sample =
-        "# note\n[config]\n\n[templates.kitty]\noutput_path = \"~/k\"\n\n# a hook, after an empty line\npost_hook = \"x\"\n[templates.kitty-dark]\noutput_path = \"~/kd\"\n\n# about Claude\n[templates.claude-caelestia]\noutput_path = \"~/c.json\"\n\n[templates.claude-theme-dark]\noutput_path = \"~/t\"\n"
-    private func names(_ text: String) -> [String] { ((try? Toml.parse(text))?["templates"] as? Table)?.keys.sorted() ?? [] }
-
-    @Test func offAndOnGivesBackTheExactFile() {
-        var text = sample
-        let apps = ThemedApps.list(sample)
-        #expect(apps.map(\.name) == ["Claude", "Kitty"])
-        for app in apps { text = ThemedApps.set(text, app.name, on: false, keep: "~/c.json") }
-        #expect(names(text) == ["claude-caelestia"])  // the bar's own colours always stay on
-        #expect(!(((try? Toml.parse(text))?["config"] as? Table)?.keys.contains("post_hook") ?? true), "a line was left behind in another section")
-        for app in apps { text = ThemedApps.set(text, app.name, on: true, keep: "~/c.json") }
-        #expect(text == sample)
-    }
-    @Test func offRemovesOnlyThatApp() {
-        let text = ThemedApps.set(sample, "Kitty", on: false, keep: "~/c.json")
-        #expect(
-            names(text) == ["claude-caelestia", "claude-theme-dark"] && ThemedApps.list(text).first { $0.name == "Kitty" }?.on == false
-                && text.contains("\n# about Claude\n["))
-        let trimmed = text.components(separatedBy: "\n").map { $0.replacingOccurrences(of: " +$", with: "", options: .regularExpression) }.joined(
-            separator: "\n")
-        #expect(ThemedApps.set(trimmed, "Kitty", on: true, keep: "~/c.json") == sample)  // an editor may remove spaces at the end of lines
-    }
-    /// Reads the person's real list, when there is one, and writes nothing.
-    @Test func theRealListSurvives() {
-        guard let own = try? String(contentsOfFile: NSHomeDirectory() + "/.config/matugen/config.toml", encoding: .utf8) else { return }
-        let apps = ThemedApps.list(own)
-        let keep = "~/.config/caelestia-claude/colors.json"
-        var text = own
-        for app in apps { text = ThemedApps.set(text, app.name, on: false, keep: keep) }
-        #expect((try? Toml.parse(text)) != nil)
-        for app in apps { text = ThemedApps.set(text, app.name, on: true, keep: keep) }
-        #expect(text == own)
-    }
-}
-
 @MainActor @Suite struct Palettes {
     private let old = Data(
         ##"{"dark":{"mPrimary":"#A7C080","mSurface":"#232A2E","mOnSurface":"#d3c6aa","mSurfaceVariant":"#2D353B","mOutline":"#7A8478","terminal":{"normal":{"red":"#e67e80"},"selectionBg":"#445566"}}}"##
@@ -50,7 +13,10 @@ import Testing
     /// Before any wallpaper was read there must be a colour for everything the program asks for.
     @Test(arguments: ["light", "dark"]) func everyRoleHasAColour(_ mode: String) throws {
         let theme = Theme(config: try Home().config("[theme]\nmode = \"\(mode)\"\nsource = \"none there\"\n"))
-        for role in ["secondary", "tertiary", "inverse_primary", "outline", "on_error", "surface_variant", "inverse_surface", "primary_container"] {
+        for role in [
+            "secondary", "tertiary", "inverse_primary", "outline", "on_error", "surface_variant", "inverse_surface", "primary_container", "orange", "on_purple",
+            "teal_container", "on_red_container",
+        ] {
             #expect(theme.roles[role] != nil, "\(role)")
         }
     }

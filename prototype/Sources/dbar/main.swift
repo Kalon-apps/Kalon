@@ -27,6 +27,13 @@ case "draw-icons":
 case "theme":
     if let home = option("--home") { HomeFolder.path = home }
     ThemeJob.main(settingsFile, wallpaper: option("--wallpaper"))
+// "wallpaper PICTURE", or the picture alone: that is all a wallpaper picker such as raymarch's gives.
+case let word? where word == "wallpaper" && asked.count == 2 || word.hasPrefix("/"):
+    do { try ThemeJob.use(wallpaper: URL(fileURLWithPath: asked.last!)) } catch {
+        FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+        exit(1)
+    }
+    exit(0)
 case "settings-list":
     print(SettingsList.reference(), terminator: "")
     exit(0)

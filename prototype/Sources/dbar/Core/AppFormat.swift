@@ -8,7 +8,20 @@ struct AppFormat: Identifiable {
     /// What it would do, for the person to read before it is added.
     var deeds: [String] {
         theme.files.map { "Writes \($0.to)" } + (theme.line.map { ["Changes a line in \($0.file)"] } ?? [])
-            + Set(theme.values.map(\.file)).sorted().map { "Changes a setting in \($0)" } + (theme.run.map { ["Then runs: \($0)"] } ?? [])
+            + Set(theme.values.map(\.file)).sorted().map { "Changes a setting in \($0)" }
+            + (theme.run.map { ["Then runs: \($0)" + (programs.isEmpty ? "" : ", a program that comes with it")] } ?? [])
+    }
+    /// Files beside the templates that its command names.
+    private var programs: [URL] {
+        (theme.run ?? "").split(separator: " ").compactMap { word in
+            guard let name = Shelf.safe(String(word)) else { return nil }
+            let file = theme.folder.appendingPathComponent(name)
+            return FileManager.default.fileExists(atPath: file.path) ? file : nil
+        }
+    }
+    /// Light, dark and similar versions of one app count once.
+    private static func title(_ part: String) -> String {
+        part.replacingOccurrences(of: "-(light|dark|eink|paper|caelestia|theme).*$", with: "", options: .regularExpression).capitalized
     }
 
     // MARK: reading
@@ -65,7 +78,7 @@ struct AppFormat: Identifiable {
         var out: [String: Table] = [:]
         for (part, value) in parts.sorted(by: { $0.key < $1.key }) {
             guard let value = value as? Table, let from = value["input_path"] as? String, let given = value["output_path"] as? String else { continue }
-            let title = (catalog?.value as? Table)?["name"] as? String ?? ThemedApps.title(part)
+            let title = (catalog?.value as? Table)?["name"] as? String ?? Self.title(part)
             let id = catalog?.key ?? title.lowercased().replacingOccurrences(of: " ", with: "-")
             var to = given
             for (old, new) in [
@@ -109,6 +122,7 @@ struct AppFormat: Identifiable {
         try? files.removeItem(at: fresh)
         try files.createDirectory(at: fresh, withIntermediateDirectories: true)
         for (name, data) in templates { try data.write(to: fresh.appendingPathComponent(name)) }
+        for file in programs { try files.copyItem(at: file, to: fresh.appendingPathComponent(file.lastPathComponent)) }
         var text = "# How dbar colours \(theme.name). See themes/apps.toml in dbar for everything that can stand here.\n\n[\(TomlEdit.name(id))]\n"
         for key in table.keys.sorted() { text += "\(TomlEdit.name(key)) = \(TomlEdit.literal(table[key]!))\n" }
         try Data(text.utf8).write(to: fresh.appendingPathComponent("app.toml"))
@@ -135,6 +149,7 @@ struct AppFormat: Identifiable {
             # line = { file = "~/.config/\(id)/config", text = "include colours.conf" }
             # A command that makes the running app look again:
             # run = "pkill -USR1 my-app"
+            # It starts in this folder with DBAR_MODE=dark or light, so it can also be a program here: run = "sh apply.sh"
 
             """.utf8
         ).write(to: folder.appendingPathComponent("app.toml"))

@@ -3,6 +3,8 @@ import AppKit
 /// Reads palettes made for dbar, Noctalia (old and new format) or matugen and fills in the colours they leave out.
 enum Palette {
     static let inks = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
+    /// The colours that mean something by themselves, such as red for what was removed. The last four are for code in an editor.
+    static let named = ["red", "green", "yellow", "blue", "magenta", "cyan", "orange", "pink", "purple", "teal"]
 
     /// nil when the file is not a palette.
     static func read(_ data: Data) -> Table? {
@@ -114,6 +116,17 @@ enum Palette {
         for k in inks {
             fill("terminal_normal_" + k, given[k] ?? plain[k]!)
             fill("terminal_bright_" + k, mix(o["terminal_normal_" + k]!, t, 0.2))
+        }
+        let extra =
+            dark
+            ? ["orange": "#e6a07a", "pink": "#e59ab5", "purple": "#b9a3e3", "teal": "#7cc4b0"]
+            : ["orange": "#95501a", "pink": "#a33a66", "purple": "#6a4fb0", "teal": "#1f7566"]
+        for k in named {
+            fill(k, o["terminal_normal_" + k] ?? extra[k]!)
+            let v = o[k]!
+            fill("on_" + k, contrast(v, s) >= contrast(v, t) ? s : t)
+            fill(k + "_container", mix(s, v, 0.25))
+            fill("on_\(k)_container", t)
         }
         fill("terminal_background", s)
         fill("terminal_foreground", t)

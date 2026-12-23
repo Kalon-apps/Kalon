@@ -58,15 +58,53 @@ import Testing
     @Test func aWallpaperCanHaveItsOwnWay() throws {
         let home = Home("")
         let own = ColorMix(config: try home.config("[theme]\nstyle = \"muted\"\n[wallpaper.own_styles]\n\"a b.jpg\" = \"vivid\"\n\"c.jpg\" = \"nonsense\"\n"))
-        #expect(own.config.problems == [] && !own.usesTool && own.names.count == 10 && own.general == "muted")
+        #expect(own.config.problems == [] && own.names.count == 10 && own.general == "muted")
         #expect(own.style(URL(fileURLWithPath: "/x/a b.jpg")) == "vivid" && own.style(URL(fileURLWithPath: "/x/c.jpg")) == "muted" && own.style(nil) == "muted")
-        let file = home.folder.appendingPathComponent("style")
-        let tool = ColorMix(
-            config: try home.config("[theme]\ncolors = \"/x\"\n[wallpaper]\nstyles = [\"tonal-spot\", \"neutral\"]\nstyle_file = \"\(file.path)\"\n"))
-        #expect(tool.config.problems == [] && tool.names == ["tonal-spot", "neutral"] && tool.general == "tonal-spot")
-        try tool.tellTool("neutral")
-        #expect(home.text("style") == "neutral\n" && ColorMix.title("tonal-spot") == "Tonal spot")
-        #expect(ColorMix(config: try home.config("[theme]\ncolors = \"/x\"\n")).names.isEmpty)
+        #expect(ColorMix(config: try home.config("[theme]\ncolors = \"/x\"\n")).names.isEmpty)  // the colours come from somewhere else
+    }
+    /// Code in an editor and lines added or removed in a terminal need colours that stay apart, whatever the wallpaper.
+    @Test func theNamedColoursStayApart() {
+        for dark in [true, false] {
+            for hue in [20.0, 140, 260] {
+                let side = WallpaperColors.side(.init(hue: hue, chroma: 0.12, second: nil), .soft, dark: dark)
+                let named = Palette.named.map { side[$0]! }
+                #expect(Set(named).count == Palette.named.count)
+                for name in Palette.named {
+                    #expect(Palette.contrast(side[name]!, side["surface"]!) >= 4.5, "\(name) \(hue) \(dark)")
+                    #expect(Palette.contrast(side["on_" + name]!, side[name]!) >= 4, "on_\(name) \(hue) \(dark)")
+                    #expect(Palette.contrast(side["on_\(name)_container"]!, side[name + "_container"]!) >= 4.5, "on_\(name)_container \(hue) \(dark)")
+                }
+            }
+        }
+    }
+    @Test func inkOnPaper() throws {
+        let side = WallpaperColors.side(.init(hue: 40, chroma: 0.12, second: nil), .vivid, dark: false)
+        let page = EInk.side(side, dark: false)
+        #expect(page.keys.sorted() == side.keys.sorted())
+        #expect(EInk.ink("#000000") == "#1a1a1f" && EInk.ink("#ffffff") == "#f0ebdb")
+        let coloured = Set(Palette.inks + Palette.named)
+        for (role, hex) in page where coloured.allSatisfy({ !role.contains($0) }) && !role.contains("error") {
+            let c = try #require(Theme.hex(hex))
+            #expect(c.redComponent - c.blueComponent < 0.09 && c.redComponent - c.blueComponent > -0.03, "\(role) is \(hex)")
+        }
+        #expect(page["red"] == "#8c2f28" && page["terminal_normal_green"] == "#3b5e25" && EInk.side(side, dark: true)["red"] == "#e09a8c")
+        for name in Palette.named { #expect(Palette.contrast(page[name]!, page["surface"]!) >= 4.5, "\(name)") }
+        #expect(Palette.contrast(page["on_surface"]!, page["surface"]!) >= 7)
+    }
+    /// The bar, its panels and the apps all wear it, and a palette that is only looked at does not.
+    @Test func inkOnPaperIsOneSetting() throws {
+        let home = Home("")
+        home.write(##"{"dark":{"primary":"#ff8000","surface":"#101010","on_surface":"#eeeeee"}}"##, to: "palettes/p.json")
+        let text = "[theme]\nsource = \"p\"\nmode = \"dark\"\n"
+        let plain = try home.config(text)
+        let paper = try home.config(text + "eink = true\n")
+        #expect(paper.problems == [])
+        let file = Theme.file(paper)
+        #expect(Theme(config: paper).roles["primary"] != Theme(config: plain).roles["primary"])
+        #expect(Theme(config: paper, file: file).roles["primary"] == Theme(config: plain).roles["primary"])
+        let worn = try #require(Template(paper)).fill("{{colors.primary.default.hex}}")
+        let bare = try #require(Template(plain)).fill("{{colors.primary.default.hex}}")
+        #expect(worn == EInk.ink("#ff8000") && bare == "#ff8000")
     }
     @Test func aFileThatIsNoPictureGivesNothing() {
         let home = Home("hello")
@@ -88,6 +126,7 @@ extension UsingTheHomeFolder {
                 try template.fill("{{ colors.primary.dark.rgba | set_alpha: 0.5 }} {{colors.primary.default.rgb_csv}} {{colors.primary.default.hue}}")
                     == "rgba(255, 128, 0, 0.5) 255,128,0 30")
             #expect(try template.fill("{{ colors.primary.dark.hex | darken 10 }}{{ colors.surface.light.hex | lighten 10 }}") == "#cc6600#ffffff")
+            #expect(try template.fill("{{colors.primary.dark.floats}}") == "1.000 0.502 0.000")
             #expect(try template.fill("{{{ not one }\n{{\n") == "{{{ not one }\n{{\n")
             for wrong in [
                 "{{ colors.nothing.default.hex }}", "{{ colors.primary.default.cmyk }}", "{{ colors.primary.default.hex | explode 3 }}", "<* if x *>",
@@ -211,6 +250,13 @@ extension UsingTheHomeFolder {
             #expect(AppThemes.active == [] && home.text("app/themes/dbar") == "my own" && home.text("app/config") == "theme = old\nsize = 1\n")
             #expect(themes.apply(["x"]) == [] && home.text("app/config") == "theme = dbar\nsize = 1\n")
             #expect(themes.apply([]) == [] && home.text("app/themes/dbar") == "my own")
+        }
+        /// A program beside the format does what a signal cannot. It is told which side is in use.
+        @Test func aProgramBesideTheFormat() throws {
+            defer { finish() }
+            home.write("echo $DBAR_MODE $(basename \"$PWD\") > said\n", to: "themes/x/apply.sh")
+            AppThemes.start("/bin/sh", ["-c", "sh apply.sh"], in: home.folder.appendingPathComponent("themes/x"), isDark: false)
+            #expect(home.text("themes/x/said") == "light x\n")
         }
         @Test func aBrokenTemplateLeavesTheAppAlone() throws {
             defer { finish() }

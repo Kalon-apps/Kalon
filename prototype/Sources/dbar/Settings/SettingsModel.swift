@@ -64,7 +64,6 @@ final class SettingsModel: ObservableObject {
         if history.count > 100 { history.removeFirst() }
         lastEdit = nil
     }
-    var catchUp: DispatchWorkItem?, needsColours = false
     @objc func startSearch() { searching += 1 }
     private var text = "", history: [Step] = [], lastEdit: (path: [String], at: Date)?, watch: FileWatch?
     var dir: URL { config.dir }
@@ -399,13 +398,7 @@ final class SettingsModel: ObservableObject {
     func apply(wallpaper u: URL) {
         if let style = pickedStyle, style != mix.style(u) { keep(style, for: u) }
         (picked, pickedStyle) = (nil, nil)
-        let command = config.str("wallpaper", "command")
-        if command.isEmpty {
-            for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(u, for: s) }
-            return
-        }
-        tellTool(u)
-        shell(command + " \"$1\"", u.path, "Applying \(u.lastPathComponent)…")
+        do { try ThemeJob.use(wallpaper: u) } catch { note = error.localizedDescription }
     }
     /// For the picture being looked at, or for the wallpaper there is now.
     func choose(style: String) {
@@ -417,35 +410,18 @@ final class SettingsModel: ObservableObject {
         if let now, mix.own(now) != nil {
             keep(style, for: now)
         } else {
-            edit([mix.place.table, mix.place.key]) { [mix] in TomlEdit.set($0, [mix.place.table], mix.place.key, style) }
+            edit(["theme", "style"]) { TomlEdit.set($0, ["theme"], "style", style) }
         }
-        colorAgain()
     }
     /// This wallpaper keeps its own way, or goes back to the general one (nil).
     func keep(_ style: String?, for picture: URL) {
         edit(["wallpaper", "own_styles", picture.lastPathComponent]) { TomlEdit.set($0, ["wallpaper", "own_styles"], picture.lastPathComponent, style) }
-    }
-    private func tellTool(_ picture: URL?) { do { try mix.tellTool(mix.style(picture)) } catch { note = error.localizedDescription } }
-    /// dbar's own colours follow the settings by themselves; a tool has to be started.
-    func colorAgain() {
-        let command = config.str("wallpaper", "command")
-        guard mix.usesTool, !command.isEmpty else { return }
-        tellTool(ThemeJob.wallpaper)
-        shell(command, "", "Colouring your apps…")
     }
     func favorites(_ t: Target) -> [String] { (config.root.get(t.path + ["favorites"]) as? [Any] ?? []).compactMap { $0 as? String } }
     func star(_ t: Target, _ name: String) {
         let now = favorites(t)
         set(t, "favorites", now.contains(name) ? now.filter { $0 != name } : now + [name])
     }
-    func shell(_ c: String, _ arg: String = "", _ what: String) {
-        working = what
-        run("/bin/sh", ["-c", c, "dbar", arg]) { [weak self] _ in
-            self?.working = nil
-            self?.redraw()
-        }
-    }
-
     static func about(_ n: String, _ c: Config) -> (name: String, icon: String) {
         let known = [
             "clock": ("Clock", "clock"), "workspaces": ("Workspaces", "square.grid.3x1.below.line.grid.1x2"), "music": ("Music", "music.note"),

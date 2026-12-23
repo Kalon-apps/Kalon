@@ -6,35 +6,14 @@ struct ColorsPage: View {
         PaletteCard(m: m)
         Card {
             row("mode")
-            ForEach(m.colorModes) { mode in
-                HStack {
-                    Text(mode.name)
-                    Spacer()
-                    Switch(on: mode.isOn) { m.shell(mode.isOn ? mode.off : mode.on, "", mode.isOn ? "Turning it off…" : "Turning it on…") }
-                }.padding(.leading, 14).padding(.trailing, 48).padding(.vertical, 10)
-            }
+            row("eink")
         }
         if ["wallpaper", ""].contains(m.config.str("theme", "source")), !m.mix.names.isEmpty { MixCard(m: m, previews: m.previews) }
         WallpaperCard(m: m, previews: m.previews)
-        SettingCards(m: m, list: SettingsList.of("wallpaper"), t: .wallpaper, title: "Your own wallpaper tools")
+        SettingCards(m: m, list: SettingsList.of("wallpaper"), t: .wallpaper, title: "Pictures")
         SettingCards(m: m, list: SettingsList.of("theme").filter { ["colors", "command"].contains($0.key) }, t: .theme, title: "Your own colours")
     }
     private func row(_ key: String) -> some View { SettingRow(m: m, s: SettingsList.of("theme").first { $0.key == key }!, t: .theme) }
-}
-
-/// A switch of the person's own wallpaper tool.
-struct ColorMode: Identifiable {
-    let name: String, on: String, off: String, file: URL
-    var id: String { name }
-    var isOn: Bool { FileManager.default.fileExists(atPath: file.path) }
-}
-extension SettingsModel {
-    var colorModes: [ColorMode] {
-        (config.root.get(["wallpaper", "modes"]) as? [Any] ?? []).compactMap { $0 as? Table }.compactMap { mode in
-            guard let name = mode["name"] as? String, let file = mode["file"] as? String else { return nil }
-            return ColorMode(name: name, on: mode["on"] as? String ?? "", off: mode["off"] as? String ?? "", file: HomeFolder.full(file))
-        }
-    }
 }
 
 // MARK: palettes
@@ -50,7 +29,7 @@ private struct PaletteCard: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
                 PaletteTile(
                     name: "Your wallpaper", config: m.config,
-                    file: m.mix.usesTool ? HomeFolder.full(m.config.str("theme", "colors")) : WallpaperColors.file, on: ["wallpaper", ""].contains(source)
+                    file: Theme.wallpaperFile(m.config), on: ["wallpaper", ""].contains(source)
                 ) { m.use(palette: "wallpaper") }
                 ForEach(names, id: \.self) { name in
                     PaletteTile(
@@ -216,11 +195,11 @@ private struct MixCard: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 5), spacing: 12) {
                 ForEach(mix.names, id: \.self) { name in
                     if let data = previews.colors[name] {
-                        PaletteTile(name: ColorMix.title(name), config: m.config, data: data, on: name == now) { m.choose(style: name) }
+                        PaletteTile(name: name.capitalized, config: m.config, data: data, on: name == now) { m.choose(style: name) }
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
                             RoundedRectangle(cornerRadius: 9).fill(ink("on_surface/0.06")).frame(height: 70)
-                            Text(ColorMix.title(name)).font(.system(size: 12)).foregroundStyle(ink("on_surface_variant"))
+                            Text(name.capitalized).font(.system(size: 12)).foregroundStyle(ink("on_surface_variant"))
                         }
                     }
                 }
@@ -231,12 +210,10 @@ private struct MixCard: View {
                     Spacer()
                     Switch(on: mix.own(picture) != nil, label: "Only for this wallpaper") {
                         m.keep(mix.own(picture) == nil ? mix.general : nil, for: picture)
-                        m.colorAgain()
                     }
                 }.padding(.horizontal, 16).padding(.bottom, 14)
             }
-        }.onChange(of: picture, initial: true) { previews.show(picture, m.config) }
-            .onChange(of: mix.names) { previews.show(picture, m.config) }
+        }.onChange(of: picture, initial: true) { previews.show(picture) }
     }
 }
 private struct WallpaperCard: View {
@@ -295,8 +272,8 @@ private struct WallpaperCard: View {
                     Button("Use this wallpaper") { m.apply(wallpaper: url) }.disabled(m.working != nil)
                     Button("Cancel") { m.picked = nil }
                 }
-                ForEach(m.colorModes.filter(\.isOn)) {
-                    Text("\($0.name) is on, so these colours stay hidden until you turn it off.").font(.system(size: 11)).foregroundStyle(
+                if m.config.flag("theme", "eink") {
+                    Text("Ink on paper is on, so these colours stay hidden until you turn it off.").font(.system(size: 11)).foregroundStyle(
                         ink("on_surface_variant")
                     ).fixedSize(horizontal: false, vertical: true)
                 }

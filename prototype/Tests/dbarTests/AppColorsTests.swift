@@ -6,24 +6,10 @@ import Testing
 @MainActor @Suite struct TheListOfColouredApps {
     init() { #expect(Project.ready) }
 
-    @Test func anAppThatFellBehindIsSeen() {
-        let now = Date()
-        func state(_ ages: [Double?]) -> ColoredApp.State { ColoredApp.state(written: ages.map { $0.map { now.addingTimeInterval(-$0) } }, newest: now) }
-        #expect(state([0, 2]) == .good)
-        for ages: [Double?] in [[0, 4000], [nil], [], [0, nil]] { #expect(state(ages) != .good, "\(ages)") }
-        #expect(ColoredApp.state(written: [now], newest: nil) != .good)
-    }
     @Test func itsColoursAreTheOnesItUsesMost() {
         let text = (1...8).map { n in String(repeating: "#00000\(n) ", count: n == 1 ? 9 : n) }.joined() + "#abc #1234567 #ABCDEF"
         #expect(ColoredApp.colors([text]) == ["#000001", "#000004", "#000005", "#000006", "#000007", "#000008"])
         #expect(ColoredApp.colors([""]) == [])
-    }
-    @Test func theFilesOfEachAppAreFound() {
-        let text =
-            "[templates.zed]\noutput_path = \"~/z.json\"\n\n[templates.kitty-light]\noutput_path = \"/k/l\"\n\n[templates.kitty-dark]\noutput_path = \"/k/d\"\n"
-        #expect(ThemedApps.files(text)["Kitty"]?.map(\.path) == ["/k/l", "/k/d"])
-        let off = ThemedApps.set(text, "Zed", on: false, keep: "")
-        #expect(ThemedApps.files(off)["Zed"] == nil && ThemedApps.files(off).count == 1)
     }
     @Test func aColourModeGoesWhereItBelongs() {
         let home = Home("[theme]\nstyle = \"muted\"\n")

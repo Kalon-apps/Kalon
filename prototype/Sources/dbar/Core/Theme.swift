@@ -26,24 +26,31 @@ struct Theme {
                 "surface": "#f7f6f3", "surface_container": "#eceae5", "surface_container_high": "#e2e0da", "on_surface": "#1b1b1f",
                 "on_surface_variant": "#5c5c66", "outline_variant": "#d5d3cd", "primary": "#4a56a6", "on_primary": "#ffffff", "error": "#ba1a1a",
             ]
-        for (k, v) in Palette.complete(fallback, dark: dark) { roles[k] = Theme.hex(v) }
-        guard let data = given ?? (try? Data(contentsOf: file ?? Theme.file(config))),
+        var all = Palette.complete(fallback, dark: dark)
+        if let data = given ?? (try? Data(contentsOf: file ?? Theme.file(config))),
             let side = Palette.read(data)?[dark ? "dark" : "light"] as? [String: String]
-        else { return }
-        for (role, hex) in side { roles[role] = Theme.hex(hex) }
+        {
+            all.merge(side) { $1 }
+        }
+        // Colours that are only looked at are shown the way they are.
+        if given == nil, file == nil, config.flag("theme", "eink") { all = EInk.side(all, dark: dark) }
+        roles = all.compactMapValues(Theme.hex)
     }
     static func isDark(_ config: Config) -> Bool {
         let mode = config.str("theme", "mode")
         return mode == "dark" || (mode != "light" && UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark")
     }
-    /// The colours of the wallpaper, read by dbar or by the person's own tool, or a palette from the palettes folder.
+    /// The colours of the wallpaper, or a palette from the palettes folder.
     static func file(_ c: Config) -> URL {
         let s = c.str("theme", "source")
-        if s == "wallpaper" || s.isEmpty {
-            let tool = c.str("theme", "colors")
-            return tool.isEmpty ? WallpaperColors.file : HomeFolder.full(tool)
-        }
+        if s == "wallpaper" || s.isEmpty { return wallpaperFile(c) }
         return c.dir.appendingPathComponent("palettes/\(Shelf.safe(s) ?? "none").json")
+    }
+
+    /// Written by dbar, unless something else writes one.
+    static func wallpaperFile(_ c: Config) -> URL {
+        let given = c.str("theme", "colors")
+        return given.isEmpty ? WallpaperColors.file : HomeFolder.full(given)
     }
 
     /// Which corners a "corners" setting rounds. y runs downwards in flipped views and upwards in others.

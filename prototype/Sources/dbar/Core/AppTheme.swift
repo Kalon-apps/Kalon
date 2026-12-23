@@ -11,7 +11,7 @@ struct AppTheme: Identifiable {
     let id: String, name: String, needs: String, files: [File], line: Line?, values: [Value], signal: [String], run: String?
     /// What the person has to do once by hand.
     let tip: String?
-    private let folder: URL
+    let folder: URL
     /// The folder of one that the person added.
     private(set) var added: URL?
 
@@ -248,13 +248,14 @@ struct AppThemes {
     private func refresh(_ theme: AppTheme) {
         guard HomeFolder.path == HomeFolder.real else { return }
         if theme.signal.count == 2 { Self.start("/usr/bin/pkill", ["-" + theme.signal[1], "-U", "\(getuid())", "-x", theme.signal[0]]) }
-        if let command = theme.run { Self.start("/bin/sh", ["-c", command]) }
+        if let command = theme.run { Self.start("/bin/sh", ["-c", command], in: theme.folder, isDark: template.isDark) }
     }
-    static func start(_ program: String, _ arguments: [String]) {
+    static func start(_ program: String, _ arguments: [String], in folder: URL? = nil, isDark: Bool? = nil) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments
-        process.environment = helperEnvironment
+        process.environment = helperEnvironment.merging(isDark.map { ["DBAR_MODE": $0 ? "dark" : "light"] } ?? [:]) { $1 }
+        if let folder { process.currentDirectoryURL = folder }
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return }

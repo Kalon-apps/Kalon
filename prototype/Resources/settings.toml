@@ -1012,6 +1012,14 @@ options = ["auto", "light", "dark"]
 default = "auto"
 [[setting]]
 in = ["theme"]
+key = "eink"
+words = "e-ink reading mode paper grey ink kindle"
+name = "Ink on paper"
+help = "For reading: the bar and every app that follows it look like a printed page."
+type = "switch"
+default = false
+[[setting]]
+in = ["theme"]
 key = "source"
 type = "text"
 default = "wallpaper"
@@ -1051,7 +1059,7 @@ advanced = true
 in = ["theme"]
 key = "colors"
 name = "Colour file"
-help = "Empty: dbar reads the wallpaper itself. Otherwise the file your own tool writes, such as matugen."
+help = "Empty: dbar reads the wallpaper itself. Otherwise a file with colours that something else writes."
 type = "text"
 default = ""
 advanced = true
@@ -1064,44 +1072,6 @@ type = "text"
 default = "~/Pictures/wallpapers"
 [[setting]]
 in = ["wallpaper"]
-key = "command"
-name = "Command that applies a wallpaper"
-help = "For a tool of your own. It gets the image as its last word. Empty: dbar does it."
-type = "text"
-default = ""
-advanced = true
-[[setting]]
-in = ["wallpaper"]
-key = "preview"
-name = "Command that reads a picture's colours"
-help = "For a tool of your own. It gets the image as $1, a colour mode as $2, and prints colours the way matugen does. Empty: dbar does it."
-type = "text"
-default = ""
-advanced = true
-[[setting]]
-in = ["wallpaper"]
-key = "styles"
-name = "Colour modes of your tool"
-help = "The names it knows, separated by commas."
-type = "list"
-default = []
-advanced = true
-[[setting]]
-in = ["wallpaper"]
-key = "style_file"
-name = "File with the chosen colour mode"
-help = "dbar writes one of those names into it, and your tool reads it."
-type = "text"
-default = ""
-advanced = true
-[[setting]]
-in = ["wallpaper"]
-key = "style"
-type = "text"
-default = ""
-hidden = true
-[[setting]]
-in = ["wallpaper"]
 key = "own_styles"
 type = "icons"
 hidden = true
@@ -1110,17 +1080,6 @@ in = ["wallpaper"]
 key = "favorites"
 type = "list"
 default = []
-hidden = true
-[[setting]]
-in = ["wallpaper"]
-key = "apps"
-type = "text"
-default = ""
-hidden = true
-[[setting]]
-in = ["wallpaper"]
-key = "modes"
-type = "layout"
 hidden = true
 
 [[setting]]
