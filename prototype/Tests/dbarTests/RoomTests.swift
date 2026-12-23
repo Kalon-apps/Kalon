@@ -3,7 +3,7 @@ import Testing
 
 @testable import dbar
 
-/// The bar at another edge: OmniWM's gaps go along, and what the person chose stays.
+/// The bar at another edge: the window manager's gaps go along, and what the person chose stays.
 @Suite struct RoomForTheBar {
     private let file = """
         local settings = {
@@ -23,10 +23,10 @@ import Testing
         }
         """
     @Test func theSpaceBesideTheBarIsTheOneAskedFor() {
-        let own: OmniWMRoom.Edges = ["top": 14, "bottom": 8, "left": 14, "right": 15]
-        func go(_ gaps: OmniWMRoom.Edges, _ before: OmniWMRoom.Edges, _ edge: String, _ gap: Double) -> (OmniWMRoom.Edges, OmniWMRoom.Edges) {
-            let new = OmniWMRoom.added(gaps, before: before, edge, bar: 45, gap: gap, notch: 32)
-            return (OmniWMRoom.moved(gaps, from: before, to: new), new)
+        let own: WindowRoom.Edges = ["top": 14, "bottom": 8, "left": 14, "right": 15]
+        func go(_ gaps: WindowRoom.Edges, _ before: WindowRoom.Edges, _ edge: String, _ gap: Double) -> (WindowRoom.Edges, WindowRoom.Edges) {
+            let new = WindowRoom.added(gaps, before: before, edge, bar: 45, gap: gap, notch: 32)
+            return (WindowRoom.moved(gaps, from: before, to: new), new)
         }
         var (gaps, added) = go(own, [:], "left", 6)
         #expect(gaps == ["top": 46, "bottom": 8, "left": 51, "right": 15])
@@ -38,36 +38,38 @@ import Testing
         #expect(gaps == ["top": 46, "bottom": 8, "left": 14, "right": 45])
         (gaps, added) = go(gaps, added, "top", 10)
         #expect(gaps == ["top": 55, "bottom": 8, "left": 14, "right": 15])
-        #expect(OmniWMRoom.added(own, before: [:], "left", bar: 0, gap: 20, notch: 32)["left"] == 0)  // a bar that hides itself takes nothing
+        #expect(WindowRoom.added(own, before: [:], "left", bar: 0, gap: 20, notch: 32)["left"] == 0)  // a bar that hides itself takes nothing
     }
     @Test func roundTheScreenAndBack() throws {
-        let start = try #require(OmniWMRoom.read(file))
+        let start = try #require(WindowRoom.read(file))
         #expect(start == ["top": 46, "bottom": 8, "left": 14, "right": 15.5])
-        func taken(_ edge: String) -> OmniWMRoom.Edges { OmniWMRoom.taken(edge, bar: ["left", "right"].contains(edge) ? 45 : 39, notch: 32) }
+        func taken(_ edge: String) -> WindowRoom.Edges { WindowRoom.taken(edge, bar: ["left", "right"].contains(edge) ? 45 : 39, notch: 32) }
         // The gap at the top has room for the bar already, so turning it on changes nothing.
-        let known = OmniWMRoom.guess(start, taken("top"))
-        #expect(OmniWMRoom.moved(start, from: known, to: taken("top")) == start)
-        let left = OmniWMRoom.moved(start, from: known, to: taken("left"))
+        let known = WindowRoom.guess(start, taken("top"))
+        #expect(WindowRoom.moved(start, from: known, to: taken("top")) == start)
+        let left = WindowRoom.moved(start, from: known, to: taken("left"))
         #expect(left == ["top": 39, "bottom": 8, "left": 59, "right": 15.5])  // still below the notch
-        let right = OmniWMRoom.moved(left, from: taken("left"), to: taken("right"))
+        let right = WindowRoom.moved(left, from: taken("left"), to: taken("right"))
         #expect(right["left"] == 14 && right["right"] == 60.5)
-        let text = OmniWMRoom.write(right, into: file)
-        #expect(OmniWMRoom.read(text) == right && text.contains("other = { top = 3 }") && text.contains("right = 60.5,") && text.contains("size = 10"))
-        #expect(OmniWMRoom.write(OmniWMRoom.moved(right, from: taken("right"), to: taken("top")), into: text) == file)
+        let text = WindowRoom.write(right, into: file)
+        #expect(WindowRoom.read(text) == right && text.contains("other = { top = 3 }") && text.contains("right = 60.5,") && text.contains("size = 10"))
+        #expect(WindowRoom.write(WindowRoom.moved(right, from: taken("right"), to: taken("top")), into: text) == file)
     }
     @Test func smallGapsAreMadeLarger() {
         let gaps = ["top": 8.0, "bottom": 8, "left": 8, "right": 8]
-        let taken = OmniWMRoom.taken("left", bar: 45, notch: 0)
-        #expect(OmniWMRoom.moved(gaps, from: OmniWMRoom.guess(gaps, taken), to: taken) == ["top": 8, "bottom": 8, "left": 53, "right": 8])
+        let taken = WindowRoom.taken("left", bar: 45, notch: 0)
+        #expect(WindowRoom.moved(gaps, from: WindowRoom.guess(gaps, taken), to: taken) == ["top": 8, "bottom": 8, "left": 53, "right": 8])
     }
     @Test(arguments: ["", "gaps = {}", "gaps = { outer = { top = 1 } }", "gaps = { outer = { top = x, bottom = 1, left = 1, right = 1 } }"])
     func aFileItDoesNotKnowIsLeftAlone(_ text: String) {
-        #expect(OmniWMRoom.read(text) == nil)
+        #expect(WindowRoom.read(text) == nil)
     }
-    /// Reads the person's real file, when there is one, and writes nothing.
+    /// Reads the person's real files, when there are any, and writes nothing.
     @Test func theRealFileIsUnderstood() throws {
-        guard let text = try? String(contentsOfFile: NSHomeDirectory() + "/.config/omniwm/settings.luau", encoding: .utf8) else { return }
-        #expect(OmniWMRoom.write(try #require(OmniWMRoom.read(text)), into: text) == text)
+        for manager in WindowManager.known {
+            guard let text = try? String(contentsOf: HomeFolder.full(manager.settings), encoding: .utf8) else { continue }
+            #expect(WindowRoom.write(try #require(WindowRoom.read(text)), into: text) == text)
+        }
     }
 }
 

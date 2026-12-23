@@ -1,13 +1,11 @@
 import AppKit
 
-/// Moves the outer gaps of OmniWM along with the bar, so no window lies under it.
+/// Moves the outer gaps of the window manager along with the bar, so no window lies under it.
 ///
 /// Only the four numbers in its settings file are changed, and only by what the bar takes: the person's own gaps stay what they were.
-enum OmniWMRoom {
+enum WindowRoom {
     typealias Edges = [String: Double]
-    static var file: URL { HomeFolder.full("~/.config/omniwm/settings.luau").real }
-    private static var memory: URL { HomeFolder.full("~/Library/Application Support/dbar/omniwm-room.json") }
-    static var possible: Bool { FileManager.default.fileExists(atPath: file.path) }
+    private static var memory: URL { HomeFolder.full("~/Library/Application Support/dbar/wm-room.json") }
 
     /// What is not free at each edge: the bar, and the camera notch when the bar is somewhere else.
     static func taken(_ position: String, bar: Double, notch: Double) -> Edges {
@@ -58,11 +56,12 @@ enum OmniWMRoom {
     }
 
     /// Off leaves the gaps as they are.
-    static func use(_ on: Bool, _ position: String, bar: Double, gap: Double, notch: Double) {
+    static func use(_ on: Bool, _ position: String, bar: Double, gap: Double, notch: Double, in manager: WindowManager? = .inUse) {
         guard on else {
             try? FileManager.default.removeItem(at: memory)
             return
         }
+        guard let file = manager.map({ HomeFolder.full($0.settings).real }) else { return }
         let known = (try? Data(contentsOf: memory)).flatMap { try? JSONDecoder().decode(Edges.self, from: $0) }
         guard let text = try? String(contentsOf: file, encoding: .utf8), let gaps = read(text) else { return }
         let before = known ?? guess(gaps, taken(position, bar: bar, notch: notch))
@@ -79,6 +78,6 @@ enum OmniWMRoom {
             }
             try FileManager.default.createDirectory(at: memory.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(new).write(to: memory, options: .atomic)
-        } catch { NSLog("dbar could not make room in OmniWM: \(error.localizedDescription)") }
+        } catch { NSLog("dbar could not keep the windows clear of the bar: \(error.localizedDescription)") }
     }
 }

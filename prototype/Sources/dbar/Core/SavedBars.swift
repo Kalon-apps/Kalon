@@ -9,7 +9,7 @@ struct SavedBars {
     /// What a bar is made of. Everything else, such as colours, launcher and notifications, stays as it is.
     private static let parts = ["bar", "style", "group", "widget", "panel"]
     /// These stand in [bar] but are about this Mac.
-    private static let ofThisMac = ["start_at_login", "hide_apple_menu", "omniwm_room", "omniwm_gap", "screens", "saved"]
+    private static let ofThisMac = ["start_at_login", "hide_apple_menu", "wm_room", "wm_gap", "screens", "saved"]
 
     enum Problem: LocalizedError {
         case name

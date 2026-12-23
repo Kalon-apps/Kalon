@@ -30,7 +30,7 @@ enum BarMenuPanel: PanelKind {
             _hidden = State(initialValue: hidden)
             _icons = State(initialValue: SeenIcon.all(hidden: hidden))
             _away = State(initialValue: config.flag("bar", "hide_apple_menu"))
-            _room = State(initialValue: config.flag("bar", "omniwm_room"))
+            _room = State(initialValue: config.flag("bar", "wm_room"))
         }
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
@@ -48,7 +48,7 @@ enum BarMenuPanel: PanelKind {
                 }
                 MenuLine()
                 if AppleMenuBar.canFade { toggle("Keep Apple’s menu bar away", $away, "apple_menu.toggle") }
-                if OmniWMRoom.possible { toggle("Keep OmniWM clear of the bar", $room, "omniwm_room.toggle") }
+                if WindowManager.inUse != nil { toggle("Keep windows clear of the bar", $room, "wm_room.toggle") }
                 MenuLine()
                 entry("Settings…", "settings.open")
                 entry("Edit the settings file", "bar.config")
