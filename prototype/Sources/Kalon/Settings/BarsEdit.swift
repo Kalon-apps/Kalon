@@ -7,7 +7,8 @@ extension SettingsModel {
         let used = config.bars.filter { $0.flag("bar", "enabled") }.map { $0.str("bar", "position") }
         let edge = ["left", "bottom", "right", "top"].first { !used.contains($0) } ?? "left"
         let useful = ["workspaces", "clock", "control", "notifications", "session"]
-        let two = Array((useful.filter(available.contains) + useful).prefix(2))
+        let new = useful.filter(available.contains)
+        let two = Array((new + useful.filter { !new.contains($0) }).prefix(2))
         let name = unusedName(edge + "-bar")
         make(name, ["position": edge, "left": [two[0]], "right": [two[1]]])
     }

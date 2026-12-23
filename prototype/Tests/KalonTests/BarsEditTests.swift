@@ -27,6 +27,17 @@ import Testing
         for _ in 0..<5 { model.undo() }
         #expect(home.text() == start && model.picked == "main")
     }
+    /// With most of them in a bar already, one that is left must not come twice.
+    @Test func aNewBarHasTwoDifferentWidgets() {
+        let useful = ["workspaces", "clock", "control", "notifications", "session"]
+        for free in useful {
+            home.write("[bar]\nleft = \(TomlEdit.literal(useful.filter { $0 != free } as [Any]))\ncenter = []\nright = []\n")
+            let model = model()
+            model.addBar()
+            let two = model.shown.widgets
+            #expect(two.count == 2 && two[0] == free && two[1] != free, "\(two)")
+        }
+    }
     @Test func everythingBelongsToThePickedBar() {
         let model = model()
         model.addBar()
