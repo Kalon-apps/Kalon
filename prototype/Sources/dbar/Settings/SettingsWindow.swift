@@ -30,6 +30,8 @@ struct Page: Identifiable {
 
 struct SettingsWindow: View {
     @ObservedObject var m: SettingsModel
+    /// As wide as the three buttons of the window need, which stand on it.
+    static let narrowSide: CGFloat = 78
     var body: some View { GeometryReader { g in content(narrow: g.size.width < 860) }.onChange(of: m.page, initial: true) { m.meetLauncher() } }
     @ViewBuilder private func content(narrow: Bool) -> some View {
         let page = Page.all.first { $0.id == m.page } ?? Page.all[0]
@@ -69,7 +71,7 @@ struct SettingsWindow: View {
                 } label: {
                     side("Settings file", "doc.text", narrow)
                 }.help("Open the settings file")
-            }.padding(narrow ? 10 : 12).padding(.top, 34).frame(width: narrow ? 62 : 196).background(ink("on_surface/0.04"))
+            }.padding(narrow ? 18 : 12).padding(.top, 34).frame(width: narrow ? SettingsWindow.narrowSide : 196).background(ink("on_surface/0.04"))
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 16) {
                     heading(page)
