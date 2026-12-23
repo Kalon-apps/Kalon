@@ -528,27 +528,35 @@ struct SettingCards: View {
 /// Which things show, and in what order. Click to switch one on or off, drag to move it.
 struct ArrangeControl: View {
     let setting: Setting, value: [String], put: ([String]) -> Void
+    @StateObject private var carry = Carry()
+    @State private var order: [String]?
     var body: some View {
-        Flow(spacing: 7) {
-            ForEach(value, id: \.self) { name in
-                chip(name, on: true).draggable(mark + name).dropDestination(for: String.self) { items, _ in
-                    guard let item = items.first, item.hasPrefix(mark), let new = Self.moved(String(item.dropFirst(mark.count)), onto: name, in: value) else {
-                        return false
-                    }
-                    withAnimation(.snappy) { put(new) }
-                    return true
-                }
+        let shown = order ?? value
+        CarryArea(carry: carry) {
+            shown
+        } over: { item, spot in
+            let new = Self.moved(item, to: spot, in: shown, carry.frames)
+            if new != shown { withAnimation(.snappy(duration: Motion.still ? 0 : 0.22)) { order = new } }
+        } drop: {
+            if let order, order != value { put(order) }
+        } held: { name in
+            chip(name, on: true).background(ink("surface_container_high"), in: Capsule())
+        } content: {
+            Flow(spacing: 7) {
+                ForEach(shown, id: \.self) { chip($0, on: true).slot($0, in: carry, radius: 15) }
+                ForEach(setting.options.filter { !shown.contains($0) }, id: \.self) { chip($0, on: false) }
             }
-            ForEach(setting.options.filter { !value.contains($0) }, id: \.self) { chip($0, on: false) }
         }
+        .onChange(of: carry.item) { if carry.item == nil { order = nil } }
     }
-    /// Says which list something was dragged from, because several stand on one page.
-    private var mark: String { setting.key + ":" }
-    /// Dropped on something further along, it goes behind it; otherwise in front. nil when nothing moves.
-    static func moved(_ item: String, onto other: String, in list: [String]) -> [String]? {
-        guard item != other, let from = list.firstIndex(of: item), let to = list.firstIndex(of: other) else { return nil }
-        var new = list
-        new.insert(new.remove(at: from), at: to)
+    /// The list with one thing where the pointer is: in front of the first one whose middle comes after it, reading line by line.
+    static func moved(_ item: String, to spot: CGPoint, in list: [String], _ frames: [String: CGRect]) -> [String] {
+        var new = list.filter { $0 != item }
+        let next = new.firstIndex { name in
+            guard let box = frames[name] else { return false }
+            return spot.y < box.minY || (spot.y <= box.maxY && spot.x < box.midX)
+        }
+        new.insert(item, at: next ?? new.count)
         return new
     }
     private func chip(_ name: String, on: Bool) -> some View {

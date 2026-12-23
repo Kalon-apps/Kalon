@@ -30,7 +30,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 700, height: 480)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SettingsWindow(m: m))
+        window.contentView = EagerHost(rootView: SettingsWindow(m: m))
         window.delegate = self
         if !CommandLine.arguments.contains("--snapshot") {
             window.center()
@@ -44,6 +44,10 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if let i = args.firstIndex(of: "--scroll"), args.count > i + 2, let w = Double(args[i + 1]), let h = Double(args[i + 2]) {
             ScrollCheck.run(window, NSSize(width: w, height: h)) { [m] in m.objectWillChange.send() }
+            return
+        }
+        if let i = args.firstIndex(of: "--drag"), args.count > i + 4, let w = Double(args[i + 2]), let h = Double(args[i + 3]) {
+            DragCheck.run(window, args[i + 1], NSSize(width: w, height: h), args[i + 4])
             return
         }
         window.makeKeyAndOrderFront(nil)
@@ -103,5 +107,17 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ])
         add("Go", Page.all.enumerated().map { ($1.name, #selector(turn), "\($0 + 1)", self) })
         NSApp.mainMenu = bar
+    }
+}
+
+/// A click that comes from another app counts at once. Normally macOS uses it up for bringing the window to the front.
+final class EagerHost<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+    /// What scrolls refuses such a click, and cannot be told otherwise. So this view takes it in its place.
+    override func hitTest(_ point: NSPoint) -> NSView? { taker(at: point, of: NSApp.currentEvent) }
+    func taker(at point: NSPoint, of event: NSEvent?) -> NSView? {
+        let found = super.hitTest(point)
+        guard let event, event.type == .leftMouseDown, window?.isKeyWindow == false else { return found }
+        return found?.acceptsFirstMouse(for: event) == false ? self : found
     }
 }

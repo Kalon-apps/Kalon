@@ -102,12 +102,6 @@ import Testing
         for _ in 0..<7 { model.undo() }
         #expect(home.text() == start && !model.canUndo)
     }
-    @Test func droppingMovesWithinOneListOnly() {
-        let list = ["a", "b", "c", "d"]
-        #expect(ArrangeControl.moved("a", onto: "c", in: list) == ["b", "c", "a", "d"])
-        #expect(ArrangeControl.moved("d", onto: "b", in: list) == ["a", "d", "b", "c"])
-        #expect(ArrangeControl.moved("a", onto: "a", in: list) == nil && ArrangeControl.moved("weather", onto: "a", in: list) == nil)
-    }
     @Test func removingAnExtensionTakesItsSettingsAlong() {
         home.write("name = \"Test\"\n[[setting]]\nkey = \"town\"\ntype = \"text\"\n", to: "extensions/one-to-remove/extension.toml")
         home.write("", to: "extensions/one-to-remove/main.lua")

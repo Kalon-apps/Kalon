@@ -209,10 +209,13 @@ final class SettingsModel: ObservableObject {
     }
     var available: [String] {
         let shown = Set(config.widgets)
+        return addable.filter { !shown.contains($0) }
+    }
+    /// Everything that could be in the bar, in one fixed order.
+    var addable: [String] {
         let custom = (config.user["widget"] as? Table ?? [:]).filter { ($0.value as? Table)?["run"] != nil || ($0.value as? Table)?["type"] != nil }.keys
             .sorted()
-        return
-            (WidgetKinds.ready + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom).filter { !shown.contains($0) }
+        return WidgetKinds.ready + Extension.list(dir.appendingPathComponent("extensions")).map(\.id) + custom
     }
     enum Place: Equatable {
         case before(String)
@@ -222,14 +225,16 @@ final class SettingsModel: ObservableObject {
     }  // before an item, at the end of a side, inside a group, not in the bar
 
     /// item is "w:clock" or "g:system".
-    func move(_ item: String, to place: Place) {
-        var l = lanes()
+    func move(_ item: String, to place: Place) { if let new = Self.arranged(lanes(), item, to: place) { write(new) } }
+    /// The bar with one thing somewhere else. nil when it cannot go there.
+    static func arranged(_ lanes: [String: [Entry]], _ item: String, to place: Place) -> [String: [Entry]]? {
+        var l = lanes
         let name = String(item.dropFirst(2))
         let isGroup = item.hasPrefix("g:")
-        if case .before(let t) = place, t == item { return }
-        if isGroup, case .inGroup = place { return }
+        if case .before(let t) = place, t == item { return nil }
+        if isGroup, case .inGroup = place { return nil }
         var moved = Entry(group: isGroup ? name : nil, widgets: isGroup ? [] : [name])
-        for s in Self.sides {
+        for s in sides {
             if isGroup, let i = l[s]!.firstIndex(where: { $0.group == name }) { moved = l[s]!.remove(at: i) }
             if !isGroup {
                 l[s] = l[s]!.compactMap { e in
@@ -243,21 +248,36 @@ final class SettingsModel: ObservableObject {
         switch place {
         case .out: break
         case .end(let s): l[s]!.append(moved)
-        case .inGroup(let g): for s in Self.sides { if let i = l[s]!.firstIndex(where: { $0.group == g }) { l[s]![i].widgets.append(name) } }
+        case .inGroup(let g): for s in sides { if let i = l[s]!.firstIndex(where: { $0.group == g }) { l[s]![i].widgets.append(name) } }
         case .before(let t):
-            for s in Self.sides {
+            let other = String(t.dropFirst(2))
+            for s in sides {
                 if let i = l[s]!.firstIndex(where: { $0.id == t }) {
                     l[s]!.insert(moved, at: i)
                     break
                 }
-                if let i = l[s]!.firstIndex(where: { $0.group != nil && $0.widgets.contains(String(t.dropFirst(2))) }) {
-                    guard !isGroup else { return }
-                    l[s]![i].widgets.insert(name, at: l[s]![i].widgets.firstIndex(of: String(t.dropFirst(2)))!)
+                if let i = l[s]!.firstIndex(where: { $0.group != nil && $0.widgets.contains(other) }) {
+                    guard !isGroup else { return nil }
+                    l[s]![i].widgets.insert(name, at: l[s]![i].widgets.firstIndex(of: other)!)
                     break
                 }
             }
         }
-        write(l)
+        return l
+    }
+    /// Where something would stand if it were let go here. Everything is judged by its middle, so a place never changes back and forth
+    /// while the others make room, and the space between two things is as good as the things themselves. nil is nowhere.
+    static func place(of item: String, at spot: CGPoint, in lanes: [String: [Entry]], _ frames: [String: CGRect]) -> Place? {
+        if frames["out"]?.contains(spot) == true { return .out }
+        guard frames["lanes"]?.contains(spot) == true else { return nil }
+        func far(_ side: String) -> CGFloat { frames["lane:" + side].map { max($0.minX - spot.x, spot.x - $0.maxX, 0) } ?? .infinity }
+        let side = sides.min { far($0) < far($1) }!
+        let others = lanes[side]!.filter { $0.id != item }
+        func above(_ name: String) -> Bool { frames[name].map { spot.y < $0.midY } ?? false }
+        if !item.hasPrefix("g:"), let box = others.first(where: { $0.group != nil && frames[$0.id]?.contains(spot) == true }) {
+            return box.widgets.map { "w:" + $0 }.first { $0 != item && above($0) }.map(Place.before) ?? .inGroup(box.group!)
+        }
+        return others.first { above($0.id) }.map { .before($0.id) } ?? .end(side)
     }
     /// A second clock, a gap or a piece of text: as many as you like.
     func add(_ type: String) {
