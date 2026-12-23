@@ -461,6 +461,18 @@ private func running(_ mark: String) -> Int {
             "dbar.settings.pairs = { 'USD/EUR', 'btc/usd', 'what' }")
         #expect(rates.text == "USD 0.8512" && words(rates).contains("BTC in USD | 97000") && words(rates).contains("“what” should look like"))
     }
+    @Test func howFastTheInternetIs() async throws {
+        let idle = try await store("speed-test", "", until: { !$0.panel.isEmpty })
+        #expect(idle.text.isEmpty && idle.panel.contains { $0["action"] as? String == "send.test" }, "it measures nothing by itself")
+        #expect(words(idle).contains("MB"), "says what a test costs")
+        let answer =
+            #"dbar.run = function(c) assert(c:find('networkQuality')) return '{"dl_throughput":131183168,"ul_throughput":21500000,"base_rtt":28.6,"responsiveness":812.4}' end"#
+        let done = try await store("speed-test", answer, until: { $0.text.contains("131") }) { $0.send("test", nil) }
+        #expect(done.text == "131 Mbps" && words(done).contains("Download | 131 Mbps") && words(done).contains("Upload | 21.5 Mbps"))
+        #expect(words(done).contains("Delay | 29 ms"))
+        let offline = try await store("speed-test", "dbar.run = function() return '' end", until: { words($0).contains("online") }) { $0.send("test", nil) }
+        #expect(offline.panel.contains { $0["action"] as? String == "send.test" })
+    }
     @Test func gitHub() async throws {
         let answers =
             #"dbar.run = function(c) if c:find('notifications') then return '[{"subject":{"title":"A bug","url":"https://api.github.com/repos/a/b/pulls/7"},"repository":{"name":"b"}}]' end return '[{"title":"Please look","url":"https://github.com/a/b/pull/9","repository":{"name":"b"}}]' end"#

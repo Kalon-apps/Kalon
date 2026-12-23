@@ -1,0 +1,12 @@
+name = "Internet speed"
+version = "1.0.0"
+author = "dbar"
+description = "Measures how fast your internet is, when you ask."
+icon = "gauge.with.dots.needle.67percent"
+permissions = ["commands"]
+
+[[setting]]
+key = "result"
+name = "Keep the last result in the bar"
+type = "switch"
+default = true
