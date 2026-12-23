@@ -69,7 +69,8 @@ enum Bars {
 /// The names of screens, as they are typed and as they stand in the file.
 enum Screens {
     static let words = ["all", "main"]
-    static var connected: [String] { NSScreen.screens.map(\.localizedName) }
+    /// AppKit knows them only on the main thread, where the bars and the settings app read the file. Elsewhere none counts as known.
+    static var connected: [String] { Thread.isMainThread ? NSScreen.screens.map(\.localizedName) : [] }
 
     /// The screen meant by a part of its name that begins a word, such as "dell". nil when none is meant, or more than one.
     static func called(_ typed: String, in connected: [String] = connected) -> String? {

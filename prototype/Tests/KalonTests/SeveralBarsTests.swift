@@ -121,6 +121,10 @@ import Testing
         }
         #expect(problem("Retnia")?.contains("“Retina”") == true && problem("DLEL U2720Q")?.contains("“DELL U2720Q”") == true)
     }
+    /// Asking AppKit from there ends the program now and then.
+    @Test func awayFromTheMainThreadNoScreenIsAskedFor() async {
+        #expect(await Task.detached { Screens.connected }.value == [] && Screens.connected.count == NSScreen.screens.count)
+    }
     @Test func aScreenThatIsUnpluggedIsNoMistake() {
         #expect(problem("LG") == nil)
         #expect(problem("DELL U2719Q") == nil && problem("Studio Display XDR") == nil && problem("TV") == nil && problem("mian", "Dell") == nil)
