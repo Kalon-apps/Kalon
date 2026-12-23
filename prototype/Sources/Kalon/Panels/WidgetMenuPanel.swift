@@ -3,7 +3,8 @@ import SwiftUI
 /// What a right click on one widget offers. All of it comes from the settings list and the widget's kind, so a new widget needs nothing here.
 struct WidgetMenu {
     struct Entry { let setting: Setting, value: Any }
-    let name: String, title: String, icon: String, entries: [Entry], actions: [(name: String, title: String)]
+    /// `bar` is the one that was clicked.
+    let name: String, bar: String, title: String, icon: String, entries: [Entry], actions: [(name: String, title: String)]
     /// A mistake in the settings is not something to hide, and has no page of its own.
     let isWidget: Bool
     /// Short enough to take in at once. Everything else is on the widget's page.
@@ -12,6 +13,7 @@ struct WidgetMenu {
     init(_ name: String, _ config: Config) {
         let type = config.type(name)
         self.name = name
+        bar = config.name
         isWidget = type != ProblemKind.name
         (title, icon) = isWidget ? SettingsModel.about(name, config) : ("Settings problem", "exclamationmark.triangle")
         // The widget's own settings first, in the order they are listed, then the shared ones. Only what a small panel can change in place,
@@ -33,7 +35,11 @@ struct WidgetMenu {
         try file.edit { TomlEdit.set($0, ["widget", widget], key, value) }
     }
     /// The same as "Take out of the bar" in Settings, so it can be put back there.
-    static func hide(_ widget: String, in file: URL) { SettingsModel(file: file).move("w:" + widget, to: .out) }
+    static func hide(_ widget: String, from bar: String, in file: URL) {
+        let settings = SettingsModel(file: file)
+        settings.picked = bar
+        settings.move("w:" + widget, to: .out)
+    }
 }
 
 /// The small panel behind a right click on a widget, in the look of the bar's own menu.
@@ -72,12 +78,12 @@ enum WidgetMenuPanel: PanelKind {
                     Row {
                         guard let file = (NSApp.delegate as? PanelApp)?.file else { return }
                         close()
-                        WidgetMenu.hide(menu.name, in: file.url)
+                        WidgetMenu.hide(menu.name, from: menu.bar, in: file.url)
                     } label: {
                         Text("Hide from the bar")
                     }
                     Row {
-                        Actions.perform("settings.widget.\(menu.name)")
+                        Actions.perform("settings.widget.\(menu.name).\(menu.bar)")
                     } label: {
                         Text("All options…")
                     }

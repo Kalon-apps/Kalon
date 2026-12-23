@@ -163,7 +163,7 @@ extension SettingsModel {
             sorted.prefix(12).map { list in Found(place: list[0].place, open: list[0].open, items: list.prefix(8).map { (s: $0.setting, t: $0.target) }) }
         )
     }
-    /// "look", "look.panels", "look.bar.side", "bar.side", "widget.weather", "widget.workspaces.empty", "group.system"
+    /// "look", "look.panels", "look.bar.side", "bar.side", "widget.weather", "widget.weather.side", "widget.workspaces.empty", "group.system"
     func open(_ place: String) {
         let parts = place.split(separator: ".").map(String.init)
         guard let first = parts.first else { return }
@@ -178,6 +178,7 @@ extension SettingsModel {
             if parts.count > 1 {
                 widget = first + "." + parts[1]
                 if !isAtTheBar { pick(theOneWith: parts[1]) }  // from somewhere else, so nobody has said which bar
+                pick(parts.dropFirst(2))
             }
         case "bar":
             page = first

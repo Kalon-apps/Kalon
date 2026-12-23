@@ -148,3 +148,70 @@ import Testing
         #expect(!PanelLook(config, theme).attached && PanelLook(side, theme).attached)
     }
 }
+
+/// Two bars with the same widget: what is clicked at one happens at that one.
+@MainActor @Suite(.serialized) final class MenusOfTheClickedBar {
+    private let home = Home("[bar]\nleft = [\"clock\"]\ncenter = []\nright = []\n[bars.side]\nposition = \"left\"\nleft = [\"clock\", \"music\"]\n")
+    private let config: Config, bars: [Bar]
+    init() throws {
+        Rehearsal.unseen = true
+        config = try home.config(home.text()!)
+        var none: [Bar] = []
+        bars = Bar.all(config, Theme(config: config), problem: nil, on: Array(NSScreen.screens.prefix(1)), after: &none)
+        BarApp(file: home.file).bars = bars
+    }
+    private func leave() {
+        BarApp.shared.bars = []
+        bars.forEach { $0.remove() }
+    }
+    private func widgets(_ bar: String) throws -> [String]? { try Config(file: SettingsFile(home.file)).bar(bar)?.widgets }
+
+    @Test func hidingAWidgetTakesItOutOfThatBar() throws {
+        defer { leave() }
+        let side = try #require(config.bar("side"))
+        #expect(WidgetMenu("clock", side).bar == "side" && WidgetMenu("clock", config).bar == "main")
+        WidgetMenu.hide("music", from: "main", in: home.file)
+        #expect(try widgets("side") == ["clock", "music"], "it is not in the main bar")
+        WidgetMenu.hide("clock", from: "side", in: home.file)
+        #expect(try widgets("main") == ["clock"] && widgets("side") == ["music"])
+    }
+    @Test func allOptionsShowThatBar() {
+        defer { leave() }
+        let settings = SettingsModel(file: home.file)
+        settings.open("widget.clock.side")
+        #expect(settings.picked == "side" && settings.widget == "widget.clock")
+        settings.open("widget.clock.main")
+        #expect(settings.picked == "main")
+        settings.open("widget.clock.nobody")
+        #expect(settings.picked == "main" && settings.widget == "widget.clock")
+    }
+    /// A second right click closes the menu only where it is open.
+    @Test func aRightClickOpensTheMenuThere() {
+        defer { leave() }
+        let panels = PanelClient { .init(program: "/bin/cat", arguments: []) }
+        defer { panels.quit() }
+        for bar in bars + bars {
+            panels.openOwnMenu(in: bar, at: .zero)
+            #expect(panels.open?.name == bar.name && panels.open?.bar == bar.panel.frame)
+        }
+        panels.openOwnMenu(in: bars[1], at: .zero)
+        #expect(!panels.isOpen)
+        let icon = MenuBarIcon(id: "some", name: "Some", bundle: "", pid: getpid(), index: 0, element: AXUIElementCreateApplication(getpid()), hint: "Some")
+        for bar in bars {
+            panels.openMenu(of: icon, from: bar.widgets[0], box: .zero)
+            #expect(panels.open?.kind == "menu" && panels.open?.name == bar.name)
+        }
+        panels.openMenu(of: icon, from: bars[1].widgets[0], box: .zero)
+        #expect(!panels.isOpen)
+    }
+    /// "Open calendar" in the menu of the clock at the side: its menu is closed by then, and the main bar has a clock as well.
+    @Test func whatAMenuOpensStaysAtItsBar() async throws {
+        defer { leave() }
+        let replies = [PanelReply.closed, .openPanel("calendar", widget: "clock")].map { String(decoding: Wire.line($0), as: UTF8.self) }
+        let panels = PanelClient { .init(program: "/bin/sh", arguments: ["-c", "read one; echo '\(replies[0])'; echo '\(replies[1])'; exec cat >/dev/null"]) }
+        defer { panels.quit() }
+        panels.toggle("widget", from: bars[1].widgets[0], widget: "clock")
+        #expect(panels.open?.name == "side")
+        #expect(await wait(3) { panels.open?.kind == "calendar" } && panels.open?.name == "side" && panels.open?.edge == "left")
+    }
+}

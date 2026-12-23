@@ -4,7 +4,8 @@ import AppKit
 final class BarApp: NSObject, NSApplicationDelegate {
     static var shared: BarApp!
     let file: SettingsFile, panels = PanelClient(), themer = Themer(), wallpapers = WallpaperTurn(), shelf = NotchShelf(), trail = LoadTrail()
-    private(set) var bars: [Bar] = [], problem: String?
+    var bars: [Bar] = []
+    private(set) var problem: String?
     private(set) var config: Config, theme: Theme
     private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = OutOfSight(), shown = Data()
 
@@ -196,7 +197,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
 
 extension BarApp: Bridge {
     func openPanel(_ kind: String, from view: NSView?, widget: String?) { panels.toggle(kind, from: view, widget: widget) }
-    func openMenu(of app: String) { _ = bars.contains { $0.openMenu(of: app) } }
+    func openMenu(of app: String) { _ = (bars.filter(isInSight) + bars).contains { $0.openMenu(of: app) } }
     func send(_ message: String, _ value: SentValue?, to widget: String) { Feeders.shared.send(widget, message, value) }
     func runCommand(_ command: String, for widget: String?) {
         run("/bin/sh", ["-c", command], folder: config.dir.path) { _ in if let widget { Feeders.shared.refresh(widget) } }

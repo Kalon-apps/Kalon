@@ -50,7 +50,7 @@ enum BarMenuPanel: PanelKind {
                 if AppleMenuBar.canFade { toggle("Keep Apple’s menu bar away", $away, "apple_menu.toggle") }
                 if WindowManager.inUse() != nil { toggle("Keep windows clear of the bar", $room, "wm_room.toggle") }
                 MenuLine()
-                entry("Settings…", "settings.open")
+                entry("Settings…", "settings.bar." + config.name)
                 entry("Edit the settings file", "bar.config")
                 entry("Reload", "bar.reload")
                 entry("Quit Kalon", "bar.quit")

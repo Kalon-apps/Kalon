@@ -110,7 +110,7 @@ import Testing
     }
     @Test func hidingTakesItOutOfTheBar() throws {
         let home = Home("[bar]\nleft = [\"clock\", \"music\"]\ncenter = []\nright = [\"g\"]\n[group.g]\nwidgets = [\"volume\", \"wifi\"]\n")
-        for name in ["music", "wifi"] { WidgetMenu.hide(name, in: home.file) }
+        for name in ["music", "wifi"] { WidgetMenu.hide(name, from: "main", in: home.file) }
         #expect(try Config(file: SettingsFile(home.file)).widgets == ["clock", "volume"])
     }
 }

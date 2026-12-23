@@ -7,6 +7,9 @@ final class PanelClient {
     private(set) var open: PanelRequest? { didSet { if open?.kind != PanelRequest.wallpapers { preview.end() } } }
     let preview = ColorPreview()
     var isOpen: Bool { open != nil }
+    /// The last one, open or not. What is opened from it stays at its bar.
+    private var last: PanelRequest?
+    private var here: Bar? { last.flatMap { last in BarApp.shared.bars.first { $0.name == last.name && $0.screen.frame.intersects(last.bar) } } }
     var isRunning: Bool { program.isRunning }
     private lazy var program = makeProgram()
     private let recipe: () -> Child.Recipe
@@ -20,14 +23,14 @@ final class PanelClient {
     /// Starts the panel program ahead of a click, so the first panel is there at once.
     func prepare() { program.start() }
 
-    func toggle(_ kind: String, from view: NSView?, widget: String?) {
+    func toggle(_ kind: String, from view: NSView?, widget: String?, at bar: Bar? = nil) {
         // "panel.lyrics" opens what the widget of that name would show.
         if widget == nil, FeedSource.shared.feeds[kind] != nil {
-            toggle("script", from: view ?? BarApp.shared.bar(opening: kind, kind)?.widget(kind), widget: kind)
+            toggle("script", from: view ?? bar?.widget(kind) ?? BarApp.shared.bar(opening: kind, kind)?.widget(kind), widget: kind, at: bar)
             return
         }
         if kind == "widget", widget == nil { return }  // a widget's menu is nobody's without a widget
-        var request = request(kind, widget, view, view?.bounds)
+        var request = request(kind, widget, view, view?.bounds, at: bar)
         if kind == "script" {
             guard let feed = FeedSource.shared.feeds[widget ?? ""], !feed.panel.isEmpty else { return }
             request.feed = JSON.data(feed.panel)
@@ -38,13 +41,14 @@ final class PanelClient {
     /// Below something that is not part of a bar, such as the notch.
     func toggle(_ kind: String, under box: NSRect, beside bars: [Standing] = []) {
         toggle(PanelRequest(kind: kind, anchor: box, bar: box, edge: "top", bars: bars))
+        last = nil
     }
     /// The bar's own menu, where it was clicked.
-    func openOwnMenu(in bar: Bar, at spot: NSPoint) { toggle(request("bar", nil, bar, NSRect(origin: spot, size: .zero))) }
+    func openOwnMenu(in bar: Bar, at spot: NSPoint) { toggle(request("bar", nil, bar, NSRect(origin: spot, size: .zero)), moving: true) }
     func openMenu(of icon: MenuBarIcon, from view: NSView, box: NSRect) {
         var request = request("menu", nil, view, box)
         request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name)
-        toggle(request)
+        toggle(request, moving: true)
         MenuBarIconsSource.shared.peek(after: 5, rest: 60)  // what was chosen there often changes the icon
     }
     func close() {
@@ -78,7 +82,7 @@ final class PanelClient {
             close()
             return
         }
-        open = request
+        (open, last) = (request, request)
         prepare()
         var request = request
         if request.kind.hasPrefix("control") {
@@ -92,13 +96,13 @@ final class PanelClient {
         tell(.open(request))
     }
     /// Without a view, the panel appears where the last one was, or in the middle of its bar. Without any bar it hangs below the notch.
-    private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?) -> PanelRequest {
-        let bar = view.flatMap { $0.window?.contentView as? Bar } ?? BarApp.shared.bar(opening: kind, widget)
+    private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?, at place: Bar? = nil) -> PanelRequest {
+        let bar = view.flatMap { $0.window?.contentView as? Bar } ?? place ?? BarApp.shared.bar(opening: kind, widget)
         let frame = bar?.panel.frame ?? NotchShelf.place
-        let place =
+        let spot =
             view.flatMap { view in view.window?.convertToScreen(view.convert(box ?? view.bounds, to: nil)) } ?? (open?.bar == frame ? open?.anchor : nil)
             ?? NSRect(x: frame.midX, y: frame.midY, width: 0, height: 0)
-        return PanelRequest(kind: kind, widget: widget ?? "", anchor: place, bar: frame, edge: bar?.position ?? "top", name: bar?.name ?? Config.main, bars: BarApp.shared.standing)
+        return PanelRequest(kind: kind, widget: widget ?? "", anchor: spot, bar: frame, edge: bar?.position ?? "top", name: bar?.name ?? Config.main, bars: BarApp.shared.standing)
     }
     private func tell(_ order: PanelOrder) { program.send(Wire.line(order)) }
 
@@ -113,7 +117,7 @@ final class PanelClient {
         var app: BarApp { BarApp.shared }
         switch reply {
         case .closed: open = nil
-        case .openPanel(let kind, let widget): toggle(kind, from: nil, widget: widget)
+        case .openPanel(let kind, let widget): toggle(kind, from: nil, widget: widget, at: here)
         case .openMenu(let name): app.openMenu(of: name)
         case .openSettings(let page): app.openSettings(page)
         case .send(let message, let value, let widget): app.send(message, value, to: widget)
