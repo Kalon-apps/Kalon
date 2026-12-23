@@ -107,7 +107,9 @@ func run(_ program: String, _ arguments: [String], folder: String? = nil, limit:
     var child: Child!
     func finish() {
         once[ObjectIdentifier(child)] = nil
-        done?(output)
+        let all = output
+        output = Data()  // the time limit below holds on to this for as long as it runs
+        done?(all)
     }
     child = Child(
         .init(program: program, arguments: arguments, folder: folder),

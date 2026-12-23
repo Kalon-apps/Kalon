@@ -159,15 +159,26 @@ private final class Person: ObservableObject {
         }
     }
     /// It is written as "JPEGPhoto:", and then as pairs of digits.
-    private static func bytes(_ said: Data) -> Data? {
-        guard let start = said.firstIndex(of: 10) else { return nil }
-        var bytes = Data(capacity: said.count / 2)
+    private static func bytes(_ said: Data) -> Data? { said.firstIndex(of: 10).map { Data(pairsOfDigits: said[$0...]) } }
+}
+
+extension Data {
+    /// "48 69" are two bytes. Whatever is no digit is passed over.
+    init(pairsOfDigits text: Data) {
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(text.count / 2)
         var half: UInt8?
-        for letter in said[start...] {
-            guard let digit = Character(UnicodeScalar(letter)).hexDigitValue else { continue }
-            if let first = half { bytes.append(first << 4 | UInt8(digit)) }
-            half = half == nil ? UInt8(digit) : nil
+        for letter in text {
+            let digit: UInt8
+            switch letter {
+            case UInt8(ascii: "0")...UInt8(ascii: "9"): digit = letter - UInt8(ascii: "0")
+            case UInt8(ascii: "a")...UInt8(ascii: "f"): digit = letter - UInt8(ascii: "a") + 10
+            case UInt8(ascii: "A")...UInt8(ascii: "F"): digit = letter - UInt8(ascii: "A") + 10
+            default: continue
+            }
+            if let first = half { bytes.append(first << 4 | digit) }
+            half = half == nil ? digit : nil
         }
-        return bytes
+        self.init(bytes)
     }
 }

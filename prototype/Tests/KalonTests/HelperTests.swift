@@ -510,7 +510,11 @@ private func running(_ mark: String) -> Int {
     }
 }
 
-@Suite struct SpareMemoryTests {
+@Suite struct LightnessTests {
+    @Test func aPictureWrittenAsDigits() {
+        #expect(Data(pairsOfDigits: Data(" ffd8 0A\n 1b xyz c0 7".utf8)) == Data([0xff, 0xd8, 0x0a, 0x1b, 0xc0]))
+        #expect(Data(pairsOfDigits: Data()).isEmpty)
+    }
     /// What the person's own commands and the extensions start with is not changed by how Kalon keeps its memory.
     @Test func onlyKalonsOwnProgramsGiveMemoryBackAtOnce() {
         setenv("MallocSpaceEfficient", "1", 1)
