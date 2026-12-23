@@ -14,7 +14,7 @@ for word in CommandLine.arguments.dropFirst().map({ $0.trimmingCharacters(in: .w
 let limit = Int(size * 1_000_000)
 
 /// Tests bring one of their own, so that nobody's clipboard is touched.
-let board = ProcessInfo.processInfo.environment["DBAR_CLIPBOARD"].map { NSPasteboard(name: .init($0)) } ?? .general
+let board = ProcessInfo.processInfo.environment["KALON_CLIPBOARD"].map { NSPasteboard(name: .init($0)) } ?? .general
 if files.isEmpty { files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [] }
 if files.isEmpty, let picture = board.data(forType: .png) ?? board.data(forType: .tiff) {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("Picture.png")

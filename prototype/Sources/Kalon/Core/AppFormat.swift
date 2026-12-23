@@ -149,7 +149,7 @@ struct AppFormat: Identifiable {
             # line = { file = "~/.config/\(id)/config", text = "include colours.conf" }
             # A command that makes the running app look again:
             # run = "pkill -USR1 my-app"
-            # It starts in this folder with DBAR_MODE=dark or light, so it can also be a program here: run = "sh apply.sh"
+            # It starts in this folder with KALON_MODE=dark or light, so it can also be a program here: run = "sh apply.sh"
 
             """.utf8
         ).write(to: folder.appendingPathComponent("app.toml"))

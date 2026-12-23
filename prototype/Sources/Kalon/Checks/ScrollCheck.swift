@@ -30,7 +30,7 @@ enum ScrollCheck {
             pass(down.reversed())
             let steps = times
             times = []
-            for _ in 0..<(ProcessInfo.processInfo.environment["DBAR_AGAIN"].flatMap(Int.init) ?? 20) {
+            for _ in 0..<(ProcessInfo.processInfo.environment["KALON_AGAIN"].flatMap(Int.init) ?? 20) {
                 again()
                 pass([0])
             }

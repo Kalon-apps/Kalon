@@ -1,14 +1,14 @@
 import AppKit
 
 /// For checking a copy of the bar without touching the running one: `--do "panel.control; wait; click clock 50 left"`.
-/// Steps run two seconds after the start and then every two seconds, or DBAR_PACE seconds, in this copy only.
+/// Steps run two seconds after the start and then every two seconds, or KALON_PACE seconds, in this copy only.
 enum Rehearsal {
     /// A copy that is being checked stays behind everything, so nobody at the computer is disturbed.
-    static let quiet = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] != nil
+    static let quiet = ProcessInfo.processInfo.environment["KALON_REHEARSAL"] != nil
     /// The tests make real windows too, and keep only those out of sight.
     static var unseen = quiet
     /// "banners": this copy stays hidden, but does read and move the real banners of macOS.
-    static let banners = ProcessInfo.processInfo.environment["DBAR_REHEARSAL"] == "banners"
+    static let banners = ProcessInfo.processInfo.environment["KALON_REHEARSAL"] == "banners"
     static func hide(_ window: NSWindow) {
         guard unseen else { return }
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)  // below the wallpaper
@@ -22,7 +22,7 @@ enum Rehearsal {
     }
 
     static func play(_ script: String) {
-        let pace = ProcessInfo.processInfo.environment["DBAR_PACE"].flatMap(Double.init) ?? 2
+        let pace = ProcessInfo.processInfo.environment["KALON_PACE"].flatMap(Double.init) ?? 2
         for (index, step) in script.components(separatedBy: ";").map({ $0.trimmingCharacters(in: .whitespaces) }).enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(index) * pace) { perform(step.components(separatedBy: " ")) }
         }

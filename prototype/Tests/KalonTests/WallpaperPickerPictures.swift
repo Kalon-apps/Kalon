@@ -5,9 +5,9 @@ import Testing
 @testable import Kalon
 
 /// The whole picker in a window nobody sees, with real clicks.
-/// `DBAR_PICTURES=FOLDER` saves what it looks like there, with the settings in FOLDER/dbar.toml.
+/// `KALON_PICTURES=FOLDER` saves what it looks like there, with the settings in FOLDER/dbar.toml.
 @MainActor @Suite(.serialized) struct ThePickerItself {
-    private nonisolated static let folder = ProcessInfo.processInfo.environment["DBAR_PICTURES"].map { URL(fileURLWithPath: $0) }
+    private nonisolated static let folder = ProcessInfo.processInfo.environment["KALON_PICTURES"].map { URL(fileURLWithPath: $0) }
     private let home = Home("")
     init() {
         #expect(Project.ready)
@@ -351,11 +351,11 @@ import Testing
             return NSBitmapImageRep(cgImage: image)
         }
     }
-    /// Ten times slower than usual: one move to the right, and then that one is taken. `DBAR_LOOK` says in which look.
+    /// Ten times slower than usual: one move to the right, and then that one is taken. `KALON_LOOK` says in which look.
     @Test(.enabled(if: folder != nil)) func film() async throws {
         let folder = Self.folder!, size = CGSize(width: 1512, height: 982)
         var user = try Toml.parse(String(contentsOf: folder.appendingPathComponent("dbar.toml"), encoding: .utf8))
-        let look = ProcessInfo.processInfo.environment["DBAR_LOOK"] ?? "honeycomb"
+        let look = ProcessInfo.processInfo.environment["KALON_LOOK"] ?? "honeycomb"
         user = (["theme": ["mode": "dark"], "wallpaper": ["look": look]] as Table).merged(over: user)
         let shown = Shown(Config(user: user, dir: folder), size, bar: CGRect(x: 0, y: 944, width: 1512, height: 38), start: "tangerines.jpg")
         shown.window.contentView = nil
@@ -378,7 +378,7 @@ import Testing
         }
         shown.close()
     }
-    /// `DBAR_SHOW="dark honeycomb top leaves.jpg tiles; …"`. The last word is tiles, preview or circle. Codes of keys to press first may follow, as in `124,125`.
+    /// `KALON_SHOW="dark honeycomb top leaves.jpg tiles; …"`. The last word is tiles, preview or circle. Codes of keys to press first may follow, as in `124,125`.
     @Test(.enabled(if: folder != nil)) func save() async throws {
         let folder = Self.folder!
         let screen = try #require(NSScreen.screens.first)
@@ -386,7 +386,7 @@ import Testing
         WorkspaceSource.shared.turn(on: true)
         _ = await wait(3) { !WorkspaceSource.shared.list.isEmpty }
         WorkspaceSource.shared.turn(on: false)
-        for job in (ProcessInfo.processInfo.environment["DBAR_SHOW"] ?? "").components(separatedBy: ";") {
+        for job in (ProcessInfo.processInfo.environment["KALON_SHOW"] ?? "").components(separatedBy: ";") {
             let words = job.split(separator: " ").map(String.init)
             var user = try Toml.parse(text)
             user = (["theme": ["mode": words[0]], "wallpaper": ["look": words[1]], "bar": ["position": words[2]]] as Table).merged(over: user)

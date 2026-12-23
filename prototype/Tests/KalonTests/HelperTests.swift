@@ -50,7 +50,7 @@ private func running(_ mark: String) -> Int {
         process.executableURL = app.appendingPathComponent("MacOS/Quiet")
         process.arguments = ["--panels", "--config", home.file.path]
         process.standardInput = input
-        process.environment = ["DBAR_HOME": home.folder.path, "DBAR_REHEARSAL": "1", "HOME": home.folder.path]
+        process.environment = ["KALON_HOME": home.folder.path, "KALON_REHEARSAL": "1", "HOME": home.folder.path]
         try process.run()
         #expect(await wait { started.contains("dev.kalon.quiet") })
         process.terminate()
@@ -202,7 +202,7 @@ private func running(_ mark: String) -> Int {
         home.write("name = \"Test\"\npermissions = [\"commands\"]\n", to: "extensions/\(id)/extension.toml")
         home.write(
             """
-            local d = os.getenv('DBAR_DATA')
+            local d = os.getenv('KALON_DATA')
             dbar.run("ln -sf '\(home.file.path)' '" .. d .. "/error.log'")
             print('written by the extension')
             dbar.run("cd / && rm -rf '" .. d .. "' && ln -s '\(home.folder.path)' '" .. d .. "'")
@@ -391,7 +391,7 @@ private func running(_ mark: String) -> Int {
         let input = Pipe()
         process.executableURL = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
         process.arguments = [Project.store.appendingPathComponent("extensions/world-clock/main.lua").path]
-        process.environment = ["TZ": zone, "DBAR_SETTINGS": "{\"places\":[\"Asia/Tokyo\",\"\(zone)\"]}"]
+        process.environment = ["TZ": zone, "KALON_SETTINGS": "{\"places\":[\"Asia/Tokyo\",\"\(zone)\"]}"]
         process.standardOutput = output
         process.standardInput = input
         try process.run()

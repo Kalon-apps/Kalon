@@ -13,7 +13,7 @@ struct Motion {
 
     /// The person's own speed, where 1 is the normal one and 0 is no movement at all.
     static var pace = 1.0
-    static func use(_ config: Config) { pace = config.num("panel", "animation") / 0.5 * (Double(ProcessInfo.processInfo.environment["DBAR_SLOW"] ?? "") ?? 1) }
+    static func use(_ config: Config) { pace = config.num("panel", "animation") / 0.5 * (Double(ProcessInfo.processInfo.environment["KALON_SLOW"] ?? "") ?? 1) }
     /// Someone who gets sick from movement still sees things fade.
     static var still: Bool { pace == 0 || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 

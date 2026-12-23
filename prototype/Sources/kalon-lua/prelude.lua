@@ -64,7 +64,7 @@ end
 function json.read(s) local ok, t = pcall(json.decode, s or ""); return ok and type(t) == "table" and t or nil end
 
 local timers, handlers = {}, {}
-dbar = { version = 1, json = json, settings = json.decode(os.getenv("DBAR_SETTINGS") or "{}") }
+dbar = { version = 1, json = json, settings = json.decode(os.getenv("KALON_SETTINGS") or "{}") }
 
 --- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"note"|"button"|"check"|"switch"|"input"|"progress"|"slider", ...} } }
 --- seconds= is how long the text will be there: one too long for the bar glides to its end in that time. wave=true shows dancing bars
@@ -93,10 +93,10 @@ dbar.time = __time
 dbar.now = __now
 --- Remembers a small table between runs.
 function dbar.save(t)                                      -- written beside it first, so a crash never leaves half a file
-  local path = os.getenv("DBAR_DATA") .. "/data.json"
+  local path = os.getenv("KALON_DATA") .. "/data.json"
   local f = assert(io.open(path .. ".new", "w")); f:write(json.encode(t)); f:close(); assert(os.rename(path .. ".new", path))
 end
-function dbar.load() local f = io.open(os.getenv("DBAR_DATA") .. "/data.json"); if not f then return {} end; local s = f:read("a"); f:close(); local ok, t = pcall(json.decode, s); return ok and t or {} end
+function dbar.load() local f = io.open(os.getenv("KALON_DATA") .. "/data.json"); if not f then return {} end; local s = f:read("a"); f:close(); local ok, t = pcall(json.decode, s); return ok and t or {} end
 print = function(...) local t = table.pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end; io.stderr:write(table.concat(t, "\t"), "\n") end
 
 -- A mistake in one callback is written to the log and the rest goes on. Several in a row without one success end the extension.

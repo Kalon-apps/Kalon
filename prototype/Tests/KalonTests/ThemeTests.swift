@@ -283,7 +283,7 @@ extension UsingTheHomeFolder {
         /// A program beside the format does what a signal cannot. It is told which side is in use.
         @Test func aProgramBesideTheFormat() throws {
             defer { finish() }
-            home.write("echo $DBAR_MODE $(basename \"$PWD\") > said\n", to: "themes/x/apply.sh")
+            home.write("echo $KALON_MODE $(basename \"$PWD\") > said\n", to: "themes/x/apply.sh")
             AppThemes.start("/bin/sh", ["-c", "sh apply.sh"], in: home.folder.appendingPathComponent("themes/x"), isDark: false)
             #expect(home.text("themes/x/said") == "light x\n")
         }

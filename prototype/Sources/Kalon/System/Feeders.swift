@@ -177,8 +177,8 @@ final class ExtensionFeeder: Feeder {
         let id = ext.id
         // Nothing of the person's own environment, which may hold passwords and keys.
         let environment = [
-            "PATH": helperEnvironment["PATH"]!, "LANG": "en_US.UTF-8", "HOME": NSHomeDirectory(), "TMPDIR": ext.data.path, "DBAR_DATA": ext.data.path,
-            "DBAR_SETTINGS": settings,
+            "PATH": helperEnvironment["PATH"]!, "LANG": "en_US.UTF-8", "HOME": NSHomeDirectory(), "TMPDIR": ext.data.path, "KALON_DATA": ext.data.path,
+            "KALON_SETTINGS": settings,
         ]
         let recipe = Child.Recipe(
             program: "/usr/bin/sandbox-exec", arguments: ["-p", ext.sandbox(host: host), host, ext.folder.appendingPathComponent("main.lua").path],

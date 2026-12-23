@@ -254,7 +254,7 @@ struct AppThemes {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments
-        process.environment = helperEnvironment.merging(isDark.map { ["DBAR_MODE": $0 ? "dark" : "light"] } ?? [:]) { $1 }
+        process.environment = helperEnvironment.merging(isDark.map { ["KALON_MODE": $0 ? "dark" : "light"] } ?? [:]) { $1 }
         if let folder { process.currentDirectoryURL = folder }
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

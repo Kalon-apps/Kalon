@@ -18,7 +18,7 @@ import Testing
             let pipe = Pipe()
             process.executableURL = program
             process.arguments = words
-            process.environment = ["DBAR_CLIPBOARD": board, "HOME": NSHomeDirectory()]
+            process.environment = ["KALON_CLIPBOARD": board, "HOME": NSHomeDirectory()]
             process.standardOutput = pipe
             try process.run()
             let said = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
@@ -97,7 +97,7 @@ import Testing
         let process = Process()
         process.executableURL = Project.folder.appendingPathComponent(".build/debug/kalon-shrink")
         process.arguments = ["1", file.path]
-        process.environment = ["DBAR_CLIPBOARD": board.name.rawValue, "HOME": NSHomeDirectory()]
+        process.environment = ["KALON_CLIPBOARD": board.name.rawValue, "HOME": NSHomeDirectory()]
         process.standardOutput = FileHandle.nullDevice
         try process.run()
         // Looked at all the while, because how fast it is depends on the Mac.
