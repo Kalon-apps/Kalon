@@ -4,10 +4,10 @@ import AppKit
 /// macOS moves it by itself, so the bar has nothing to do meanwhile.
 final class GlideLayer: CALayer {
     let text: NSAttributedString, room: CGFloat, seconds: Double
-    /// The edges fade over this many points, outside of `room`.
+    /// The edges fade over this many points, outside of `room`. Beside a picture there may be less space for that.
     static let soft: CGFloat = 5
 
-    init(_ text: NSAttributedString, size: NSSize, room: CGFloat, seconds: Double, scale: CGFloat) {
+    init(_ text: NSAttributedString, size: NSSize, room: CGFloat, fade: (left: CGFloat, right: CGFloat), seconds: Double, scale: CGFloat) {
         self.text = text
         self.room = room
         self.seconds = seconds
@@ -21,22 +21,21 @@ final class GlideLayer: CALayer {
         line.contents = picture.layerContents(forContentsScale: scale)
         line.anchorPoint = .zero
         line.bounds.size = size
-        let far = Self.soft - (size.width - room)
+        let far = fade.left - (size.width - room)
         line.position = CGPoint(x: far, y: 0)
-        bounds.size = NSSize(width: room + 2 * Self.soft, height: size.height)
+        bounds.size = NSSize(width: fade.left + room + fade.right, height: size.height)
         let edges = CAGradientLayer()
         edges.frame = bounds
         edges.startPoint = CGPoint(x: 0, y: 0.5)
         edges.endPoint = CGPoint(x: 1, y: 0.5)
         edges.colors = [NSColor.clear, .black, .black, .clear].map(\.cgColor)
-        let part = Self.soft / bounds.width
-        edges.locations = [0, part, 1 - part, 1].map { NSNumber(value: $0) }
+        edges.locations = [0, fade.left / bounds.width, 1 - fade.right / bounds.width, 1].map { NSNumber(value: $0) }
         mask = edges
         addSublayer(line)
 
         let times = Self.times(distance: size.width - room, seconds: seconds)
         let glide = CAKeyframeAnimation(keyPath: "position.x")
-        glide.values = [Self.soft, Self.soft, far]
+        glide.values = [fade.left, fade.left, far]
         glide.keyTimes = [0, NSNumber(value: times.wait / (times.wait + times.move)), 1]
         glide.timingFunctions = [CAMediaTimingFunction(name: .linear), CAMediaTimingFunction(name: .easeInEaseOut)]
         glide.duration = times.wait + times.move

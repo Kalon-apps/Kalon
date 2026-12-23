@@ -129,10 +129,12 @@ final class ContentWidget: Widget {
             swap(&gliding, for: nil)
             return
         }
+        let beside = icon == nil ? GlideLayer.soft : min(GlideLayer.soft, gap / 2)  // half of the space to the picture stays empty
+        let fade = iconLast ? (left: GlideLayer.soft, right: beside) : (left: beside, right: GlideLayer.soft)
         if gliding == nil || gliding?.text != text || gliding?.room != room || gliding?.seconds != seconds {  // a line sung twice begins again
-            swap(&gliding, for: GlideLayer(text, size: textSize, room: room, seconds: seconds, scale: window?.backingScaleFactor ?? 2))
+            swap(&gliding, for: GlideLayer(text, size: textSize, room: room, fade: fade, seconds: seconds, scale: window?.backingScaleFactor ?? 2))
         }
-        gliding?.position = CGPoint(x: left + (iconLast ? 0 : iconWidth + gap) + room / 2, y: middle)
+        gliding?.position = CGPoint(x: left + (iconLast ? 0 : iconWidth + gap) + (room + fade.right - fade.left) / 2, y: middle)
     }
     private var waveShape: WaveLayer.Shape { style.vertical ? .large : .small }
     private func swap<Part: CALayer>(_ old: inout Part?, for new: Part?) {

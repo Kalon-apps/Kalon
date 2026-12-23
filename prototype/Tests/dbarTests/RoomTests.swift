@@ -73,8 +73,8 @@ import Testing
 
 @MainActor @Suite struct LongLines {
     init() { #expect(Project.ready) }
-    private func widget(_ feed: String, vertical: Bool = false) -> ContentWidget {
-        let config = Config(user: [:], dir: Project.store)
+    private func widget(_ feed: String, vertical: Bool = false, style: Table = [:]) -> ContentWidget {
+        let config = Config(user: ["style": style], dir: Project.store)
         let look = Look(config: config, theme: Theme(config: config), vertical: vertical, thickness: 40)
         let name = "line-\(UUID().uuidString)"
         FeedSource.shared.accept(Feed(Data(feed.utf8)), for: name)
@@ -87,6 +87,17 @@ import Testing
     private func moving<T>(_ widget: ContentWidget, _: T.Type) -> T? { widget.layer?.sublayers?.lazy.compactMap { $0 as? T }.first }
     private let long = String(repeating: "Now we are one in everlasting peace ", count: 3)
 
+    /// What fades out beside the picture must not run under it, however close the two stand.
+    @Test(arguments: [0.0, 3, 6, 16]) func aLineNeverRunsUnderItsPicture(_ gap: Double) throws {
+        guard !Motion.still else { return }
+        for side in ["before", "after"] {
+            let long = widget(#"{"text":"\#(long)","seconds":5,"icon":"wave"}"#, style: ["icon_gap": gap, "icon_side": side])
+            let line = try #require(moving(long, GlideLayer.self)).frame
+            let wave = try #require(moving(long, WaveLayer.self))
+            let picture = NSRect(origin: wave.position, size: .zero).insetBy(dx: -WaveLayer.Shape.small.size.width / 2, dy: 0)
+            #expect(side == "before" ? line.minX >= picture.maxX + gap / 2 - 0.01 : line.maxX <= picture.minX - gap / 2 + 0.01, "\(line) \(picture)")
+        }
+    }
     @Test func onlyALineThatIsTooLongGlides() {
         let gliding = widget(#"{"text":"\#(long)","seconds":5}"#)
         let first = moving(gliding, GlideLayer.self)
