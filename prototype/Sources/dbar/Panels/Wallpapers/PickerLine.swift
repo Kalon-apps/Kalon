@@ -3,6 +3,8 @@ import SwiftUI
 /// The quiet line at the bottom: which picture it is and what the keys do, or why a picture could not be used.
 struct PickerLine: View {
     @ObservedObject var model: PickerModel
+    /// Whether it says what the keys do.
+    var hints = true
 
     var body: some View {
         HStack(spacing: 16) {
@@ -11,6 +13,7 @@ struct PickerLine: View {
             } else {
                 name
                 switch model.mode {
+                case _ where !hints: EmptyView()
                 case .preview:
                     hint(["click"], "use it")
                     hint(["← →"], "others")

@@ -25,9 +25,9 @@ import Testing
             Issue.record("changed on the way")
             return
         }
-        for order in [BarOrder.appleMenu, .omniwmRoom] { #expect(BarOrder(rawValue: order.rawValue) == order) }
+        for order in [BarOrder.appleMenu, .wmRoom] { #expect(BarOrder(rawValue: order.rawValue) == order) }
         for action in [
-            "mac.about", "mac.settings", "apple_menu.toggle", "omniwm_room.toggle", "bar.config", "bar.reload", "bar.quit", "bar.position.left",
+            "mac.about", "mac.settings", "apple_menu.toggle", "wm_room.toggle", "bar.config", "bar.reload", "bar.quit", "bar.position.left",
             "bar.look.flat",
         ] {
             #expect(Actions.isNamed(action), "\(action)")

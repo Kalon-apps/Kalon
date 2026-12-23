@@ -51,14 +51,39 @@ enum PickerLooks {
 /// What a look has to work with: the part of the screen that is free, how many pictures there are, and the shape of the screen, width by height.
 struct PickerSpace {
     let size: CGSize, count: Int, ratio: CGFloat, radius: CGFloat
-    /// What the tiles leave free above and below, the lower one for the line of words.
-    static let above: CGFloat = 28, below: CGFloat = 68
+    var wish = PickerWish()
+    /// What the tiles leave free above and below, the lower one for the line of words, and at both sides.
+    static let above: CGFloat = 28, below: CGFloat = 68, side: CGFloat = 24
+    /// How high tiles can be.
+    var high: CGFloat { size.height - Self.above - Self.below }
+    /// The height of one large card: so much of the free height and width, times what a person wishes, while it fits.
+    func height(_ part: CGFloat, _ across: CGFloat, most: CGFloat) -> CGFloat {
+        min(min(size.height * part, size.width * across / ratio, most) * wish.size, high, size.width * 0.8 / ratio).rounded()
+    }
+}
+
+/// What a person set about the tiles. 0 rows, columns or neighbours leaves that to the look.
+struct PickerWish: Equatable {
+    /// 1 is the normal size.
+    var size: CGFloat = 1, gap: CGFloat = 8, rows = 0, columns = 0, beside = 0
+    /// How much darker the others are than the chosen one, up to 1.
+    var dim: CGFloat = 0.45
+}
+extension PickerWish {
+    init(_ config: Config) {
+        func number(_ key: String) -> CGFloat { config.num("wallpaper", key) }
+        self.init(
+            size: max(0.3, min(3, number("tile_size") / 100)), gap: number("tile_gap"), rows: Int(number("rows")), columns: Int(number("columns")), beside: Int(number("beside")),
+            dim: number("dim"))
+    }
 }
 
 struct TilePlace: Equatable {
     var middle: CGPoint, size: CGSize, scale: CGFloat = 1
     /// How bright it is, and how far its picture has moved to the right inside it.
     var light: CGFloat = 1, drift: CGFloat = 0
+    /// 0 when it is not to be seen at all.
+    var shown: CGFloat = 1
     /// The one with more lies on top.
     var front: CGFloat = 0
 }
@@ -68,22 +93,32 @@ enum Way { case left, right, up, down }
 // MARK: rows and columns
 /// Tiles in rows from top to bottom, which scroll when there are more than fit. Every second row may be moved to the side.
 struct TileGrid {
+    /// `pitch` is from the middle of one to the middle of the next.
+    struct Cell { let tile: CGSize, pitch: CGSize, stagger: CGFloat }
     let tile: CGSize, pitch: CGSize, columns: Int, ends: ClosedRange<CGFloat>
     private let size: CGSize, count: Int, stagger: CGFloat, top: CGFloat, left: CGFloat, rows: Int
 
-    /// `pitch` is from the middle of one to the middle of the next.
-    init(_ space: PickerSpace, tile: CGSize, pitch: CGSize, stagger: CGFloat = 0) {
-        (self.tile, self.pitch, self.stagger, size, count) = (tile, pitch, stagger, space.size, space.count)
-        let high = space.size.height - PickerSpace.above - PickerSpace.below
-        let fit = max(1, Int((high - tile.height) / pitch.height) + 1)
-        let most = max(1, Int((space.size.width - 48 - tile.width - stagger) / pitch.width) + 1)
+    /// `height` is that of a tile when a person wishes nothing else, and `cell` says what belongs to a tile of some height.
+    init(_ space: PickerSpace, height: CGFloat, _ cell: (CGFloat) -> Cell) {
+        let wish = space.wish, high = space.high, wide = space.size.width - 2 * PickerSpace.side, across = min(wish.columns, space.count)
+        func rows(_ cell: Cell) -> Int { Int((high - cell.tile.height) / cell.pitch.height + 1) }
+        func columns(_ cell: Cell) -> Int { Int((wide - cell.tile.width - cell.stagger) / cell.pitch.width + 1) }
+        // Rows fill the height. Whatever does not fit makes the tiles smaller.
+        var height = (wish.rows > 0 ? high : min(high, height * wish.size)).rounded(.down), new = cell(height)
+        while height > 16, rows(new) < max(1, wish.rows) || columns(new) < max(1, across) || new.tile.width + new.stagger > wide {
+            height -= 1
+            new = cell(height)
+        }
+        (tile, pitch, stagger, size, count) = (new.tile, new.pitch, new.stagger, space.size, space.count)
+        let fit = max(1, rows(new)), most = max(1, columns(new))
         // As wide as it is high while everything fits, and only wider than that when there are more.
-        columns = min(most, max(1, Int(Double(count).squareRoot().rounded(.up)), (count + fit - 1) / fit))
-        rows = (count + columns - 1) / columns
-        let all = CGFloat(max(0, rows - 1)) * pitch.height + tile.height
+        let good = min(most, max(1, Int(Double(count).squareRoot().rounded(.up)), (count + fit - 1) / fit))
+        self.columns = across > 0 ? min(across, most) : good  // so many may not fit at all, with much space between them
+        self.rows = (count + self.columns - 1) / self.columns
+        let all = CGFloat(max(0, self.rows - 1)) * pitch.height + tile.height
         ends = 0...max(0, all - high)
         top = space.size.height - PickerSpace.above - max(0, high - all) / 2 - tile.height / 2
-        left = (space.size.width - CGFloat(columns - 1) * pitch.width - (rows > 1 ? stagger : 0)) / 2
+        left = (space.size.width - CGFloat(self.columns - 1) * pitch.width - (self.rows > 1 ? stagger : 0)) / 2
     }
     func middle(_ tile: Int, at: CGFloat) -> CGPoint {
         let (row, column) = (tile / columns, tile % columns)
@@ -100,7 +135,7 @@ struct TileGrid {
     func at(showing tile: Int, from at: CGFloat) -> CGFloat {
         let row = CGFloat(tile / columns) * pitch.height
         let high = size.height - PickerSpace.above - PickerSpace.below
-        let half = pitch.height / 2
+        let half = min(pitch.height / 2, max(0, high - self.tile.height))
         let new = max(row + self.tile.height + half - high, min(at, row - half))
         return max(ends.lowerBound, min(ends.upperBound, new))
     }
@@ -108,7 +143,9 @@ struct TileGrid {
 /// A look whose tiles stay where they are, and the chosen one grows.
 protocol GridLook: PickerLook {
     var grid: TileGrid { get }
-    var grown: CGFloat { get }
+    var space: PickerSpace { get }
+    /// How much larger the chosen one is, where there is room for that.
+    var growth: CGFloat { get }
 }
 extension GridLook {
     var picture: CGSize { grid.tile }
@@ -121,7 +158,9 @@ extension GridLook {
     func at(showing chosen: Int, from at: CGFloat) -> CGFloat { grid.at(showing: chosen, from: at) }
     func place(_ tile: Int, chosen: Int, at: CGFloat) -> TilePlace {
         let on = tile == chosen
-        return TilePlace(middle: grid.middle(tile, at: at), size: grid.tile, scale: on ? grown : 1, light: on ? 1 : 0.56, front: on ? 1 : 0)
+        // It grows into the space around all tiles and never over the edge of the screen.
+        let grown = 1 + min(growth, 2 * PickerSpace.side / grid.tile.width, 2 * PickerSpace.above / grid.tile.height)
+        return TilePlace(middle: grid.middle(tile, at: at), size: grid.tile, scale: on ? grown : 1, light: on ? 1 : 1 - space.wish.dim, front: on ? 1 : 0)
     }
 }
 
@@ -143,6 +182,8 @@ extension RowLook {
     }
     /// The middle of the row.
     var center: CGPoint { CGPoint(x: space.size.width / 2, y: (space.size.height + PickerSpace.below - PickerSpace.above) / 2) }
+    /// Those further away than a person wants to see are gone, the last one little by little.
+    func shown(_ far: CGFloat) -> CGFloat { space.wish.beside == 0 ? 1 : max(0, min(1, CGFloat(space.wish.beside) + 1 - far)) }
     /// The picture moves against its tile: to the right while the tile goes to the left.
     func drift(_ x: CGFloat, _ most: CGFloat) -> CGFloat { -max(-1, min(1, x / (space.size.width / 2))) * most }
 }

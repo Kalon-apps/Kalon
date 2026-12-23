@@ -3,13 +3,14 @@ import AppKit
 /// The picker's window. It lies above all other windows and below the bar, which stays in use and wears the colours of a picture
 /// that is looked at.
 final class WallpaperPicker: NSPanel {
-    private let model: PickerModel, stage: PickerStage, wallpapers: Wallpapers
+    private let model: PickerModel, stage: PickerStage, wallpapers: Wallpapers, backdrop: Backdrop
     private var leaving = false
 
     init(_ config: Config, bar: CGRect, edge: String, closed: @escaping () -> Void) {
         let screen = NSScreen.screens.first { $0.frame.intersects(bar) } ?? NSScreen.main
         let frame = screen?.frame ?? .zero
         wallpapers = Wallpapers(config)
+        backdrop = Backdrop(config)
         let folder = wallpapers.folder(isDark: Skin.theme.dark)
         let choice = WallpaperChoice(Wallpapers.pictures(in: folder), favorites: config.favorites("wallpaper"), now: ThemeJob.wallpaper)
         model = PickerModel(
@@ -43,7 +44,9 @@ final class WallpaperPicker: NSPanel {
     var applied: Bool { model.applied }
 
     func show() {
+        alphaValue = 0
         Rehearsal.unseen ? orderFrontRegardless() : makeKeyAndOrderFront(nil)
+        backdrop.use(on: self)
         stage.arrive()
         PickerCheck.play(self)
     }

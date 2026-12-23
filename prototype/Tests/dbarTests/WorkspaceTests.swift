@@ -5,19 +5,19 @@ import Testing
 
 @Suite struct Workspaces {
     init() { #expect(Project.ready) }
-    @Test func omniWMsReport() {
+    @Test func aWindowManagersReport() {
         let line =
             #"{"result":{"kind":"workspace-bar","payload":{"monitors":[{"workspaces":[{"number":2,"displayName":"web","isFocused":true,"windows":[{},{}]},{"number":1}]}]}}}"#
         #expect(
-            OmniWM.read(Data(line.utf8)) == [
+            ManagedWorkspaces.read(Data(line.utf8)) == [
                 Workspace(number: 1, name: "?", focused: false, windows: 0), Workspace(number: 2, name: "web", focused: true, windows: 2),
             ])
-        #expect(OmniWM.read(Data("nonsense".utf8)) == nil)
+        #expect(ManagedWorkspaces.read(Data("nonsense".utf8)) == nil)
     }
-    /// OmniWM leaves apps out of its own bar when told to. Their windows still count here.
+    /// Galene leaves apps out of its list for bars when told to. Their windows still count here.
     @Test func windowsLeftOutOfItsBarStillCount() throws {
         func hear(_ kind: String, _ facts: String, _ old: [Workspace]) throws -> [Workspace] {
-            try #require(OmniWM.read(Data(#"{"result":{"kind":"\#(kind)","payload":\#(facts)}}"#.utf8), after: old))
+            try #require(ManagedWorkspaces.read(Data(#"{"result":{"kind":"\#(kind)","payload":\#(facts)}}"#.utf8), after: old))
         }
         let bar = #"{"monitors":[{"workspaces":[{"number":1,"isFocused":true,"windows":[]},{"number":2,"windows":[]}]}]}"#
         var list = try hear(
@@ -27,13 +27,13 @@ import Testing
         #expect(list.map(\.windows) == [2, 0] && list.map(\.focused) == [true, false])
         list = try hear("windows", #"{"windows":[{"workspace":{"number":2}},{"workspace":{"number":2}},{"workspace":{"number":1},"isScratchpad":true}]}"#, list)
         #expect(list.map(\.windows) == [0, 2] && list.map(\.focused) == [true, false])
-        #expect(OmniWM.read(Data(#"{"result":{"kind":"subscribed","payload":{}}}"#.utf8), after: list) == nil)
+        #expect(ManagedWorkspaces.read(Data(#"{"result":{"kind":"subscribed","payload":{}}}"#.utf8), after: list) == nil)
     }
     /// While a launcher, a screenshot or an empty workspace has the keyboard, no workspace is "focused", but one is still in front.
     @Test func theWorkspaceInFrontStaysMarkedWithoutAFocusedWindow() throws {
         let line =
             #"{"result":{"kind":"workspaces","payload":{"workspaces":[{"number":1,"isFocused":false,"isVisible":false},{"number":9,"isFocused":false,"isVisible":true}]}}}"#
-        #expect(try #require(OmniWM.read(Data(line.utf8))).map(\.focused) == [false, true])
+        #expect(try #require(ManagedWorkspaces.read(Data(line.utf8))).map(\.focused) == [false, true])
     }
     /// Two screens, each with its own current Space, and a full screen app between two Spaces.
     @Test func spacesAreNumberedLikeMissionControl() {

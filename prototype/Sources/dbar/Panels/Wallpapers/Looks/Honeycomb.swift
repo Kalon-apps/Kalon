@@ -3,17 +3,17 @@ import CoreGraphics
 /// Six-sided tiles, every second row moved by half a tile.
 struct Honeycomb: GridLook {
     static let name = "honeycomb"
-    let grid: TileGrid, grown: CGFloat = 1.18
-    private let space: PickerSpace
+    let grid: TileGrid, space: PickerSpace, growth: CGFloat = 0.18
 
     init(_ space: PickerSpace) {
-        let height = max(130, min(230, space.size.height * 0.215)).rounded()
-        let width = (height * 3.0.squareRoot() / 2).rounded()
-        let gap: CGFloat = 7
         self.space = space
-        grid = TileGrid(
-            space, tile: CGSize(width: width, height: height), pitch: CGSize(width: width + gap, height: height * 0.75 + gap * 3.0.squareRoot() / 2),
-            stagger: (width + gap) / 2)
+        let gap = space.wish.gap
+        grid = TileGrid(space, height: max(130, min(230, space.size.height * 0.215))) { height in
+            let width = (height * 3.0.squareRoot() / 2).rounded()
+            return .init(
+                tile: CGSize(width: width, height: height), pitch: CGSize(width: width + gap, height: height * 0.75 + gap * 3.0.squareRoot() / 2),
+                stagger: (width + gap) / 2)
+        }
     }
     func radius(_: CGSize) -> CGFloat { min(9, space.radius) }
     func outline(_ size: CGSize) -> CGPath {

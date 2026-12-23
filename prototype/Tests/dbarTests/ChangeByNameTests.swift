@@ -14,7 +14,7 @@ import Testing
 
     @Test func wordsAndAValue() {
         #expect(model.change("top gap 20")?.contains("0 → 20") == true && now("bar.margin") as? Double == 20)
-        #expect(model.change("dbar: down gap 8") != nil && now("bar.omniwm_gap") as? Double == 8)
+        #expect(model.change("dbar: down gap 8") != nil && now("bar.wm_gap") as? Double == 8)
         #expect(model.change("clock text size 14") != nil && now("widget.clock.size") as? Double == 14)
         #expect(model.change("gap +2") != nil && now("bar.gap") != nil)
         #expect(model.change("bar opacity 50%") != nil && now("bar.background_opacity") as? Double == 0.5)

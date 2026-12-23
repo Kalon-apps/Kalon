@@ -114,8 +114,8 @@ final class BarApp: NSObject, NSApplicationDelegate {
         trail.use(config)
         LoginItem.use(config.flag("bar", "start_at_login"))
         AppleMenuBar.use(config.flag("bar", "hide_apple_menu"))
-        OmniWMRoom.use(
-            config.flag("bar", "omniwm_room"), config.str("bar", "position"), bar: Bar.room(config), gap: Double(config.num("bar", "omniwm_gap")),
+        WindowRoom.shared.use(
+            config.flag("bar", "wm_room"), config.str("bar", "position"), bar: Bar.room(config), gap: Double(config.num("bar", "wm_gap")),
             notch: Double(NSScreen.screens.first?.safeAreaInsets.top ?? 0))
     }
     /// One on each screen, in its own colours or in those being tried on.
@@ -228,7 +228,7 @@ extension BarApp: Bridge {
         case .config: NSWorkspace.shared.open(file.url)
         case .quit: NSApp.terminate(nil)
         case .appleMenu: flip("hide_apple_menu")
-        case .omniwmRoom: flip("omniwm_room")
+        case .wmRoom: flip("wm_room")
         case .next: if let name = SavedBars(file).next { change(.use(name)) }
         case .wallpaper: wallpapers.next()
         case .awake: AwakeSource.toggle()
