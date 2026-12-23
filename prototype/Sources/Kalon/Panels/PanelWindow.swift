@@ -22,7 +22,7 @@ final class PanelWindow: NSPanel {
         let frame = Self.canvas(place, look)
         stage = Stage(frame: NSRect(origin: .zero, size: frame.size), place, canvas: frame, look, outside)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        title = "dbar panel"
+        title = "Kalon panel"
         isOpaque = false
         backgroundColor = .clear
         hidesOnDeactivate = false

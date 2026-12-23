@@ -25,7 +25,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 980, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
-        window.title = "dbar Settings"
+        window.title = "Kalon Settings"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 700, height: 480)
@@ -101,7 +101,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             i.submenu = s
             bar.addItem(i)
         }
-        add("dbar Settings", [("Close", #selector(NSWindow.performClose(_:)), "w", nil), ("Quit", #selector(NSApplication.terminate(_:)), "q", nil)])
+        add("Kalon Settings", [("Close", #selector(NSWindow.performClose(_:)), "w", nil), ("Quit", #selector(NSApplication.terminate(_:)), "q", nil)])
         add(
             "Edit",
             [

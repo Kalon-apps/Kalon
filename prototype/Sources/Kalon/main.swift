@@ -1,7 +1,7 @@
 import AppKit
 
 // One program with several jobs. Which one depends on how it was started.
-signal(SIGPIPE, SIG_IGN)  // a helper that stops listening must not end dbar
+signal(SIGPIPE, SIG_IGN)  // a helper that stops listening must not end Kalon
 
 let words = Array(CommandLine.arguments.dropFirst())
 func option(_ name: String) -> String? { words.firstIndex(of: name).flatMap { words.indices.contains($0 + 1) ? words[$0 + 1] : nil } }

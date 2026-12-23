@@ -2,7 +2,7 @@ import AppKit
 
 /// Pictures for other apps' menu bar icons.
 ///
-/// Reading an app's own drawings loads macOS's whole image machinery and keeps it in memory. So a helper, which is dbar
+/// Reading an app's own drawings loads macOS's whole image machinery and keeps it in memory. So a helper, which is Kalon
 /// started with `draw-icons`, looks inside the apps once, saves small pictures and ends. The bar only ever opens those.
 enum MenuBarArt {
     private static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Kalon/menu-bar-icons")

@@ -103,8 +103,8 @@ struct SoundPage: View {
             Text("Give each app its own volume").fontWeight(.semibold)
             Text(
                 permission == .denied
-                    ? "macOS blocks this now. Allow dbar under Screen & System Audio Recording."
-                    : "macOS counts this as recording an app's sound, so it asks you once. dbar keeps and sends nothing."
+                    ? "macOS blocks this now. Allow Kalon under Screen & System Audio Recording."
+                    : "macOS counts this as recording an app's sound, so it asks you once. Kalon keeps and sends nothing."
             )
             .font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
             LinkRow(permission == .denied ? "Open System Settings…" : "Allow…", icon: "hand.raised.fill") {

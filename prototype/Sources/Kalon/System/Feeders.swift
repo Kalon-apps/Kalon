@@ -166,7 +166,7 @@ final class ExtensionFeeder: Feeder {
         }
     }
     func send(_ name: String, _ value: Any?) {
-        // When, by the clock that dbar.now() reads: an extension may be busy and hear of it later.
+        // When, by the clock that kalon.now() reads: an extension may be busy and hear of it later.
         var message: Table = ["name": name, "at": Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9]
         message["value"] = value
         if let line = JSON.data(message) { process.send(line) }

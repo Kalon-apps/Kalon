@@ -26,7 +26,7 @@ struct Template {
     }
 
     func fill(_ text: String) throws -> String {
-        if text.contains("<*") { throw Problem(what: "This template uses blocks (<* … *>), which dbar does not know.") }
+        if text.contains("<*") { throw Problem(what: "This template uses blocks (<* … *>), which Kalon does not know.") }
         return try text.replacing(#/\{\{\s*([^{}\n]+?)\s*\}\}/#) { try value(String($0.1)) }
     }
     private func value(_ expression: String) throws -> String {
@@ -39,10 +39,10 @@ struct Template {
         for step in steps.dropFirst() {
             let words = step.replacingOccurrences(of: ", \"hsl\"", with: "").replacingOccurrences(of: ":", with: " ").split(separator: " ")
             guard words.count == 2, let amount = Double(words[1]), color.change(String(words[0]), amount) else {
-                throw Problem(what: "dbar does not know “\(step)”.")
+                throw Problem(what: "Kalon does not know “\(step)”.")
             }
         }
-        guard let written = color.written(path[3]) else { throw Problem(what: "dbar does not know the format “\(path[3])”.") }
+        guard let written = color.written(path[3]) else { throw Problem(what: "Kalon does not know the format “\(path[3])”.") }
         return written
     }
 

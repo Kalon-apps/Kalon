@@ -114,7 +114,7 @@ private final class PopUpWindow: NSPanel {
         self.gone = gone
         look = Drawing(config, theme)
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        title = "dbar pop-up"
+        title = "Kalon pop-up"
         isOpaque = false
         backgroundColor = .clear
         hidesOnDeactivate = false

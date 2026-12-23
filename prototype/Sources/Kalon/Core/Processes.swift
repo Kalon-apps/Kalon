@@ -50,7 +50,7 @@ final class Child {
             }
         }
         do { try process.run() } catch {
-            NSLog("dbar: cannot start \(recipe.program): \(error.localizedDescription)")
+            NSLog("Kalon: cannot start \(recipe.program): \(error.localizedDescription)")
             release()
             return nil
         }

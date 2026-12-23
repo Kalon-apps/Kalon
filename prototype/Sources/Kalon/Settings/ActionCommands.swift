@@ -12,7 +12,7 @@ extension SettingsModel {
             let file = "kalon-do-" + String(parts.joined(separator: "-").filter { $0.isASCII }.prefix(150))
             let asked = hint == nil ? LauncherCommands.quoted(action) : LauncherCommands.quoted(action + ".") + " .. " + LauncherCommands.typed
             all[file] = LauncherCommands.command(
-                name: title, about: "\(about.isEmpty ? "Also called " + parts.joined(separator: " ") + "." : about) Done by the dbar status bar.",
+                name: title, about: "\(about.isEmpty ? "Also called " + parts.joined(separator: " ") + "." : about) Done by the Kalon status bar.",
                 symbol: symbol, output: "silent", hint: hint, run: LauncherCommands.exec([LauncherCommands.quoted(program), "\"do\"", asked]))
         }
         for one in Actions.panels + Actions.all where one.launcher && !one.personal && !fixed.contains("\"do\", \"\(one.name)\"") {

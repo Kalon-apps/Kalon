@@ -4,7 +4,7 @@ import Testing
 
 @testable import Kalon
 
-/// `dbar shrink`, as its own program, with a clipboard of its own.
+/// `kalon shrink`, as its own program, with a clipboard of its own.
 @MainActor @Suite(.serialized) struct ShrinkingAFile {
     private let home = Home(), board = NSPasteboard(name: .init("kalon.test.\(UUID().uuidString)"))
 

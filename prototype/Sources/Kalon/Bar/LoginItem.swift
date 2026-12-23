@@ -7,6 +7,6 @@ enum LoginItem {
         let me = SMAppService.mainApp
         let on = me.status == .enabled || me.status == .requiresApproval
         guard wanted != on else { return }
-        do { try wanted ? me.register() : me.unregister() } catch { NSLog("dbar: starting at login: \(error.localizedDescription)") }
+        do { try wanted ? me.register() : me.unregister() } catch { NSLog("Kalon: starting at login: \(error.localizedDescription)") }
     }
 }

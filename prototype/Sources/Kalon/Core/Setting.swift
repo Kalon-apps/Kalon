@@ -31,7 +31,7 @@ enum SettingsList {
     static let all: [Setting] = {
         guard let u = file, let s = try? String(contentsOf: u, encoding: .utf8) else { return [] }
         do { return (try Toml.parse(s)["setting"] as? [Table] ?? []).map(Setting.init) } catch {
-            NSLog("dbar: settings list: \(error)")
+            NSLog("Kalon: settings list: \(error)")
             return []
         }
     }()

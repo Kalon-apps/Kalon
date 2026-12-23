@@ -1,6 +1,6 @@
 --[[@LAUNCHER@
 name = "Bar Position"
-description = "Move the dbar status bar to another edge of the screen."
+description = "Move the Kalon status bar to another edge of the screen."
 symbol = "rectangle.topthird.inset.filled"
 argument = "top, bottom, left or right"
 output = "notify"

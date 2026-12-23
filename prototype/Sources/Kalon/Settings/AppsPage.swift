@@ -93,7 +93,7 @@ struct AppsPage: View {
         if !m.offered.isEmpty { offer }
         Card(title: "Another app") {
             HStack(spacing: 10) {
-                Text("A folder that says which file to write and which colours go in it. Those made for dbar, Noctalia and matugen work.").font(
+                Text("A folder that says which file to write and which colours go in it. Those made for Kalon, Noctalia and matugen work.").font(
                     .system(size: 11)
                 ).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 10)
@@ -215,7 +215,7 @@ struct AppPicture: View {
 }
 
 extension SettingsModel {
-    /// The apps on this Mac that dbar can colour.
+    /// The apps on this Mac that Kalon can colour.
     var ownThemes: [AppTheme] { AppTheme.all(dir).filter(\.present) }
     func add(_ formats: [AppFormat]) {
         let template = Template(config)

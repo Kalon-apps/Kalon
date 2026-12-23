@@ -1,6 +1,6 @@
 import AppKit
 
-// `dbar shrink [SIZE] [FILE…]`: makes smaller copies of pictures and videos, and copies them, ready to paste.
+// `kalon shrink [SIZE] [FILE…]`: makes smaller copies of pictures and videos, and copies them, ready to paste.
 // Without a file it takes what was copied. A program of its own, because the parts of macOS that know about video are large,
 // and the bar should not carry them around.
 signal(SIGPIPE, SIG_IGN)

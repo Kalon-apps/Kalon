@@ -24,7 +24,7 @@ final class WallpaperPicker: NSPanel {
             room: PickerStage.room(on: CGRect(origin: .zero, size: frame.size), notch: screen?.safeAreaInsets.top ?? 0, bar: bar, edge: edge),
             scale: screen?.backingScaleFactor ?? 2)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        title = "dbar wallpapers"
+        title = "Kalon wallpapers"
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false

@@ -125,7 +125,7 @@ private final class Catcher: NotchShelf.Window {
         let notch = NotchShelf.place
         let full = NSRect(
             x: notch.midX - max(330, notch.width + 130) / 2, y: notch.minY - 62, width: max(330, notch.width + 130), height: notch.maxY - notch.minY + 62)
-        super.init("dbar shelf", full, overFilms: true)
+        super.init("Kalon shelf", full, overFilms: true)
         contentView = Pocket(theme, below: 62, caught)
         alphaValue = 0
         setFrame(full.insetBy(dx: 60, dy: 0).offsetBy(dx: 0, dy: 40), display: true)
@@ -188,7 +188,7 @@ private final class Catcher: NotchShelf.Window {
 /// A click anywhere on the notch opens the shelf.
 private final class Lip: NotchShelf.Window {
     init(_ press: @escaping () -> Void) {
-        super.init("dbar shelf edge", .zero, overFilms: false)
+        super.init("Kalon shelf edge", .zero, overFilms: false)
         contentView = Edge(press)
     }
     func show(_ count: Int, _ color: NSColor) {

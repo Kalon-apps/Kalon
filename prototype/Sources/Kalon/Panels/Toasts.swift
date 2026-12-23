@@ -42,7 +42,7 @@ final class Toasts: ObservableObject {
 
     private func open() {
         let new = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        new.title = "dbar notifications"
+        new.title = "Kalon notifications"
         new.isOpaque = false
         new.backgroundColor = .clear
         new.hasShadow = false

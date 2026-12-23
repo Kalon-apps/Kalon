@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything of dbar that scrolls. It stops where its content ends.
+/// Everything of Kalon that scrolls. It stops where its content ends.
 /// The bounce that macOS adds there is drawn at half the speed of the screen or less, and most of our pages are so short that every push ends in it.
 struct Scroller<Content: View>: View {
     @ViewBuilder let content: Content

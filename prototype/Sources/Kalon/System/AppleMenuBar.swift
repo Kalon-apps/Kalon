@@ -3,7 +3,7 @@ import AppKit
 /// Keeps the menu bar of macOS from coming down when the pointer reaches the top of the screen.
 ///
 /// macOS is told once to draw it fully transparent, and a transparent menu bar does not take clicks either. Nothing has to watch
-/// the pointer. When dbar ends, macOS shows it again by itself.
+/// the pointer. When Kalon ends, macOS shows it again by itself.
 enum AppleMenuBar {
     private typealias Fade = @convention(c) (Int32, Double, Double, Float) -> Int32
     static let library = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"

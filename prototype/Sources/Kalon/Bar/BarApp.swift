@@ -177,7 +177,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private func obey(_ command: Command) {
         switch command {
         case .act(let action): Actions.perform(action, by: .stranger)
-        case .notify(let title, let text): Notifications.shared.deliver(Note(app: "dbar", title: title, body: text))
+        case .notify(let title, let text): Notifications.shared.deliver(Note(app: "Kalon", title: title, body: text))
         case .push(let widget, let text):
             let new = FeedSource.shared.feeds[widget] == nil
             FeedSource.shared.accept(Feed(Data(text.utf8)), for: widget)

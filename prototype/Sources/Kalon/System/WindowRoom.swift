@@ -7,7 +7,7 @@ import AppKit
 final class WindowRoom {
     typealias Edges = [String: Double]
     static let shared = WindowRoom()
-    /// What dbar added to each edge, and the gaps that came out. A gap that is another one now was changed by someone else.
+    /// What Kalon added to each edge, and the gaps that came out. A gap that is another one now was changed by someone else.
     private struct Memory: Codable, Equatable { var added: Edges, gaps: Edges }
     private struct Wish { var position: String, bar: Double, gap: Double, notch: Double }
 
@@ -48,9 +48,9 @@ final class WindowRoom {
             guard next != known else { return }
             try FileManager.default.createDirectory(at: memory.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(next).write(to: memory, options: .atomic)
-        } catch { NSLog("dbar could not keep the windows clear of the bar: \(error.localizedDescription)") }
+        } catch { NSLog("Kalon could not keep the windows clear of the bar: \(error.localizedDescription)") }
     }
-    /// The file as it was before dbar touched it the first time stays beside it.
+    /// The file as it was before Kalon touched it the first time stays beside it.
     private static func save(_ text: String, to file: URL) throws {
         let copy = file.deletingLastPathComponent().appendingPathComponent("settings.luau.before-kalon")
         if !FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.copyItem(at: file, to: copy) }
@@ -67,7 +67,7 @@ final class WindowRoom {
         all[position] = max(all[position] ?? 0, bar)
         return all
     }
-    /// Nobody knows whether gaps that dbar did not write already make room. They do when they are at least as large as what is taken.
+    /// Nobody knows whether gaps that Kalon did not write already make room. They do when they are at least as large as what is taken.
     static func guess(_ gaps: Edges, _ taken: Edges) -> Edges {
         taken.reduce(into: [:]) { $0[$1.key] = (gaps[$1.key] ?? 0) >= $1.value ? $1.value : 0 }
     }

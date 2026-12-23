@@ -34,7 +34,7 @@ extension SettingsModel {
     /// nil when several fit equally well, or when nothing does: then the search in Settings is the better answer.
     func change(_ words: String) -> String? {
         let parts = words.replacingOccurrences(of: ":", with: " ").split(whereSeparator: \.isWhitespace).map(String.init).filter {
-            !["to", "=", "dbar"].contains($0.lowercased())
+            !["to", "=", "kalon"].contains($0.lowercased())
         }
         guard !parts.isEmpty else { return nil }
         if parts.count > 1, let done = whole(Self.words(parts[0])[...], parts.dropFirst().joined(separator: " ")) { return done }
@@ -116,8 +116,8 @@ extension SettingsModel {
                 if case .cannot = s.value("x", now: nil) { simple = false }
                 let place = [.bar].contains(spot.target) ? "" : spot.place + ": "
                 all[file] = LauncherCommands.command(
-                    name: "dbar: " + place + s.name,
-                    about: (["Change this setting of the dbar status bar."] + [s.help].filter { !$0.isEmpty }).joined(separator: " "),
+                    name: "Kalon: " + place + s.name,
+                    about: (["Change this setting of the Kalon status bar."] + [s.help].filter { !$0.isEmpty }).joined(separator: " "),
                     symbol: "slider.horizontal.3", output: simple ? "notify" : "silent", hint: simple && s.type != "switch" ? s.hint : nil,
                     run: "return ("
                         + LauncherCommands.exec([LauncherCommands.quoted(program), "\"set\"", LauncherCommands.quoted(address), LauncherCommands.typed]) + ")")

@@ -1,7 +1,7 @@
 import CoreAudio
 import Foundation
 
-/// The helper program that turns single apps down: `dbar --mixer`. It gets {"path of the app": level} as a line, and ends with the bar.
+/// The helper program that turns single apps down: `kalon --mixer`. It gets {"path of the app": level} as a line, and ends with the bar.
 ///
 /// macOS has no volume for each app. It does let a program take an app's sound before it reaches the speakers, so this takes it,
 /// makes it quieter, and plays it on the device in use.
@@ -75,7 +75,7 @@ private final class AppTap {
         wish.isPrivate = true
         guard AudioHardwareCreateProcessTap(wish, &tap) == noErr else { return nil }
         let recipe: Table = [
-            kAudioAggregateDeviceNameKey: "dbar volume", kAudioAggregateDeviceUIDKey: "dev.kalon.volume." + UUID().uuidString,
+            kAudioAggregateDeviceNameKey: "Kalon volume", kAudioAggregateDeviceUIDKey: "dev.kalon.volume." + UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceMainSubDeviceKey: output, kAudioAggregateDeviceTapAutoStartKey: true,
             kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output]],

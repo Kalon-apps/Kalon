@@ -71,7 +71,7 @@ final class Bar: NSView, NSWindowDelegate {
     }
     private func setUpPanel() {
         let config = look.config
-        panel.title = "dbar"
+        panel.title = "Kalon"
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false

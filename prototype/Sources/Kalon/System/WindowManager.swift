@@ -1,6 +1,6 @@
 import AppKit
 
-/// A window manager dbar knows: its app, its command and where it keeps its settings.
+/// A window manager Kalon knows: its app, its command and where it keeps its settings.
 struct WindowManager: Equatable {
     let app: String, tool: String, settings: String
 

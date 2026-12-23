@@ -7,7 +7,7 @@ enum HeldAct: Codable, Equatable {
 }
 
 /// The files waiting at the notch. They stay where they are on disk; only a note of where is kept, so a restart loses none.
-/// Things that were never files, such as a picture from a web page, are saved in a folder of dbar's own.
+/// Things that were never files, such as a picture from a web page, are saved in a folder of Kalon's own.
 final class HeldFiles: Source {
     static let shared = HeldFiles()
     static var notes: URL { HomeFolder.full("~/Library/Application Support/Kalon/held-files.json") }
@@ -43,7 +43,7 @@ final class HeldFiles: Source {
     }
 
     // MARK: what was dropped
-    /// Marks a drag that began in dbar itself.
+    /// Marks a drag that began in Kalon itself.
     static let own = NSPasteboard.PasteboardType("dev.kalon.held")
     static let kinds: [NSPasteboard.PasteboardType] = [.fileURL, .URL, .png, .tiff, .string] + NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) }
     static func canTake(_ board: NSPasteboard) -> Bool {

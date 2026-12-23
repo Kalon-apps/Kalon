@@ -13,7 +13,7 @@ enum WorkspacePlace: Equatable {
     case next, previous, back
 }
 
-/// The workspaces of the window manager when there is one dbar knows, otherwise the Spaces of macOS.
+/// The workspaces of the window manager when there is one Kalon knows, otherwise the Spaces of macOS.
 final class WorkspaceSource: Source {
     static let shared = WorkspaceSource()
     @Published private(set) var list: [Workspace] = []

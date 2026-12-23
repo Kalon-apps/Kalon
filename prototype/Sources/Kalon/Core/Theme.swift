@@ -57,7 +57,7 @@ struct Theme {
         return c.dir.appendingPathComponent("palettes/\(Shelf.safe(s) ?? "none").json")
     }
 
-    /// Written by dbar, unless something else writes one.
+    /// Written by Kalon, unless something else writes one.
     static func wallpaperFile(_ c: Config) -> URL {
         let given = c.str("theme", "colors")
         return given.isEmpty ? WallpaperColors.file : HomeFolder.full(given)

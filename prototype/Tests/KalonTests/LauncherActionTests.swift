@@ -16,7 +16,7 @@ import Testing
         try Toml.parse(text.components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[thyra\n", with: ""))
     }
     private func runs(_ action: String) -> Bool { all.values.contains { $0.contains("\"do\", \"\(action)\"})") } }
-    /// The commands that came with dbar before, a file each.
+    /// The commands that came with Kalon before, a file each.
     private var fixed: String {
         let folder = Project.store.appendingPathComponent("launcher")
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).compactMap {

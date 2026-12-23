@@ -1,6 +1,6 @@
 import AppKit
 
-/// `dbar theme`: a short job that works out the wallpaper's colours and gives them to the chosen apps, then ends.
+/// `kalon theme`: a short job that works out the wallpaper's colours and gives them to the chosen apps, then ends.
 /// The bar starts it when something about the colours changed, so none of this stays in memory.
 enum ThemeJob {
     static func isNeeded(_ config: Config) -> Bool {
@@ -70,7 +70,7 @@ enum ThemeJob {
             let now = Data((command + (isDark ? "1" : "0") + (config.flag("theme", "eink") ? "e" : "")).utf8) + data
             if !command.isEmpty, now != (try? Data(contentsOf: mark)) {
                 try? now.write(to: mark, options: .atomic)
-                AppThemes.start("/bin/sh", ["-c", command, "dbar", colors.path, isDark ? "dark" : "light"])
+                AppThemes.start("/bin/sh", ["-c", command, "kalon", colors.path, isDark ? "dark" : "light"])
             }
         } else if !chosen(config).isEmpty {
             problems.append("There are no colours to give to your apps yet.")

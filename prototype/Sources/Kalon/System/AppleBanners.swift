@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-/// Reads the banners macOS shows and moves them out of sight, so dbar can show them its own way.
+/// Reads the banners macOS shows and moves them out of sight, so Kalon can show them its own way.
 ///
 /// macOS gives nobody another app's notifications. But its banners are windows, and a program with the Accessibility
 /// permission may read and move windows. The banner itself lives on where it cannot be seen, so its buttons still work.
@@ -98,7 +98,7 @@ final class AppleBanners {
     }
     /// Further right than any screen.
     private static let away: CGFloat = 20_000
-    /// Also after a dbar that ended without tidying up.
+    /// Also after a Kalon that ended without tidying up.
     private func bringBack(_ window: AXUIElement) {
         guard window.position.x >= Self.away else { return }
         window.move(to: moved.first { CFEqual($0.0, window) }?.1 ?? CGPoint(x: (NSScreen.screens.first?.frame.maxX ?? 0) - window.size.width, y: window.position.y))

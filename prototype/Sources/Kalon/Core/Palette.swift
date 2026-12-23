@@ -1,6 +1,6 @@
 import AppKit
 
-/// Reads palettes made for dbar, Noctalia (old and new format) or matugen and fills in the colours they leave out.
+/// Reads palettes made for Kalon, Noctalia (old and new format) or matugen and fills in the colours they leave out.
 enum Palette {
     static let inks = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
     /// The colours that mean something by themselves, such as red for what was removed. The last four are for code in an editor.
@@ -147,7 +147,7 @@ extension SettingsModel {
     /// Adds a palette and uses it. The name of one you already have is never taken over.
     @discardableResult func add(palette data: Data, named raw: String) -> String? {
         guard let p = Palette.read(data), let out = JSON.data(p, [.prettyPrinted, .sortedKeys]) else {
-            note = "“\(raw)” is not a palette dbar can read."
+            note = "“\(raw)” is not a palette Kalon can read."
             return nil
         }
         let base = Palette.title(raw)
@@ -174,7 +174,7 @@ extension SettingsModel {
         let o = NSOpenPanel()
         o.allowedContentTypes = [.json]
         o.allowsMultipleSelection = true
-        o.message = "Choose a palette made for dbar or Noctalia"
+        o.message = "Choose a palette made for Kalon or Noctalia"
         guard o.runModal() == .OK else { return }
         for u in o.urls { if let d = try? Data(contentsOf: u) { add(palette: d, named: u.deletingPathExtension().lastPathComponent) } }
     }

@@ -132,10 +132,10 @@ extension Actions {
         Action(name: "bar.reload", title: "Reload the bar", symbol: "arrow.clockwise", words: "refresh restart bar", listed: false) {
             Bridges.current.bar(.reload)
         },
-        Action(name: "bar.config", title: "Edit the settings file", symbol: "doc.text", words: "dbar toml config file", listed: false) {
+        Action(name: "bar.config", title: "Edit the settings file", symbol: "doc.text", words: "kalon toml config file", listed: false) {
             Bridges.current.bar(.config)
         },
-        Action(name: "bar.quit", title: "Quit dbar", listed: false, personal: true) { Bridges.current.bar(.quit) },
+        Action(name: "bar.quit", title: "Quit Kalon", listed: false, personal: true) { Bridges.current.bar(.quit) },
     ]
 
     /// Those that need a word more. The launcher asks for it.

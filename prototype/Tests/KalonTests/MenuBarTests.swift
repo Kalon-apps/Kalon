@@ -58,7 +58,7 @@ import Testing
         #expect(Pixels(found[0].picture)!.alpha(10, 10) == 255 && Pixels(found[1].picture)!.alpha(10, 10) == 0)
     }
     /// An app greys its icon to say "off". The strength of a copy is measured over all icons together, or every grey one would look on.
-    /// macOS draws ordinary icons not quite black either, and those should be as strong as dbar's own.
+    /// macOS draws ordinary icons not quite black either, and those should be as strong as Kalon's own.
     @Test func aGreyIconStaysGrey() {
         let strengths = [1, 0.85, 0.4]
         let faint = draw(30) {
@@ -146,7 +146,7 @@ import Testing
         #expect(ActivityLog.read(Data(#"{"eventMessage":"Active activity attributions changed to []"}"#.utf8)) == [:])
         #expect(ActivityLog.read(Data(#"{"count":0,"finished":1}"#.utf8)) == nil && ActivityLog.read(Data("Filtering".utf8)) == nil)
     }
-    @Test func dbarsOwnHelpersAreNotSpies() { #expect(AppName.isOurs(getpid()) && !AppName.isOurs(getppid()) && !AppName.isOurs(1)) }
+    @Test func kalonsOwnHelpersAreNotSpies() { #expect(AppName.isOurs(getpid()) && !AppName.isOurs(getppid()) && !AppName.isOurs(1)) }
     @Test func helpersAreNamedAfterTheirApp() {
         #expect(
             AppName.of(path: "/Applications/Zoom.app/Contents/Frameworks/cpthost.app/Contents/MacOS/x") == "Zoom" && AppName.of(path: "/usr/bin/sox") == "sox")

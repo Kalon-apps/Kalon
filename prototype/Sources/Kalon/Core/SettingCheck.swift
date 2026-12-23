@@ -28,7 +28,7 @@ extension Setting {
         case "icons": return (value as? Table)?.values.allSatisfy { $0 is String } == true ? nil : "needs names with an icon each"
         case "action":
             return (value as? String).map { !Actions.looksMisspelt($0) } == true
-                ? nil : "is not something dbar can do. Commands of your own need a path or a space, such as \"open -a Notes\""
+                ? nil : "is not something Kalon can do. Commands of your own need a path or a space, such as \"open -a Notes\""
         default: return value is String ? nil : "needs text in quotes"
         }
     }

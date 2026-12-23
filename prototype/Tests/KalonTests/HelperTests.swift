@@ -228,7 +228,7 @@ private func running(_ mark: String) -> Int {
         #expect(home.text() == "precious" && home.text("stolen") == nil)
         #expect(!ext.log.path.hasPrefix(ext.data.path + "/"))
     }
-    /// macOS writes preferences for whoever asks, and dbar's own list of what was allowed is one of them.
+    /// macOS writes preferences for whoever asks, and Kalon's own list of what was allowed is one of them.
     @Test func noExtensionAllowsItselfMore() async {
         let feed = await show(
             "kalon.show { text = kalon.run('/usr/bin/defaults write dev.kalon.sandboxprobe a b 2>/dev/null; echo $?') }", permissions: ["commands"])

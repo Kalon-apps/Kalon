@@ -1,7 +1,7 @@
 import AppKit
 
-/// The volume and brightness keys. dbar takes them before macOS does, so only dbar's own pop-up appears.
-/// If dbar ever stops answering, macOS takes the keys back by itself.
+/// The volume and brightness keys. Kalon takes them before macOS does, so only Kalon's own pop-up appears.
+/// If Kalon ever stops answering, macOS takes the keys back by itself.
 final class MediaKeys {
     enum Key: Int {
         case volumeUp = 0

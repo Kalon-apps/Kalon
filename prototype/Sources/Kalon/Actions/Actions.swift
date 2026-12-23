@@ -1,6 +1,6 @@
 import AppKit
 
-/// Something a click, a scroll, a shortcut or another program can make dbar do.
+/// Something a click, a scroll, a shortcut or another program can make Kalon do.
 struct Action {
     let name: String, title: String
     /// A picture for it, and what else people call it. Both are for the launcher.
@@ -37,7 +37,7 @@ enum Actions {
     private static let earlier = ["raymarch.open": "launcher.open"]
     static func current(_ action: String) -> String { earlier[action] ?? action }
 
-    /// Whether these words are an action of dbar's own, rather than a command for the shell.
+    /// Whether these words are an action of Kalon's own, rather than a command for the shell.
     static func isNamed(_ given: String) -> Bool {
         let action = current(given)
         let parts = action.split(separator: ".", maxSplits: 1).map(String.init)
@@ -50,7 +50,7 @@ enum Actions {
     private static func find(typed action: String) -> (TypedAction, String)? {
         typed.first { action.hasPrefix($0.name + ".") }.map { ($0, action.dropFirst($0.name.count + 1).trimmingCharacters(in: .whitespaces)) }
     }
-    /// "muisc.next" is meant for dbar and not for the shell, so it deserves a word instead of silence.
+    /// "muisc.next" is meant for Kalon and not for the shell, so it deserves a word instead of silence.
     static func looksMisspelt(_ action: String) -> Bool { action.range(of: #"^[a-z]+\.[a-z_]+$"#, options: .regularExpression) != nil && !isNamed(action) }
 
     /// Web pages only, so nothing on this Mac is opened by an extension.
@@ -65,7 +65,7 @@ enum Actions {
         if action.isEmpty || action == "none" { return true }
         if let known = byName[action] {
             if known.personal, origin != .person {
-                NSLog("dbar: refused “\(action)”, which only you may do")
+                NSLog("Kalon: refused “\(action)”, which only you may do")
                 return false
             }
             known.run()
@@ -90,14 +90,14 @@ enum Actions {
         case "bar" where BarChange(rest) != nil: Bridges.current.change(BarChange(rest)!)
         case "link":
             if !openLink(rest) {
-                NSLog("dbar: refused the link “\(rest)”")
+                NSLog("Kalon: refused the link “\(rest)”")
                 return false
             }
         case "tray": Bridges.current.openMenu(of: rest)
         case "keys" where origin == .person: Keys.press(rest)
         case _ where origin == .person: Bridges.current.runCommand(action, for: widget)
         default:
-            NSLog("dbar: refused “\(action)”, which came from an extension or another program")
+            NSLog("Kalon: refused “\(action)”, which came from an extension or another program")
             return false
         }
         return true

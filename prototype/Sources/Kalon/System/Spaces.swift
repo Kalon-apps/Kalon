@@ -62,7 +62,7 @@ final class Spaces: WorkspaceKeeper {
         return count
     }
 
-    /// macOS only changes Space for its own keyboard shortcuts, so dbar presses them. Most Macs have them turned off:
+    /// macOS only changes Space for its own keyboard shortcuts, so Kalon presses them. Most Macs have them turned off:
     /// then the shortcut is on just for this one press.
     func go(_ place: WorkspacePlace) {
         let shortcut: Int32

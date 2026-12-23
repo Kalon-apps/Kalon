@@ -18,7 +18,7 @@ enum LauncherCommands {
         return !l.isEmpty && l.allSatisfy { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.lastPathComponent).path) }
     }
 
-    /// Adds dbar's commands to the launcher's. They are ours by name (kalon-*), so nothing of yours is touched.
+    /// Adds Kalon's commands to the launcher's. They are ours by name (kalon-*), so nothing of yours is touched.
     static func connect(store: URL, bar: String, settings: String, looks: [String], palettes: [String], more: [String: String]) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func list(_ l: [String]) -> String { l.map { "\"\(safe($0))\"" }.joined(separator: ", ") }
@@ -50,7 +50,7 @@ enum LauncherCommands {
         if let hint { said.append(("argument", hint)) }
         return head + "\n" + said.map { "\($0) = \(TomlEdit.literal($1.replacingOccurrences(of: "]", with: ")")))\n" }.joined() + "]]\n" + run + "\n"
     }
-    /// Files that begin like this are made from dbar's own lists: one for each setting, and one for each action.
+    /// Files that begin like this are made from Kalon's own lists: one for each setting, and one for each action.
     static func isMade(_ file: String) -> Bool { file.hasSuffix(".lua") && ["kalon-set-", "kalon-do-"].contains { file.hasPrefix($0) } }
     private static func made() -> [URL] {
         let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []

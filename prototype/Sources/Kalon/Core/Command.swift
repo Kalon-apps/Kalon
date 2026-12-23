@@ -1,6 +1,6 @@
 import Foundation
 
-/// What other programs may ask of a running bar: `dbar do ACTION` `dbar push WIDGET TEXT` and `dbar notify TITLE TEXT`.
+/// What other programs may ask of a running bar: `kalon do ACTION` `kalon push WIDGET TEXT` and `kalon notify TITLE TEXT`.
 enum Command {
     case act(String)
     case push(widget: String, text: String)
@@ -17,7 +17,7 @@ enum Command {
     }
     static func send(_ words: [String]) {
         guard Command(words) != nil, let data = try? JSONEncoder().encode(words) else {
-            print("Use: dbar do ACTION, dbar push WIDGET TEXT, or dbar notify TITLE TEXT")
+            print("Use: kalon do ACTION, kalon push WIDGET TEXT, or kalon notify TITLE TEXT")
             exit(2)
         }
         DistributedNotificationCenter.default().postNotificationName(

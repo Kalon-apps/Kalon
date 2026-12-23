@@ -10,7 +10,7 @@ struct AddOn: Identifiable {
         /// The person's own command: in the launcher's settings file, or a file of its own.
         case script(String)
         case file(String, URL)
-        /// dbar's commands inside the launcher.
+        /// Kalon's commands inside the launcher.
         case barCommands
         /// One more for each of its settings.
         case barSettings
@@ -47,12 +47,12 @@ extension SettingsModel {
             list.append(
                 AddOn(
                     id: "bar-commands", kind: .barCommands, name: "Bar commands", icon: "menubar.rectangle",
-                    about: "What the bar can do, as commands: Night Shift, sound, panels, look and more.", words: "dbar control"))
+                    about: "What the bar can do, as commands: Night Shift, sound, panels, look and more.", words: "kalon control"))
             list.append(
                 AddOn(
                     id: "bar-settings", kind: .barSettings, name: "Bar settings as commands", icon: "slider.horizontal.3",
                     about: "A command of its own for every setting of the bar. That makes the launcher's list long. "
-                        + "The command “dbar” changes any setting without this.", words: "dbar options search"))
+                        + "The command “Kalon” changes any setting without this.", words: "kalon options search"))
             list += launcher.features.map { id in
                 let about = launcher.about(id)
                 return AddOn(id: "launcher." + id, kind: .launcher(id), name: about.name, icon: about.icon, about: about.about, words: about.words)

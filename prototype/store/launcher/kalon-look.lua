@@ -1,6 +1,6 @@
 --[[@LAUNCHER@
 name = "Bar Look"
-description = "Change the style of the dbar status bar: flat, capsules, floating, islands, outline."
+description = "Change the style of the Kalon status bar: flat, capsules, floating, islands, outline."
 symbol = "paintbrush"
 argument = "flat, capsules, floating…"
 output = "notify"

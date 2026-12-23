@@ -4,7 +4,7 @@ import AppKit
 ///
 /// macOS only draws the icons while its menu bar is on screen. So it is asked to show the bar, but fully transparent.
 /// For the few milliseconds of copying the bar is faintly there, a tenth of its strength, and the pictures get
-/// their full strength back afterwards. If dbar ended halfway, macOS would undo all of it by itself.
+/// their full strength back afterwards. If Kalon ended halfway, macOS would undo all of it by itself.
 enum MenuBarPeek {
     private typealias Show = @convention(c) (Int32, CGDirectDisplayID, Bool) -> Int32
     private static let me = AppleMenuBar.me

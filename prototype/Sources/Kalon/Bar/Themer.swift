@@ -1,6 +1,6 @@
 import AppKit
 
-/// Starts `dbar theme` when the settings, the wallpaper or light and dark changed. One at a time; a change meanwhile starts one more.
+/// Starts `kalon theme` when the settings, the wallpaper or light and dark changed. One at a time; a change meanwhile starts one more.
 final class Themer {
     private var watch: FileWatch?, wake: WorkspaceWatch?, job: Child?, again = false, last = "", file: URL?
     private static let store = HomeFolder.real + "/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
@@ -42,7 +42,7 @@ final class Themer {
             again = true
             return
         }
-        job = Child(.init(program: program, arguments: ["theme", "--config", file.path]), heard: { NSLog("dbar: %@", String(decoding: $0, as: UTF8.self)) }) {
+        job = Child(.init(program: program, arguments: ["theme", "--config", file.path]), heard: { NSLog("Kalon: %@", String(decoding: $0, as: UTF8.self)) }) {
             [weak self] _ in
             guard let self else { return }
             job = nil

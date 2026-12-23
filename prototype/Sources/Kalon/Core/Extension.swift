@@ -3,7 +3,7 @@ import Foundation
 /// A folder with extension.toml (what it is and what it may do) and main.lua (what it does).
 struct Extension: Identifiable {
     let id: String, name: String, version: String, author: String, about: String, icon: String, permissions: [String], settings: [Setting], dir: URL
-    /// The version of the "dbar" table it was written for.
+    /// The version of the "kalon" table it was written for.
     let needs: Int
     static let interface = 1
     init?(_ dir: URL) {
@@ -55,7 +55,7 @@ struct Extension: Identifiable {
     /// What it says instead of running, when it may not or cannot run yet.
     var missing: Feed? {
         if needs > Self.interface {
-            return Feed(icon: "arrow.up.circle", panel: [["type": "text", "text": "\(name) needs a newer dbar"]])
+            return Feed(icon: "arrow.up.circle", panel: [["type": "text", "text": "\(name) needs a newer Kalon"]])
         }
         let new = Set(permissions).subtracting(approved)
         guard !new.isEmpty else { return nil }
@@ -99,8 +99,8 @@ struct Extension: Identifiable {
         rules += [
             "(allow file-read* \(own) \(program))", "(allow file-write* \(mine) (literal \"/dev/null\"))", "(deny file-write* (literal \(Self.quoted(data))))",
         ]
-        // Never: controlling other apps, asking the system to open things, or talking to dbar as if it were another program.
-        // Nor preferences, where dbar keeps what each extension may do, nor jobs that would go on without a sandbox.
+        // Never: controlling other apps, asking the system to open things, or talking to Kalon as if it were another program.
+        // Nor preferences, where Kalon keeps what each extension may do, nor jobs that would go on without a sandbox.
         rules += ["(deny appleevent-send)", "(deny lsopen)", "(deny distributed-notification-post)", "(deny user-preference-write)", "(deny job-creation)"]
         return rules.joined(separator: "\n")
     }

@@ -6,7 +6,7 @@ import IOKit.pwr_mgt
 final class AwakeSource: Source {
     static let shared = AwakeSource()
     @Published private(set) var on = false
-    private static let name = "dbar keeps this Mac awake"
+    private static let name = "Kalon keeps this Mac awake"
     private static var held = IOPMAssertionID(0)
 
     override func start() { read() }
@@ -46,7 +46,7 @@ final class LidSource: Source {
     /// Closed in a bag, a Mac should not run until it is empty.
     static let reserve = 15
     @Published private(set) var on = false
-    private static let name = "dbar keeps this Mac running with its lid closed", left = "lid left open"
+    private static let name = "Kalon keeps this Mac running with its lid closed", left = "lid left open"
     private var held = IOPMAssertionID(0), port: IONotificationPortRef?, listener = io_object_t(0), link: AnyCancellable?
 
     static func mayStay(_ battery: Battery?) -> Bool { battery.map { $0.plugged || $0.percent > reserve } ?? true }

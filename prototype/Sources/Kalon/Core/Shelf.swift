@@ -1,6 +1,6 @@
 import Foundation
 
-/// The looks, palettes and extensions that come with dbar. They live inside the settings app.
+/// The looks, palettes and extensions that come with Kalon. They live inside the settings app.
 enum Shelf {
     static let folder: URL = {
         let own = Bundle.main.resourceURL!.appendingPathComponent("store")
@@ -12,7 +12,7 @@ enum Shelf {
     /// A look or palette name that cannot lead out of its folder.
     static func safe(_ name: String) -> String? { name.isEmpty || name.hasPrefix(".") || name.contains("/") || name.contains("\0") ? nil : name }
 
-    /// The names of all looks or palettes, the person's own and those that come with dbar.
+    /// The names of all looks or palettes, the person's own and those that come with Kalon.
     static func names(_ kind: String, _ ending: String, in folders: [URL]) -> [String] {
         let all = folders.flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.appendingPathComponent(kind).path)) ?? [] }
         return Set(all.filter { $0.hasSuffix(".\(ending)") }.map { String($0.dropLast(ending.count + 1)) }).sorted()

@@ -1,7 +1,7 @@
 import Foundation
 
 /// How to colour one more app, as somebody shares it: a folder with a small TOML file and the templates it names.
-/// dbar's own form is read, and so are the ones of Noctalia's community and of matugen.
+/// Kalon's own form is read, and so are the ones of Noctalia's community and of matugen.
 struct AppFormat: Identifiable {
     let id: String, theme: AppTheme
     private let table: Table, templates: [(name: String, data: Data)]
@@ -31,7 +31,7 @@ struct AppFormat: Identifiable {
         FileManager.default.fileExists(atPath: place.path, isDirectory: &isFolder)
         let file = isFolder.boolValue ? names.map { place.appendingPathComponent($0) }.first { FileManager.default.fileExists(atPath: $0.path) } : place
         guard let file else {
-            throw Template.Problem(what: "“\(place.lastPathComponent)” has no app.toml or template.toml, so there is nothing dbar can read.")
+            throw Template.Problem(what: "“\(place.lastPathComponent)” has no app.toml or template.toml, so there is nothing Kalon can read.")
         }
         let text = try SettingsFile(file).read()
         let all: Table
@@ -89,7 +89,7 @@ struct AppFormat: Identifiable {
             var app = out[id] ?? ["name": title, "needs": owner(to), "files": [Any]()]
             app["files"] = (app["files"] as? [Any] ?? []) + [["from": from.replacingOccurrences(of: "./", with: "", options: .anchored), "to": to] as Table]
             if value["post_hook"] != nil {
-                app["tip"] = "It came with a command that dbar does not run. If \(title) keeps its old colours, choose the new theme in \(title)."
+                app["tip"] = "It came with a command that Kalon does not run. If \(title) keeps its old colours, choose the new theme in \(title)."
             }
             out[id] = app
         }
@@ -123,7 +123,7 @@ struct AppFormat: Identifiable {
         try files.createDirectory(at: fresh, withIntermediateDirectories: true)
         for (name, data) in templates { try data.write(to: fresh.appendingPathComponent(name)) }
         for file in programs { try files.copyItem(at: file, to: fresh.appendingPathComponent(file.lastPathComponent)) }
-        var text = "# How dbar colours \(theme.name). See themes/apps.toml in dbar for everything that can stand here.\n\n[\(TomlEdit.name(id))]\n"
+        var text = "# How Kalon colours \(theme.name). See themes/apps.toml in Kalon for everything that can stand here.\n\n[\(TomlEdit.name(id))]\n"
         for key in table.keys.sorted() { text += "\(TomlEdit.name(key)) = \(TomlEdit.literal(table[key]!))\n" }
         try Data(text.utf8).write(to: fresh.appendingPathComponent("app.toml"))
         if files.fileExists(atPath: to.path) { try files.trashItem(at: to, resultingItemURL: nil) }
@@ -138,7 +138,7 @@ struct AppFormat: Identifiable {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(
             """
-            # How dbar colours an app. To share it, send this folder.
+            # How Kalon colours an app. To share it, send this folder.
             [\(id)]
             name = "My app \(number)"
             # A file or folder that is there when you have the app.

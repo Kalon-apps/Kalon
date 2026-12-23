@@ -98,7 +98,7 @@ struct LauncherPage: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("The launcher is optional").font(.system(size: 15, weight: .semibold))
                 Text(
-                    "dbar works fully without it. When \(LauncherApp.name) is installed and was opened once, you can set it up here, give it the bar's colours "
+                    "Kalon works fully without it. When \(LauncherApp.name) is installed and was opened once, you can set it up here, give it the bar's colours "
                         + "and control the bar from it."
                 )
                 .foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)

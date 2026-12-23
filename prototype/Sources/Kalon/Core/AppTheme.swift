@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// An app that can wear dbar's colours: which files to write, and how its own settings are told to use them.
-/// The list is `themes/apps.toml` that comes with dbar, and one of the same form in the person's settings folder.
+/// An app that can wear Kalon's colours: which files to write, and how its own settings are told to use them.
+/// The list is `themes/apps.toml` that comes with Kalon, and one of the same form in the person's settings folder.
 struct AppTheme: Identifiable {
     struct File { let from: String, to: String, md5: String? }
     /// One line in a settings file. `instead` is the beginning of the line it takes the place of.
@@ -226,7 +226,7 @@ struct AppThemes {
         if let before { lines[at] = before } else { lines.remove(at: at) }
         return lines.joined(separator: "\n")
     }
-    /// Only what dbar put there is changed back: a choice made since then stays.
+    /// Only what Kalon put there is changed back: a choice made since then stays.
     private func takeOut(_ theme: AppTheme, _ before: Before, files gone: [AppTheme.File]) throws {
         if let line = theme.line { try SettingsFile(HomeFolder.full(line.file)).edit { Self.remove(line, from: $0, before: before.line) } }
         for (index, value) in theme.values.enumerated() {

@@ -98,7 +98,7 @@ final class SettingsModel: ObservableObject {
         Skin.use(config)
         seen = onDisk
     }
-    /// What was last read. The watch also hears about dbar's own changes, and those are on screen already.
+    /// What was last read. The watch also hears about Kalon's own changes, and those are on screen already.
     private var seen: [Data?] = []
     private var onDisk: [Data?] { [file.url, Theme.file(config), config.lookFile].map { try? Data(contentsOf: $0) } }
     func redraw() {

@@ -1,6 +1,6 @@
 --[[@LAUNCHER@
 name = "Bar Colours"
-description = "Colour the dbar status bar from the wallpaper or a palette such as Nord, Gruvbox or Catppuccin."
+description = "Colour the Kalon status bar from the wallpaper or a palette such as Nord, Gruvbox or Catppuccin."
 symbol = "paintpalette"
 argument = "wallpaper, nord, gruvbox…"
 output = "notify"

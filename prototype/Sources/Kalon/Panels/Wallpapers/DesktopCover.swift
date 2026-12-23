@@ -12,7 +12,7 @@ enum DesktopCover {
         window?.close()
         let new = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         new.isReleasedWhenClosed = false
-        new.title = "dbar new wallpaper"
+        new.title = "Kalon new wallpaper"
         new.hasShadow = false
         new.ignoresMouseEvents = true
         new.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
