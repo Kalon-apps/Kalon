@@ -1,7 +1,7 @@
 import AppKit
 
 /// One bar on one screen. Lays its widgets out along whichever edge it sits on.
-final class Bar: NSView {
+final class Bar: NSView, NSWindowDelegate {
     let panel: NSPanel, screen: NSScreen, look: Look, position: String
     private let lanes: (left: [WidgetGroup], center: [WidgetGroup], right: [WidgetGroup])
     var groups: [WidgetGroup] { lanes.left + lanes.center + lanes.right }
@@ -75,12 +75,16 @@ final class Bar: NSView {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        panel.delegate = self
         panel.hasShadow = look.theme.shadow("bar", config)
         panel.alphaValue = config.num("bar", "opacity")
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, config.flag("bar", "fullscreen") ? .fullScreenAuxiliary : .fullScreenNone]
         Rehearsal.hide(panel)
     }
+    /// Other programs can move any window. This one goes back.
+    func windowDidMove(_: Notification) { if !hidesItself, panel.frame != home { panel.setFrame(home, display: true) } }
     private func addBackground() {
         let config = look.config
         let radius = config.num("bar", "radius")
