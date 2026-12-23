@@ -120,6 +120,33 @@ import Testing
         #expect(lost.isEmpty, "\(lost.map { $0.joined(separator: ".") }.sorted())")
         #expect(home.text("thyra/config.toml") == real)  // looking changes nothing
     }
+    /// The other way round: nothing is offered that the launcher does not know. It says nothing about such a setting and just does not do it.
+    @Test(.enabled(if: Project.hasLauncher)) func nothingIsOfferedThatIsGone() async throws {
+        let launcher = await learned()
+        let known = Set(leaves(launcher.start).map { $0.joined(separator: ".") })
+        for setting in SettingsList.launcher where !setting.places.contains("launcher.scripts") {
+            let path = setting.places[0].split(separator: ".").dropFirst() + [Substring(setting.key)]
+            #expect(known.contains(path.joined(separator: ".")), "\(setting.places[0]).\(setting.key)")
+        }
+        #expect(Set(SettingsList.launcherExtensions.keys) == Set(launcher.features))
+        for key in Launcher.match.map(\.0) + Launcher.shape { #expect(known.contains("appearance." + key), "the bar's \(key)") }
+        // What a command of the person's own can do with what comes out.
+        let output = try #require(launcher.settings(["scripts", "x"]).first { $0.key == "output" })
+        home.write(output.options.map { "[scripts.\($0)]\nrun = \"echo\"\noutput = \"\($0)\"\n" }.joined(), to: "thyra/config.toml")
+        var fine: Bool?
+        Launcher.accepts { fine = $0 }
+        #expect(await wait(8) { fine != nil } && fine == true)
+        #expect(output.options.count == 7)
+    }
+    /// A settings file that comes from the launcher's forerunner still holds them, and the launcher passes over them without a word.
+    @Test(.enabled(if: Project.hasLauncher)) func whatIsLeftOverInTheFileIsNotOffered() async {
+        home.write(
+            "[appearance]\neye = true\n[icon]\nstyle = \"eye_dark\"\n[extensions.passwords]\nenabled = true\n[extensions.rex]\nstarting_refresh = 1\n",
+            to: "thyra/config.toml")
+        let launcher = await learned()
+        #expect(launcher.table.get(["appearance", "eye"]) != nil && !launcher.features.contains("passwords") && !launcher.sections("more").contains(["icon"]))
+        for gone in ["eye", "starting_refresh"] { #expect(!launcher.reach.contains { $0.last == gone }, "\(gone)") }
+    }
     /// A setting that is not in the file yet shows with the value it has, and can be changed.
     @Test(.enabled(if: Project.hasLauncher)) func whatTheFileLeavesOutIsThereToo() async {
         home.write("hotkey = \"alt+d\"\n", to: "thyra/config.toml")

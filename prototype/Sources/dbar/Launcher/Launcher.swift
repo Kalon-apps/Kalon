@@ -90,7 +90,7 @@ final class Launcher {
         let place = (["launcher"] + path).joined(separator: ".")
         let own = Set(SettingsList.launcher.filter { $0.places == [place] }.map(\.key))
         let all = section(path)
-        return all.keys.sorted().filter { !own.contains($0) && !($0 == "enabled" && path.first == "extensions") }.compactMap { key in
+        return all.keys.sorted().filter { !own.contains($0) && knows(path + [$0]) && !($0 == "enabled" && path.first == "extensions") }.compactMap { key in
             let type: String
             switch all[key]! {
             case is Bool: type = "switch"
@@ -125,7 +125,7 @@ final class Launcher {
     }
     static let match = [
         ("background", "surface"), ("foreground", "on_surface"), ("dimmed", "on_surface_variant"), ("accent", "primary"), ("symbols", "on_surface_variant"),
-        ("working", "primary"), ("self_modify", "tertiary"), ("finished_agent", "on_surface_variant"), ("blocked_agent", "error"),
+        ("working", "primary"), ("blocked_agent", "error"),
         ("selection", "outline_variant"), ("border", "outline"),
     ]
     static let shape: Set = ["corner_radius", "border_width", "glass", "font"]
@@ -162,6 +162,9 @@ final class Launcher {
 }
 extension SettingsList {
     static var launcherFile = Bundle.main.url(forResource: "launcher", withExtension: "toml")
-    static let launcherTable: Table = launcherFile.flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { try? Toml.parse($0) } ?? [:]
+    static let launcherTable: Table =
+        launcherFile.flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap {
+            try? Toml.parse($0.replacingOccurrences(of: "@LAUNCHER@", with: LauncherApp.word))
+        } ?? [:]
     static let launcher = (launcherTable["setting"] as? [Table] ?? []).map(Setting.init)
 }

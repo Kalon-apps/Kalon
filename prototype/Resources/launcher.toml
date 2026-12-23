@@ -41,7 +41,7 @@ section = "Size and place"
 min = 20
 max = 60
 step = 1
-default = 32
+default = 34
 words = "compact spacing"
 [[setting]]
 in = ["launcher.appearance"]
@@ -52,7 +52,7 @@ section = "Size and place"
 min = 0
 max = 40
 step = 1
-default = 12
+default = 8
 words = "spacing"
 [[setting]]
 in = ["launcher.appearance"]
@@ -121,12 +121,6 @@ type = "switch"
 section = "Window"
 help = "Shows messages and the actions shortcut."
 default = true
-[[setting]]
-in = ["launcher.appearance"]
-key = "eye"
-name = "The eye that follows the pointer"
-type = "switch"
-section = "Window"
 [[setting]]
 in = ["launcher.appearance"]
 key = "actions_menu"
@@ -336,23 +330,17 @@ icon = "arrow.left.arrow.right"
 about = "Answers things like 5 km to mi, or next friday."
 words = "convert currency units"
 [[extension]]
-id = "passwords"
-name = "Passwords"
-icon = "lock.shield"
-about = "The launcher's own password manager."
-words = "login vault"
-[[extension]]
 id = "pdf"
 name = "PDFs"
 icon = "doc.richtext"
 about = "Lists your PDFs, the newest first."
 words = "documents read"
 [[extension]]
-id = "raymarch"
+id = "@LAUNCHER@"
 name = "Launcher tools"
 icon = "command"
-about = "Its own settings, shortcuts, updates and the agent that changes it."
-words = "self modify update usage"
+about = "Its own settings, shortcuts and extensions as commands, and what you use most."
+words = "restart keybinds usage"
 [[extension]]
 id = "rex"
 name = "Rex agents"
@@ -402,23 +390,11 @@ icon = "paperplane"
 about = "Sends files to your other devices through Tailscale."
 words = "tailscale share"
 [[extension]]
-id = "transcribe"
-name = "Dictation"
-icon = "mic"
-about = "Turns speech into text on this Mac."
-words = "voice whisper speech record"
-[[extension]]
 id = "uninstall"
 name = "Uninstall apps"
 icon = "trash"
 about = "Removes an app and the files it left behind."
 words = "delete remove"
-[[extension]]
-id = "wallpapers"
-name = "Wallpaper picker"
-icon = "photo.on.rectangle"
-about = "Full-screen choice of your wallpapers."
-words = "background picture theme"
 [[extension]]
 id = "wifi"
 name = "Wi-Fi networks"
@@ -449,7 +425,8 @@ in = ["launcher.scripts"]
 key = "output"
 name = "What comes out"
 type = "choice"
-options = ["silent", "show", "copy", "paste", "notify"]
+options = ["silent", "show", "copy", "paste", "notify", "items", "search"]
+help = "Items and search need a list as JSON."
 default = "silent"
 [[setting]]
 in = ["launcher.scripts"]
@@ -507,14 +484,6 @@ name = "Hint in its search field"
 type = "text"
 section = "Colour picker"
 [[setting]]
-in = ["launcher.icon"]
-key = "style"
-name = "App icon"
-type = "choice"
-help = "Shows after the launcher is built again."
-options = ["eye_light", "eye_green", "eye_dark"]
-section = "App icon"
-[[setting]]
 in = ["launcher.macos"]
 key = "refresh"
 name = "Update processes and ports every"
@@ -534,9 +503,3 @@ key = "skin_tone"
 name = "Skin tone"
 type = "choice"
 options = ["", "light", "medium-light", "medium", "medium-dark", "dark"]
-[[setting]]
-in = ["launcher.extensions.raymarch"]
-key = "self_modify_effort"
-name = "How hard its agent thinks"
-type = "choice"
-options = ["", "low", "medium", "high", "xhigh", "max"]

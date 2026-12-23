@@ -16,6 +16,8 @@ extension Launcher {
         let own = path.isEmpty ? table : table.get(path) as? Table ?? [:]
         return first.merging(own) { $1 }
     }
+    /// Whether the launcher has such a setting. A file may still hold some that are gone. Before it was asked, everything counts.
+    func knows(_ path: [String]) -> Bool { start.isEmpty || start.get(path) != nil }
     /// All settings of a section: first those with words of our own, then what the launcher's file says about itself.
     func settings(_ path: [String]) -> [Setting] {
         let place = (["launcher"] + (path.first == "scripts" ? ["scripts"] : path)).joined(separator: ".")
@@ -34,7 +36,7 @@ extension Launcher {
         case "shortcuts": return [["keybinds"]]
         case "more":
             let elsewhere: Set = ["appearance", "search", "keybinds", "hotkeys", "commands", "buried", "aliases", "extensions", "scripts", "link_groups"]
-            return section([]).filter { $0.value is Table && !elsewhere.contains($0.key) }.keys.sorted().map { [$0] }
+            return section([]).filter { $0.value is Table && !elsewhere.contains($0.key) && knows([$0.key]) }.keys.sorted().map { [$0] }
         default: return []
         }
     }
@@ -61,7 +63,7 @@ extension Launcher {
     func has(_ item: String, in path: [String]) -> Bool { list(path).contains(item) }
 
     // MARK: extensions and commands
-    var features: [String] { section(["extensions"]).keys.filter { section(["extensions", $0])["enabled"] is Bool }.sorted() }
+    var features: [String] { section(["extensions"]).keys.filter { section(["extensions", $0])["enabled"] is Bool && knows(["extensions", $0]) }.sorted() }
     func about(_ feature: String) -> (name: String, icon: String, about: String, words: String) {
         let known = SettingsList.launcherExtensions[feature]
         func text(_ key: String) -> String? { known?[key] as? String }
