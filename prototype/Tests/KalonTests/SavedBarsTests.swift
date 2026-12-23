@@ -121,4 +121,22 @@ import Testing
         #expect(BarChange("use.My bar 2.0")?.words == "use.My bar 2.0")
         #expect(try home.config(home.text()!).problems == [])
     }
+    /// With several bars all of them are kept, in their order and on their screens.
+    @Test func allBarsAreKeptTogether() throws {
+        try bars.save("One")
+        home.write(home.text()! + "\n# at the side\n[bars.side]\nposition = \"left\"  # near the hand\nscreens = \"Dell\"\nleft = [\"clock\"]\n\n[bars.low]\nposition = \"bottom\"\n")
+        #expect(bars.changed)
+        try bars.save("Three")
+        #expect(home.text("bars/Three.toml")?.contains("# near the hand") == true)
+        let three = home.text()
+        try bars.use("One")
+        #expect(try now().get(["bars"]) == nil && now().get(["weather", "town"]) as? String == "Pune", "an older file knows one bar")
+        #expect(bars.names == ["One", "Three"])
+        try bars.use("Three")
+        let config = try Config(file: SettingsFile(home.file))
+        #expect(config.problems == [] && config.names == ["main", "side", "low"] && config.bar("side")?.root.get(["bar", "screens"]) as? String == "Dell")
+        try bars.use("One")
+        try bars.use("Three")
+        #expect(try NSDictionary(dictionary: now()).isEqual(to: Toml.parse(three!)))
+    }
 }

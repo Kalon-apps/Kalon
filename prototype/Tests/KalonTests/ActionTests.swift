@@ -143,3 +143,36 @@ final class Notebook: Bridge {
         #expect(Actions.looksMisspelt("workspace.nxt"))
     }
 }
+
+/// "bar.position.left" is the main bar, "bar.position.side.left" another one.
+@Suite struct BarsByName {
+    init() { #expect(Project.ready) }
+    @Test(arguments: [
+        ("position.left", BarChange.position("left", of: "main")), ("position.side.top", .position("top", of: "side")),
+        ("position.left.top", .position("top", of: "left")), ("position.my bar 2.0.right", .position("right", of: "my bar 2.0")), ("toggle.side", .toggle("side")),
+        ("toggle.My bar 2.0", .toggle("My bar 2.0")),
+    ])
+    func theWordsSayWhichBar(_ words: String, _ wanted: BarChange) {
+        #expect(BarChange(words) == wanted && BarChange(words)?.words == words && Actions.isNamed("bar." + words))
+    }
+    @Test(arguments: ["position", "position.middle", "position.side.middle", "position..left", "position.side", "toggle", "toggle.a/b"])
+    func whatMakesNoSenseIsRefused(_ words: String) { #expect(BarChange(words) == nil) }
+    @Test func theirNamesInWords() {
+        #expect(["main", "left-bar", "side", "My Dock"].map(Bars.title) == ["Main bar", "Left bar", "Side", "My Dock"])
+        #expect(["main", "left-bar", "side"].map(Bars.fullTitle) == ["Main bar", "Left bar", "Side bar"])
+    }
+    @MainActor @Test func theLauncherHasACommandForEachBar() {
+        let home = Home("[bar]\nleft = [\"clock\"]\n")
+        func toggles() -> [String: String] {
+            SettingsModel(file: home.file).actionCommands(program: "/kalon", beside: home.folder).filter { $0.value.contains("\"bar.toggle") }
+        }
+        let one = toggles()
+        #expect(one.count == 1 && one.values.allSatisfy { $0.contains("Hide or show the bar") })
+        home.write("[bars.side]\nposition = \"left\"\n")
+        let several = toggles()
+        #expect(several.count == 3 && Set(one.keys).isSubset(of: several.keys), "\(several.keys)")
+        for (action, title) in [("bar.toggle", "Hide or show all bars"), ("bar.toggle.main", "the main bar"), ("bar.toggle.side", "the side bar")] {
+            #expect(several.values.contains { $0.contains("\"\(action)\"") && $0.contains(title) }, "\(action)")
+        }
+    }
+}

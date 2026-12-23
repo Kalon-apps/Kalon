@@ -33,6 +33,19 @@ extension Config {
 
 /// What can be wrong about the sections of bars, besides the settings in them.
 enum Bars {
+    /// Where its settings stand in the file.
+    static func section(_ name: String) -> [String] { name == Config.main ? ["bar"] : ["bars", name] }
+    /// "left-bar" becomes "Left bar".
+    static func title(_ name: String) -> String {
+        if name == Config.main { return "Main bar" }
+        let words = name.replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression)
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+    /// The same in a sentence or among other things, where "Side" alone could be anything.
+    static func fullTitle(_ name: String) -> String {
+        let title = title(name)
+        return title.lowercased().split(separator: " ").contains("bar") ? title : title + " bar"
+    }
     static func problem(_ name: String, _ value: Any) -> String? {
         if name == Config.main { return "The bar “main” is the one in [bar]. Write its settings there, or choose another name" }
         guard value is Table else { return "“\(name)” in [bars] needs the name of a bar around it, as in [bars.side]" }

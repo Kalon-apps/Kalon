@@ -16,7 +16,11 @@ extension SettingsModel {
                 symbol: symbol, output: "silent", hint: hint, run: LauncherCommands.exec([LauncherCommands.quoted(program), "\"do\"", asked]))
         }
         for one in Actions.panels + Actions.all where one.launcher && !one.personal && !fixed.contains("\"do\", \"\(one.name)\"") {
-            add(one.name, one.title, one.symbol, words: one.words + (one.title.hasSuffix(" on or off") ? " turn" : ""))  // "turn on night light"
+            let title = one.name == "bar.toggle" && config.names.count > 1 ? "Hide or show all bars" : one.title
+            add(one.name, title, one.symbol, words: one.words + (one.title.hasSuffix(" on or off") ? " turn" : ""))  // "turn on night light"
+        }
+        if config.names.count > 1 {
+            for bar in config.names { add("bar.toggle." + bar, "Hide or show the " + Bars.fullTitle(bar).lowercased(), "menubar.rectangle", words: "one") }
         }
         for one in Actions.typed { add(one.name, one.title, one.symbol, words: one.words, hint: one.hint) }
         for page in Page.all { add("settings." + page.id, "Bar settings: " + page.name, page.icon, about: page.about) }

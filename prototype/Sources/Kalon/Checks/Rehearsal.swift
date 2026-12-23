@@ -39,7 +39,10 @@ enum Rehearsal {
         case ("catch", _): BarApp.shared.shelf.open()
         case ("hold", _): BarApp.shared.held(.add(step.dropFirst().map { String($0) }))
         case ("close", _): BarApp.shared.panels.close()
-        case ("click", 4): BarApp.shared.bars.first?.rehearse(step[1], at: Double(step[2]) ?? 50, step[3])
+        case ("click", 4):  // "side/clock" is the clock in the bar called side
+            let words = step[1].split(separator: "/").map(String.init)
+            let bar = BarApp.shared.bars.first { words.count > 1 ? $0.name == words[0] : words[0] == "bar" || $0.widgets.contains { $0.name == words[0] } }
+            (bar ?? BarApp.shared.bars.first)?.rehearse(words.last ?? "", at: Double(step[2]) ?? 50, step[3])
         default: Actions.perform(step.joined(separator: " "))
         }
     }

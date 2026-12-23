@@ -104,9 +104,12 @@ enum Actions {
     }
 }
 
-/// One of the few settings that may be changed by name, such as "position.left". Only values that exist are accepted.
+/// One of the few things about the bars that may be changed by name, such as "position.left". Only values that exist are accepted.
 enum BarChange: Equatable {
-    case position(String)
+    /// An edge for the main bar, "position.left", or for another one, "position.NAME.left".
+    case position(String, of: String)
+    /// Hides one bar until it is asked for again.
+    case toggle(String)
     case look(String)
     case colors(String)
     /// A bar saved under this name.
@@ -117,7 +120,12 @@ enum BarChange: Equatable {
         let parts = words.split(separator: ".", maxSplits: 1).map(String.init)
         guard parts.count == 2, !parts[1].contains("/") else { return nil }
         switch parts[0] {
-        case "position" where ["top", "bottom", "left", "right"].contains(parts[1]): self = .position(parts[1])
+        case "position":
+            // A name may hold dots, an edge does not.
+            var words = parts[1].components(separatedBy: ".")
+            guard let edge = words.popLast(), BarPlaces.edges.contains(edge), !words.contains("") else { return nil }
+            self = .position(edge, of: words.isEmpty ? Config.main : words.joined(separator: "."))
+        case "toggle": self = .toggle(parts[1])
         case "look": self = .look(parts[1])
         case "colors": self = .colors(parts[1])
         case "save" where Shelf.safe(parts[1]) != nil: self = .save(parts[1])
@@ -127,7 +135,8 @@ enum BarChange: Equatable {
     }
     var words: String {
         switch self {
-        case .position(let name): "position.\(name)"
+        case .position(let edge, let name): name == Config.main ? "position.\(edge)" : "position.\(name).\(edge)"
+        case .toggle(let name): "toggle.\(name)"
         case .look(let name): "look.\(name)"
         case .colors(let name): "colors.\(name)"
         case .use(let name): "use.\(name)"

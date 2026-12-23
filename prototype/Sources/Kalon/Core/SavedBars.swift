@@ -1,14 +1,14 @@
 import Foundation
 
-/// Bars kept under a name, to switch between them. Each is one file, `bars/NAME.toml` in the settings folder: the parts of
+/// Bars kept under a name, to switch between them. With several bars they are kept together. Each is one file, `bars/NAME.toml` in the settings folder: the parts of
 /// the settings that are about the bar, word for word and with their notes.
 struct SavedBars {
     let settings: SettingsFile
     init(_ settings: SettingsFile) { self.settings = settings }
 
     /// What a bar is made of. Everything else, such as colours, launcher and notifications, stays as it is.
-    private static let parts = ["bar", "style", "group", "widget", "panel"]
-    /// These stand in [bar] but are about this Mac.
+    private static let parts = ["bar", "bars", "style", "group", "widget", "panel"]
+    /// These stand in [bar] but are about this Mac. The screens of another bar belong to how the bars share the place, so they stay with it.
     private static let ofThisMac = ["start_at_login", "hide_apple_menu", "wm_room", "wm_gap", "screens", "saved"]
 
     enum Problem: LocalizedError {

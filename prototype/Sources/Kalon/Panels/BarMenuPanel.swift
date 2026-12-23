@@ -84,7 +84,7 @@ enum BarMenuPanel: PanelKind {
                 ForEach([("top", "topthird"), ("bottom", "bottomthird"), ("left", "leftthird"), ("right", "rightthird")], id: \.0) { edge, part in
                     let on = config.str("bar", "position") == edge
                     Button {
-                        Actions.perform("bar.position.\(edge)")
+                        Actions.perform("bar." + BarChange.position(edge, of: config.name).words)
                     } label: {
                         Symbol(name: "rectangle.\(part).inset.filled", size: 14).foregroundStyle(ink(on ? "on_primary" : "on_surface_variant"))
                             .frame(width: 32, height: 24).background(ink(on ? "primary" : "on_surface/0.08"), in: RoundedRectangle(cornerRadius: 8))

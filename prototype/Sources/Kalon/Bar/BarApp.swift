@@ -212,7 +212,10 @@ extension BarApp: Bridge {
     }
     func change(_ change: BarChange) {
         switch change {
-        case .position(let edge): write("bar", "position", edge)
+        case .position(let edge, let name):
+            guard let name = known(name) else { return }
+            attempt { try file.edit { TomlEdit.set($0, Bars.section(name), "position", edge) } }
+        case .toggle(let name): if let name = known(name) { turn(name) }
         case .look(let name): if Shelf.take("looks/\(name).toml", into: config.dir) { write("bar", "look", name) }
         case .colors(let name): if name == "wallpaper" || Shelf.take("palettes/\(name).json", into: config.dir) { write("theme", "source", name) }
         case .use(let name):
@@ -220,6 +223,12 @@ extension BarApp: Bridge {
             attempt { try bars.use(Actions.near(name, in: bars.names) ?? name) }
         case .save(let name): switching { attempt { try SavedBars(file).save(name) } }
         }
+    }
+    /// The bar that these letters fit.
+    private func known(_ name: String) -> String? {
+        let found = Actions.near(name, in: config.names)
+        if found == nil { NSLog("Kalon: there is no bar called “\(name)”") }
+        return found
     }
     func held(_ act: HeldAct) { HeldFiles.shared.perform(act) }
     func star(wallpaper name: String) { switching { write("wallpaper", "favorites", config.favorites("wallpaper", turning: name) as [Any]) } }
