@@ -104,7 +104,9 @@ extension Launcher {
     /// The person's own Lua commands: a file each, with a few words about itself on top.
     static var files: [(id: String, name: String, about: String, symbol: String, file: URL)] {
         let folder = Raymarch.home.appendingPathComponent("commands")
-        return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "lua" }.map {
+        return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter {
+            $0.pathExtension == "lua" && !$0.lastPathComponent.hasPrefix("dbar-set-")  // one for each setting of the bar would hide the rest
+        }.map {
             file in
             let id = file.deletingPathExtension().lastPathComponent
             let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""

@@ -18,32 +18,78 @@ extension SettingsModel {
         ).replacingOccurrences(of: "grey", with: "gray")
             .replacingOccurrences(of: "wi-fi", with: "wifi").components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
     }
+    private var groupNames: [String] {
+        let l = lanes()
+        return Self.sides.flatMap { l[$0]!.compactMap(\.group) }
+    }
+    /// Every place where something can be set, in the order in which answers are shown.
+    struct Spot {
+        let settings: [Setting], target: Target, place: String, open: String
+        /// What many places share. It only answers when the place is asked for as well.
+        let named: Bool
+    }
+    var everywhere: [Spot] {
+        var all: [Spot] = []
+        func add(_ settings: [Setting], _ target: Target, _ place: String, _ open: String, named: Bool = false) {
+            all.append(Spot(settings: settings, target: target, place: place, open: open, named: named))
+        }
+        add(SettingsList.look, .bar, "Whole bar", "look.bar")
+        add(SettingsList.starting, .bar, "Starting", "bar")
+        add(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes")
+        add(SettingsList.of("panel"), .panel, "Panels", "look.panels")
+        add(SettingsList.of("control"), .control, "Control center", "control")
+        add(SettingsList.of("weather"), .weather, "Weather", "control.weather")
+        add(SettingsList.of("notifications"), .notifications, "Notifications", "notifications")
+        add(SettingsList.of("popups"), .popups, "Pop-ups", "notifications.popups")
+        add(SettingsList.of("shelf"), .shelf, "Notch shelf", "extensions.shelf")
+        add(SettingsList.of("theme"), .theme, "Colours", "colors")
+        add(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
+        add(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
+        if Raymarch.installed {
+            for part in Launcher.parts {
+                for path in launcher.sections(part) { add(launcher.settings(path), .launcher(path), "Launcher", "launcher." + part) }
+            }
+            for id in launcher.features {
+                add(launcher.settings(["extensions", id]), .launcher(["extensions", id]), launcher.about(id).name, "extensions.launcher." + id)
+            }
+        }
+        let away = Set(available)
+        for w in config.widgets + available {
+            let type = config.type(w)
+            let a = Self.about(w, config).name
+            let place = away.contains(w) ? a + " (not in the bar)" : a
+            let open = "widget." + w
+            add(Extension.installed(w, dir)?.settings ?? SettingsList.of("widget." + type), .widget(w), place, open)
+            if type == "workspaces" {
+                for (s, n) in [("focused", "Current workspace"), ("occupied", "Workspaces in use"), ("empty", "Empty workspaces")] {
+                    add(SettingsList.of("state"), .state(w, s), n, open + "." + s, named: true)
+                }
+            }
+            add(SettingsList.shared(with: type), .widget(w), place, open, named: true)
+        }
+        for g in groupNames { add(SettingsList.of("group"), .group(g), "Group “\(g)”", "group." + g, named: true) }
+        return all
+    }
     func find(_ query: String) -> (jumps: [Jump], found: [Found]) {
         let q = Self.words(query)
         guard !q.isEmpty else { return ([], []) }
         let exact = search(q, loose: false)
         return exact.jumps.isEmpty && exact.found.isEmpty ? search(q, loose: true) : exact  // forgive a typing mistake only when nothing else fits
     }
-    private func search(_ q: [String], loose: Bool) -> (jumps: [Jump], found: [Found]) {
-        func hit(_ w: String, _ list: [String]) -> Bool {
-            list.contains {
-                $0.hasPrefix(w) || (loose && w.count > 3 && SettingsList.distance(w, String($0.prefix(w.count))) <= 1)
-                    || (loose && w.count > 3 && SettingsList.distance(w, $0) <= 2)
-            }
-        }
-        var out: [(place: String, open: String, best: Int, items: [(Setting, Target, Int)])] = []
-        /// Every word must fit somewhere; words in the name count most. `named` lists only answer when the place and a setting are both asked for.
-        func look(_ list: [Setting], _ t: Target, _ place: String, _ open: String, named: Bool = false) {
-            let at = Self.words(place)
-            var items: [(Setting, Target, Int)] = []
-            for s in list where !s.hidden && s.name != s.key {
+    struct Hit { let setting: Setting, target: Target, place: String, open: String, score: Int }
+    /// Every word must fit somewhere; words in the name count most.
+    func hits(_ q: [String], loose: Bool) -> [Hit] {
+        func hit(_ w: String, _ list: [String]) -> Bool { Self.hit(w, list, loose) }
+        return everywhere.flatMap { spot in
+            let at = Self.words(spot.place)
+            return spot.settings.compactMap { s -> Hit? in
+                guard !s.hidden, s.name != s.key else { return nil }
                 let name = Self.words(s.name)
                 let also = Self.words(s.words + " " + s.key)
                 let help = Self.words(s.help + " " + s.section + " " + s.options.joined(separator: " "))
                 var score = 0
                 var own = false
                 var here = false
-                var all = true
                 for w in q {
                     if hit(w, name) {
                         score += name.first?.hasPrefix(w) == true ? 6 : 5
@@ -58,59 +104,28 @@ extension SettingsModel {
                         score += 1
                         own = true
                     } else {
-                        all = false
-                        break
+                        return nil
                     }
-                    if named, hit(w, at) { here = true }
+                    if spot.named, hit(w, at) { here = true }
                 }
-                if all, !named || (own && here) { items.append((s, t, score)) }
-            }
-            guard !items.isEmpty else { return }
-            items = items.enumerated().sorted { ($1.element.2, $0.offset) < ($0.element.2, $1.offset) }.map(\.element)
-            if let i = out.firstIndex(where: { $0.open == open }) {
-                out[i].items += items
-                out[i].best = max(out[i].best, items[0].2)
-            } else {
-                out.append((place, open, items[0].2, items))
+                return !spot.named || (own && here) ? Hit(setting: s, target: spot.target, place: spot.place, open: spot.open, score: score) : nil
             }
         }
-        look(SettingsList.look, .bar, "Whole bar", "look.bar")
-        look(SettingsList.starting, .bar, "Starting", "bar")
-        look(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes")
-        look(SettingsList.of("panel"), .panel, "Panels", "look.panels")
-        look(SettingsList.of("control"), .control, "Control center", "control")
-        look(SettingsList.of("weather"), .weather, "Weather", "control.weather")
-        look(SettingsList.of("notifications"), .notifications, "Notifications", "notifications")
-        look(SettingsList.of("popups"), .popups, "Pop-ups", "notifications.popups")
-        look(SettingsList.of("shelf"), .shelf, "Notch shelf", "extensions.shelf")
-        look(SettingsList.of("theme"), .theme, "Colours", "colors")
-        look(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
-        look(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
-        if Raymarch.installed {
-            for part in Launcher.parts {
-                for path in launcher.sections(part) { look(launcher.settings(path), .launcher(path), "Launcher", "launcher." + part) }
-            }
-            for id in launcher.features {
-                look(launcher.settings(["extensions", id]), .launcher(["extensions", id]), launcher.about(id).name, "extensions.launcher." + id)
-            }
+    }
+    private static func hit(_ w: String, _ list: [String], _ loose: Bool) -> Bool {
+        list.contains {
+            $0.hasPrefix(w) || (loose && w.count > 3 && SettingsList.distance(w, String($0.prefix(w.count))) <= 1)
+                || (loose && w.count > 3 && SettingsList.distance(w, $0) <= 2)
         }
-        let l = lanes()
-        let groups = Self.sides.flatMap { l[$0]!.compactMap(\.group) }
-        let away = Set(available)
-        for w in config.widgets + available {
-            let type = config.type(w)
-            let a = Self.about(w, config).name
-            let place = away.contains(w) ? a + " (not in the bar)" : a
-            let open = "widget." + w
-            look(Extension.installed(w, dir)?.settings ?? SettingsList.of("widget." + type), .widget(w), place, open)
-            if type == "workspaces" {
-                for (s, n) in [("focused", "Current workspace"), ("occupied", "Workspaces in use"), ("empty", "Empty workspaces")] {
-                    look(SettingsList.of("state"), .state(w, s), n, open + "." + s, named: true)
-                }
-            }
-            look(SettingsList.shared(with: type), .widget(w), place, open, named: true)
+    }
+    private func search(_ q: [String], loose: Bool) -> (jumps: [Jump], found: [Found]) {
+        func hit(_ w: String, _ list: [String]) -> Bool { Self.hit(w, list, loose) }
+        func best(_ list: [Hit]) -> [Hit] { list.enumerated().sorted { ($1.element.score, $0.offset) < ($0.element.score, $1.offset) }.map(\.element) }
+        var out: [[Hit]] = []
+        for one in hits(q, loose: loose) {
+            if let i = out.firstIndex(where: { $0[0].open == one.open }) { out[i].append(one) } else { out.append([one]) }
         }
-        for g in groups { look(SettingsList.of("group"), .group(g), "Group “\(g)”", "group." + g, named: true) }
+        out = out.map(best)
         var jumps: [Jump] = []
         func jump(_ n: String, _ icon: String, _ open: String, _ more: String = "") {
             let list = Self.words(n + " " + more)
@@ -121,7 +136,7 @@ extension SettingsModel {
             let a = Self.about(w, config)
             jump(a.name, a.icon, "widget." + w, "widget")
         }
-        for g in groups { jump(g, "rectangle.3.group", "group." + g, "group") }
+        for g in groupNames { jump(g, "rectangle.3.group", "group." + g, "group") }
         for n in names("looks", "toml") { jump(n.capitalized, "paintbrush", "look", "look style") }
         for n in names("palettes", "json") { jump(n.replacingOccurrences(of: "-", with: " ").capitalized, "circle.lefthalf.filled", "colors", "palette theme") }
         for one in addOns { jump(one.name, one.icon, "extensions." + one.id, "extension " + one.words) }
@@ -129,8 +144,11 @@ extension SettingsModel {
         if Raymarch.installed {
             for c in launcher.commands where c.owner != Launcher.yours { jump(c.name, "command", "launcher.commands", c.id + " command launcher") }
         }
-        let sorted = out.enumerated().sorted { ($1.element.best, $0.offset) < ($0.element.best, $1.offset) }.map(\.element)
-        return (Array(jumps.prefix(8)), sorted.prefix(12).map { r in Found(place: r.place, open: r.open, items: r.items.prefix(8).map { (s: $0.0, t: $0.1) }) })
+        let sorted = out.enumerated().sorted { ($1.element[0].score, $0.offset) < ($0.element[0].score, $1.offset) }.map(\.element)
+        return (
+            Array(jumps.prefix(8)),
+            sorted.prefix(12).map { list in Found(place: list[0].place, open: list[0].open, items: list.prefix(8).map { (s: $0.setting, t: $0.target) }) }
+        )
     }
     /// "look", "look.panels", "widget.weather", "widget.workspaces.empty", "group.system"
     func open(_ place: String) {
@@ -140,6 +158,7 @@ extension SettingsModel {
         widget = nil
         addOn = nil
         switch first {
+        case "find": query = parts.dropFirst().joined(separator: ".")
         case "widget", "group":
             page = "bar"
             if parts.count > 1 { widget = first + "." + parts[1] }

@@ -5,6 +5,8 @@ signal(SIGPIPE, SIG_IGN)  // a helper that stops listening must not end dbar
 
 let words = Array(CommandLine.arguments.dropFirst())
 func option(_ name: String) -> String? { words.firstIndex(of: name).flatMap { words.indices.contains($0 + 1) ? words[$0 + 1] : nil } }
+/// The words that are not about which settings file to use.
+let asked = words.indices.filter { words[$0] != "--config" && ($0 == 0 || words[$0 - 1] != "--config") }.map { words[$0] }
 let isSettingsApp = Bundle.main.bundleIdentifier == "dev.dbar.settings"
 
 /// The file given, or the one the running bar uses, or the usual place.
@@ -14,7 +16,7 @@ let settingsFile: URL = {
     return URL(fileURLWithPath: used ?? NSHomeDirectory() + "/.config/dbar/dbar.toml")
 }()
 
-switch words.first {
+switch asked.first {
 case "do", "push", "notify":
     Command.send(words)
     exit(0)
@@ -28,10 +30,23 @@ case "theme":
 case "settings-list":
     print(SettingsList.reference(), terminator: "")
     exit(0)
-case "raymarch" where isSettingsApp && words.count == 2:
-    let model = SettingsModel(file: URL(fileURLWithPath: "/dev/null/none"))
-    model.raymarch(words[1] == "on")
+case "raymarch" where isSettingsApp && asked.count == 2:
+    let model = SettingsModel(file: settingsFile)
+    model.raymarch(asked[1] == "on")
     print(model.note ?? (Raymarch.connected(model.store) ? "connected" : "not connected"))
+    exit(0)
+// "set bar.gap 12" and "change top gap 20". Whatever a line of text cannot do is shown in the Settings app.
+case "set" where isSettingsApp && asked.count > 1, "change" where isSettingsApp && asked.count > 1:
+    let model = SettingsModel(file: settingsFile)
+    let rest = asked.dropFirst().joined(separator: " ")
+    if let said = asked[0] == "set" ? model.set(asked[1], to: asked.dropFirst(2).joined(separator: " ")) : model.change(rest) {
+        print(said)
+    } else {
+        let place =
+            asked[0] == "set" ? model.everywhere.first { spot in spot.settings.contains { SettingsModel.address($0, spot.target) == asked[1] } }?.open : nil
+        Command.send(["do", "settings." + (place ?? "find." + rest)])
+        print("Opened in Settings.")
+    }
     exit(0)
 default: break
 }

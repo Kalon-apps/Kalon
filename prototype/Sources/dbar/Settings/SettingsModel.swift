@@ -377,7 +377,12 @@ final class SettingsModel: ObservableObject {
             return
         }
         let bar = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("dbar.app/Contents/MacOS/dbar").path
-        do { try Raymarch.connect(store: store, bar: bar, looks: names("looks", "toml"), palettes: names("palettes", "json")) } catch {
+        let settings = Bundle.main.executablePath ?? bar
+        do {
+            try Raymarch.connect(
+                store: store, bar: bar, settings: settings, looks: names("looks", "toml"), palettes: names("palettes", "json"),
+                more: commands(program: settings))
+        } catch {
             note = "Could not add the commands: \(error.localizedDescription)"
         }
         objectWillChange.send()
@@ -387,6 +392,7 @@ final class SettingsModel: ObservableObject {
     @Published var working: String?
     @Published var picked: URL?  // the picture being looked at, before it is applied
     @Published var pickedStyle: String?
+    @Published var offered: [AppFormat] = []  // formats for more apps, before they are added
     let previews = MixPreviews()
     var mix: ColorMix { ColorMix(config: config) }
     func pick(_ u: URL) { (picked, pickedStyle) = (u, nil) }
