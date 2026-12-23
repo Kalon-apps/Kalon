@@ -33,7 +33,7 @@ local function step()
   if timer then dbar.cancel(timer); timer = nil end
   if not song or not song.title then dbar.show {}; return end
   if #lines == 0 then
-    dbar.show { panel = { { type = "note", align = "center", text = "No lyrics for this song." } } }; return
+    dbar.show { panel = { { type = "note", align = "center", text = "No lyrics for this song." } }, wave = song.playing }; return
   end
   local now = song.position + (song.playing and dbar.now() - began or 0) + (dbar.settings.early or 0)
   local at = 0
@@ -45,7 +45,9 @@ local function step()
     panel[#panel + 1] = { type = i == at and "text" or "note", strong = i == at, align = "center", text = lines[i].text ~= "" and lines[i].text or "♪" }
   end
   local text = at > 0 and lines[at].text or ""
-  dbar.show { icon = dbar.settings.icon and "quote.bubble" or nil, text = text ~= "" and text or "♪", panel = panel }
+  -- How long the line is sung, so a long one can glide to its end in that time.
+  local left = song.playing and dbar.settings.glide and (lines[at + 1] and lines[at + 1].at - now or 6) or nil
+  dbar.show { icon = dbar.settings.icon and "quote.bubble" or nil, text = text ~= "" and text or "♪", panel = panel, wave = song.playing, seconds = left }
   if song.playing and lines[at + 1] then timer = dbar.after(math.max(0.05, lines[at + 1].at - now), step) end
 end
 
@@ -53,7 +55,7 @@ dbar.on("music", function(s)
   local new = not song or song.title ~= s.title or song.artist ~= s.artist
   song, began = s, dbar.now()
   if s.title and (new or not lines) then
-    lines = {}; dbar.show {}
+    lines = {}; dbar.show { wave = s.playing }
     lines = find(s)
   end
   step()

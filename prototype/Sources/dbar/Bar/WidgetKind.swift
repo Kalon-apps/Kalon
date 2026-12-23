@@ -29,6 +29,10 @@ struct WidgetContent {
     /// How full a symbol with parts is drawn, such as the waves of the Wi-Fi icon.
     var fill = 1.0
     var color: String?, hint: String?
+    /// Text that is too long glides to its end in this many seconds.
+    var seconds: Double?
+    /// Bars that dance, or stand still, in place of an icon.
+    var wave: Bool?
     /// The number behind the text, for widgets that show it only while it changes.
     var value: Int?
 }

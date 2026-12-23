@@ -4,6 +4,7 @@ import AppKit
 final class ContentWidget: Widget {
     private var icon: NSImage?, text = NSAttributedString(), textSize = NSSize.zero
     private var lastValue: Int?, reveal: Timer?
+    private var seconds: Double?, wave: (dances: Bool, color: NSColor)?, moving: CALayer?
 
     override var length: CGFloat {
         guard icon != nil || text.length > 0 else { return 0 }
@@ -22,15 +23,23 @@ final class ContentWidget: Widget {
     override func refresh() {
         icon = nil
         text = NSAttributedString()
+        seconds = nil
+        wave = nil
         defer {
             needsDisplay = true
+            needsLayout = true
             textSize = measure()
         }
         guard let content = kind.content(style) else { return }
         let tint = content.color.map(style.paint) ?? style.color("foreground")
         var words = visibleText(content)
+        seconds = Motion.still ? nil : content.seconds
+        if let dances = content.wave {
+            wave = (dances, tint)
+            icon = NSImage(size: WaveLayer.size)  // keeps the place free
+        }
 
-        if style.option("show_icon", true) {
+        if style.option("show_icon", true), wave == nil {
             let own = style.option("icon") as String?
             if own == nil, let image = content.image {
                 icon = image
@@ -95,6 +104,39 @@ final class ContentWidget: Widget {
         text.length == 0 ? .zero : text.boundingRect(with: NSSize(width: 2000, height: 2000), options: .usesLineFragmentOrigin).size
     }
 
+    // MARK: moving parts
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        if let wave {
+            let now = moving as? WaveLayer
+            if now == nil || now?.dances != wave.dances || now?.color != wave.color { move(WaveLayer(wave.color, dances: wave.dances)) }
+            moving?.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            return
+        }
+        // By the width it is going to have, so that a bar that is still making room does not begin it again and again.
+        let (left, room) = room(in: length)
+        guard let seconds, !style.vertical, room > 20, textSize.width > room + 1 else {
+            move(nil)
+            return
+        }
+        let now = moving as? GlideLayer
+        if now == nil || now?.text != text || now?.room != room {
+            move(GlideLayer(text, size: textSize, room: room, seconds: seconds, scale: window?.backingScaleFactor ?? 2))
+        }
+        let before = style.config.style(name, "icon_side") as? String == "after" ? 0 : (icon?.size.width ?? 0) + gap
+        moving?.position = CGPoint(x: left + before + room / 2, y: bounds.midY + style.number("offset"))
+    }
+    private func move(_ new: CALayer?) {
+        guard moving != nil || new != nil else { return }
+        moving?.removeFromSuperlayer()
+        moving = new
+        if let new { layer?.addSublayer(new) }
+        needsDisplay = true
+    }
+
     override func draw(_: NSRect) {
         let nudge = NSAffineTransform()
         let offset = style.number("offset")
@@ -108,15 +150,20 @@ final class ContentWidget: Widget {
         icon?.draw(upright: NSRect(origin: NSPoint(x: (bounds.width - size.width) / 2, y: top), size: size))
         text.draw(with: NSRect(x: 0, y: top + size.height + gap, width: bounds.width, height: textSize.height + 1), options: .usesLineFragmentOrigin)
     }
-    private func drawInLine() {
+    private func room(in width: CGFloat) -> (left: CGFloat, text: CGFloat) {
         let size = icon?.size ?? .zero
         let start = style.edge("padding", "start")
         let end = style.edge("padding", "end")
-        let left = start + max(0, (bounds.width - start - end - size.width - gap - textSize.width) / 2)  // centred when min_width leaves room
-        let room = max(0, bounds.width - left - size.width - gap - end + 1)
+        let left = start + max(0, (width - start - end - size.width - gap - textSize.width) / 2)  // centred when min_width leaves room
+        return (left, max(0, width - left - size.width - gap - end + 1))
+    }
+    private func drawInLine() {
+        let size = icon?.size ?? .zero
+        let (left, room) = room(in: bounds.width)
         let iconLast = style.config.style(name, "icon_side") as? String == "after" && textSize.width > 0
         icon?.draw(
             upright: NSRect(origin: NSPoint(x: iconLast ? left + min(textSize.width, room) + gap : left, y: (bounds.height - size.height) / 2), size: size))
+        if moving is GlideLayer { return }
         text.draw(
             with: NSRect(x: iconLast ? left : left + size.width + gap, y: (bounds.height - textSize.height) / 2, width: room, height: textSize.height),
             options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])

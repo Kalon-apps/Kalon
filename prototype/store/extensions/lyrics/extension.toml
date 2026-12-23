@@ -1,5 +1,5 @@
 name = "Lyrics"
-version = "1.1.0"
+version = "1.2.0"
 author = "dbar"
 description = "The line being sung now. Click for the lines around it."
 icon = "quote.bubble"
@@ -29,3 +29,10 @@ key = "icon"
 name = "Show an icon"
 type = "switch"
 default = false
+
+[[setting]]
+key = "glide"
+name = "Glide along long lines"
+help = "Instead of cutting them off."
+type = "switch"
+default = true

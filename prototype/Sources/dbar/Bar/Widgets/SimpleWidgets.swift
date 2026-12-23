@@ -54,9 +54,11 @@ enum FeedKind: WidgetKind {
     static let name = "script", needs: [Source] = [FeedSource.shared], clicks = ["click": "panel.script"]
 
     static func content(_ style: Style) -> WidgetContent? {
-        guard let feed = FeedSource.shared.feeds[style.name], !(feed.text.isEmpty && feed.icon == nil) else { return nil }
+        guard let feed = FeedSource.shared.feeds[style.name] else { return nil }
+        if style.vertical, let wave = feed.wave { return WidgetContent(color: feed.color, hint: feed.text.isEmpty ? nil : feed.text, wave: wave) }
+        guard !(feed.text.isEmpty && feed.icon == nil) else { return nil }
         let hasIcon = (feed.icon ?? style.option("icon") as String?) != nil
-        return WidgetContent(icon: feed.icon, text: style.vertical && hasIcon && feed.text.count > 4 ? "" : feed.text, color: feed.color)
+        return WidgetContent(icon: feed.icon, text: style.vertical && hasIcon && feed.text.count > 4 ? "" : feed.text, color: feed.color, seconds: feed.seconds)
     }
 }
 
