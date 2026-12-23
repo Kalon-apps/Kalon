@@ -341,13 +341,8 @@ struct ShownControl: View {
                         Text(icon.name).lineLimit(1)
                         if !icon.hint.isEmpty { Text(icon.hint).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).lineLimit(1) }
                     }
-                    Group {
-                        if let picture = icon.picture {
-                            Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit)
-                        } else {
-                            Text(icon.name.prefix(1)).fontWeight(.semibold)
-                        }
-                    }.frame(width: 26, height: 18).opacity(off ? 0.4 : 1)
+                    Image(nsImage: icon.picture(Skin.config!, size: 16, color: Skin.theme.color("on_surface"))).frame(width: 26, height: 18)
+                        .opacity(off ? 0.4 : 1)
                     Switch(on: !off, label: icon.name) { put(hidden.filter { ![icon.id, icon.name, icon.bundle].contains($0) } + (off ? [] : [icon.id])) }
                 }
             }

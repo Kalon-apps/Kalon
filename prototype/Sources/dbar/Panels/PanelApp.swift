@@ -122,6 +122,7 @@ extension PanelApp: Bridge {
         if order == .awake { AwakeSource.shared.soon() }
         if order == .lid { LidSource.shared.soon() }
     }
+    func icon(_ name: String, shown: Bool) { reply(.icon(name, shown: shown)) }
     func set(volume: Float, of app: String) { reply(.volume(app, volume)) }
     func note(_ act: NoteAct, _ id: String?) { reply(.note(act, id)) }
     func held(_ act: HeldAct) { reply(.held(act)) }

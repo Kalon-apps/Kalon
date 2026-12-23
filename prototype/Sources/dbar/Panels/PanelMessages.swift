@@ -22,6 +22,7 @@ enum PanelReply: Codable {
     case change(String)
     case command(String, widget: String?)
     case bar(String)
+    case icon(String, shown: Bool)
     case volume(String, Float)
     case note(NoteAct, String?)
     case held(HeldAct)

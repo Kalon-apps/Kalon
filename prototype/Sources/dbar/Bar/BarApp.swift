@@ -83,7 +83,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         show(restart: restart)
     }
     private func show(restart: Bool) {
-        panels.close()
+        if !switching { panels.close() }
         ClockSource.shared.showsSeconds = config.widgets.contains { widget in
             config.type(widget) == "clock" && ["format", "vertical_format"].contains { (config.own(widget, $0) as? String ?? "").contains("s") }
         }
@@ -125,10 +125,18 @@ final class BarApp: NSObject, NSApplicationDelegate {
         running = needed
         running.forEach { $0.turn(on: true) }
     }
+    /// While a switch in the bar's menu is pressed, that menu stays open.
+    private var switching = false
+    private func switching(_ change: () -> Void) {
+        switching = true
+        change()
+        switching = false
+    }
+    private func flip(_ key: String) { switching { write("bar", key, !config.flag("bar", key)) } }
     /// Changes one setting in the person's own file.
     private func write(_ table: String, _ key: String, _ value: Any) {
         do {
-            try file.edit { TomlEdit.set($0, [table], key, value) }
+            try file.put(table, key, value)
             reload()
         } catch {
             problem = error.localizedDescription
@@ -136,11 +144,10 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    func flip(_ key: String) { write("bar", key, !config.flag("bar", key)) }
     /// Shows or hides one of other apps' icons.
     func icon(_ name: String, shown: Bool) {
         let hidden = (config.root.get(["widget", "tray", "hide"]) as? [Any] ?? []).compactMap { $0 as? String }.filter { $0 != name }
-        write("widget.tray", "hide", (shown ? hidden : hidden + [name]) as [Any])
+        switching { write("widget.tray", "hide", (shown ? hidden : hidden + [name]) as [Any]) }
     }
 
     // MARK: other programs
@@ -192,6 +199,8 @@ extension BarApp: Bridge {
         case .reload: reload(restart: true)
         case .config: NSWorkspace.shared.open(file.url)
         case .quit: NSApp.terminate(nil)
+        case .appleMenu: flip("hide_apple_menu")
+        case .omniwmRoom: flip("omniwm_room")
         case .awake: AwakeSource.toggle()
         case .lid:
             LidSource.shared.toggle()

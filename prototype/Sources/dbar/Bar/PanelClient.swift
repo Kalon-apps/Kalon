@@ -26,6 +26,8 @@ final class PanelClient {
     }
     /// Below something that is not part of a bar, such as the notch.
     func toggle(_ kind: String, under box: NSRect) { toggle(PanelRequest(kind: kind, anchor: box, bar: box, edge: "top")) }
+    /// The bar's own menu, where it was clicked.
+    func openOwnMenu(in bar: Bar, at spot: NSPoint) { toggle(request("bar", nil, bar, NSRect(origin: spot, size: .zero))) }
     func openMenu(of icon: MenuBarIcon, from view: NSView, box: NSRect) {
         var request = request("menu", nil, view, box)
         request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name)
@@ -105,6 +107,7 @@ final class PanelClient {
         case .send(let message, let value, let widget): app.send(message, value, to: widget)
         case .change(let words): BarChange(words).map(app.change)
         case .command(let command, let widget): app.runCommand(command, for: widget)
+        case .icon(let name, let shown): app.icon(name, shown: shown)
         case .bar(let order): BarOrder(rawValue: order).map(app.bar)
         case .note(let act, let id): app.note(act, id)
         case .held(let act): app.held(act)

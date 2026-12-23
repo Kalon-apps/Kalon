@@ -251,7 +251,7 @@ final class Bar: NSView {
         warm?.invalidate()
     }
     override func mouseUp(with event: NSEvent) { BarApp.shared.panels.close() }
-    override func rightMouseDown(with event: NSEvent) { NSMenu.popUpContextMenu(BarMenu.make(), with: event, for: self) }
+    override func rightMouseDown(with event: NSEvent) { BarApp.shared.panels.openOwnMenu(in: self, at: convert(event.locationInWindow, from: nil)) }
 
     func widget(_ name: String) -> Widget? { widgets.first { $0.name == name && !$0.isHidden } }
     /// Opens another app's menu by name, for example from a shortcut.

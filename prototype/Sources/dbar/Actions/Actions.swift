@@ -103,6 +103,8 @@ protocol Bridge {
     func change(_ change: BarChange)
     func runCommand(_ command: String, for widget: String?)
     func bar(_ order: BarOrder)
+    /// Shows or hides one of other apps' icons.
+    func icon(_ name: String, shown: Bool)
     func set(volume: Float, of app: String)
     func note(_ act: NoteAct, _ id: String?)
     func held(_ act: HeldAct)
@@ -112,7 +114,7 @@ enum SentValue: Codable, Equatable {
     case number(Double)
     case text(String)
 }
-enum BarOrder: String { case toggle, reload, config, quit, awake, lid }
+enum BarOrder: String { case toggle, reload, config, quit, awake, lid, appleMenu, omniwmRoom }
 enum Bridges { static var current: Bridge = NoBridge() }
 
 /// Used by the settings app, which only lists actions.
@@ -124,6 +126,7 @@ struct NoBridge: Bridge {
     func change(_: BarChange) {}
     func runCommand(_: String, for _: String?) {}
     func bar(_: BarOrder) {}
+    func icon(_: String, shown _: Bool) {}
     func set(volume _: Float, of _: String) {}
     func note(_: NoteAct, _: String?) {}
     func held(_: HeldAct) {}

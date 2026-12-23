@@ -45,6 +45,8 @@ struct SettingsFile {
             try Data(new.utf8).write(to: target, options: .atomic)
         } catch { throw Problem.unwritable(error.localizedDescription) }
     }
+    /// Changes one setting. A table inside another is written "widget.tray".
+    func put(_ table: String, _ key: String, _ value: Any) throws { try edit { TomlEdit.set($0, table.components(separatedBy: "."), key, value) } }
     /// Reads, changes and writes in one go.
     func edit(_ change: (String) -> String) throws {
         let old = try read()

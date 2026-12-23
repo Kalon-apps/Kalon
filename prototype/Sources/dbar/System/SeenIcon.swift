@@ -26,6 +26,17 @@ struct SeenIcon: Codable, Identifiable, Equatable {
                 SeenIcon(id: $0, name: $0, hint: "Not running", icon: "", bundle: $0)
             }
     }
-    var picture: NSImage? { MenuBarArt.picture(id: icon, bundle: bundle) }
+    /// As the bar shows it: the person's own choice, then the app's icon in one colour, then its first letter.
+    func picture(_ config: Config, size: CGFloat, color: NSColor) -> NSImage {
+        if let chosen = config.root.get(["widget", "tray", "icons", name]) as? String,
+            let symbol = Icons.image(chosen, size: size * 0.82, color: color, solid: true)
+        {
+            return symbol
+        }
+        guard let own = MenuBarArt.picture(id: icon, bundle: bundle) else { return Icons.letter(name, size: size, color: color) }
+        return Icons.tinted(Icons.shape(Icons.fit(own, height: size, width: size * 1.5)), color)
+    }
+    /// A name in the person's list may mean the app, its identifier or this one icon. All of those have to go to show it again.
+    func names(toShow on: Bool, _ list: [String]) -> [String] { on ? list.filter { [id, name, bundle].contains($0) } : [id] }
     func isHidden(by list: [String]) -> Bool { [id, name, bundle].contains { list.contains($0) } }
 }

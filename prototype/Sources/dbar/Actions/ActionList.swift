@@ -8,6 +8,7 @@ extension Actions {
         ("microphone", "Open the microphone panel"), ("battery", "Open the battery panel"), ("session", "Open the session menu"),
         ("shelf", "Open the file shelf"), ("control.sound", "Open the sound page"), ("control.notifications", "Open the notifications"),
         ("control.system", "Open the system page"), ("control.weather", "Open the weather page"), ("script", "Open its own panel"),
+        ("bar", "Open the bar’s menu"),
     ]
 
     static let music = [
@@ -73,6 +74,8 @@ extension Actions {
         Action(name: "raymarch.open", title: "Open the launcher") { if let keys = Raymarch.hotkey { Keys.press(keys) } },
         Action(name: "mac.about", title: "About This Mac") { openApp("/System/Library/CoreServices/Applications/About This Mac.app") },
         Action(name: "mac.settings", title: "Open System Settings") { openApp("/System/Applications/System Settings.app") },
+        Action(name: "apple_menu.toggle", title: "Keep Apple’s menu bar away, or not") { Bridges.current.bar(.appleMenu) },
+        Action(name: "omniwm_room.toggle", title: "Keep OmniWM clear of the bar, or not") { Bridges.current.bar(.omniwmRoom) },
         Action(name: "bar.toggle", title: "Hide or show the bar") { Bridges.current.bar(.toggle) },
         Action(name: "bar.reload", title: "Reload the bar", listed: false) { Bridges.current.bar(.reload) },
         Action(name: "bar.config", title: "Edit the settings file", listed: false) { Bridges.current.bar(.config) },
