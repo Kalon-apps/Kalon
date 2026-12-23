@@ -47,9 +47,7 @@ final class MusicSource: Source {
     var artSize = 64
 
     private var announcements: NSObjectProtocol?, quits: AppWatch?
-    private lazy var stream = Adapter.stream { [weak self] facts in
-        if let self, Self.concerns(facts, player) { accept(facts) }
-    }
+    private var stream: LineProcess?
     /// Players that tell everyone about each change. The others need a helper that keeps listening.
     private static let announcements = [spotify: "com.spotify.client.PlaybackStateChanged", "com.apple.Music": "com.apple.Music.playerInfo"]
 
@@ -60,9 +58,13 @@ final class MusicSource: Source {
     }
     static func listens(to player: String, following: Bool) -> Bool { following || announcements[player] == nil }
     /// A paused song goes nowhere, so nothing needs to run for it.
-    private func listen() { Self.listens(to: player, following: follows && song?.playing == true) ? stream.start() : stream.stop() }
+    private func listen() { Self.listens(to: player, following: follows && song?.playing == true) ? stream?.start() : stream?.stop() }
 
     override func start() {
+        // A cover is large, so it is sent along only where nothing else fetches it.
+        stream = Adapter.stream(covers: Self.announcements[player] == nil) { [weak self] facts in
+            if let self, Self.concerns(facts, player) { accept(facts) }
+        }
         listen()
         guard player != Self.any else { return }
         read()
@@ -73,7 +75,8 @@ final class MusicSource: Source {
         quits = AppWatch(ended: { [weak self] in if let self, $0.contains(where: { $0.bundleIdentifier == self.player }) { accept([:]) } })
     }
     override func stop() {
-        stream.stop()
+        stream?.stop()
+        stream = nil
         quits = nil
         song = nil
         if let token = announcements { DistributedNotificationCenter.default().removeObserver(token) }
@@ -121,8 +124,8 @@ final class MusicSource: Source {
         static func get(_ player: String, _ done: @escaping (Table) -> Void) {
             run("/usr/bin/perl", base + ["get", "--micros", "--bundle-id=\(player)"]) { done((try? JSONSerialization.jsonObject(with: $0) as? [Table])?.first ?? [:]) }
         }
-        static func stream(_ heard: @escaping (Table) -> Void) -> LineProcess {
-            LineProcess(.init(program: "/usr/bin/perl", arguments: base + ["stream", "--micros", "--no-diff", "--debounce=80"])) { line in
+        static func stream(covers: Bool, _ heard: @escaping (Table) -> Void) -> LineProcess {
+            LineProcess(.init(program: "/usr/bin/perl", arguments: base + ["stream", "--micros", "--no-diff", "--debounce=80"] + (covers ? [] : ["--no-artwork"]))) { line in
                 if let facts = (try? JSONSerialization.jsonObject(with: line) as? Table)?["payload"] as? Table { heard(facts) }
             }
         }
