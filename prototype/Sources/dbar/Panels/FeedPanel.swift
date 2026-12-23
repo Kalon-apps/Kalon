@@ -26,12 +26,19 @@ enum FeedPanel: PanelKind {
         }
     }
 
+    /// A strong line with an icon begins a new part.
+    static func begins(_ row: Table) -> Bool { row["strong"] as? Bool == true && row["icon"] != nil }
+
     struct Details: View {
         let widget: String
         @ObservedObject var model = FeedModel.shared
         private var origin: Actions.Origin { model.origin }
         var body: some View {
-            VStack(alignment: .leading, spacing: 8) { ForEach(FeedPanel.named(model.rows), id: \.name) { line($0.row) } }.scrollsWhenTall()
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(FeedPanel.named(model.rows), id: \.name) {
+                    line($0.row).padding(.top, FeedPanel.begins($0.row) && $0.name != FeedPanel.named(model.rows).first?.name ? 8 : 0)
+                }
+            }.scrollsWhenTall()
         }
         @ViewBuilder private func line(_ row: Table) -> some View {
             let text = row["text"] as? String ?? ""

@@ -57,7 +57,10 @@ local services = {
       local gift = type(used.cedar_ember) == "table" and used.cedar_ember.grants or {}
       for _, one in ipairs(gift) do
         local ends = when(one.ends_at) or 0
-        if (tonumber(one.resets_left) or 0) > 0 and one.usable_now and ends > os.time() then extra[#extra + 1] = { text = one.label or "Free reset", detail = "until " .. tonumber(os.date("%d", ends)) .. os.date(" %b", ends) } end
+        if (tonumber(one.resets_left) or 0) > 0 and one.usable_now and ends > os.time() then
+          local name = tostring(one.label or "Free reset"):gsub("%s*%(.-%)", ""):gsub(" for .*$", "")
+          extra[#extra + 1] = { text = name, detail = "until " .. tonumber(os.date("%d", ends)) .. os.date(" %b", ends) }
+        end
       end
       return { windows = windows, at = at, extra = extra }
     end,
