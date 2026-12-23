@@ -66,6 +66,8 @@ final class Bar: NSView, NSWindowDelegate {
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, config.flag("bar", "fullscreen") ? .fullScreenAuxiliary : .fullScreenNone]
         Rehearsal.hide(panel)
+        // The two points of one that hides lie under a bar that stands at its edge, whichever of the two came forward last.
+        if hidesItself { panel.level = NSWindow.Level(rawValue: panel.level.rawValue - 1) }
     }
     /// Other programs can move any window. This one goes back.
     func windowDidMove(_: Notification) { if !hidesItself, panel.frame != home { panel.setFrame(home, display: true) } }
@@ -255,7 +257,7 @@ extension Bar {
     /// Every bar on every screen, each after the one of its name that was there. `old` keeps those that are no longer wanted.
     static func all(_ config: Config, _ theme: Theme, problem: String?, on screens: [NSScreen], hidden: Set<String> = [], after old: inout [Bar]) -> [Bar] {
         let wanted = config.barsOn
-        let new = screens.enumerated().flatMap { number, screen -> [Bar] in
+        return screens.enumerated().flatMap { number, screen -> [Bar] in
             let here = wanted.filter { $0.isOn(screen: screen.localizedName, isMain: number == 0) }
             let places = BarPlaces(here.map(BarPlaces.Wish.init), on: screen.frame, notch: screen.safeAreaInsets.top)
             let teller = teller(of: here.indices.filter { places.place($0) != nil }.map { here[$0] }, hidden)
@@ -265,8 +267,6 @@ extension Bar {
                 return Bar(screen: screen, config: own, theme: theme, problem: own.name == teller ? problem : nil, at: place, after: last)
             }
         }
-        bringForward(new)
-        return new
     }
     /// The bar that says what is wrong with the settings: the first that is in sight all the time, or else the first in sight.
     private static func teller(of bars: [Config], _ hidden: Set<String>) -> String? {
@@ -287,10 +287,6 @@ extension Bar {
         bars.filter { !$0.hidesItself }.reduce(into: [:]) {
             $0[$1.position] = max($0[$1.position] ?? 0, Double(BarPlaces.reach($1.home, $1.position, $1.screen.frame)))
         }
-    }
-    /// The two points of one that hides lie under those that stand at its edge.
-    static func bringForward(_ bars: [Bar]) {
-        for bar in bars.filter(\.hidesItself) + bars.filter({ !$0.hidesItself }) { bar.panel.orderFrontRegardless() }
     }
 }
 

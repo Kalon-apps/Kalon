@@ -73,6 +73,7 @@ import Testing
         let all = try bars("[bar]\n[bars.more]\nauto_hide = true\nthickness = 28\nleft = [\"clock\"]\n")
         defer { all.forEach { $0.remove() } }
         #expect(all[1].panel.frame.minY == screen.frame.maxY - 2 && all[1].panel.frame.height == 28)
+        #expect(all[1].panel.level.rawValue < all[0].panel.level.rawValue, "whichever came forward last")
         let order = NSWindow.windowNumbers(options: [.allSpaces]) ?? []
         if let one = order.firstIndex(of: all[0].panel.windowNumber as NSNumber), let two = order.firstIndex(of: all[1].panel.windowNumber as NSNumber) {
             #expect(one < two, "the standing one is in front")

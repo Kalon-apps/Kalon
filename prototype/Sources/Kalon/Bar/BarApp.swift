@@ -138,7 +138,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         if !bars.allSatisfy(isInSight) { panels.close() }
         if problem != nil { showBars() }  // another bar may have to say it now
         bars.forEach { if !isInSight($0) { $0.panel.orderOut(nil) } }
-        Bar.bringForward(bars.filter(isInSight))
+        bars.filter(isInSight).forEach { $0.panel.orderFrontRegardless() }
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
