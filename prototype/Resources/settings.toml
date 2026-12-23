@@ -1094,6 +1094,15 @@ type = "folder"
 default = "~/Pictures/wallpapers"
 [[setting]]
 in = ["wallpaper"]
+key = "look"
+words = "layout honeycomb hexagon parallax depth slices grid wall tiles style"
+name = "How the wallpaper picker looks"
+help = "Honeycomb and wall show many small pictures at once. Depth and slices show one large, with the others beside it. Tab in the picker changes it too."
+type = "choice"
+options = ["honeycomb", "depth", "slices", "wall"]
+default = "honeycomb"
+[[setting]]
+in = ["wallpaper"]
 key = "change"
 words = "slideshow rotate automatic timer interval shuffle every"
 name = "Change it by itself"

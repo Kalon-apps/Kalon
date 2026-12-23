@@ -1,19 +1,22 @@
 import AppKit
 
-/// The picker's window. It lies above all other windows and below the bar, so the desktop seems to be empty except for the bar,
-/// which wears the colours of the picture meanwhile.
+/// The picker's window. It lies above all other windows and below the bar, which stays in use and wears the colours of a picture
+/// that is looked at.
 final class WallpaperPicker: NSPanel {
-    private let model: PickerModel, stage: PickerStage
+    private let model: PickerModel, stage: PickerStage, wallpapers: Wallpapers
     private var leaving = false
 
     init(_ config: Config, bar: CGRect, edge: String, closed: @escaping () -> Void) {
         let screen = NSScreen.screens.first { $0.frame.intersects(bar) } ?? NSScreen.main
         let frame = screen?.frame ?? .zero
-        let wallpapers = Wallpapers(config)
+        wallpapers = Wallpapers(config)
         let folder = wallpapers.folder(isDark: Skin.theme.dark)
         let choice = WallpaperChoice(Wallpapers.pictures(in: folder), favorites: config.favorites("wallpaper"), now: ThemeJob.wallpaper)
         model = PickerModel(
-            choice, folder: folder, apply: { if !Rehearsal.quiet { try ThemeJob.use(wallpaper: $0) } }, star: { Bridges.current.star(wallpaper: $0) })
+            choice, look: config.str("wallpaper", "look"), folder: folder,
+            .init(
+                apply: { if !Rehearsal.quiet { try ThemeJob.use(wallpaper: $0, filling: true) } }, star: { Bridges.current.star(wallpaper: $0) },
+                look: { Bridges.current.use(pickerLook: $0) }))
         let bar = bar.offsetBy(dx: -frame.minX, dy: -frame.minY)
         stage = PickerStage(
             model, config, screen: frame.size,
@@ -29,12 +32,12 @@ final class WallpaperPicker: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         contentView = stage
         Rehearsal.hide(self)
-        model.left = closed
+        stage.left = closed
     }
-    /// What the bar has to hear: the colours of the picture in sight.
-    var previewed: (Data) -> Void {
-        get { stage.previewed }
-        set { stage.previewed = newValue }
+    /// What the bar has to hear: the colours of the picture being looked at, or nil when that is over.
+    var tried: (Data?) -> Void {
+        get { stage.tried }
+        set { stage.tried = newValue }
     }
     /// The wallpaper was changed.
     var applied: Bool { model.applied }
@@ -42,13 +45,18 @@ final class WallpaperPicker: NSPanel {
     func show() {
         Rehearsal.unseen ? orderFrontRegardless() : makeKeyAndOrderFront(nil)
         stage.arrive()
+        PickerCheck.play(self)
     }
     func leave() {
         leaving = true
         ignoresMouseEvents = true
-        stage.leave { [self] in
+        model.end()
+        if let picture = stage.taken { DesktopCover.show(picture, on: frame) }
+        stage.depart { [self] in
             orderOut(nil)
             contentView = nil
+            // Copies of pictures that are gone would lie around for ever. Light and dark may each have a folder.
+            Thumbs(folder: Pictures.folder).keepOnly(Set([true, false].map(wallpapers.folder)).flatMap(Wallpapers.pictures))
         }
     }
 
@@ -64,6 +72,8 @@ final class WallpaperPicker: NSPanel {
         guard event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
             let order = PickerOrder(key: event.keyCode, letter: event.charactersIgnoringModifiers?.lowercased())
         else { return super.sendEvent(event) }
-        model.obey(order)
+        if order.repeats || !event.isARepeat { model.obey(order) }
     }
+    /// Escape, whichever app has the keyboard.
+    func back() { model.obey(.back) }
 }

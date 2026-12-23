@@ -121,8 +121,10 @@ final class PanelClient {
         case .note(let act, let id): app.note(act, id)
         case .held(let act): app.held(act)
         case .preview(let colors): if open?.kind == PanelRequest.wallpapers { preview.wear(colors) }  // it may be closed by now
+        case .previewEnded: preview.end()
         case .previewKept: preview.keep()
         case .star(let name): app.star(wallpaper: name)
+        case .pickerLook(let name): app.use(pickerLook: name)
         case .put(let widget, let key, let literal): app.put(key, literal, of: widget)
         case .volume(let name, let level): app.set(volume: level, of: name)
         }

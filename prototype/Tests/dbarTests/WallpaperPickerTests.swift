@@ -46,88 +46,122 @@ import Testing
     // MARK: the keys
     @Test func theKeys() {
         func order(_ code: UInt16, _ letter: String = "") -> PickerOrder? { PickerOrder(key: code, letter: letter) }
-        #expect(order(123) == .step(-1) && order(124) == .step(1) && order(4, "h") == .step(-1) && order(37, "l") == .step(1))
-        #expect(order(36) == .use && order(76) == .use && order(53) == .leave && order(1, "s") == .star)
+        #expect(order(123) == .move(.left) && order(124) == .move(.right) && order(126) == .move(.up) && order(125) == .move(.down))
+        #expect(order(4, "h") == .move(.left) && order(37, "l") == .move(.right) && order(40, "k") == .move(.up) && order(38, "j") == .move(.down))
+        #expect(order(36) == .use && order(76) == .use && order(49, " ") == .look && order(48) == .turn && order(53) == .back && order(1, "s") == .star)
         #expect(order(115) == .first && order(119) == .last && order(0, "a") == nil)
+        #expect(PickerOrder.move(.up).repeats && !PickerOrder.use.repeats && !PickerOrder.turn.repeats, "a key held down moves on, and does nothing else twice")
     }
 
     // MARK: taking it, or not
-    private final class Heard { var used: [URL] = [], starred: [String] = [], left = 0, shown: [String] = [] }
-    private func model(_ choice: WallpaperChoice, fails: Bool = false) -> (PickerModel, Heard) {
-        let heard = Heard()
-        let model = PickerModel(
-            choice, folder: home.folder,
-            apply: {
-                if fails { throw Template.Problem(what: "“x” is not a picture.") }
-                heard.used.append($0)
-            }, star: { heard.starred.append($0) })
-        model.left = { heard.left += 1 }
-        model.preview = { heard.shown.append(String(decoding: $0, as: UTF8.self)) }
-        model.pause = 0.05
-        return (model, heard)
+    private final class Screen: PickerScreen {
+        var said: [String] = [], model: PickerModel!
+        /// Tiles in rows of three.
+        func next(_ way: Way) -> Int? {
+            let new = model.choice.index + [.left: -1, .right: 1, .up: -3, .down: 3][way]!
+            return model.choice.pictures.indices.contains(new) ? new : nil
+        }
+        func moved() { said.append("moved") }
+        func starred() { said.append("starred") }
+        func turned() { said.append("turned") }
+        func previewed() { said.append("previewed") }
+        func take() { said.append("take") }
+        func leave() { said.append("leave") }
     }
-    @Test func returnTakesItAndCloses() {
-        let (model, heard) = model(choice(now: "a"))
-        for order: PickerOrder in [.step(1), .step(1), .use] { model.obey(order) }
-        #expect(heard.used == [url("c")] && heard.left == 1 && model.applied)
-        for order: PickerOrder in [.use, .step(1), .leave] { model.obey(order) }
-        #expect(heard.used.count == 1 && heard.left == 1, "it is closing, so nothing counts any more")
+    private final class Heard { var used: [URL] = [], starred: [String] = [], looks: [String] = [] }
+    private func open(_ choice: WallpaperChoice, look: String = "honeycomb", fails: Bool = false) -> (PickerModel, Heard, Screen) {
+        let (heard, screen) = (Heard(), Screen())
+        let model = PickerModel(
+            choice, look: look, folder: home.folder,
+            .init(
+                apply: {
+                    if fails { throw Template.Problem(what: "“x” is not a picture.") }
+                    heard.used.append($0)
+                }, star: { heard.starred.append($0) }, look: { heard.looks.append($0) }))
+        model.screen = screen
+        screen.model = model
+        return (model, heard, screen)
+    }
+    /// The picture spreads over the screen first. Only when it covers everything the real one changes.
+    @Test func aTileIsTakenAtOnce() {
+        let (model, heard, screen) = open(choice(now: "a"))
+        for order: PickerOrder in [.go(2), .use] { model.obey(order) }
+        #expect(screen.said == ["moved", "take"] && heard.used.isEmpty)
+        for order: PickerOrder in [.use, .move(.right), .turn, .back] { model.obey(order) }
+        #expect(screen.said.count == 2 && model.choice.index == 2, "nothing counts any more")
+        model.finish()
+        #expect(heard.used == [url("c")] && screen.said.last == "leave" && model.applied)
+        model.finish()
+        model.end()
+        #expect(heard.used.count == 1)
+    }
+    /// The bar's shortcut may close it while the circle grows. The person did click.
+    @Test func whatWasTakenCountsThoughItIsClosedMeanwhile() {
+        let (model, heard, _) = open(choice(now: "a"))
+        for order: PickerOrder in [.go(1), .use] { model.obey(order) }
+        model.end()
+        #expect(heard.used == [url("b")] && model.applied)
     }
     @Test func escapeChangesNothing() {
-        let (model, heard) = model(choice(now: "a"))
-        for order: PickerOrder in [.last, .leave] { model.obey(order) }
-        #expect(heard.used.isEmpty && heard.starred.isEmpty && heard.left == 1 && !model.applied)
+        let (model, heard, screen) = open(choice(now: "a"))
+        for order: PickerOrder in [.last, .back] { model.obey(order) }
+        model.end()
+        #expect(heard.used.isEmpty && heard.starred.isEmpty && screen.said == ["moved", "leave"] && !model.applied)
+    }
+    @Test func aPreviewCanBeLeftOrTaken() {
+        let (model, heard, screen) = open(choice(now: "a"))
+        for order: PickerOrder in [.go(1), .look, .move(.right), .move(.down), .turn] { model.obey(order) }
+        #expect(model.mode == .preview && model.choice.chosen == url("c") && model.look == "honeycomb", "only left and right mean something there")
+        model.obey(.back)
+        #expect(model.mode == .tiles && model.choice.chosen == url("c") && !screen.said.contains("leave"))
+        for order: PickerOrder in [.look, .look] { model.obey(order) }
+        #expect(model.mode == .tiles, "Space shows it and hides it")
+        for order: PickerOrder in [.look, .use] { model.obey(order) }
+        model.finish()
+        #expect(heard.used == [url("c")] && screen.said == ["moved", "previewed", "moved"] + Array(repeating: "previewed", count: 4) + ["take", "leave"])
+    }
+    @Test func inAPreviewLeftAndRightGoThroughAllOfThem() {
+        let (model, _, _) = open(choice(now: "c"))
+        for order: PickerOrder in [.look, .move(.right), .move(.right)] { model.obey(order) }
+        #expect(model.choice.chosen == url("d"), "it stops at the end")
+        for _ in 0..<2 { model.obey(.move(.left)) }
+        #expect(model.choice.chosen == url("b"))
     }
     @Test func theOneThatIsThereAlreadyIsNotSetAgain() {
-        let (model, heard) = model(choice(now: "b"))
+        let (model, heard, screen) = open(choice(now: "b"))
         model.obey(.use)
-        #expect(heard.used.isEmpty && heard.left == 1 && !model.applied)
+        model.finish()
+        #expect(heard.used.isEmpty && screen.said == ["take", "leave"] && !model.applied)
     }
     @Test func whatCannotBeUsedSaysSoAndStaysOpen() {
-        let (model, heard) = model(choice(now: "a"), fails: true)
-        for order: PickerOrder in [.step(1), .use] { model.obey(order) }
-        #expect(heard.left == 0 && !model.applied && model.problem == "“x” is not a picture.")
-        model.obey(.step(1))
+        let (model, _, screen) = open(choice(now: "a"), fails: true)
+        for order: PickerOrder in [.go(1), .use] { model.obey(order) }
+        model.finish()
+        #expect(screen.said == ["moved", "take", "previewed"] && model.mode == .tiles && !model.applied && model.problem == "“x” is not a picture.")
+        model.obey(.go(2))
         #expect(model.problem == nil)
+        model.obey(.look)
+        model.failed("no")
+        #expect(model.mode == .tiles && model.problem == "no", "and so does a preview that cannot be read")
     }
     @Test func aStarIsPassedOn() {
-        let (model, heard) = model(choice(now: "b"))
+        let (model, heard, screen) = open(choice(now: "b"))
         model.obey(.star)
-        #expect(heard.starred == ["b"] && model.choice.starred == ["b"] && heard.left == 0)
+        #expect(heard.starred == ["b"] && model.choice.starred == ["b"] && screen.said == ["starred"])
+    }
+    @Test func tabGoesThroughTheLooksAndKeepsEach() {
+        let (model, heard, screen) = open(choice(now: "b"), look: "nonsense")
+        #expect(model.look == "honeycomb")
+        for _ in PickerLooks.all { model.obey(.turn) }
+        #expect(heard.looks == ["depth", "slices", "wall", "honeycomb"] && model.look == "honeycomb" && screen.said.filter { $0 == "turned" }.count == 4)
+        #expect(model.choice.chosen == url("b"))
     }
     @Test func anEmptyFolderCanOnlyBeClosed() {
-        let (model, heard) = model(choice(""))
-        for order: PickerOrder in [.use, .star, .step(1), .last] { model.obey(order) }
-        #expect(heard.used.isEmpty && heard.starred.isEmpty && heard.left == 0)
-        model.obey(.leave)
-        #expect(heard.left == 1)
-    }
-
-    // MARK: its colours
-    /// The bar is drawn again for each one it hears about, so it only hears about the one a person stops at.
-    @Test func onlyTheLastPictureIsShownInTheBar() async {
-        let (model, heard) = model(choice(now: "a"))
-        for name in ["a", "b", "c", "d"] { model.found(colors: Data(name.utf8), of: url(name)) }
-        for _ in 0..<3 { model.obey(.step(1)) }
-        #expect(heard.shown.isEmpty)
-        #expect(await wait(20) { model.settled })
-        #expect(heard.shown == ["d"])
-    }
-    @Test func coloursThatComeLateCountOnlyForThePictureInSight() async {
-        let (model, heard) = model(choice(now: "a"))
-        model.obey(.step(1))
-        #expect(await wait(20) { model.settled })
-        model.found(colors: Data("a".utf8), of: url("a"))
-        #expect(heard.shown.isEmpty)
-        model.found(colors: Data("b".utf8), of: url("b"))
-        #expect(heard.shown == ["b"])
-    }
-    /// Return may come faster than the pause. The bar then gets these colours before it is told to keep them.
-    @Test func takingItShowsItsColoursAtOnce() {
-        let (model, heard) = model(choice(now: "a"))
-        model.found(colors: Data("b".utf8), of: url("b"))
-        for order: PickerOrder in [.step(1), .use] { model.obey(order) }
-        #expect(heard.shown == ["b"] && heard.left == 1)
+        let (model, heard, screen) = open(choice(""))
+        for order: PickerOrder in [.use, .star, .look, .move(.right), .last] { model.obey(order) }
+        #expect(heard.used.isEmpty && heard.starred.isEmpty && screen.said.isEmpty)
+        model.obey(.back)
+        #expect(screen.said == ["leave"])
     }
 
     // MARK: the settings
@@ -142,35 +176,7 @@ import Testing
     }
 }
 
-@Suite struct TheRowOfWallpapers {
-    private let row = RowShape(size: CGSize(width: 900, height: 130), ratio: 1.5)
-
-    @Test func theChosenOneIsInTheMiddleAndShapedLikeTheScreen() {
-        let box = row.box(3, at: 3)
-        #expect(box == CGRect(x: 352.5, y: 0, width: 195, height: 130))
-        #expect(row.box(2, at: 3).height == 130 && row.box(2, at: 3).width < box.width * 0.7)
-    }
-    @Test func theyNeverTouchAndNeverJump() {
-        for step in 0..<60 {
-            let at = 2 + Double(step) / 20
-            for card in 0..<8 {
-                let (one, next) = (row.box(card, at: at), row.box(card + 1, at: at))
-                #expect(abs(next.minX - one.maxX - row.gap) < 0.01)
-                #expect(abs(row.box(card, at: at + 0.001).minX - one.minX) < 1)
-            }
-        }
-    }
-    @Test func aFlickGoesFurtherThanASlowMove() {
-        #expect(row.rest(from: 3.2, speed: 0, count: 9) == 3 && row.rest(from: 3.6, speed: 0, count: 9) == 4)
-        #expect(row.rest(from: 3.2, speed: 60, count: 9) > 4 && row.rest(from: 3.2, speed: -60, count: 9) < 3)
-        #expect(row.rest(from: 7.9, speed: 900, count: 9) == 8 && row.rest(from: 0.1, speed: -900, count: 9) == 0)
-    }
-    /// Only what can be seen is made and kept, however many pictures there are.
-    @Test func onlyThoseInSightCount() {
-        #expect(row.near(250, count: 500).count < 24 && row.near(250, count: 500).contains(250))
-        #expect(row.near(0, count: 2) == 0..<2 && row.near(0, count: 0).isEmpty)
-        #expect(row.box(row.near(250, count: 500).upperBound, at: 250).minX > 900, "nothing in sight is left out")
-    }
+@Suite struct RoomForThePicker {
     /// The controls keep clear of the bar, wherever it is, and of the notch.
     @Test func theBarStaysFree() {
         let screen = CGRect(x: 0, y: 0, width: 1500, height: 900)

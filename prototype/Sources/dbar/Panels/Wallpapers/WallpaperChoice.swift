@@ -26,20 +26,29 @@ struct WallpaperChoice {
 
 /// What a person can ask of the picker.
 enum PickerOrder: Equatable {
-    case step(Int)
+    case move(Way)
     case go(Int)
-    case first, last, use, star, leave
+    case first, last, use, look, star, back, turn
 
     init?(key: UInt16, letter: String?) {
         switch (key, letter) {
-        case (123, _), (126, _), (_, "h"), (_, "k"): self = .step(-1)  // left, up
-        case (124, _), (125, _), (_, "l"), (_, "j"): self = .step(1)  // right, down
+        case (123, _), (_, "h"): self = .move(.left)
+        case (124, _), (_, "l"): self = .move(.right)
+        case (126, _), (_, "k"): self = .move(.up)
+        case (125, _), (_, "j"): self = .move(.down)
         case (36, _), (76, _): self = .use  // Return, Enter
-        case (53, _), (_, "q"): self = .leave  // Escape
+        case (49, _): self = .look  // Space
+        case (48, _): self = .turn  // Tab
+        case (53, _), (_, "q"): self = .back  // Escape
         case (115, _): self = .first  // Home
         case (119, _): self = .last  // End
         case (_, "s"), (_, "f"): self = .star
         default: return nil
         }
+    }
+    /// Whether it goes on while the key is held down.
+    var repeats: Bool {
+        if case .move = self { return true }
+        return false
     }
 }

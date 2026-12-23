@@ -84,10 +84,11 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         Motion.use(config)
         shows = request.kind
         rest?.invalidate()
-        escape = EscapeKey { [weak self] in self?.close() }
+        escape = EscapeKey { [weak self] in if let picker = self?.picker { picker.back() } else { self?.close() } }
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            if !request.bar.contains(NSEvent.mouseLocation) { self?.close() }  // the bar decides about its own clicks
+            // The bar decides about its own clicks. A hidden copy hears those meant for others.
+            if !request.bar.contains(NSEvent.mouseLocation), !Rehearsal.quiet { self?.close() }
         }
         picker?.leave()
         picker = nil
@@ -97,8 +98,9 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         window?.leave()
         window = nil
         keep = nil
+        Rehearsal.mark("open")
         let new = WallpaperPicker(config, bar: request.bar, edge: request.edge) { [weak self] in self?.close() }
-        new.previewed = { [weak self] in self?.reply(.preview($0)) }
+        new.tried = { [weak self] in self?.reply($0.map(PanelReply.preview) ?? .previewEnded) }
         picker = new
         new.show()
     }
@@ -165,5 +167,6 @@ extension PanelApp: Bridge {
     func note(_ act: NoteAct, _ id: String?) { reply(.note(act, id)) }
     func held(_ act: HeldAct) { reply(.held(act)) }
     func star(wallpaper name: String) { reply(.star(wallpaper: name)) }
+    func use(pickerLook name: String) { reply(.pickerLook(name)) }
     func put(_ key: String, _ literal: String, of widget: String) { reply(.put(widget: widget, key: key, literal: literal)) }
 }

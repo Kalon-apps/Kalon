@@ -105,6 +105,22 @@ import Testing
         #expect(client.preview.theme == nil && !client.isOpen)
         #expect(await wait(20) { !client.isRunning })
     }
+    @Test func theLookChosenWithTabReachesTheBar() {
+        guard case .pickerLook("wall")? = Wire.read(PanelReply.self, Wire.line(PanelReply.pickerLook("wall"))) else {
+            Issue.record("the bar does not understand it")
+            return
+        }
+    }
+    /// Back from a preview to the small pictures. The picker stays open.
+    @Test func theyEndWithThePreview() async throws {
+        let client = try client([.preview(try colors(30)), .previewEnded, .preview(try colors(200)), .previewEnded])
+        var worn: [Bool] = []
+        client.preview.changed = { [weak client] in worn.append(client?.preview.theme != nil) }
+        client.toggle("wallpapers", under: .zero)
+        #expect(await wait(20) { worn.count == 4 })
+        #expect(worn == [true, false, true, false] && client.isOpen)
+        client.quit()
+    }
     @Test func returnKeepsThemThoughThePickerCloses() async throws {
         let client = try client([.preview(try colors(30)), .previewKept, .closed])
         client.toggle("wallpapers", under: .zero)

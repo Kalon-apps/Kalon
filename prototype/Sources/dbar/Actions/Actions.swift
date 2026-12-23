@@ -146,6 +146,8 @@ protocol Bridge {
     func held(_ act: HeldAct)
     /// Puts a wallpaper among the favourites, or takes it out.
     func star(wallpaper name: String)
+    /// Keeps the way the wallpaper picker lays out its tiles.
+    func use(pickerLook name: String)
     /// Changes one setting of one widget in the person's file.
     func put(_ key: String, _ literal: String, of widget: String)
 }
@@ -171,5 +173,6 @@ struct NoBridge: Bridge {
     func note(_: NoteAct, _: String?) {}
     func held(_: HeldAct) {}
     func star(wallpaper _: String) {}
+    func use(pickerLook _: String) {}
     func put(_: String, _: String, of _: String) {}
 }
