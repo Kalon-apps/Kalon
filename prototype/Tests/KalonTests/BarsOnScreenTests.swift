@@ -100,3 +100,51 @@ import Testing
         #expect(away.names == [])
     }
 }
+
+@MainActor @Suite(.serialized) struct PanelsWithSeveralBars {
+    private let home = Home()
+    private let screen = CGRect(x: 0, y: 0, width: 1500, height: 900)
+    init() { Rehearsal.unseen = true }
+
+    /// From a shortcut no bar was clicked.
+    @Test func aShortcutOpensItWhereTheWidgetIs() throws {
+        let config = try home.config("[bar]\nleft = [\"clock\"]\ncenter = []\nright = []\n[bars.side]\nposition = \"left\"\nleft = [\"control\", \"volume\"]\n")
+        var none: [Bar] = []
+        let bars = Bar.all(config, Theme(config: config), problem: nil, on: Array(NSScreen.screens.prefix(1)), after: &none)
+        defer { bars.forEach { $0.remove() } }
+        func opens(_ kind: String, _ widget: String? = nil) -> String? { Bar.opening(kind, widget, in: bars)?.name }
+        #expect(opens("volume") == "side" && opens("control.weather") == "side" && opens("calendar") == "main")
+        #expect(opens("music") == "main" && opens("widget", "volume") == "side" && Bar.opening("music", nil, in: []) == nil)
+        #expect(Bar.opening("music", nil, in: [bars[1]])?.name == "side", "the main bar is off")
+    }
+    @Test func theRequestTellsWhichBarAndWhereTheOthersAre() throws {
+        let request = PanelRequest(kind: "music", anchor: .zero, bar: .zero, edge: "left", name: "side", bars: [Standing(frame: screen, edge: "top")])
+        guard case .open(let back)? = Wire.read(PanelOrder.self, Wire.line(PanelOrder.open(request))) else {
+            Issue.record("lost")
+            return
+        }
+        #expect(back.name == "side" && back.bars == request.bars && PanelWindow.Place(back).others.count == 1)
+    }
+    /// A panel of the bar at the top does not lie on the one at the side.
+    @Test(arguments: [true, false]) func aPanelLeavesTheBarsBesideItFree(_ attached: Bool) throws {
+        let config = try home.config("[panel]\nattached = \(attached)\nradius = 12\ndistance = 6\n")
+        let look = PanelLook(config, Theme(config: config))
+        let bar = CGRect(x: 0, y: 860, width: 1500, height: 40)
+        let canvas = CGRect(x: 0, y: 0, width: 1500, height: 860)
+        let side = PanelShape.Side(edge: "top", canvas: canvas.size)
+        func place(_ x: CGFloat, _ others: [Standing]) -> (CGFloat, CGFloat) {
+            let shape = look.shape(CGSize(width: 300, height: 200), anchor: CGRect(x: x, y: 865, width: 20, height: 30), bar: bar, canvas: canvas, side: side, clearOf: others)
+            return (shape.start - shape.hollow, shape.end + shape.hollow)
+        }
+        let others = [Standing(frame: CGRect(x: 0, y: 0, width: 46, height: 860), edge: "left"), Standing(frame: CGRect(x: 1454, y: 0, width: 46, height: 860), edge: "right")]
+        #expect(place(20, others).0 >= 46 && place(1480, others).1 <= 1454)
+        #expect(place(20, []).0 < 46 && place(700, others) == place(700, []))
+        #expect(place(20, [Standing(frame: CGRect(x: 0, y: 0, width: 1500, height: 40), edge: "bottom")]) == place(20, []))
+    }
+    @Test func aPanelWearsTheColoursOfItsBar() throws {
+        let config = try home.config("[bar]\nbackground = \"none\"\n[panel]\nattached = true\n[bars.side]\nbackground = \"primary\"\n")
+        let theme = Theme(config: config)
+        let side = try #require(config.bar("side"))
+        #expect(!PanelLook(config, theme).attached && PanelLook(side, theme).attached)
+    }
+}

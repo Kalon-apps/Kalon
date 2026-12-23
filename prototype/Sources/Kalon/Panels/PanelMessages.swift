@@ -8,8 +8,8 @@ enum PanelOrder: Codable {
     case notes(NoteSource.State)
     case toast(Note, Place)
     case held([String])
-    /// Where the bar is, so nothing covers it.
-    struct Place: Codable { let bar: CGRect, edge: String }
+    /// Where the bars are, so nothing covers one, and the screen it belongs on.
+    struct Place: Codable { let screen: CGRect, bars: [Standing] }
 }
 
 /// What the panel program tells the bar.
@@ -47,6 +47,8 @@ struct PanelRequest: Codable {
     var kind: String, widget = ""
     /// The widget that asked, and the bar it is in, in screen coordinates.
     var anchor: CGRect, bar: CGRect, edge: String
+    /// That bar's name, and all the bars in sight.
+    var name = Config.main, bars: [Standing] = []
     /// Another app's menu bar item, for the kind "menu".
     var menu: AppMenu?
     /// A script's or an extension's own panel, and whether its buttons may run commands.
@@ -56,6 +58,8 @@ struct PanelRequest: Codable {
 
     struct AppMenu: Codable, Equatable { let pid: pid_t, index: Int, name: String }
     var page: String? { kind.split(separator: ".", maxSplits: 1).dropFirst().first.map(String.init) }
+    /// At the same bar, on the same screen. One that hides may just be on its way.
+    func isAt(_ other: PanelRequest) -> Bool { name == other.name && (bar == other.bar || bar.intersects(other.bar)) }
     /// The same request again means: close it.
     var identity: String { kind + "/" + widget + (menu.map { "/\($0.pid)/\($0.index)" } ?? "") }
 }

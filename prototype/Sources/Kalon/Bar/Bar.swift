@@ -248,7 +248,7 @@ final class Bar: NSView, NSWindowDelegate {
 
     func widget(_ name: String) -> Widget? { widgets.first { $0.name == name && !$0.isHidden } }
     /// Opens another app's menu by name, for example from a shortcut.
-    func openMenu(of app: String) { for case let widget as MenuBarIconsWidget in widgets { widget.open(app: app) } }
+    func openMenu(of app: String) -> Bool { widgets.contains { ($0 as? MenuBarIconsWidget)?.open(app: app) == true } }
 }
 
 extension Bar {
@@ -266,6 +266,14 @@ extension Bar {
         }
         bringForward(new)
         return new
+    }
+    /// The bar with the widget that opens this panel, named or by what a click on it does. Otherwise the main one, or the first there is.
+    static func opening(_ kind: String, _ widget: String?, in bars: [Bar]) -> Bar? {
+        let page = "panel." + kind
+        let panel = "panel." + (kind.split(separator: ".").first ?? "")
+        let ways: [(Widget) -> Bool] = [{ $0.name == widget ?? kind }, { $0.action("click") == page }, { $0.action("click") == panel }]
+        for way in ways { if let bar = bars.first(where: { $0.widgets.contains { !$0.isHidden && way($0) } }) { return bar } }
+        return bars.first { $0.name == Config.main } ?? bars.first
     }
     var standing: Standing { Standing(frame: home, edge: position) }
     /// How much of each edge the bars keep for themselves, on the screen where it is most. One that hides needs none.

@@ -125,6 +125,10 @@ final class BarApp: NSObject, NSApplicationDelegate {
         for bar in bars where !isInSight(bar) { bar.panel.orderOut(nil) }
         old.forEach { $0.remove() }
     }
+    /// Where the bars in sight are, for everything that has to keep clear of them.
+    var standing: [Standing] { bars.filter(isInSight).map(\.standing) }
+    /// The one a panel belongs to that no click asked for: where its widget is, or else the main one.
+    func bar(opening kind: String, _ widget: String?) -> Bar? { Bar.opening(kind, widget, in: bars.filter(isInSight)) ?? Bar.opening(kind, widget, in: bars) }
     private func isInSight(_ bar: Bar) -> Bool { !hidden.names.contains(bar.name) }
     /// Hides or shows all bars, or one.
     private func turn(_ name: String?) {
@@ -192,7 +196,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
 
 extension BarApp: Bridge {
     func openPanel(_ kind: String, from view: NSView?, widget: String?) { panels.toggle(kind, from: view, widget: widget) }
-    func openMenu(of app: String) { bars.first?.openMenu(of: app) }
+    func openMenu(of app: String) { _ = bars.contains { $0.openMenu(of: app) } }
     func send(_ message: String, _ value: SentValue?, to widget: String) { Feeders.shared.send(widget, message, value) }
     func runCommand(_ command: String, for widget: String?) {
         run("/bin/sh", ["-c", command], folder: config.dir.path) { _ in if let widget { Feeders.shared.refresh(widget) } }

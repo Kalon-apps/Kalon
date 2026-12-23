@@ -131,15 +131,21 @@ struct PanelLook {
         barRadius = config.num("bar", "radius")
     }
 
-    /// Where a panel of this size goes: at the widget that asked, but never past the ends of the bar or the screen.
-    func shape(_ size: CGSize, anchor: CGRect, bar: CGRect, canvas: CGRect, side: PanelShape.Side) -> PanelShape {
+    /// Where a panel of this size goes: at the widget that asked, but never past the ends of the bar or the screen,
+    /// and beside the bars at the edges next to this one when there is room.
+    func shape(_ size: CGSize, anchor: CGRect, bar: CGRect, canvas: CGRect, side: PanelShape.Side, clearOf others: [Standing] = []) -> PanelShape {
         let (along, away) = side.turn(size)
         let middle = side.vertical ? anchor.midY - canvas.minY : anchor.midX - canvas.minX
         let from = side.vertical ? bar.minY - canvas.minY : bar.minX - canvas.minX
         let to = side.vertical ? bar.maxY - canvas.minY : bar.maxX - canvas.minX
         // The notch is no bar: too short to grow a panel out of.
         let joined = attached && to - from >= along + 2 * (radius + barRadius)
-        let room = joined ? from + barRadius + radius...to - barRadius - radius : 8...max(8, (side.vertical ? canvas.height : canvas.width) - 8)
+        var room = joined ? from + barRadius + radius...to - barRadius - radius : 8...max(8, (side.vertical ? canvas.height : canvas.width) - 8)
+        let free = Standing.free(canvas, notch: 0, others.filter { ["left", "right"].contains($0.edge) != side.vertical })
+        let space = joined ? radius : 8
+        let least = max(room.lowerBound, (side.vertical ? free.minY - canvas.minY : free.minX - canvas.minX) + space)
+        let most = min(room.upperBound, (side.vertical ? free.maxY - canvas.minY : free.maxX - canvas.minX) - space)
+        if most - least >= along { room = least...most }
         let start = max(room.lowerBound, min(middle - along / 2, room.upperBound - along)).rounded()
         return PanelShape(
             start: start, end: start + along, depth: away, radius: radius, hollow: joined ? max(1, radius) : 0, lift: joined ? 0 : distance + lineWidth,

@@ -40,24 +40,6 @@ final class PickerStage: NSView {
     }
     required init?(coder: NSCoder) { nil }
 
-    /// The part of the screen that neither the bar nor the notch needs.
-    static func room(on screen: CGRect, notch: CGFloat, bar: CGRect, edge: String) -> CGRect {
-        var room = screen
-        room.size.height -= notch
-        guard !bar.isEmpty else { return room }
-        switch edge {
-        case "bottom":
-            room.size.height -= bar.maxY - room.minY
-            room.origin.y = bar.maxY
-        case "left":
-            room.size.width -= bar.maxX - room.minX
-            room.origin.x = bar.maxX
-        case "right": room.size.width = bar.minX - room.minX
-        default: room.size.height = min(room.height, bar.minY - room.minY)
-        }
-        return room
-    }
-
     // MARK: what is there
     private func layOut() {
         let old = field

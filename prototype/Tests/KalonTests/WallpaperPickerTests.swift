@@ -194,7 +194,7 @@ import Testing
     /// The controls keep clear of the bar, wherever it is, and of the notch.
     @Test func theBarStaysFree() {
         let screen = CGRect(x: 0, y: 0, width: 1500, height: 900)
-        func room(_ edge: String, _ bar: CGRect) -> CGRect { PickerStage.room(on: screen, notch: 38, bar: bar, edge: edge) }
+        func room(_ edge: String, _ bar: CGRect) -> CGRect { Standing.free(screen, notch: 38, [Standing(frame: bar, edge: edge)]) }
         #expect(room("top", CGRect(x: 0, y: 860, width: 1500, height: 40)) == CGRect(x: 0, y: 0, width: 1500, height: 860))
         #expect(room("bottom", CGRect(x: 0, y: 8, width: 1500, height: 30)) == CGRect(x: 0, y: 38, width: 1500, height: 824))
         #expect(room("left", CGRect(x: 0, y: 0, width: 40, height: 862)) == CGRect(x: 40, y: 0, width: 1460, height: 862))

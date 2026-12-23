@@ -76,7 +76,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     // MARK: one panel at a time
     private var isOpen: Bool { window != nil || picker != nil }
     private func open(_ request: PanelRequest) {
-        let config = settings
+        let config = settings.bar(request.name) ?? settings  // a panel looks like the bar it is at
         Skin.use(config)
         use(config)
         if let feed = request.feed { FeedModel.shared.load(feed, trusted: request.trusted) }
@@ -87,8 +87,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         escape = EscapeKey { [weak self] in if let picker = self?.picker { picker.back() } else { self?.close() } }
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            // The bar decides about its own clicks. A hidden copy hears those meant for others.
-            if !request.bar.contains(NSEvent.mouseLocation), !Rehearsal.quiet { self?.close() }
+            // The bars decide about their own clicks. A hidden copy hears those meant for others.
+            if !([request.bar] + request.bars.map(\.frame)).contains(where: { $0.contains(NSEvent.mouseLocation) }), !Rehearsal.quiet { self?.close() }
         }
         picker?.leave()
         picker = nil
@@ -99,7 +99,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         window = nil
         keep = nil
         Rehearsal.mark("open")
-        let new = WallpaperPicker(config, bar: request.bar, edge: request.edge) { [weak self] in self?.close() }
+        let new = WallpaperPicker(config, at: request.bar, bars: request.bars) { [weak self] in self?.close() }
         new.tried = { [weak self] in self?.reply($0.map(PanelReply.preview) ?? .previewEnded) }
         picker = new
         new.show()

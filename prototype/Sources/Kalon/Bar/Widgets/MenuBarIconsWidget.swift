@@ -84,6 +84,11 @@ final class MenuBarIconsWidget: Widget {
         if let index = items.indices.first(where: { box($0).contains(spot) }) { open(index) }
     }
     override func rightMouseDown(with event: NSEvent) { clicked(at: convert(event.locationInWindow, from: nil)) }
-    func open(app: String) { if let index = items.firstIndex(where: { $0.icon.name == app }) { open(index) } }
+    /// false when that app has no icon here.
+    func open(app: String) -> Bool {
+        guard let index = items.firstIndex(where: { $0.icon.name == app }) else { return false }
+        open(index)
+        return true
+    }
     private func open(_ index: Int) { BarApp.shared.panels.openMenu(of: items[index].icon, from: self, box: box(index)) }
 }

@@ -23,7 +23,7 @@ final class PanelClient {
     func toggle(_ kind: String, from view: NSView?, widget: String?) {
         // "panel.lyrics" opens what the widget of that name would show.
         if widget == nil, FeedSource.shared.feeds[kind] != nil {
-            toggle("script", from: view ?? BarApp.shared.bars.first?.widget(kind), widget: kind)
+            toggle("script", from: view ?? BarApp.shared.bar(opening: kind, kind)?.widget(kind), widget: kind)
             return
         }
         if kind == "widget", widget == nil { return }  // a widget's menu is nobody's without a widget
@@ -33,10 +33,12 @@ final class PanelClient {
             request.feed = JSON.data(feed.panel)
             request.trusted = feed.trusted
         }
-        toggle(request)
+        toggle(request, moving: view != nil)
     }
     /// Below something that is not part of a bar, such as the notch.
-    func toggle(_ kind: String, under box: NSRect) { toggle(PanelRequest(kind: kind, anchor: box, bar: box, edge: "top")) }
+    func toggle(_ kind: String, under box: NSRect, beside bars: [Standing] = []) {
+        toggle(PanelRequest(kind: kind, anchor: box, bar: box, edge: "top", bars: bars))
+    }
     /// The bar's own menu, where it was clicked.
     func openOwnMenu(in bar: Bar, at spot: NSPoint) { toggle(request("bar", nil, bar, NSRect(origin: spot, size: .zero))) }
     func openMenu(of icon: MenuBarIcon, from view: NSView, box: NSRect) {
@@ -65,13 +67,14 @@ final class PanelClient {
     func held() { if open?.kind == "shelf" { tell(.held(HeldFiles.shared.paths)) } }
     func notes() { if open?.kind.hasPrefix("control") == true { tell(.notes(NoteSource.shared.state)) } }
     func toast(_ note: Note) {
-        let bar = BarApp.shared.bars.first
         prepare()
-        tell(.toast(note, .init(bar: bar?.panel.frame ?? .zero, edge: bar?.position ?? "top")))
+        let screen = BarApp.shared.bar(opening: "control", nil)?.screen ?? NSScreen.screens.first
+        tell(.toast(note, .init(screen: screen?.frame ?? .zero, bars: BarApp.shared.standing)))
     }
 
-    private func toggle(_ request: PanelRequest) {
-        if open?.identity == request.identity {
+    /// Asked for a second time it closes. A click on the same widget in another bar brings it there instead.
+    private func toggle(_ request: PanelRequest, moving: Bool = false) {
+        if let open, open.identity == request.identity, !moving || open.isAt(request) {
             close()
             return
         }
@@ -88,14 +91,14 @@ final class PanelClient {
         }
         tell(.open(request))
     }
-    /// Without a view, the panel appears where the last one was, or in the middle of the bar.
+    /// Without a view, the panel appears where the last one was, or in the middle of its bar. Without any bar it hangs below the notch.
     private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?) -> PanelRequest {
-        let bar = view.flatMap { $0.window?.contentView as? Bar } ?? BarApp.shared.bars.first
-        let frame = bar?.panel.frame ?? .zero
+        let bar = view.flatMap { $0.window?.contentView as? Bar } ?? BarApp.shared.bar(opening: kind, widget)
+        let frame = bar?.panel.frame ?? NotchShelf.place
         let place =
-            view.flatMap { view in view.window?.convertToScreen(view.convert(box ?? view.bounds, to: nil)) } ?? open?.anchor
+            view.flatMap { view in view.window?.convertToScreen(view.convert(box ?? view.bounds, to: nil)) } ?? (open?.bar == frame ? open?.anchor : nil)
             ?? NSRect(x: frame.midX, y: frame.midY, width: 0, height: 0)
-        return PanelRequest(kind: kind, widget: widget ?? "", anchor: place, bar: frame, edge: bar?.position ?? "top")
+        return PanelRequest(kind: kind, widget: widget ?? "", anchor: place, bar: frame, edge: bar?.position ?? "top", name: bar?.name ?? Config.main, bars: BarApp.shared.standing)
     }
     private func tell(_ order: PanelOrder) { program.send(Wire.line(order)) }
 

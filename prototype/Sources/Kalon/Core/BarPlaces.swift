@@ -104,7 +104,7 @@ struct Standing: Codable, Equatable {
     /// The part of the screen that neither the bars nor the notch need.
     static func free(_ screen: CGRect, notch: CGFloat, _ bars: [Standing]) -> CGRect {
         var taken: [String: CGFloat] = ["top": notch]
-        for bar in bars where screen.intersects(bar.frame) { taken[bar.edge] = max(taken[bar.edge] ?? 0, BarPlaces.reach(bar.frame, bar.edge, screen)) }
+        for bar in bars where !bar.frame.isEmpty && screen.intersects(bar.frame) { taken[bar.edge] = max(taken[bar.edge] ?? 0, BarPlaces.reach(bar.frame, bar.edge, screen)) }
         func at(_ edge: String) -> CGFloat { taken[edge] ?? 0 }
         return CGRect(
             x: screen.minX + at("left"), y: screen.minY + at("bottom"), width: max(0, screen.width - at("left") - at("right")),

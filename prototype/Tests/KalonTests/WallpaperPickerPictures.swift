@@ -36,7 +36,7 @@ import Testing
             var use: (URL) -> Void = { _ in }
             model = PickerModel(
                 choice, look: config.str("picker", "look"), folder: folder, .init(apply: { use($0) }, star: { _ in }, look: { _ in }, settings: {}))
-            let room = PickerStage.room(on: CGRect(origin: .zero, size: size), notch: 0, bar: bar, edge: config.str("bar", "position"))
+            let room = Standing.free(CGRect(origin: .zero, size: size), notch: 0, [Standing(frame: bar, edge: config.str("bar", "position"))])
             stage = PickerStage(model, config, screen: size, room: room, scale: 2)
             window = NSWindow(
                 contentRect: CGRect(x: -9000, y: -9000, width: size.width, height: size.height), styleMask: .borderless, backing: .buffered, defer: false)

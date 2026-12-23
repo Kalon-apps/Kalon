@@ -37,7 +37,7 @@ final class PopUps {
     func show(_ content: PopUpContent) {
         guard let config, let theme else { return }
         if window == nil { window = PopUpWindow(config, theme) { [weak self] in self?.window = nil } }
-        window?.show(content, bar: BarApp.shared.bars.first)
+        window?.show(content, bars: BarApp.shared.standing)
     }
     private func press(_ key: MediaKeys.Key, fine: Bool) -> Bool {
         let names = kinds.map(\.name)
@@ -105,7 +105,7 @@ struct PopUpKind {
     ]
 }
 
-/// The small window near the bar. It is drawn by hand, because it must appear at once and cost nothing while it is not there.
+/// The small window clear of every bar. It is drawn by hand, because it must appear at once and cost nothing while it is not there.
 private final class PopUpWindow: NSPanel {
     private let config: Config, look: Drawing, gone: () -> Void
     private var rest: Timer?
@@ -127,19 +127,19 @@ private final class PopUpWindow: NSPanel {
         Rehearsal.hide(self)
     }
     override func constrainFrameRect(_ frame: NSRect, to: NSScreen?) -> NSRect { frame }
-    func show(_ content: PopUpContent, bar: Bar?) {
+    func show(_ content: PopUpContent, bars: [Standing]) {
         look.content = content
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
         let all = screen?.frame ?? .zero
         let size = look.wanted
         let away = config.num("panel", "distance")
-        let thick = bar.map { min($0.panel.frame.height, $0.panel.frame.width) } ?? 0
+        let free = Standing.free(all, notch: screen?.safeAreaInsets.top ?? 0, bars)
         let y =
             switch config.str("popups", "position") {
             case "center": all.midY - size.height / 2
-            case "bottom": all.minY + (bar?.position == "bottom" ? thick : 0) + away + 40
-            default: all.maxY - max(bar?.position == "top" ? thick : 0, screen?.safeAreaInsets.top ?? 0) - away - 4 - size.height
+            case "bottom": free.minY + away + 40
+            default: free.maxY - away - 4 - size.height
             }
         setFrame(NSRect(x: (all.midX - size.width / 2).rounded(), y: y.rounded(), width: size.width, height: size.height), display: true)
         invalidateShadow()

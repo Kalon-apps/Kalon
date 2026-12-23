@@ -46,14 +46,15 @@ import Testing
     }
     @Test func itTravelsToThePanelProgramAndBack() throws {
         let sent = PanelOrder.toast(
-            Note(app: "Mail", title: "Ünï", body: "two\nlines", buttons: ["Reply"]), .init(bar: .init(x: 1, y: 2, width: 3, height: 4), edge: "top"))
+            Note(app: "Mail", title: "Ünï", body: "two\nlines", buttons: ["Reply"]), .init(
+                screen: .init(x: 0, y: 0, width: 9, height: 9), bars: [Standing(frame: .init(x: 1, y: 2, width: 3, height: 4), edge: "top")]))
         let line = Wire.line(sent)
         #expect(!line.contains(10))
         guard case .toast(let note, let place)? = Wire.read(PanelOrder.self, line) else {
             Issue.record("lost")
             return
         }
-        #expect(note.body == "two\nlines" && note.buttons == ["Reply"] && place.bar.width == 3)
+        #expect(note.body == "two\nlines" && note.buttons == ["Reply"] && place.bars[0].frame.width == 3 && place.screen.width == 9)
         guard case .note(.press("Reply"), "7")? = Wire.read(PanelReply.self, Wire.line(PanelReply.note(.press("Reply"), "7"))) else {
             Issue.record("lost")
             return

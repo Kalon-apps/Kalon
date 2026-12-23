@@ -1,12 +1,12 @@
 import AppKit
 
-/// The picker's window. It lies above all other windows and below the bar, which stays in use and wears the colours of a picture
+/// The picker's window. It lies above all other windows and below the bars, which stay in use and wear the colours of a picture
 /// that is looked at.
 final class WallpaperPicker: NSPanel {
     private let model: PickerModel, stage: PickerStage, wallpapers: Wallpapers, backdrop: Backdrop
     private var leaving = false
 
-    init(_ config: Config, bar: CGRect, edge: String, closed: @escaping () -> Void) {
+    init(_ config: Config, at bar: CGRect, bars: [Standing], closed: @escaping () -> Void) {
         let screen = NSScreen.screens.first { $0.frame.intersects(bar) } ?? NSScreen.main
         let frame = screen?.frame ?? .zero
         wallpapers = Wallpapers(config)
@@ -19,18 +19,17 @@ final class WallpaperPicker: NSPanel {
                 apply: { if !Rehearsal.quiet { try ThemeJob.use(wallpaper: $0, filling: true) } }, star: { Bridges.current.star(wallpaper: $0) },
                 look: { Bridges.current.use(pickerLook: $0) },
                 settings: { Bridges.current.openSettings(PanelRequest.pickerPage) }))
-        let bar = bar.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        let free = Standing.free(frame, notch: screen?.safeAreaInsets.top ?? 0, bars)
         stage = PickerStage(
             model, config, screen: frame.size,
-            room: PickerStage.room(on: CGRect(origin: .zero, size: frame.size), notch: screen?.safeAreaInsets.top ?? 0, bar: bar, edge: edge),
-            scale: screen?.backingScaleFactor ?? 2)
+            room: free.offsetBy(dx: -frame.minX, dy: -frame.minY), scale: screen?.backingScaleFactor ?? 2)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         title = "Kalon wallpapers"
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
         hidesOnDeactivate = false
-        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 2)  // the bar is one higher
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 2)  // the bars are one higher
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         contentView = stage
         Rehearsal.hide(self)

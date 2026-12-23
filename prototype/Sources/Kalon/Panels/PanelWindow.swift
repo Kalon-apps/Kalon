@@ -9,10 +9,11 @@ final class PanelWindow: NSPanel {
     /// Whether another panel can take over from this one.
     let place: Place
     struct Place: Equatable {
-        let bar: CGRect, edge: String
+        let bar: CGRect, edge: String, others: [Standing]
         init(_ request: PanelRequest) {
             bar = request.bar
             edge = request.edge
+            others = request.bars.filter { $0.frame != request.bar }
         }
     }
 
@@ -135,7 +136,7 @@ private final class Stage: NSView {
         inside.addSubview(new)
         let size = new.fittingSize
         new.sizingOptions = []  // from here on this view decides
-        let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side)
+        let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side, clearOf: place.others)
         if shape == nil { draw(next.folded, nil) }
         new.frame = next.box(on: side)
         new.layoutSubtreeIfNeeded()  // everything is ready before anything moves
@@ -154,7 +155,7 @@ private final class Stage: NSView {
     /// The content became larger or smaller.
     private func fit(_ from: Host, _ size: CGSize) {
         guard from === host, let shape, size.width > 1, size.height > 1 else { return }
-        let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side)
+        let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side, clearOf: place.others)
         guard next != shape else { return }
         // Something in it that grows by itself reports every step. Those are followed; a movement of a movement would lag behind.
         let now = CACurrentMediaTime()

@@ -5,7 +5,7 @@ final class Toasts: ObservableObject {
     static let shared = Toasts()
     @Published fileprivate private(set) var notes: [Note] = []
     fileprivate var act: (NoteAct, String) -> Void = { _, _ in }, hovered = false
-    private var window: NSPanel?, place = PanelOrder.Place(bar: .zero, edge: "top"), ends: [String: Date] = [:], clock: Timer?
+    private var window: NSPanel?, place = PanelOrder.Place(screen: .zero, bars: []), ends: [String: Date] = [:], clock: Timer?
     /// Tells when the last one has left.
     var empty: () -> Void = {}
     var isEmpty: Bool { notes.isEmpty }
@@ -59,19 +59,12 @@ final class Toasts: ObservableObject {
     }
     private final class Host: NSHostingView<AnyView> { override func acceptsFirstMouse(for: NSEvent?) -> Bool { true } }
     private func fit(_ size: CGSize) {
-        guard let window, let screen = NSScreen.screens.first(where: { $0.frame.intersects(place.bar) }) ?? NSScreen.main else { return }
-        let all = screen.frame
+        guard let window, let screen = NSScreen.screens.first(where: { $0.frame == place.screen }) ?? NSScreen.main else { return }
         let spot = Skin.config.str("notifications", "position")
+        let free = Standing.free(screen.frame, notch: spot == "top" ? screen.safeAreaInsets.top : 0, place.bars)
         let away = Skin.config.num("panel", "distance")
-        let thick = min(place.bar.height, place.bar.width)
-        let x =
-            spot.hasSuffix("left")
-            ? all.minX + (place.edge == "left" ? thick : 0) + 4
-            : spot.hasSuffix("right") ? all.maxX - (place.edge == "right" ? thick : 0) - size.width - 4 : all.midX - size.width / 2
-        let y =
-            spot.hasPrefix("bottom")
-            ? all.minY + (place.edge == "bottom" ? thick : 0) + away - 6
-            : all.maxY - max(place.edge == "top" ? thick : 0, spot == "top" ? screen.safeAreaInsets.top : 0) - away - size.height + 6
+        let x = spot.hasSuffix("left") ? free.minX + 4 : spot.hasSuffix("right") ? free.maxX - size.width - 4 : screen.frame.midX - size.width / 2
+        let y = spot.hasPrefix("bottom") ? free.minY + away - 6 : free.maxY - away - size.height + 6
         window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
     }
 
