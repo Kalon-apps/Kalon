@@ -1,5 +1,5 @@
 name = "AI usage"
-version = "2.0.0"
+version = "2.0.1"
 author = "dbar"
 description = "How much of each AI subscription is used: 5 hours, week and month. Finds them by itself."
 icon = "sparkles"

@@ -211,21 +211,25 @@ local function soon(t)
   return os.date("%Y-%m-%d", t) == os.date("%Y-%m-%d") and os.date("%H:%M", t) or left < 6 * 86400 and os.date("%a %H:%M", t) or tostring(tonumber(os.date("%d", t))) .. os.date(" %b", t)
 end
 
-local found, open = {}, false
+local found, open, draw = {}, false, nil
 local function look()
+  local first = #found == 0
   local skip = {}
   for _, name in ipairs(type(dbar.settings.skip) == "table" and dbar.settings.skip or {}) do skip[tostring(name):lower()] = true end
-  found = {}
+  local new = {}
   for _, service in ipairs(services) do
     if not skip[service.id] and not skip[service.name:lower()] then
       -- One that changed its ways must not take the others along.
       local ok, now = pcall(function() return service.find() and service.read() end)
       if not ok then print(service.name, now) end
-      if ok and now and #now.windows > 0 then now.id, now.name, now.icon = service.id, service.name, service.icon; found[#found + 1] = now end
+      if ok and now and #now.windows > 0 then now.id, now.name, now.icon = service.id, service.name, service.icon; new[#new + 1] = now end
+      -- Some programs take seconds to answer. The first time, nobody waits for the slowest.
+      if first and #new > 0 then found = new; draw() end
     end
   end
+  found = new
 end
-local function draw()
+function draw()
   local warn, panel, fullest = tonumber(dbar.settings.warn) or 85, {}, nil
   local wanted = dbar.settings.show or "fullest"
   for _, service in ipairs(found) do
