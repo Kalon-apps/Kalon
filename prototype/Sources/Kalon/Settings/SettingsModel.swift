@@ -182,7 +182,7 @@ final class SettingsModel: ObservableObject {
             showInLauncher(k, v as? Bool)
             return
         }
-        edit(t.path + [k]) { TomlEdit.set($0, t.path, k, v) }
+        edit(t.path + [k]) { Self.put($0, t.path, k, v) }
     }
     func edit(_ path: [String], _ change: (String) -> String) {
         do {
@@ -455,18 +455,31 @@ final class SettingsModel: ObservableObject {
     /// Copies a look or palette from the store if it is not here yet, then uses it.
     func use(look n: String) {
         fetch("looks/\(n).toml")
-        let mine = shaped()
+        // A look is for all bars. The picked one shows it as it is meant, so what it takes from the main bar has to go as well.
+        let own = picked == Config.main ? [] : shaped(Bars.section(picked))
+        let mine = shaped(["bar"], ["style"], ["panel"]) + own
+        let keeping = config.names.filter { ![Config.main, picked].contains($0) && !shaped(Bars.section($0)).isEmpty }
         edit(["bar", "look"]) { text in
-            mine.reduce(TomlEdit.set(text, ["bar"], "look", n)) { TomlEdit.set($0, [$1.section], $1.key, nil) }
+            mine.reduce(TomlEdit.set(text, ["bar"], "look", n)) { Self.put($0, $1.section, $1.key, nil) }
         }
-        if !mine.isEmpty { note = "Your own changes to the shape and colours were taken out, so that this look shows as it is meant. Undo brings them back." }
+        var told: [String] = []
+        if !mine.isEmpty {
+            let bars = !hasSeveralBars ? "" : own.isEmpty ? " of the main bar" : own.count == mine.count ? " of \(wordsForBar)" : " of the main bar and \(wordsForBar)"
+            told.append("Your own changes to the shape and colours\(bars) were taken out, so that this look shows as it is meant. Undo brings them back.")
+        }
+        if !keeping.isEmpty {
+            let names = keeping.map { "the " + Bars.fullTitle($0).lowercased() }.formatted(.list(type: .and).locale(Locale(identifier: "en_GB")))
+            told.append(names.prefix(1).uppercased() + names.dropFirst() + (keeping.count == 1 ? " keeps its own." : " keep their own."))
+        }
+        if !told.isEmpty { note = told.joined(separator: " ") }
     }
-    /// What the person set themselves although it is a look's business: anything that some look decides. Fonts and sizes of text stay theirs.
-    private func shaped() -> [(section: String, key: String)] {
+    /// What the person set themselves in these sections although it is a look's business: anything that some look decides.
+    /// Fonts and sizes of text stay theirs.
+    private func shaped(_ sections: [String]...) -> [(section: [String], key: String)] {
         let looks = names("looks", "toml").compactMap { try? Toml.parse(String(contentsOf: found("looks/\($0).toml"), encoding: .utf8)) }
-        return ["bar", "style", "panel"].flatMap { section in
-            let decided = Set(looks.flatMap { ($0[section] as? Table ?? [:]).keys })
-            return (config.user[section] as? Table ?? [:]).keys.filter { decided.contains($0) && !["font", "size"].contains($0) }.sorted().map { (section, $0) }
+        return sections.flatMap { section in
+            let decided = Set(looks.flatMap { ($0[section[0] == "bars" ? "bar" : section[0]] as? Table ?? [:]).keys })
+            return (config.user.get(section) as? Table ?? [:]).keys.filter { decided.contains($0) && !["font", "size"].contains($0) }.sorted().map { (section, $0) }
         }
     }
     func use(palette n: String) {

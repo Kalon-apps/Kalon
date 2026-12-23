@@ -100,11 +100,57 @@ import Testing
     @Test func aCopyHasEverythingAndIsItsOwn() {
         let model = model()
         model.duplicateBar("main")
-        #expect(model.picked == "main-copy" && model.problem == nil && side(model, "main-copy", "left") == "clock sys" && side(model, "main-copy", "center") == "")
+        #expect(model.picked == "main-copy" && model.problem == nil && side(model, "main-copy", "left") == "clock sys-copy" && side(model, "main-copy", "center") == "")
         #expect(model.config.user.get(["bars", "main-copy", "wm_gap"]) == nil, "what is about all bars is not copied")
         model.set(model.bar, "thickness", 24.0)
         model.duplicateBar("main-copy")
         #expect(model.shown.num("bar", "thickness") == 24 && model.config.num("bar", "thickness") == 40)
+    }
+    /// Whatever is done to one of the two, the other is as it was.
+    @Test func nothingLeadsFromACopyToItsBar() {
+        home.write(home.text()! + "gap = 5\n[bars.low]\nposition = \"bottom\"\nleft = [\"sys\", [\"music\", \"session\"]]\n")
+        let model = model()
+        for name in ["main", "low"] {
+            model.duplicateBar(name)
+            let bar = model.config.bar(name)!
+            #expect(model.shown.widgets == bar.widgets && model.shown.str("bar", "position") == bar.str("bar", "position") && model.problem == nil)
+            #expect(Set(model.shown.groupOf.values).isDisjoint(with: bar.groupOf.values) && model.config.root.get(["group", "sys-copy", "gap"]) as? Double == 5)
+            let there = bar.widgets
+            for widget in model.shown.widgets { model.move("w:" + widget, to: .out) }
+            #expect(model.shown.widgets == [] && model.config.bar(name)?.widgets == there)
+        }
+        model.picked = "main"
+        model.set(model.bar, "position", "right")
+        #expect(model.config.bar("main-copy")?.str("bar", "position") == "top" && model.config.bar("low-copy")?.str("bar", "position") == "bottom")
+        #expect(Set(model.config.names) == ["main", "low", "main-copy", "low-copy"])
+    }
+    /// It is for all bars. Where it is chosen it shows as it is meant, and the note says which bars lost or kept something.
+    @Test func aLookTakesOutTheShapeOfThePickedBar() {
+        let sections = "[bar]\nradius = 9\n[bars.side]\nposition = \"left\"\nradius = 7\nthickness = 30\n[bars.low]\nradius = 5\n[bars.other]\nauto_hide = true\n"
+        func choose(_ bar: String, _ text: String = sections) -> SettingsModel {
+            home.write(text)
+            let model = self.model()
+            model.store = Project.store
+            model.picked = bar
+            model.use(look: "islands")
+            return model
+        }
+        func radius(_ model: SettingsModel, _ bar: String) -> Any? { model.config.user.get(Bars.section(bar) + ["radius"]) }
+        var model = choose("side")
+        #expect(radius(model, "main") == nil && radius(model, "side") == nil && radius(model, "low") as? Double == 5)
+        #expect(model.config.bar("side")?.str("bar", "position") == "left" && model.config.str("bar", "look") == "islands")
+        #expect(model.shown.root.get(["bar", "radius"]) as? Double == model.config.base.get(["bar", "radius"]) as? Double)
+        #expect(model.note == "Your own changes to the shape and colours of the main bar and the side bar were taken out, so that this look shows as it is meant. Undo brings them back. The low bar keeps its own.")
+        model.undo()
+        #expect(home.text() == sections)
+        model = choose("main")
+        #expect(radius(model, "main") == nil && radius(model, "side") as? Double == 7)
+        #expect(model.note?.contains("colours of the main bar were taken out") == true && model.note?.hasSuffix("The side bar and the low bar keep their own.") == true)
+        model = choose("side", "[bars.side]\nradius = 7\n")
+        #expect(model.note?.contains("colours of the side bar were taken out") == true && model.note?.contains("keep") == false)
+        #expect(model.config.names == ["main", "side"], "it is still there")
+        model = choose("main", "[bar]\nradius = 9\n")
+        #expect(model.note?.contains("shape and colours were taken out") == true)
     }
     @Test func offAndOnAndGone() {
         let model = model()
@@ -140,6 +186,16 @@ import Testing
             let all = model.config.bars.flatMap(\.widgets).sorted()
             #expect(all == ["battery", "clock", "music", "session", "volume", "wifi"].filter { step != "w:wifi out" || $0 != "wifi" }, "\(step): \(home.text()!)")
         }
+    }
+    /// The last setting of a bar takes its name out of the file. The bar stays, however it was written.
+    @Test(arguments: [("[bars]\nside.enabled = false\n", "enabled"), ("[bars]\nside = { gap = 3 }\n", "gap"), ("bars.side.gap = 3\n", "gap"), ("[bars.side]\ngap = 3\n", "gap")])
+    func aBarWithNothingLeftToSayStays(_ text: String, _ key: String) {
+        home.write(text)
+        let model = model()
+        #expect(model.config.names == ["main", "side"])
+        if key == "enabled" { model.switchBar("side", on: true) } else { model.set(.bars("side"), key, nil) }
+        #expect(model.config.names == ["main", "side"] && model.config.bar("side")?.flag("bar", "enabled") == true && model.problem == nil, "\(home.text()!)")
+        #expect(model.own(.bars("side"), "gap") == nil && model.note == nil)
     }
     /// A group described once may be in several bars.
     @Test func whatAnotherBarStillUsesStays() {
