@@ -23,6 +23,28 @@ import Testing
         #expect(Spaces.list([], windows: [:]).isEmpty)
         #expect(!Spaces.fullScreen(displays) && !Spaces.fullScreen([]) && Spaces.fullScreen([["Current Space": space(40, 4)]]))
     }
+    /// Every point on the corner of the highlight keeps away from the rounded end of the capsule.
+    @Test(arguments: [0.0, 4, 8, 11, 14]) func theHighlightStaysInsideItsCapsule(corner: CGFloat) {
+        for (height, outer) in [(28.0, 14.0), (28, 6), (24, 12), (20, 0)] as [(CGFloat, CGFloat)] {
+            let nest = Nest(height: height, radius: outer)
+            let inner = min(corner, (height - 2 * nest.margin) / 2)
+            let end = nest.end(inner)
+            #expect(nest.margin > 0 && end >= nest.margin && end <= outer + nest.margin)
+            for step in 0...10 where outer > 0 {
+                let angle = CGFloat(step) / 10 * .pi / 2
+                let x = end + inner - inner * cos(angle), y = nest.margin + inner - inner * sin(angle)
+                guard x < outer, y < outer else { continue }
+                #expect(outer - hypot(outer - x, outer - y) >= 1.4, "corner \(corner) in \(outer)")
+            }
+        }
+        #expect(Nest.none.margin == 0 && Nest.none.end(corner) == 0)  // on a plain bar nothing changes
+    }
+    @MainActor @Test func aCellHoldsItsLabel() {
+        let config = Config(user: ["widget": ["workspaces": ["width": 16.0]]], dir: Project.store)
+        let look = Look(config: config, theme: Theme(config: config), vertical: false, thickness: 34)
+        let widget = WorkspacesWidget(Style(name: "workspaces", look: look), WorkspacesKind.self)
+        #expect(widget.room(for: "10") >= 20 && widget.room(for: "1") < 16 && widget.room(for: "") == 0)
+    }
     @Test func thisMacsOwnSpaces() async {
         let spaces = Spaces()
         var list: [Workspace] = []

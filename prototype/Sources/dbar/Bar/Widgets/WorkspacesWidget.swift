@@ -5,6 +5,26 @@ enum WorkspacesKind: WidgetKind {
     static func view(_ style: Style) -> Widget { WorkspacesWidget(style, self) }
 }
 
+/// How the highlight sits inside the capsule around it: with air on all sides, also at the rounded ends.
+struct Nest {
+    static let none = Nest(margin: 0, radius: 0)
+    let margin: CGFloat
+    private let radius: CGFloat
+    private init(margin: CGFloat, radius: CGFloat) {
+        self.margin = margin
+        self.radius = radius
+    }
+    init(height: CGFloat, radius: CGFloat) { self.init(margin: max(2, (height * 0.11).rounded()), radius: min(radius, height / 2)) }
+
+    /// The room before the first and after the last highlight. The squarer its corners, the more a round end needs.
+    func end(_ corner: CGFloat) -> CGFloat {
+        let across = radius - margin - corner  // from the middle of its corner to the middle of the capsule's end
+        guard across > 0 else { return margin }
+        let reach = radius - corner - margin / 2  // half the air is enough at the corner itself
+        return max(margin, radius - corner - (reach * reach - across * across).squareRoot())
+    }
+}
+
 /// Numbers or dots, with a highlight that slides to the current workspace. Each state (focused, occupied, empty) can have its own look.
 final class WorkspacesWidget: Widget {
     /// Set when the bar is too short for everything: empty workspaces give way.
@@ -16,8 +36,11 @@ final class WorkspacesWidget: Widget {
     private let highlight = CALayer(), labels = Labels()
     private var shown: [Workspace] = [], cells: [NSRect] = [], total: CGFloat = 0, placed = false
     private var dots: Bool { style.option("style", "numbers") == "dots" }
+    private let nest: Nest
 
     override init(_ style: Style, _ kind: WidgetKind.Type) {
+        let boxed = style.color("background").alphaComponent > 0 || style.color("border").alphaComponent > 0
+        nest = boxed && style.option("style", "numbers") != "dots" ? Nest(height: style.height, radius: style.number("radius")) : .none
         super.init(style, kind)
         layer?.addSublayer(highlight)
         labels.wantsLayer = true
@@ -37,21 +60,35 @@ final class WorkspacesWidget: Widget {
         let hidesEmpty = compact || style.option("hide_empty", false)
         let gap: Any? = style.option("gap")
         shown = WorkspaceSource.shared.list.filter { !hidesEmpty || $0.windows > 0 || $0.focused }
-        var at = CGFloat(0)
+        let tallest = style.height - nest.margin * 2
+        let highlight = NSSize(width: own("width", "focused") ?? tallest, height: min(own("height", "focused") ?? tallest, tallest))
+        let end = nest.end(corner("focused", highlight))
+        var at = end
         cells = []
         for (index, workspace) in shown.enumerated() {
             if index > 0 { at += Config.space(gap, index - 1) }
-            let high = own("height", workspace.state)
-            let wide = own("width", workspace.state)
+            let high = min(own("height", workspace.state) ?? tallest, tallest)
+            let wide = max(own("width", workspace.state) ?? high, style.vertical ? 0 : room(for: label(workspace) ?? ""))
             let across = (style.look.thickness - high) / 2
             cells.append(style.vertical ? NSRect(x: across, y: at, width: high, height: wide) : NSRect(x: at, y: across, width: wide, height: high))
             at += wide
         }
-        total = shown.isEmpty ? 0 : at
+        total = shown.isEmpty ? 0 : at + end
         labels.needsDisplay = true
         slide(animated: placed)
     }
-    private func own(_ key: String, _ state: String) -> CGFloat { number(style.config.style(name, key, state)) ?? style.height }
+    private func own(_ key: String, _ state: String) -> CGFloat? { number(style.config.style(name, key, state)) }
+    private func corner(_ state: String, _ size: NSSize) -> CGFloat { min(style.number("radius", state), min(size.width, size.height) / 2) }
+    /// The narrowest cell in which this label does not touch the edges.
+    func room(for label: String) -> CGFloat {
+        guard !label.isEmpty else { return 0 }
+        return NSAttributedString(string: label, attributes: [.font: style.config.font(name, state: "focused")]).size().width.rounded(.up) + 5
+    }
+    private func label(_ workspace: Workspace) -> String? {
+        let which = style.option("label_on", "all"), names: [Any] = style.option("labels", [])
+        if dots || which == "none" || (which == "in use" && workspace.state == "empty") { return nil }
+        return names.indices.contains(workspace.number - 1) ? names[workspace.number - 1] as? String ?? workspace.name : workspace.name
+    }
 
     override func layout() {
         super.layout()
@@ -61,7 +98,7 @@ final class WorkspacesWidget: Widget {
 
     /// The box or dot drawn for one workspace.
     private func shape(_ cell: NSRect, _ state: String) -> (box: NSRect, radius: CGFloat) {
-        guard dots else { return (cell, min(style.number("radius", state), min(cell.width, cell.height) / 2)) }
+        guard dots else { return (cell, corner(state, cell.size)) }
         let size = min(cell.width, cell.height) * (state == "focused" ? 0.36 : state == "occupied" ? 0.3 : 0.2)
         let long = state == "focused" ? (style.vertical ? cell.height : cell.width) * 0.76 : size
         return (cell.centered(style.vertical ? NSSize(width: size, height: long) : NSSize(width: long, height: size)), size / 2)
@@ -87,14 +124,11 @@ final class WorkspacesWidget: Widget {
 
     private func paint() {
         paintSeparators()
-        let names: [Any] = style.option("labels", [])
-        let labelled = style.option("label_on", "all")
         let highlighted = shown.firstIndex(where: \.focused)
         for (index, (workspace, cell)) in zip(shown, cells).enumerated() {
             let state = workspace.state
             if index != highlighted { paintBox(cell, state) }  // each screen may have one of its own
-            if dots || labelled == "none" || (labelled == "in use" && state == "empty") { continue }
-            let label = names.indices.contains(workspace.number - 1) ? names[workspace.number - 1] as? String ?? workspace.name : workspace.name
+            guard let label = label(workspace) else { continue }
             let text = NSAttributedString(
                 string: label, attributes: [.font: style.config.font(name, state: state), .foregroundColor: style.color("foreground", state)])
             let spot = cell.centered(text.size()).origin
