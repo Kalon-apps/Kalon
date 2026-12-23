@@ -191,40 +191,62 @@ import Testing
 }
 
 /// The real page in a window nobody sees, with the pointer.
-@MainActor @Suite(.serialized) struct DraggingToAnotherBar {
-    @Test func aWidgetLetGoOnAPictureIsInThatBar() async throws {
-        let home = Home("[bar]\nleft = []\ncenter = []\nright = [\"battery\"]\n[bars.side]\nposition = \"left\"\n")
-        let model = SettingsModel(file: home.file)
-        Skin.use(model.config)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 900), styleMask: .borderless, backing: .buffered, defer: false)
+@MainActor @Suite(.serialized) final class DraggingOnThePage {
+    /// Dark like the tests that look at colours meanwhile, because all share them.
+    private let home = Home("[theme]\nmode = \"dark\"\n[bar]\nleft = []\ncenter = []\nright = [\"battery\"]\n[bars.side]\nposition = \"left\"\n")
+    private let model: SettingsModel
+    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 900), styleMask: .borderless, backing: .buffered, defer: false)
+    /// The widget is looked for in these rows from below, because the text of the page decides where it is.
+    private let rows = Array(stride(from: 450.0, to: 370, by: -20))
+    private var main: [String] { model.config.widgets }
+    private var side: [String] { model.config.bar("side")?.widgets ?? [] }
+
+    init() async throws {
+        model = SettingsModel(file: home.file)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: VStack(alignment: .leading, spacing: 20) { BarPage(m: model) }.frame(width: 800, height: 900, alignment: .top))
         Rehearsal.hide(window)
         window.orderFrontRegardless()
-        defer { window.close() }
         try await Task.sleep(for: .milliseconds(400))
-        func send(_ kind: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) async throws {
-            window.sendEvent(
-                NSEvent.mouseEvent(
-                    with: kind, location: NSPoint(x: x, y: 900 - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
-            try await Task.sleep(for: .milliseconds(15))
+    }
+    private func send(_ kind: NSEvent.EventType, _ spot: CGPoint) async throws {
+        window.sendEvent(
+            NSEvent.mouseEvent(
+                with: kind, location: NSPoint(x: spot.x, y: 900 - spot.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+        try await Task.sleep(for: .milliseconds(15))
+    }
+    /// From one spot past the others to the last.
+    private func drag(_ way: CGPoint...) async throws {
+        try await send(.leftMouseDown, way[0])
+        for (from, to) in zip(way, way.dropFirst()) {
+            for share in [0.1, 0.5, 0.9, 1] {
+                try await send(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share))
+            }
         }
-        func drag(from y: CGFloat, to x: CGFloat) async throws {
-            try await send(.leftMouseDown, 660, y)
-            for share in [0.1, 0.5, 0.9, 1] { try await send(.leftMouseDragged, 660 + (x - 660) * share, y + (50 - y) * share) }
-            try await send(.leftMouseUp, x, 50)
-            try await Task.sleep(for: .milliseconds(300))
-        }
-        func side() -> [String] { model.config.bar("side")?.widgets ?? [] }
-        func main() -> [String] { model.config.widgets }
-        // The rows are looked for from below, because the text of the page decides where they are. First onto the picked bar, where nothing happens.
-        for y in stride(from: 460.0, to: 300, by: -20) { try await drag(from: y, to: 46) }
-        #expect(main() == ["battery"] && side() == [] && model.picked == "main")
-        for y in stride(from: 460.0, to: 300, by: -20) where side().isEmpty { try await drag(from: y, to: 150) }
-        #expect(main() == [] && side() == ["battery"])
-        try await send(.leftMouseDown, 150, 50)
-        try await send(.leftMouseUp, 150, 50)
+        try await send(.leftMouseUp, way.last!)
+        try await Task.sleep(for: .milliseconds(300))
+    }
+    private func widget(_ y: Double) -> CGPoint { CGPoint(x: 660, y: y) }
+    private let mainPicture = CGPoint(x: 46, y: 50), sidePicture = CGPoint(x: 150, y: 50)
+
+    @Test func aWidgetLetGoOnAPictureIsInThatBar() async throws {
+        defer { window.close() }
+        // First onto the picked bar, where nothing happens.
+        for y in rows { try await drag(widget(y), mainPicture) }
+        #expect(main == ["battery"] && side == [] && model.picked == "main")
+        for y in rows where side.isEmpty { try await drag(widget(y), sidePicture) }
+        #expect(main == [] && side == ["battery"])
+        try await send(.leftMouseDown, sidePicture)
+        try await send(.leftMouseUp, sidePicture)
         #expect(await wait(1) { model.picked == "side" }, "and a click picks the bar")
+    }
+    /// The place it had on the way must not be remembered as where it is.
+    @Test(arguments: [CGPoint(x: 660, y: 720), CGPoint(x: 140, y: 480)]) func whatWasElsewhereAndBackCanBePickedUpAgain(_ elsewhere: CGPoint) async throws {
+        defer { window.close() }
+        for y in rows { try await drag(widget(y), elsewhere, widget(y)) }
+        #expect(main == ["battery"] && home.text()?.contains("right = [\"battery\"]") == true, "it is where it was")
+        for y in rows where side.isEmpty { try await drag(widget(y), sidePicture) }
+        #expect(side == ["battery"])
     }
 }

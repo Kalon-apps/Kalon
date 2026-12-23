@@ -9,6 +9,9 @@ final class Carry: ObservableObject {
     @Published fileprivate(set) var item: String?
     /// Where everything stands, as it was last drawn.
     fileprivate(set) var frames: [String: CGRect] = [:]
+    /// While something changes places it is there twice for a moment: where it was, fading out, and where it is now. The newest comes last.
+    private var copies: [String: [(copy: Copy, box: CGRect)]] = [:]
+    fileprivate final class Copy {}
     fileprivate let hand = Hand()
 
     /// Apart from the rest, because this changes with every step of the pointer and only the thing in the hand cares.
@@ -35,7 +38,20 @@ final class Carry: ObservableObject {
             self.item = nil
         }
     }
-    fileprivate func stands(_ item: String, _ box: CGRect) {
+    fileprivate func stands(_ item: String, _ box: CGRect, _ copy: Copy) {
+        copies[item] = (copies[item] ?? []).filter { $0.copy !== copy } + [(copy, box)]
+        settle(item)
+    }
+    /// One that was fading out and is needed again says nothing, because it never moved. So its place counts again when the other one goes.
+    fileprivate func leaves(_ item: String, _ copy: Copy) {
+        copies[item]?.removeAll { $0.copy === copy }
+        settle(item)
+    }
+    private func settle(_ item: String) {
+        guard let box = copies[item]?.last?.box else {
+            (copies[item], frames[item]) = (nil, nil)
+            return
+        }
         frames[item] = box
         // Its place moved while it was on its way there.
         if hand.landing, item == self.item, hand.corner != box.origin { withAnimation(.snappy(duration: 0.15)) { hand.corner = box.origin } }
@@ -45,7 +61,7 @@ final class Carry: ObservableObject {
 extension View {
     /// Says where this stands, so that it can be picked up or have something put beside it.
     func stands(_ name: String, in carry: Carry) -> some View {
-        onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Carry.space)) }) { carry.stands(name, $0) }
+        modifier(StandsHere(name: name, carry: carry))
     }
     /// The place it will take while it is in the hand: an empty outline.
     func slot(_ name: String, in carry: Carry, radius: CGFloat) -> some View {
@@ -56,6 +72,15 @@ extension View {
                     ink("primary/0.6"), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
         }.stands(name, in: carry)
+    }
+}
+
+private struct StandsHere: ViewModifier {
+    let name: String, carry: Carry
+    @State private var copy = Carry.Copy()
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Carry.space)) }) { carry.stands(name, $0, copy) }
+            .onDisappear { carry.leaves(name, copy) }
     }
 }
 
