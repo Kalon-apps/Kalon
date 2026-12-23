@@ -239,12 +239,15 @@ default = true
 # What the launcher's list can hold, for the part "What it shows": one switch for each kind of row. The row shows while everything under `on` is on.
 # Switching it on switches all of that on. Switching it off changes only the last, so an extension keeps its other commands.
 # `hides` is for commands that are left out by the beginning of their ids instead.
+# `prefix` is the name of the kind under [prefix], for the small box beside the switch. A group of commands has `commands` instead, the beginning of
+# their ids; one with `hides` needs neither.
 [[row]]
 key = "apps"
 name = "Apps"
 help = "“saf” finds Safari."
 section = "What you can find"
 on = ["show.apps"]
+prefix = "apps"
 words = "applications programs"
 [[row]]
 key = "files"
@@ -252,6 +255,7 @@ name = "Files"
 help = "“inv 24” finds Invoice-2024.pdf. Only once you type."
 section = "What you can find"
 on = ["extensions.files.enabled"]
+prefix = "files"
 words = "documents folders"
 [[row]]
 key = "system_settings"
@@ -259,6 +263,7 @@ name = "Pages of System Settings"
 help = "“displ” finds Displays. Switches on its extension too."
 section = "What you can find"
 on = ["extensions.system_settings.enabled", "extensions.system_settings.in_search"]
+prefix = "system_settings"
 words = "preferences macos"
 [[row]]
 key = "links"
@@ -266,6 +271,7 @@ name = "Saved links"
 help = "Web addresses you saved, by their name or address."
 section = "What you can find"
 on = ["show.links"]
+prefix = "links"
 words = "bookmarks websites"
 [[row]]
 key = "mac"
@@ -273,6 +279,7 @@ name = "Commands of this Mac"
 help = "Sleep, empty the Trash, clipboard history, screenshots and more."
 section = "What you can find"
 on = ["show.mac_commands"]
+prefix = "mac_commands"
 words = "extensions"
 [[row]]
 key = "own"
@@ -280,6 +287,7 @@ name = "Your own commands"
 help = "What you made yourself: scripts, groups of links and command files."
 section = "What you can find"
 on = ["show.own_commands"]
+prefix = "own_commands"
 words = "scripts lua"
 [[row]]
 key = "bar"
@@ -295,12 +303,14 @@ name = "The launcher's own commands"
 help = "Its settings, its keys, restart."
 section = "What you can find"
 on = ["show.launcher_commands"]
+prefix = "launcher_commands"
 [[row]]
 key = "sums"
 name = "Sums"
 help = "“2 * 3” answers 6."
 section = "Answers while you type"
 on = ["extensions.calculator.enabled"]
+prefix = "calculator"
 words = "calculator calculations math"
 [[row]]
 key = "units"
@@ -308,6 +318,7 @@ name = "Dates, units and money"
 help = "“5 km to mi” or “next friday”. Rates for money come from the internet."
 section = "Answers while you type"
 on = ["extensions.natural_calc.enabled"]
+prefix = "natural_calc"
 words = "convert currency currencies"
 [[row]]
 key = "web"
@@ -315,6 +326,7 @@ name = "Web addresses"
 help = "“example.com” offers to open that page."
 section = "Answers while you type"
 on = ["show.web_addresses"]
+prefix = "web_addresses"
 words = "url site browser"
 [[row]]
 key = "brew"
@@ -322,12 +334,14 @@ name = "Homebrew packages"
 help = "“brew install wget” offers what fits."
 section = "Answers while you type"
 on = ["extensions.brew.enabled"]
+prefix = "brew"
 [[row]]
 key = "last"
 name = "Commands at the end of the list"
 help = "They take what you typed, such as the dictionary. You choose them under Search, “Show every setting”."
 section = "Answers while you type"
 on = ["show.fallbacks"]
+prefix = "fallbacks"
 words = "fallback fallbacks"
 [[row]]
 key = "music"
@@ -335,6 +349,7 @@ name = "Music"
 help = "Play or pause Spotify."
 section = "Extras from other programs"
 on = ["extensions.spotify.enabled"]
+commands = "spotify:"
 words = "spotify songs"
 [[row]]
 key = "games"
@@ -342,6 +357,7 @@ name = "Games"
 help = "What you installed with Steam. Switches on its extension too."
 section = "Extras from other programs"
 on = ["extensions.steam.enabled", "extensions.steam.root_search"]
+prefix = "steam"
 words = "steam play"
 [[row]]
 key = "rex"
@@ -349,6 +365,7 @@ name = "Coding agents in Rex"
 help = "Which ones run, and which wait for you. Switches on its extension too."
 section = "Extras from other programs"
 on = ["extensions.rex.enabled", "extensions.rex.in_root"]
+prefix = "rex"
 words = "claude codex running"
 [[row]]
 key = "herdr"
@@ -356,6 +373,7 @@ name = "Coding agents in Herdr"
 help = "The same for Herdr. Switches on its extension too."
 section = "Extras from other programs"
 on = ["extensions.herdr.enabled", "extensions.herdr.in_root"]
+prefix = "herdr"
 words = "claude codex running"
 [[row]]
 key = "meaning"
@@ -363,6 +381,7 @@ name = "Apps by what they do"
 help = "“video editor” finds iMovie. Needs a language model that runs on this Mac."
 section = "Extras from other programs"
 on = ["extensions.semantic.enabled"]
+prefix = "semantic"
 words = "semantic meaning ai"
 [[row]]
 key = "before"

@@ -6,7 +6,7 @@ struct SettingRow: View {
     let s: Setting, t: Target
     var body: some View {
         let own = m.own(t, s.key)
-        SettingLine(m: m, s: s, t: t, own: own, value: own ?? m.inherited(t, s), idle: idle, skin: Skin.version).equatable()
+        SettingLine(m: m, s: s, t: t, own: own, value: own ?? m.inherited(t, s), idle: idle, prefix: m.prefix(t, s.key), skin: Skin.version).equatable()
     }
     /// An opacity without a background to fade cannot do anything: say so instead of sitting there.
     private var idle: Bool {
@@ -25,10 +25,10 @@ extension SettingRow {
 }
 /// Its name, its control, and a way back to the shared value.
 private struct SettingLine: View, Equatable {
-    let m: SettingsModel, s: Setting, t: Target, own: Any?, value: Any?, idle: Bool, skin: Int
+    let m: SettingsModel, s: Setting, t: Target, own: Any?, value: Any?, idle: Bool, prefix: LauncherPrefix?, skin: Int
     static func == (a: Self, b: Self) -> Bool {
         // These show something from elsewhere as well.
-        !["action", "icons", "shown", "arrange"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.idle == b.idle
+        !["action", "icons", "shown", "arrange"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.idle == b.idle && a.prefix == b.prefix
             && a.skin == b.skin && text(a.own) == text(b.own) && text(a.value) == text(b.value)
     }
     private static func text(_ value: Any?) -> String? { value.map(TomlEdit.literal) }
@@ -61,10 +61,16 @@ private struct SettingLine: View, Equatable {
                 Text(s.help.prefix(1).uppercased() + s.help.dropFirst()).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).fixedSize(
                     horizontal: false, vertical: true)
             }
+            if let prefix, !prefix.shares.isEmpty {
+                Text("Shares \(prefix.text) with \(prefix.shares.joined(separator: " and "))").font(.system(size: 11)).foregroundStyle(
+                    ink("on_surface_variant")
+                ).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
     private func end(_ own: Any?, _ value: Any?) -> some View {
         HStack(spacing: 10) {
+            if let prefix { PrefixBox(m: m, key: s.key, name: s.name, prefix: prefix) }
             control(value).opacity(idle ? 0.3 : own == nil && inherits ? 0.62 : 1).allowsHitTesting(!idle)
             reset(own)
         }
@@ -157,6 +163,7 @@ struct Picked<C: View>: View {
 struct Entry: View {
     let value: String
     var width: CGFloat = 200
+    var hint = ""
     let put: (String) -> Void
     @State private var draft = ""
     @FocusState private var on: Bool
@@ -165,6 +172,8 @@ struct Entry: View {
             .background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 7)).overlay(
                 RoundedRectangle(cornerRadius: 7).strokeBorder(ink(on ? "primary" : "none"), lineWidth: 1.5)
             )
+            // Fainter than the hint a text field draws itself, which reads like something typed.
+            .overlay { if draft.isEmpty, !on { Text(hint).foregroundStyle(ink("on_surface/0.35")).allowsHitTesting(false).accessibilityHidden(true) } }
             .onAppear { draft = value }.onChange(of: value) { if !on { draft = $1 } }.onSubmit(save).onChange(of: on) { if !$1 { save() } }
     }
     private func save() { if draft != value { put(draft) } }

@@ -101,6 +101,66 @@ extension TheLauncherFile {
             #expect(isOn(model, "bar") == true && LauncherCommands.connected(Project.store))
         }
 
+        // MARK: prefixes
+        private func prefix(_ model: SettingsModel, _ key: String) -> LauncherPrefix? { model.prefix(.shows, key) }
+        /// Types a prefix into the box of a row, and says whether the launcher took it.
+        private func type(_ model: SettingsModel, _ key: String, _ text: String) async -> Bool {
+            var answer: Bool?
+            model.setPrefix(key, text) { answer = $0 }
+            _ = await wait(8) { answer != nil }
+            return answer ?? false
+        }
+        @Test func eachRowOfTheListCanHaveAPrefix() async {
+            let model = await model()
+            let with = model.launcher.rows.filter { prefix(model, $0.setting.key) != nil }.map(\.setting.key)
+            #expect(Set(model.launcher.rows.map(\.setting.key)).subtracting(with) == ["before", "labels", "footer"])  // these are no rows
+            #expect(with.allSatisfy { prefix(model, $0) == LauncherPrefix() })
+            // A kind that a later launcher adds is missed here first.
+            let kinds = Set(model.launcher.rows.compactMap(\.prefix).filter { $0.count == 2 }.map { $0[1] })
+            #expect(kinds == Set(model.launcher.section(["prefix"]).filter { $0.value is String }.keys))
+        }
+        @Test func aPrefixIsWrittenAndClearedAgain() async {
+            let model = await model()
+            #expect(await type(model, "links", "/ ") && prefix(model, "links")?.text == "/")  // the space at the end is a slip
+            #expect(home.text("thyra/config.toml") == "hotkey = \"alt+d\"\n\n[prefix]\nlinks = \"/\"\n")
+            model.undo()
+            #expect(await wait(8) { prefix(model, "links") == LauncherPrefix() })
+            #expect(await type(model, "links", "/"))
+            #expect(await type(model, "links", ""))
+            #expect(home.text("thyra/config.toml")?.contains("links") == false && prefix(model, "links") == LauncherPrefix())
+        }
+        /// They are your own commands as well, so they are behind that prefix until they have one themselves.
+        @Test func theBarsCommandsHaveTheirOwnPrefix() async {
+            let model = await model("[prefix]\nown_commands = \">\"\n")
+            #expect(prefix(model, "bar") == LauncherPrefix(otherwise: ">") && prefix(model, "own")?.text == ">")
+            #expect(await type(model, "bar", ";"))
+            #expect(model.launcher.table.get(["prefix", "commands", bars]) as? String == ";")
+            #expect(prefix(model, "bar")?.text == ";")
+            #expect(await type(model, "music", "m"))
+            #expect(model.launcher.table.get(["prefix", "commands", "spotify:"]) as? String == "m")
+        }
+        @Test func twoRowsMayShareAPrefixAndSaySo() async {
+            let model = await model("[prefix]\nlinks = \"B\"\n")
+            #expect(await type(model, "brew", "b"))
+            #expect(prefix(model, "brew")?.shares == ["Saved links"] && prefix(model, "links")?.shares == ["Homebrew packages"])
+            #expect(prefix(model, "files")?.shares == [])
+        }
+        /// The launcher knows what can't work, and its reason is the one that is shown.
+        @Test func whatCannotWorkIsRefusedWithTheReason() async {
+            let model = await model("[prefix]\nlinks = \"/\"\n")
+            for wrong in ["-", "2", "("] {
+                #expect(await type(model, "links", wrong) == false && prefix(model, "links")?.text == "/", "\(wrong)")
+                #expect(model.note == "Nothing was changed. \"\(wrong)\" can't be the prefix of Saved links: a sum can begin like that.")
+            }
+            #expect(home.text("thyra/config.toml") == "[prefix]\nlinks = \"/\"\n" && !model.canUndo)
+        }
+        @Test func searchFindsThePrefixes() async {
+            let model = await model()
+            let found = model.find("prefix").found.flatMap(\.items).filter { $0.t == .shows }
+            #expect(found.count > 5 && found.allSatisfy { prefix(model, $0.s.key) != nil })
+            #expect(model.find("prefix saved links").found.first?.items.first?.s.key == "links")
+        }
+
         // MARK: finding them
         @Test func searchFindsThemOnTheirPart() async {
             let model = await model()
