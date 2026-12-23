@@ -18,13 +18,6 @@ extension SettingsModel {
         ).replacingOccurrences(of: "grey", with: "gray")
             .replacingOccurrences(of: "wi-fi", with: "wifi").components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
     }
-    private var groupNames: [String] {
-        var seen = Set<String>()
-        return config.bars.flatMap { bar in
-            let l = lanes(of: bar)
-            return Self.sides.flatMap { l[$0]!.compactMap(\.group) }
-        }.filter { seen.insert($0).inserted }
-    }
     /// Every place where something can be set, in the order in which answers are shown.
     struct Spot {
         let settings: [Setting], target: Target, place: String, open: String

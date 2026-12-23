@@ -113,6 +113,23 @@ import Testing
         model.deleteBar("main")
         #expect(home.text() == with)
     }
+    /// Groups without a name are in both bars. Each keeps its widgets, whatever is moved.
+    @Test func noWidgetIsLostWhenGroupsHaveNoName() {
+        home.write("[bar]\nleft = [[\"clock\", \"battery\"], \"music\"]\ncenter = []\nright = []\n[bars.side]\nleft = [[\"wifi\", \"volume\"]]\nright = [\"session\"]\n")
+        let start = home.text()!
+        for step in ["w:music to side", "g:group-1 to side", "w:clock to side", "g:group-2 to main", "group music", "group session", "w:wifi out"] {
+            home.write(start)
+            let model = model()
+            let words = step.split(separator: " ").map(String.init)
+            model.picked = ["g:group-2 to main", "group session", "w:wifi out"].contains(step) ? "side" : "main"
+            switch words[0] {
+            case "group": model.group(words[1])
+            default: model.move(words[0], to: words[1] == "out" ? .out : .bar(words[2]))
+            }
+            let all = model.config.bars.flatMap(\.widgets).sorted()
+            #expect(all == ["battery", "clock", "music", "session", "volume", "wifi"].filter { step != "w:wifi out" || $0 != "wifi" }, "\(step): \(home.text()!)")
+        }
+    }
     /// A group described once may be in several bars.
     @Test func whatAnotherBarStillUsesStays() {
         home.write(home.text()! + "[bars.side]\nleft = [\"sys\", \"clock-1\"]\n[widget.clock-1]\ntype = \"clock\"\n")

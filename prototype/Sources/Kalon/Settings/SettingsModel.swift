@@ -237,20 +237,39 @@ final class SettingsModel: ObservableObject {
     }
     static let sides = ["left", "center", "right"]
     func lanes() -> [String: [Entry]] { lanes(of: shown) }
+    /// A group without a name gets one here, and in the file once something is moved. No two bars use the same, or one would lose its widgets.
     func lanes(of bar: Config) -> [String: [Entry]] {
         var used = Set((config.root["group"] as? Table ?? [:]).keys)
-        var out: [String: [Entry]] = [:]
-        for s in Self.sides {
-            out[s] = bar.groups(s).map { g in
-                if g.name != nil || g.widgets.count == 1 { return Entry(group: g.name, widgets: g.widgets) }
-                var n = 1
-                while used.contains("group-\(n)") { n += 1 }
-                used.insert("group-\(n)")
-                return Entry(group: "group-\(n)", widgets: g.widgets)
+        func lanes(_ bar: Config) -> [String: [Entry]] {
+            Self.sides.reduce(into: [:]) { out, side in
+                out[side] = bar.groups(side).map { g in
+                    if g.name != nil || g.widgets.count == 1 { return Entry(group: g.name, widgets: g.widgets) }
+                    let name = Self.unused("group-1", in: used)
+                    used.insert(name)
+                    return Entry(group: name, widgets: g.widgets)
+                }
             }
         }
-        return out
+        for other in config.bars.prefix(while: { $0.name != bar.name }) { _ = lanes(other) }
+        return lanes(bar)
     }
+    /// A name that is free: the wish, or the wish with the next number behind it.
+    static func unused(_ wish: String, in used: Set<String>) -> String {
+        let end = wish.range(of: "-[0-9]+$", options: .regularExpression)
+        let start = end.map { String(wish[..<$0.lowerBound]) } ?? wish
+        let from = end.flatMap { Int(wish[$0].dropFirst()) } ?? 1
+        return ([wish] + (from + 1...from + 1 + used.count).map { "\(start)-\($0)" }).first { !used.contains($0) }!
+    }
+    /// The names of all groups, also those that are not in the file yet.
+    var groupNames: [String] {
+        var seen = Set<String>()
+        let shown = config.bars.flatMap { bar in
+            let l = lanes(of: bar)
+            return Self.sides.flatMap { l[$0]!.compactMap(\.group) }
+        }
+        return shown.filter { seen.insert($0).inserted }
+    }
+    func unusedGroup(_ wish: String) -> String { Self.unused(wish, in: Set((config.root["group"] as? Table ?? [:]).keys).union(groupNames)) }
     /// What is in some bar, each once, and what is in none.
     var placed: [String] {
         var seen = Set<String>()
@@ -359,10 +378,8 @@ final class SettingsModel: ObservableObject {
     /// Puts a widget into a new group where it stands.
     func group(_ w: String) {
         var l = lanes()
-        var n = 1
-        let used = Set((config.root["group"] as? Table ?? [:]).keys)
-        while used.contains("group-\(n)") { n += 1 }
-        for s in Self.sides { if let i = l[s]!.firstIndex(where: { $0.group == nil && $0.widgets == [w] }) { l[s]![i].group = "group-\(n)" } }
+        let name = unusedGroup("group-1")
+        for s in Self.sides { if let i = l[s]!.firstIndex(where: { $0.group == nil && $0.widgets == [w] }) { l[s]![i].group = name } }
         write(l)
     }
     func ungroup(_ g: String) {
@@ -382,7 +399,8 @@ final class SettingsModel: ObservableObject {
         var t = text
         for s in sides {
             let v = l[s]!.map { $0.group ?? $0.widgets[0] }
-            if v != (bar.root.get(["bar", s]) as? [Any])?.compactMap({ $0 as? String }) { t = TomlEdit.set(t, Bars.section(bar.name), s, v as [Any]) }
+            let now = bar.root.get(["bar", s]) as? [Any] ?? []  // with the lists in it, which are groups without a name
+            if TomlEdit.literal(v) != TomlEdit.literal(now) { t = TomlEdit.set(t, Bars.section(bar.name), s, v as [Any]) }
         }
         for e in l.values.joined() {
             if let g = e.group, e.widgets != (bar.root.get(["group", g, "widgets"]) as? [Any])?.compactMap({ $0 as? String }) {
