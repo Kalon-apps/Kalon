@@ -42,6 +42,9 @@ final class BarApp: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(forName: .init("dbar.approved"), object: nil, queue: .main) { [weak self] _ in
             self?.reload(force: true)
         }
+        DistributedNotificationCenter.default().addObserver(forName: SettingsFile.changed, object: nil, queue: .main) { [weak self] in
+            if let self, $0.object as? String == file.url.real.path { reload() }
+        }
         Command.listen { [weak self] in self?.obey($0) }
         for kind in [SIGTERM, SIGINT] {
             signal(kind, SIG_IGN)
@@ -97,9 +100,12 @@ final class BarApp: NSObject, NSApplicationDelegate {
             DispatchQueue.global(qos: .utility).async { Launcher.paint(theme, config) }
         }
 
-        let old = bars
+        var old = bars
         let screens = config.str("bar", "screens") == "main" ? Array(NSScreen.screens.prefix(1)) : NSScreen.screens
-        bars = screens.map { Bar(screen: $0, config: config, theme: theme, problem: problem) }
+        bars = screens.map { screen in
+            let last = old.firstIndex { $0.screen.frame == screen.frame }.map { old.remove(at: $0) }
+            return Bar(screen: screen, config: config, theme: theme, problem: problem, after: last)
+        }
         if hidden { bars.forEach { $0.panel.orderOut(nil) } }
         old.forEach { $0.remove() }
         PopUps.shared.use(config, theme)

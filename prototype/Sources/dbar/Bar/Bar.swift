@@ -4,14 +4,15 @@ import AppKit
 final class Bar: NSView {
     let panel: NSPanel, screen: NSScreen, look: Look, position: String
     private let lanes: (left: [WidgetGroup], center: [WidgetGroup], right: [WidgetGroup])
-    private var groups: [WidgetGroup] { lanes.left + lanes.center + lanes.right }
-    private var widgets: [Widget] { groups.flatMap(\.widgets) }
+    var groups: [WidgetGroup] { lanes.left + lanes.center + lanes.right }
+    var widgets: [Widget] { groups.flatMap(\.widgets) }
     private let home: NSRect
     private var slide: Timer?, warm: Timer?
 
     override var isFlipped: Bool { true }
 
-    init(screen: NSScreen, config: Config, theme: Theme, problem: String?) {
+    /// The bar that stood here before, if any, is taken away.
+    init(screen: NSScreen, config: Config, theme: Theme, problem: String?, after old: Bar? = nil) {
         self.screen = screen
         position = config.str("bar", "position")
         let vertical = ["left", "right"].contains(position)
@@ -20,19 +21,28 @@ final class Bar: NSView {
         let look = look
         ProblemKind.problem = problem ?? ""
         func lane(_ side: String) -> [WidgetGroup] { config.groups(side).map { WidgetGroup($0.name, $0.widgets, look) } }
+        let home = home
         lanes = (lane("left"), lane("center"), (problem == nil ? [] : [WidgetGroup(nil, ["error"], look)]) + lane("right"))
-        panel = Panel(contentRect: home, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        // The same place and the same colours: the window stays, and only what moved is seen to move.
+        let last = old?.canStay(home, theme, config) == true ? old : nil
+        panel = last?.panel ?? Panel(contentRect: home, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init(frame: NSRect(origin: .zero, size: home.size))
         setUpPanel()
         addBackground()
         groups.forEach(addSubview)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        let before = last?.spots
         panel.contentView = self
         place(animated: false)
         if hidesItself { panel.setFrame(away, display: false) }
         panel.orderFrontRegardless()
+        if let last, let before { goOn(from: last, before) }
+        old?.remove()
     }
     required init?(coder: NSCoder) { nil }
+    private func canStay(_ home: NSRect, _ theme: Theme, _ config: Config) -> Bool {
+        home == self.home && theme.roles == look.theme.roles && !hidesItself && !config.flag("bar", "auto_hide")
+    }
 
     private final class Panel: NSPanel {
         override var canBecomeKey: Bool { false }
@@ -101,6 +111,7 @@ final class Bar: NSView {
     func remove() {
         slide?.invalidate()
         warm?.invalidate()
+        guard panel.contentView === self else { return }  // the next one has the window now
         NSAnimationContext.runAnimationGroup({
             $0.duration = 0.25
             panel.animator().alphaValue = 0

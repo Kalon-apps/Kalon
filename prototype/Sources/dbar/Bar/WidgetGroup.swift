@@ -95,6 +95,18 @@ final class WidgetGroup: NSView {
         for widget in widgets { widget.isHidden = !shown.contains(ObjectIdentifier(widget)) }
         for (widget, at) in plan.starts { widget.move(to: look.along(at, widget.length), animated: animated) }
     }
+    var boxSize: CGSize { box.bounds.size }
+    /// The box takes its new length from the one it had. A new one comes in softly.
+    func grow(from old: CGSize?, _ seconds: Double) {
+        guard let old else {
+            box.add(Bar.move("opacity", from: 0, seconds), forKey: "arrive")
+            return
+        }
+        guard old != box.bounds.size else { return }
+        let spot = CGPoint(x: box.position.x + (old.width - box.bounds.width) / 2, y: box.position.y + (old.height - box.bounds.height) / 2)
+        box.add(Bar.move("bounds.size", from: old, seconds), forKey: "size")
+        box.add(Bar.move("position", from: spot, seconds), forKey: "place")
+    }
     /// Thin lines between the widgets.
     private func drawRules(_ starts: [(widget: Widget, at: CGFloat)]) {
         let color = look.theme.color(text("separator"))
