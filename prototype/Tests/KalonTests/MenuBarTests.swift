@@ -108,6 +108,16 @@ import Testing
             })
         #expect(cut?.width == 12 && cut?.height == 20 && MenuBarArt.trimmed(draw { _ in }) == nil)
     }
+    /// The bar draws the icons again only when one of these is different.
+    @Test func whatIsShownOfAnIconIsNoticed() {
+        func icon(_ name: String = "A", pid: pid_t = 1, hint: String = "Connected", title: String = "", updated: Date? = nil) -> [String] {
+            MenuBarIcon(
+                id: "a#0", name: name, bundle: "a", pid: pid, index: 0, element: AXUIElementCreateSystemWide(), hint: hint, title: title, updated: updated
+            ).facts
+        }
+        #expect(icon() == icon())
+        for other in [icon("B"), icon(pid: 2), icon(hint: "Off"), icon(title: "wifi"), icon(updated: Date())] { #expect(icon() != other) }
+    }
     @Test func aSecondIconIsNotMistakenForTheFirst() {
         #expect(MenuBarIcon.name("a.b", 0, of: 1) == "a.b#0" && MenuBarIcon.name("a.b", 0, of: 2) != MenuBarIcon.name("a.b", 0, of: 1))
         let two = MenuBarIcon(id: MenuBarIcon.name("a", 0, of: 2), name: "", bundle: "a", pid: 1, index: 0, element: AXUIElementCreateSystemWide(), hint: "")

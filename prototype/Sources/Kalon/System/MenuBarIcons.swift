@@ -6,6 +6,8 @@ struct MenuBarIcon: Identifiable {
     let id: String, name: String, bundle: String, pid: pid_t, index: Int, element: AXUIElement
     /// What the app says about it, such as "Connected", or else its name.
     var hint: String
+    /// The title it has in its app: often nothing, sometimes the name of a symbol of macOS.
+    var title = ""
     /// Some apps show words instead of a picture.
     var words: String?
     var picture: NSImage?
@@ -19,6 +21,8 @@ struct MenuBarIcon: Identifiable {
     var isAlone: Bool { id == Self.name(bundle, index, of: 1) }
     /// The same icon after an update of its app is worth a new picture.
     var edition: String { "\(id) \(updated?.timeIntervalSince1970 ?? 0)" }
+    /// All that decides what is drawn for it and what a click opens, as long as its saved pictures are the same.
+    var facts: [String] { [edition, "\(pid)", name, hint, title] }
     /// Whether its words are news, such as a temperature, rather than a fixed name.
     func saysMore(than old: MenuBarIcon) -> Bool { id == old.id && words != nil && old.words != nil && words != old.words }
 }
@@ -34,6 +38,8 @@ final class MenuBarIconsSource: Source {
     /// Icons whose words change. Those are shown, because a picture of them is old at once.
     private var live: Set<String> = []
     private var drawing: Set<String> = [], last = Date.distantPast
+    /// What the pictures on show were made from. Making them anew takes far longer than looking whether that is needed.
+    private var shown: [[String]]?
     private let queue = DispatchQueue(label: "menu bar icons", qos: .utility)
 
     /// Reading other apps' menu bar items needs the Accessibility permission.
@@ -51,6 +57,7 @@ final class MenuBarIconsSource: Source {
         peeking?.cancel()
         peeking = nil
         icons = []
+        shown = nil
     }
     /// Apps also add, remove and change icons without telling anyone. Someone who looks at the bar should see the truth.
     func look() {
@@ -61,6 +68,7 @@ final class MenuBarIconsSource: Source {
     private func read() {
         guard running else { return }
         guard allowed else {
+            shown = nil
             changed()
             return
         }
@@ -92,6 +100,16 @@ final class MenuBarIconsSource: Source {
             live.insert(icon.id)
             MenuBarArt.forget(icon)  // or the next start would show those words
         }
+        let facts = found.map { $0.facts + ["\(live.contains($0.id))"] + MenuBarArt.dates(of: $0) }
+        if facts == shown {
+            icons = zip(found, icons).map { new, old in
+                var new = new
+                new.picture = old.picture
+                return new
+            }
+            return
+        }
+        shown = facts
         icons = found.map { icon in
             var icon = icon
             icon.picture = live.contains(icon.id) && icon.words != nil ? nil : MenuBarArt.picture(of: icon) ?? icon.picture
@@ -129,7 +147,7 @@ final class MenuBarIconsSource: Source {
             let said = [item.text("AXHelp"), item.text("AXDescription")].compactMap { $0 }.first { !$0.isEmpty }
             var icon = MenuBarIcon(
                 id: MenuBarIcon.name(bundle, index, of: all.count), name: name, bundle: bundle, pid: app.processIdentifier, index: index, element: item,
-                hint: said.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name, updated: updated)
+                hint: said.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name, title: title, updated: updated)
             if !title.isEmpty {
                 if let symbol = NSImage(systemSymbolName: title, accessibilityDescription: nil) {
                     icon.picture = symbol

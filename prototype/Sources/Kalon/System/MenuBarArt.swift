@@ -13,6 +13,8 @@ enum MenuBarArt {
     /// A copy of the real icon if there ever was one, or else the drawing found inside the app.
     static func picture(of icon: MenuBarIcon) -> NSImage? { saved(copy(icon)) ?? (icon.index == 0 ? saved(file(icon.bundle)) : nil) }
     static func picture(id: String, bundle: String) -> NSImage? { saved(file("\(id).copy")) ?? saved(file(bundle)) }
+    /// When each of its saved pictures was made.
+    static func dates(of icon: MenuBarIcon) -> [String] { [copy(icon), file(icon.bundle)].map { "\(date($0, .contentModificationDateKey)?.timeIntervalSince1970 ?? 0)" } }
     /// Whether there is a copy from after the app's last update.
     static func copied(_ icon: MenuBarIcon) -> Bool { isGood(date(copy(icon), .contentModificationDateKey), for: icon.updated) }
     static func isGood(_ copied: Date?, for updated: Date?) -> Bool { copied.map { $0 >= updated ?? .distantPast } ?? false }
