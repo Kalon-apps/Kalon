@@ -11,6 +11,23 @@ func face(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
     return .custom(f, size: size).weight(weight)
 }
 
+/// The few measures everything in a panel shares.
+enum Measure {
+    static let card: CGFloat = 16, inner: CGFloat = 11, gap: CGFloat = 10
+}
+extension Animation {
+    init(_ motion: Motion) {
+        self = Motion.still ? .linear(duration: 0.12) : .timingCurve(motion.x1, motion.y1, motion.x2, motion.y2, duration: motion.seconds)
+    }
+}
+/// Gives a little under the finger.
+struct Pressed: ButtonStyle {
+    var depth = 0.96
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed && !Motion.still ? depth : 1).animation(Animation(.quickPlace), value: configuration.isPressed)
+    }
+}
+
 func ink(_ r: String) -> Color { Color(nsColor: Skin.theme.color(r)) }
 
 struct Symbol: View {

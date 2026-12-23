@@ -24,7 +24,7 @@ struct Live<Content: View>: View {
 struct PanelCard<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        content.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(ink("on_surface/0.05"), in: RoundedRectangle(cornerRadius: 14))
+        content.padding(13).frame(maxWidth: .infinity, alignment: .leading).background(ink("on_surface/0.05"), in: RoundedRectangle(cornerRadius: Measure.card))
     }
 }
 struct Caption: View {
@@ -75,7 +75,7 @@ struct Pill: View {
                     held = nil
                 })
         }
-        .frame(height: 36)
+        .frame(height: 42)
         .accessibilityRepresentation { Slider(value: Binding(get: { value }, set: set), in: 0...1) { Text(label) } }
     }
 }
@@ -113,9 +113,11 @@ struct IconButton: View {
         self.action = action
     }
     var body: some View {
-        Button(action: action) { Symbol(name: icon, size: size).frame(width: 32, height: 32).contentShape(Circle()) }.buttonStyle(.plain)
-            .foregroundStyle(ink(on ? "on_primary" : "on_surface")).background(ink(on ? "primary" : over ? "on_surface/0.14" : "on_surface/0.07"), in: Circle())
-            .onHover { over = $0 }
+        Button(action: action) {
+            Symbol(name: icon, size: size).frame(width: 32, height: 32).contentShape(Circle())
+                .foregroundStyle(ink(on ? "on_primary" : "on_surface")).background(
+                    ink(on ? "primary" : over ? "on_surface/0.14" : "on_surface/0.07"), in: Circle())
+        }.buttonStyle(Pressed(depth: 0.9)).onHover { over = $0 }.animation(Animation(.fade), value: over)
             .help(label).accessibilityLabel(label)
     }
 }

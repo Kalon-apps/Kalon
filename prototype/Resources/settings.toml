@@ -940,6 +940,26 @@ advanced = true
 [[setting]]
 in = ["panel"]
 section = "Panels"
+key = "attached"
+words = "grow join flow connected merge detached separate"
+name = "Grow out of the bar"
+help = "Panels are a part of the bar and take its colour. Off, or with a bar that has no background, they float beside it."
+type = "switch"
+default = true
+[[setting]]
+in = ["panel"]
+section = "Panels"
+key = "animation"
+words = "speed movement motion slow fast"
+name = "Movement"
+help = "In seconds. 0 turns it off."
+type = "number"
+max = 1.5
+step = 0.05
+default = 0.5
+[[setting]]
+in = ["panel"]
+section = "Panels"
 key = "distance"
 name = "Distance from the bar"
 type = "number"
@@ -1201,7 +1221,7 @@ section = "First page"
 key = "shortcuts"
 words = "buttons toggles tiles quick settings dark mode night shift awake caffeine lid closed"
 name = "Buttons"
-help = "A right click on one opens its page."
+help = "The arrow on one, or a right click, opens its page."
 type = "arrange"
 options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "lid", "microphone", "sound", "music", "quiet", "screenshot", "lock", "session", "launcher", "settings"]
 default = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone"]

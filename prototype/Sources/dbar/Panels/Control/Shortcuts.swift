@@ -54,7 +54,7 @@ struct Shortcut: Identifiable {
 struct Shortcuts: View {
     let list: [Shortcut], labels: Bool, go: ControlPage.Go
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: labels ? 3 : 6), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Measure.gap), count: labels ? 3 : 6), spacing: Measure.gap) {
             ForEach(list) { item in Live(item.needs) { ShortcutButton(item: item, labels: labels, go: go) } }
         }
     }
@@ -62,6 +62,7 @@ struct Shortcuts: View {
 private struct ShortcutButton: View {
     let item: Shortcut, labels: Bool, go: ControlPage.Go
     @State private var over = false
+    @State private var overMore = false
     var body: some View {
         let now = item.state()
         Button {
@@ -72,16 +73,29 @@ private struct ShortcutButton: View {
                 if labels {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.85)
-                        Text(now.detail).font(face(11)).opacity(0.75).lineLimit(1)
+                        Text(now.detail).font(face(11)).opacity(0.88).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
-            }.padding(.horizontal, labels ? 10 : 0).frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(ink(now.on ? "on_primary" : "on_surface"))
-            .background(ink(now.on ? "primary" : over ? "on_surface/0.12" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: 13)).onHover { over = $0 }
+            }.padding(.horizontal, labels ? 11 : 0).frame(maxWidth: .infinity).frame(height: 58).contentShape(Rectangle())
+                .foregroundStyle(ink(now.on ? "on_primary" : "on_surface"))
+                .background(ink(now.on ? "primary" : over ? "on_surface/0.12" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: Measure.card))
+        }.buttonStyle(Pressed()).onHover { over = $0 }.animation(Animation(.fade), value: over).animation(Animation(.fade), value: now.on)
             .overlay { if let page = item.page { RightClick { go(page) } } }
+            .overlay(alignment: .topTrailing) { if labels, let page = item.page { more(page, now.on) } }
             .help(labels ? "" : "\(item.title): \(now.detail)").accessibilityLabel(item.title).accessibilityValue(now.detail).accessibilityAddTraits(
                 now.on ? .isSelected : [])
+    }
+    /// The way to the tile's own page, for those who do not know about the right click.
+    private func more(_ page: String, _ on: Bool) -> some View {
+        Button {
+            go(page)
+        } label: {
+            Symbol(name: "chevron.right", size: 9).frame(width: 22, height: 22).background(
+                ink(overMore ? (on ? "on_primary/0.2" : "on_surface/0.12") : "none"), in: Circle()
+            )
+            .foregroundStyle(ink(on ? "on_primary" : "on_surface")).opacity(overMore ? 1 : over ? 0.8 : 0.45).contentShape(Circle())
+        }.buttonStyle(Pressed(depth: 0.85)).padding(4).onHover { overMore = $0 }.help("More about \(item.title)").accessibilityLabel("More about \(item.title)")
     }
 }
 

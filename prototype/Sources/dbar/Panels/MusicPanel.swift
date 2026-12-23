@@ -57,7 +57,7 @@ enum MusicPanel: PanelKind {
                         Symbol(name: "music.note", size: 22)
                     }
                 }
-            }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size > 100 ? 14 : 9))
+            }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size > 100 ? Measure.card : Measure.inner))
         }
         private func progress(_ song: Song) -> some View {
             TimelineView(.animation(minimumInterval: 1, paused: !song.playing)) { tick in

@@ -58,7 +58,7 @@ struct HomePage: View {
         @ObservedObject var sound = SoundSource.output
         @ObservedObject var screen = BrightnessSource.shared
         var body: some View {
-            VStack(spacing: 8) {
+            HStack(spacing: Measure.gap) {
                 if let level = sound.level {
                     Pill(
                         icon: sound.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", value: Double(level), label: "Volume", quiet: sound.muted,
@@ -69,7 +69,6 @@ struct HomePage: View {
             }
         }
     }
-    /// The song over its own blurred cover.
     private struct NowPlaying: View {
         let go: ControlPage.Go
         @ObservedObject var source = MusicSource.shared
@@ -89,10 +88,10 @@ struct HomePage: View {
                                         Symbol(name: "music.note", size: 18)
                                     }
                                 }
-                            }.frame(width: 50, height: 50).clipShape(RoundedRectangle(cornerRadius: 8))
+                            }.frame(width: 50, height: 50).clipShape(RoundedRectangle(cornerRadius: Measure.inner))
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(song.title).fontWeight(.semibold).lineLimit(1)
-                                Text(song.artist).font(face(12)).opacity(0.75).lineLimit(1)
+                                Text(song.artist).font(face(12)).foregroundStyle(ink("on_surface_variant")).lineLimit(1)
                             }
                             Spacer(minLength: 0)
                         }.contentShape(Rectangle())
@@ -101,12 +100,7 @@ struct HomePage: View {
                     IconButton(song.playing ? "pause.fill" : "play.fill", song.playing ? "Pause" : "Play", size: 15, on: true, action: source.toggle)
                     IconButton("forward.fill", "Next song", size: 12, action: source.next)
                 }
-                .padding(12).background {
-                    ZStack {
-                        ink("on_surface/0.05")
-                        if let art = song.art { Image(nsImage: art).resizable().aspectRatio(contentMode: .fill).blur(radius: 34, opaque: true).opacity(0.28) }
-                    }
-                }.clipShape(RoundedRectangle(cornerRadius: 14))
+                .padding(13).background(ink("on_surface/0.05"), in: RoundedRectangle(cornerRadius: Measure.card))
             }
         }
     }
@@ -114,7 +108,7 @@ struct HomePage: View {
         let go: ControlPage.Go
         @ObservedObject var source = WeatherSource.shared
         var body: some View {
-            HStack(spacing: 12) {
+            HStack(spacing: Measure.gap) {
                 part("calendar") {
                     Text(Date().formatted(.dateTime.day())).font(face(26, .bold)).foregroundStyle(ink("primary"))
                     VStack(alignment: .leading, spacing: 1) {
@@ -127,7 +121,7 @@ struct HomePage: View {
                     part("weather") {
                         Image(systemName: look.icon).symbolRenderingMode(.hierarchical).font(.system(size: 24)).foregroundStyle(ink("primary"))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(Int(now.degrees.rounded()))°  \(look.words)").fontWeight(.semibold).lineLimit(1)
+                            Text("\(Int(now.degrees.rounded()))° \(look.words)").fontWeight(.semibold).lineLimit(1)
                             Text(now.place).font(face(11)).foregroundStyle(ink("on_surface_variant")).lineLimit(1)
                         }
                     }
@@ -143,9 +137,9 @@ struct HomePage: View {
                     HStack(spacing: 11) {
                         content
                         Spacer(minLength: 0)
-                    }.frame(height: 34)
+                    }.frame(height: 38)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(Pressed(depth: 0.98))
         }
     }
 }

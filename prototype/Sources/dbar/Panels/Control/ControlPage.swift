@@ -243,11 +243,11 @@ struct SystemPage: View {
     @ObservedObject var source = SystemSource.shared
     var body: some View {
         let now = source.load
-        HStack(spacing: 12) {
+        HStack(spacing: Measure.gap) {
             meter("Processor", now.processor, SystemSource.model, \.processor)
             meter("Memory", now.memory, "\(size(now.memoryUsed)) of \(size(SystemSource.memory))", \.memory)
         }
-        HStack(spacing: 12) {
+        HStack(spacing: Measure.gap) {
             if let graphics = now.graphics { meter("Graphics", graphics, "Built in") { $0.graphics ?? 0 } }
             meter("Disk", now.disk, "\(size(UInt64(max(0, now.diskFree)), .file)) free", nil)
         }

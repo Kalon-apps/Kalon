@@ -27,20 +27,28 @@ enum ControlPanel: PanelKind {
         var body: some View {
             let pages = [ControlPage.home] + choice.pages
             let now = pages.first { $0.id == page } ?? ControlPage.find(page) ?? pages[0]
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: Measure.gap + 2) {
                 if choice.sidebar != "none" { column(pages, now) }
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Measure.gap) {
                     if now.id != "home" { title(now) }
-                    now.view(self.choice) { page = $0 }.id(now.id)
+                    now.view(self.choice) { page = $0 }.id(now.id).modifier(Arriving())
                 }.frame(width: choice.width, alignment: .topLeading)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
         private func column(_ pages: [ControlPage], _ now: ControlPage) -> some View {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(pages) { item in PageButton(page: item, on: item.id == now.id, wide: choice.sidebar == "full") { page = item.id } }
+            let row = CGFloat(32)
+            let space = CGFloat(3)
+            let place = pages.firstIndex { $0.id == now.id } ?? 0
+            return VStack(alignment: .leading, spacing: space) {
+                ForEach(pages) { item in PageButton(page: item, on: item.id == now.id, wide: choice.sidebar == "full", height: row) { page = item.id } }
             }
-            .padding(5).background(ink("on_surface/0.05"), in: RoundedRectangle(cornerRadius: 14))
+            .background(alignment: .top) {
+                // One highlight that travels, not one that goes out here and lights up there.
+                RoundedRectangle(cornerRadius: Measure.inner).fill(ink("primary")).frame(height: row).offset(y: CGFloat(place) * (row + space))
+                    .animation(Animation(.quickPlace), value: place)
+            }
+            .padding(5).frame(maxHeight: .infinity, alignment: .top).background(ink("on_surface/0.05"), in: RoundedRectangle(cornerRadius: Measure.card))
         }
         private func title(_ page: ControlPage) -> some View {
             HStack(spacing: 8) {
@@ -51,20 +59,29 @@ enum ControlPanel: PanelKind {
             }.frame(minHeight: 32)
         }
     }
+    /// A page comes in softly while the panel takes its size.
+    private struct Arriving: ViewModifier {
+        @State private var here = false
+        func body(content: Content) -> some View {
+            content.opacity(here ? 1 : 0).offset(y: here || Motion.still ? 0 : 8).onAppear {
+                withAnimation(Animation(.init(x1: 0.34, y1: 0.88, x2: 0.34, y2: 1, time: 0.3))) { here = true }
+            }
+        }
+    }
     private struct PageButton: View {
-        let page: ControlPage, on: Bool, wide: Bool, action: () -> Void
+        let page: ControlPage, on: Bool, wide: Bool, height: CGFloat, action: () -> Void
         @State private var over = false
         var body: some View {
             Button(action: action) {
                 HStack(spacing: 9) {
-                    Symbol(name: page.icon, size: 14).frame(width: 34, height: 32)
+                    Symbol(name: page.icon, size: 14).frame(width: 34, height: height)
                     if wide {
                         Text(page.title).fontWeight(.medium).fixedSize()
                         Spacer(minLength: 12)
                     }
                 }.frame(width: wide ? 150 : nil, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(ink(on ? "on_primary" : "on_surface")).background(
-                ink(on ? "primary" : over ? "on_surface/0.1" : "none"), in: RoundedRectangle(cornerRadius: 10)
+            }.buttonStyle(Pressed(depth: 0.9)).foregroundStyle(ink(on ? "on_primary" : "on_surface")).background(
+                ink(over && !on ? "on_surface/0.1" : "none"), in: RoundedRectangle(cornerRadius: Measure.inner)
             )
             .onHover { over = $0 }.help(page.title).accessibilityLabel(page.title).accessibilityAddTraits(on ? .isSelected : [])
         }

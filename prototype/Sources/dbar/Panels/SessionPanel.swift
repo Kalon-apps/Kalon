@@ -28,7 +28,7 @@ enum SessionPanel: PanelKind {
                 }.frame(width: 84, height: 78).contentShape(Rectangle())
             }.buttonStyle(.plain)
                 .foregroundStyle(ink(over ? "on_primary" : "on_surface")).background(
-                    ink(over ? grave ? "error" : "primary" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: 13)
+                    ink(over ? grave ? "error" : "primary" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: Measure.card)
                 ).onHover { over = $0 }
         }
     }
