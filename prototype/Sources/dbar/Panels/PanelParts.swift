@@ -11,14 +11,15 @@ extension View {
 
 /// A name on the left and a quieter fact on the right.
 struct Heading: View {
-    let title: String, fact: String
-    init(_ title: String, _ fact: String) {
+    let title: String, fact: String, strong: Bool
+    init(_ title: String, _ fact: String, strong: Bool = true) {
         self.title = title
         self.fact = fact
+        self.strong = strong
     }
     var body: some View {
         HStack {
-            Text(title).fontWeight(.semibold)
+            Text(title).fontWeight(strong ? .semibold : .regular)
             Spacer()
             Text(fact).foregroundStyle(ink("on_surface_variant")).monospacedDigit()
         }

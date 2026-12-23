@@ -33,16 +33,16 @@ local function step()
   if timer then dbar.cancel(timer); timer = nil end
   if not song or not song.title then dbar.show {}; return end
   if #lines == 0 then
-    dbar.show { panel = { { type = "note", text = "No lyrics for this song." } } }; return
+    dbar.show { panel = { { type = "note", align = "center", text = "No lyrics for this song." } } }; return
   end
   local now = song.position + (song.playing and dbar.now() - began or 0) + (dbar.settings.early or 0)
   local at = 0
   for i, line in ipairs(lines) do if line.at <= now then at = i else break end end
   local around = math.floor(dbar.settings.around or 10)
   local first = math.max(1, math.min(at - around // 3, #lines - around + 1))
-  local panel = { { type = "note", text = song.title .. " · " .. song.artist } }
+  local panel = { { type = "note", align = "center", text = song.title .. " · " .. song.artist } }
   for i = first, math.min(#lines, first + around - 1) do
-    panel[#panel + 1] = { type = i == at and "text" or "note", strong = i == at, text = lines[i].text ~= "" and lines[i].text or "♪" }
+    panel[#panel + 1] = { type = i == at and "text" or "note", strong = i == at, align = "center", text = lines[i].text ~= "" and lines[i].text or "♪" }
   end
   local text = at > 0 and lines[at].text or ""
   dbar.show { icon = dbar.settings.icon and "quote.bubble" or nil, text = text ~= "" and text or "♪", panel = panel }

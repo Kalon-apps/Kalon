@@ -67,6 +67,7 @@ local timers, handlers = {}, {}
 dbar = { version = 1, json = json, settings = json.decode(os.getenv("DBAR_SETTINGS") or "{}") }
 
 --- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"note"|"button"|"check"|"switch"|"input"|"progress"|"slider", ...} } }
+--- A "text" or "note" with align="center" stands in the middle. A "progress" can have a detail= in place of its percent, and a color=.
 function dbar.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
 --- Runs f now, then every so many seconds.
 function dbar.every(seconds, f) local t = { at = 0, every = math.max(0.1, tonumber(seconds) or 1), f = f }; timers[#timers + 1] = t; return t end

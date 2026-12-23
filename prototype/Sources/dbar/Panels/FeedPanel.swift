@@ -38,11 +38,12 @@ enum FeedPanel: PanelKind {
             let given = row["value"] as? Double ?? 0
             let value = given.isFinite ? min(1, max(0, given)) : 0
             let action = row["action"] as? String ?? ""
+            let centered = row["align"] as? String == "center"
             switch row["type"] as? String {
             case "button": LinkRow(text) { Actions.perform(action, by: origin, widget: widget) }
             case "progress":
-                Heading(text, "\(Int(value * 100))%")
-                Slide(value: value) { _ in }.allowsHitTesting(false)
+                Heading(text, row["detail"] as? String ?? "\(Int(value * 100))%", strong: row["detail"] == nil)
+                Slide(value: value, color: row["color"] as? String ?? "primary") { _ in }.allowsHitTesting(false)
             case "slider":
                 Heading(text, "")
                 Slide(value: value, live: false) {
@@ -58,7 +59,12 @@ enum FeedPanel: PanelKind {
                     Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant"))
                     Switch(on: given != 0, label: text) { Actions.perform(action, by: origin, widget: widget) }
                 }
-            case "note": Text(text).font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
+            case "note":
+                Text(text).font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(centered ? .center : .leading).frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+            case "text" where centered:
+                Text(text).fontWeight(row["strong"] as? Bool == true ? .semibold : .regular).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             default:
                 HStack(spacing: 9) {
                     if let icon = row["icon"] as? String { Symbol(name: icon, size: 13).frame(width: 20) }

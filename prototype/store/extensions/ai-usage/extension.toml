@@ -1,15 +1,36 @@
 name = "AI usage"
-version = "1.0.0"
+version = "2.0.0"
 author = "dbar"
-description = "How much Claude Code and Codex did for you today."
+description = "How much of each AI subscription is used: 5 hours, week and month. Finds them by itself."
 icon = "sparkles"
-permissions = ["commands", "files"]
+permissions = ["commands", "files", "network"]
 
 [[setting]]
+key = "show"
+name = "Show in the bar"
+help = "Fullest is the limit you will reach first."
+type = "choice"
+options = ["fullest", "claude", "codex", "antigravity", "copilot", "grok", "tokens", "nothing"]
+default = "fullest"
+[[setting]]
 key = "minutes"
-name = "Count every (minutes)"
+name = "Look every (minutes)"
 type = "number"
 min = 1
 max = 60
 step = 1
 default = 5
+[[setting]]
+key = "warn"
+name = "Turn red at (percent)"
+type = "number"
+min = 50
+max = 100
+step = 5
+default = 85
+[[setting]]
+key = "skip"
+name = "Leave these out"
+help = "Names, separated by commas."
+type = "list"
+default = []

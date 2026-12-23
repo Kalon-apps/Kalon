@@ -42,9 +42,11 @@ private func running(_ mark: String) -> Int {
         try FileManager.default.copyItem(at: Project.folder.appendingPathComponent(".build/debug/dbar"), to: app.appendingPathComponent("MacOS/Quiet"))
         let info: NSDictionary = ["CFBundleIdentifier": "dev.dbar.quiet", "CFBundleExecutable": "Quiet", "CFBundlePackageType": "APPL", "LSUIElement": true]
         try info.write(to: app.appendingPathComponent("Info.plist"))
-        var started: [String] = [], ended: [String] = []
+        var started: [String] = []
+        var ended: [String] = []
         let watch = AppWatch(started: { started += $0.compactMap(\.bundleIdentifier) }, ended: { ended += $0.compactMap(\.bundleIdentifier) })
-        let process = Process(), input = Pipe()
+        let process = Process()
+        let input = Pipe()
         process.executableURL = app.appendingPathComponent("MacOS/Quiet")
         process.arguments = ["--panels", "--config", home.file.path]
         process.standardInput = input
@@ -336,6 +338,7 @@ private func running(_ mark: String) -> Int {
             ["title": title, "artist": "B", "album": "C", "length": 90.0, "position": at, "playing": playing]
         }
         let paused = try await store("lyrics", answers, until: { $0.text == "First" }) { $0.send("music", song(1.5, false)) }
+        #expect(paused.panel.allSatisfy { $0["align"] as? String == "center" })
         #expect(paused.text == "First" && words(paused).contains("♪ | \nLast"), "\(words(paused))")
         let playing = try await store("lyrics", answers, until: { $0.text == "Second" }) { $0.send("music", song(1.2, true)) }
         #expect(playing.text == "Second")  // moves on by itself
@@ -380,7 +383,9 @@ private func running(_ mark: String) -> Int {
     }
     /// One of these two has summer time on any day of the year.
     @Test(arguments: ["Australia/Sydney", "Europe/London", "Asia/Kolkata", "America/St_Johns"]) func hereIsNeverAnHourOff(_ zone: String) throws {
-        let process = Process(), output = Pipe(), input = Pipe()
+        let process = Process()
+        let output = Pipe()
+        let input = Pipe()
         process.executableURL = Project.folder.appendingPathComponent(".build/debug/dbar-lua")
         process.arguments = [Project.store.appendingPathComponent("extensions/world-clock/main.lua").path]
         process.environment = ["TZ": zone, "DBAR_SETTINGS": "{\"places\":[\"Asia/Tokyo\",\"\(zone)\"]}"]
@@ -402,6 +407,38 @@ private func running(_ mark: String) -> Int {
         #expect(
             words(try await store("pet", "", until: { $0.panel.first?["text"] as? String == "Out of breath" }) { $0.send("system", busy) }).contains("95% busy")
         )
+    }
+    /// Made-up accounts, in the shapes the real programs answer with.
+    @Test func everySubscriptionWithItsLimits() async throws {
+        let answers = #"""
+            local soon = os.time() + 3600
+            local iso = os.date("!%Y-%m-%dT%H:%M:%SZ", soon)
+            io.open = function() return { close = function() end, read = function() return '{"at":' .. os.time() .. ',"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":' .. soon .. '}}}' end } end
+            dbar.run = function(c)
+              if c:find("command %-v grok") then return "" end
+              if c:find("command %-v") or c:find("%[ %-d") then return "yes" end
+              if c:find("cachedUsage") then return '{"fetchedAtMs":1000,"utilization":{"five_hour":{"utilization":3,"resets_at":"2020-01-01T00:00:00Z"},"seven_day":{"utilization":31,"resets_at":"' .. iso .. '"}}}' end
+              if c:find("rate_limits") then return os.time() .. '\n{"plan_type":"plus","primary":{"used_percent":88,"window_minutes":300,"resets_at":1000},"secondary":{"used_percent":27,"window_minutes":10080,"resets_at":' .. soon .. '}}' end
+              if c:find("agy") then return '{"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"window":"weekly","remaining_fraction":0.08,"reset_time":"' .. iso .. '"},{"window":"5h","remaining_fraction":0.97}]},{"name":"Other","buckets":[]}]}}}' end
+              if c:find("copilot") then return COPILOT end
+              return ""
+            end
+            """#
+        let paid = #"COPILOT = '{"copilot_plan":"pro","access_type_sku":"plus","quota_snapshots":{"premium_interactions":{"percent_remaining":90.5}}}'"# + "\n"
+        let feed = try await store("ai-usage", paid + answers)
+        let limits = feed.panel.filter { $0["type"] as? String == "progress" }
+        func percent(_ index: Int) -> String { (limits[index]["detail"] as? String ?? "").components(separatedBy: " ")[0] }
+        #expect(limits.map { $0["text"] as? String ?? "" } == ["5 hours", "Week", "5 hours", "Week", "5 hours", "Week", "Premium requests"], "\(words(feed))")
+        // The fresher number counts, and a time that is over starts again at nothing.
+        #expect((0..<limits.count).map(percent) == ["42%", "31%", "0%", "27%", "3%", "92%", "10%"])
+        #expect(feed.text == "92%" && feed.color == "error" && limits[5]["color"] as? String == "error")
+        // A free Copilot nobody uses is no subscription. One that breaks does not take the others along.
+        let free = #"COPILOT = '{"access_type_sku":"free_limited","quota_snapshots":{"chat":{"percent_remaining":100}}}'"# + "\n"
+        #expect(try await !words(store("ai-usage", free + answers)).contains("Copilot"))
+        let broken = try await store("ai-usage", "COPILOT = '{\"quota_snapshots\":{\"chat\":3}}'\n" + answers, "dbar.settings.show = 'claude'")
+        #expect(broken.text == "42%" && !words(broken).contains("Copilot"))
+        let none = try await store("ai-usage", "io.open = function() end; dbar.run = function() return '' end")
+        #expect(none.text.isEmpty && words(none).contains("No subscription found"))
     }
     @Test func vpnUpdatesAndRates() async throws {
         let list =
@@ -439,11 +476,17 @@ private func running(_ mark: String) -> Int {
             answer("msg_a", 5, stamp) + answer("msg_a", 700, stamp) + answer("msg_b", 300, stamp) + answer("msg_old", 9000, "2020-01-01T00:00:00Z")
                 + "{\"other\":1}\n", to: ".claude/projects/p/one.jsonl")
         logs.write(
-            #"{"timestamp":"\#(stamp)","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":20,"output_tokens":40}}}"# + "\n",
+            #"{"timestamp":"\#(stamp)","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":20,"output_tokens":40}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.0,"window_minutes":300,"resets_at":4000000000},"credits":{"has_credits":false}}}"#
+                + "\n",
             to: ".codex/sessions/x.jsonl")
         let real =
             "dbar.run = function(c) local p = io.popen(c); local s = p:read('a'); p:close(); return s end; local env = os.getenv; os.getenv = function(n) return n == 'HOME' and '\(logs.folder.real.path)' or env(n) end"
-        let feed = try await store("ai-usage", real)
+        // The programs that ask online stay out of a test.
+        let feed = try await store(
+            "ai-usage", real, "dbar.settings.show = 'tokens'; dbar.settings.skip = { 'Antigravity', 'copilot', 'grok' }",
+            until: { $0.panel.contains { $0["text"] as? String == "Written today" } }
+        ) { $0.send("more", nil) }
+        #expect(feed.panel.contains { $0["type"] as? String == "progress" && ($0["detail"] as? String)?.hasPrefix("12%") == true }, "\(words(feed))")
         #expect(
             feed.text == "1K" && words(feed).contains("Opus 5.6 | 1K") && words(feed).contains("Codex | 40") && words(feed).contains("Read | 54")
                 && words(feed).contains("Read again from memory | 220"), "\(words(feed))")

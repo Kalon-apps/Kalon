@@ -59,6 +59,7 @@ struct Slide: View {
     var height: CGFloat = 8
     var live = true
     var label = ""
+    var color = "primary"
     var rest: Double? = nil  // not live, but also sets once when held still for this many seconds
     var moving: ((Double?) -> Void)? = nil  // the value under the finger, nil when let go
     let set: (Double) -> Void
@@ -68,7 +69,7 @@ struct Slide: View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(ink("on_surface/0.14"))
-                Capsule().fill(ink("primary")).frame(width: max(height, g.size.width * min(1, max(0, drag ?? value))))
+                Capsule().fill(ink(color)).frame(width: max(height, g.size.width * min(1, max(0, drag ?? value))))
             }.contentShape(Rectangle().inset(by: -8)).gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged {
