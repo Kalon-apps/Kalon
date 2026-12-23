@@ -9,6 +9,11 @@ extension View {
     }
 }
 
+/// Between the parts of a menu.
+struct MenuLine: View {
+    var body: some View { Rectangle().fill(ink("outline_variant")).frame(height: 1).padding(.vertical, 5).padding(.horizontal, 10) }
+}
+
 /// A name on the left and a quieter fact on the right.
 struct Heading: View {
     let title: String, fact: String, strong: Bool

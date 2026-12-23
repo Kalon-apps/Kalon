@@ -6,7 +6,12 @@ import Testing
 /// Writes down what an action asked for instead of doing it.
 final class Notebook: Bridge {
     var said: [String] = []
-    func openPanel(_ kind: String, from _: NSView?, widget: String?) { said.append("panel \(kind)") }
+    /// The widgets that panels were opened for.
+    var asked: [String] = []
+    func openPanel(_ kind: String, from _: NSView?, widget: String?) {
+        said.append("panel \(kind)")
+        if let widget { asked.append(widget) }
+    }
     func openMenu(of app: String) { said.append("menu \(app)") }
     func openSettings(_ page: String) { said.append("settings \(page)") }
     func send(_ message: String, _ value: SentValue?, to widget: String) { said.append("send \(message) to \(widget)") }
@@ -16,6 +21,7 @@ final class Notebook: Bridge {
     func held(_ act: HeldAct) { said.append("held \(act)") }
     func bar(_ order: BarOrder) { said.append("bar \(order.rawValue)") }
     func icon(_: String, shown _: Bool) {}
+    func put(_ key: String, _ literal: String, of widget: String) { said.append("put \(widget).\(key) = \(literal)") }
     func set(volume: Float, of app: String) { said.append("volume \(volume) of \(app)") }
 }
 
@@ -78,7 +84,7 @@ final class Notebook: Bridge {
         for choice in Actions.choices { #expect(!choice.title.isEmpty) }
         #expect(Set(Actions.choices.map(\.name)).count == Actions.choices.count)
         for kind in WidgetKinds.all {
-            for action in kind.clicks.values {
+            for action in Array(kind.clicks.values) + kind.menu {
                 Bridges.current = notes
                 #expect(Actions.isNamed(action), "\(kind) \(action)")
             }

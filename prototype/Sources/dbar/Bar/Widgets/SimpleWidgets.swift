@@ -8,7 +8,7 @@ enum ControlKind: WidgetKind {
 /// A bell with the number of notifications not looked at yet.
 enum NotificationsKind: WidgetKind {
     static let name = "notifications", needs: [Source] = [NoteSource.shared],
-        clicks = ["click": "panel.control.notifications", "right_click": "notifications.quiet"]
+        clicks = ["click": "panel.control.notifications"], menu = ["notifications.quiet"]
     static func content(_ style: Style) -> WidgetContent? {
         let now = NoteSource.shared
         if now.unread == 0, !now.quiet, style.option("hide_when", "never") == "empty" { return nil }
@@ -78,7 +78,7 @@ enum ExtensionKind: WidgetKind {
 
 /// A mistake in the settings file. The bar adds this by itself.
 enum ProblemKind: WidgetKind {
-    static let name = "error", clicks = ["click": "bar.config"], stretches = true
+    static let name = "error", clicks = ["click": "bar.config"], menu = ["bar.config"], stretches = true
     static var problem = ""
     static func content(_ style: Style) -> WidgetContent? {
         return WidgetContent(icon: "exclamationmark.triangle.fill", text: style.vertical ? "" : problem, color: "error", hint: problem)

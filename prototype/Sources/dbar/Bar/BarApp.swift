@@ -154,6 +154,11 @@ final class BarApp: NSObject, NSApplicationDelegate {
         switching { write("widget.tray", "hide", (shown ? hidden : hidden + [name]) as [Any]) }
     }
 
+    /// A change made in a widget's menu, which stays open for the next one.
+    func put(_ key: String, _ literal: String, of widget: String) {
+        switching { attempt { try WidgetMenu.write(literal, to: key, of: widget, in: file) } }
+    }
+
     // MARK: other programs
     /// Anyone on this Mac can send these, so they count as a stranger's.
     private func obey(_ command: Command) {
