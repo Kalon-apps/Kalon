@@ -169,7 +169,7 @@ import Testing
         #expect(model.change("left bar bottom") != nil && now(model, "bars", "left-bar", "position") as? String == "bottom")
         #expect(model.change("side bar off") != nil && now(model, "bars", "side", "enabled") as? Bool == false)
         #expect(model.change("side bar on") != nil && now(model, "bars", "side", "enabled") == nil)
-        #expect(model.change("side bar screens main, Dell") != nil && now(model, "bars", "side", "screens") as? [String] == ["main", "Dell"])
+        #expect(model.change("side bar screen edge left") != nil && now(model, "bars", "side", "position") as? String == "left")
         #expect(model.change("edge left") != nil && now(model, "bar", "position") as? String == "left")
         #expect(model.config.problems == [])
     }
@@ -248,5 +248,41 @@ import Testing
         #expect(main == ["battery"] && home.text()?.contains("right = [\"battery\"]") == true, "it is where it was")
         for y in rows where side.isEmpty { try await drag(widget(y), sidePicture) }
         #expect(side == ["battery"])
+    }
+}
+
+/// Many words mean a screen: its brightness, whether it sleeps, its edge. Only a screen that is there may become the place of a bar.
+@MainActor @Suite(.serialized) struct WordsAboutScreens {
+    private let home = Home("[bar]\nleft = [\"clock\"]\n")
+    private var model: SettingsModel { SettingsModel(file: home.file) }
+    private func screens() -> Any? { model.config.user.get(["bar", "screens"]) }
+
+    @Test(arguments: [
+        "display brightness 50", "monitor off", "display sleep", "screens of all", "screen brightness 40", "display time", "screen on", "screens nowhere",
+        "bar screens brightness", "screens a",
+    ])
+    func otherWordsLeaveTheBarWhereItIs(_ words: String) {
+        _ = model.change(words)
+        #expect(screens() == nil && model.config.str("bar", "position") == "top", "\(home.text() ?? "")")
+    }
+    @Test(arguments: ["screen left", "screen edge left", "screens lef", "edge left", "position left"]) func anEdgeIsAnEdge(_ words: String) {
+        #expect(model.change(words) == "The bar is at the left." && screens() == nil && model.config.str("bar", "position") == "left")
+    }
+    @Test func aScreenByItsNameOrOneInTheFile() throws {
+        let real = try #require(NSScreen.screens.first?.localizedName)
+        let word = try #require(real.split(separator: " ").first).lowercased()
+        #expect(model.change("screens main") != nil && screens() as? String == "main")
+        #expect(model.change("screens \(word)") != nil && screens() as? String == real)
+        #expect(model.set("bar.screens", to: "Attic") == "Whole bar · Screens: all, main, or names of screens." && screens() as? String == real)
+        home.write("[bar]\nscreens = [\"Attic\", \"main\"]\n")
+        #expect(model.change("screens attic") != nil && screens() as? String == "Attic", "it is only unplugged")
+        #expect(model.change("screens Main, attic") != nil && screens() as? [String] == ["main", "Attic"])
+        #expect(model.config.problems == [])
+    }
+    @Test func whichScreenIsMeant() {
+        let here = ["Built-in Retina Display", "DELL U2720Q", "DELL P2419H"]
+        func called(_ typed: String) -> String? { Screens.called(typed, in: here) }
+        #expect(called("retina") == here[0] && called("dell u27") == here[1] && called("Built-in") == here[0])
+        #expect(called("dell") == nil && called("u") == nil && called("play") == nil && called("off") == nil)
     }
 }

@@ -47,7 +47,7 @@ extension SettingsModel {
                 switch best(asked, value, loose) {
                 case .one(let hit) where !value.isEmpty || hit.setting.type == "switch": return set(hit.setting, hit.target, hit.place, to: value)
                 case .one(let hit):  // the value may be a word of the name too, such as "light or dark dark"
-                    guard count > 1, ["choice", "color"].contains(hit.setting.type), hit.setting.accepts(parts[count - 1]) else { return nil }
+                    guard count > 1, ["choice", "color"].contains(hit.setting.type), hit.setting.accepts(parts[count - 1], now: nil) else { return nil }
                     return set(hit.setting, hit.target, hit.place, to: parts[count - 1])
                 case .many: return nil
                 case .none: continue
@@ -65,7 +65,7 @@ extension SettingsModel {
         var seen = Set<String>()
         let fits = hits(asked, loose: loose).filter { hit in
             if hit.target.isLauncher { return false }  // the launcher has a list of its own settings
-            return (value.isEmpty || hit.setting.accepts(value)) && seen.insert(Self.address(hit.setting, hit.target)).inserted
+            return (value.isEmpty || hit.setting.accepts(value, now: own(hit.target, hit.setting.key) ?? inherited(hit.target, hit.setting))) && seen.insert(Self.address(hit.setting, hit.target)).inserted
         }
         guard let top = fits.map(\.score).max() else { return .none }
         var best = fits.filter { $0.score == top }
@@ -87,12 +87,11 @@ extension SettingsModel {
                 let called = title.lowercased().split(separator: " ").map(String.init)
                 guard words.starts(with: called) else { continue }
                 let rest = words.dropFirst(called.count).filter { !["edge", "position", "at"].contains($0) }
-                guard rest.count == 1, let word = rest.first else { continue }
-                if BarPlaces.edges.contains(word) {
+                if let word = rest.last, BarPlaces.edges.contains(word), rest.dropLast().allSatisfy({ $0 == "screen" }) {
                     set(.bar(called: name), "position", word)
                     return note ?? "\(Bars.fullTitle(name)): at the \(word)."
                 }
-                if ["on", "off", "show", "hide"].contains(word) {
+                if rest.count == 1, let word = rest.first, ["on", "off", "show", "hide"].contains(word) {
                     switchBar(name, on: ["on", "show"].contains(word))
                     return note ?? "\(Bars.fullTitle(name)): \(["on", "show"].contains(word) ? "on" : "off")."
                 }
@@ -104,13 +103,15 @@ extension SettingsModel {
     private func whole(_ first: ArraySlice<String>, _ value: String) -> String? {
         func pick(_ names: [String]) -> String? {
             let asked = value.lowercased().replacingOccurrences(of: " ", with: "-")
+            guard !asked.isEmpty else { return nil }
             func plain(_ name: String) -> String { name.lowercased().replacingOccurrences(of: " ", with: "-") }
             let near = names.filter { plain($0).hasPrefix(asked) }
             return names.first { plain($0) == asked } ?? (near.count == 1 ? near[0] : nil)
         }
         switch first.first {
-        case "edge", "position":
-            guard let edge = pick(["top", "bottom", "left", "right"]) else { return nil }
+        case "edge", "position", "screen", "screens":  // "screen edge left" as well
+            let words = value.lowercased().split(separator: " ").map(String.init).filter { $0 != "edge" }
+            guard words.count == 1, let edge = BarPlaces.edges.first(where: { $0 == words[0] || words[0].count > 2 && $0.hasPrefix(words[0]) }) else { return nil }
             set(.bar, "position", edge)
             return note ?? "The bar is at the \(edge)."
         case "look":
@@ -164,8 +165,8 @@ extension Setting {
         /// Lists and pictures need more than a line of text.
         case cannot
     }
-    func accepts(_ typed: String) -> Bool {
-        switch value(typed, now: fallback) {
+    func accepts(_ typed: String, now: Any?) -> Bool {
+        switch value(typed, now: now) {
         case .new, .usual: true
         default: false
         }
@@ -216,10 +217,13 @@ extension Setting {
             value = one
         case "color": value = text.hasPrefix("#") ? text : word.replacingOccurrences(of: " ", with: "_")
         case "screens":
-            let names = text.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.map {
-                ["all", "main"].contains($0.lowercased()) ? $0.lowercased() : $0
+            // Only screens that are there or stand in the file. Any other words would leave the bar nowhere.
+            let known = (now as? [Any] ?? [now ?? ""]).compactMap { $0 as? String }
+            let names = text.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.map { name in
+                (Screens.words + known).first { $0.lowercased() == name.lowercased() } ?? Screens.called(name)
             }
-            value = names.count == 1 ? names[0] : names
+            guard let first = names.first, !names.contains(nil) else { return .unclear(hint) }
+            value = names.count == 1 ? first! : names.compactMap { $0 }
         case "list": value = text.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         case "text", "folder", "font", "format", "duration", "symbol", "action": break
         default: return .cannot
