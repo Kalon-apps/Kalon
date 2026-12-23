@@ -251,6 +251,10 @@ private func running(_ mark: String) -> Int {
             "kalon.show { text = string.rep('x', 5000), color = '/', panel = { { type = 'progress', value = 1/0 }, { type = 'slider', value = 1e300 } } }")
         #expect(feed != nil && feed!.text.count <= 301 && feed!.color == nil && feed!.panel.count == 2)
     }
+    /// The word that lets an extension take less memory is for itself, and its commands begin as they always did.
+    @Test func anExtensionKeepsNoWordOfItsOwnMemory() async {
+        #expect(await show("kalon.show { text = 'word ' .. tostring(os.getenv('MallocSpaceEfficient')) }")?.text == "word nil")
+    }
     @Test func nothingOfThePersonLeaksIn() async {
         setenv("MY_SECRET_TOKEN", "abc", 1)
         #expect(await show("kalon.show { text = 'token ' .. tostring(os.getenv('MY_SECRET_TOKEN')) }")?.text == "token nil")

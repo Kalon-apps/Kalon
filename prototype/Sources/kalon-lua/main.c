@@ -47,6 +47,7 @@ static int l_time(lua_State *L) {
 
 int main(int argc, char **argv) {
     if (argc < 2) return 64;
+    unsetenv("MallocSpaceEfficient");  // meant for this program only, and read before its first line
     lua_State *L = luaL_newstate(); luaL_openlibs(L);
     lua_register(L, "__now", l_now); lua_register(L, "__wait", l_wait); lua_register(L, "__time", l_time);
     if (luaL_loadbuffer(L, (const char *)prelude_lua, prelude_lua_len, "=kalon") || lua_pcall(L, 0, 0, 0)

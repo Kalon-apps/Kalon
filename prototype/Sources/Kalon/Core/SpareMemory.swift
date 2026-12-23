@@ -3,7 +3,7 @@ import Foundation
 /// Memory that is free again goes back to macOS at once instead of being kept in case it is needed soon. Many of macOS's own helpers run like this.
 /// It is a word in the environment, which is read before the first line of a program.
 enum SpareMemory {
-    private static let word = "MallocSpaceEfficient"
+    static let word = "MallocSpaceEfficient"
     /// For the programs that stay for a while. One that was started without the word starts once more in its own place, with the same number.
     static func giveBack() {
         if getenv(word) != nil {
