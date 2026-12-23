@@ -7,10 +7,11 @@ import Testing
 enum Project {
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static let store = folder.appendingPathComponent("store")
-    /// The tests run outside the app, so they say where the settings list is.
+    /// The tests run outside the app, so they say where the lists of settings are. Whoever comes first reads them for all.
     static let ready: Bool = {
         HomeFolder.path = UsingTheHomeFolder.nowhere
         SettingsList.file = folder.appendingPathComponent("Resources/settings.toml")
+        SettingsList.launcherFile = folder.appendingPathComponent("Resources/launcher.toml")
         return SettingsList.all.count > 80
     }()
 }

@@ -4,6 +4,7 @@ import Testing
 @testable import dbar
 
 @Suite struct Workspaces {
+    init() { #expect(Project.ready) }
     @Test func omniWMsReport() {
         let line =
             #"{"result":{"kind":"workspace-bar","payload":{"monitors":[{"workspaces":[{"number":2,"displayName":"web","isFocused":true,"windows":[{},{}]},{"number":1}]}]}}}"#
