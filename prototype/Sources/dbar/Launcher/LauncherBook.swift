@@ -31,21 +31,25 @@ extension Launcher {
     /// The sections of the launcher page. Sections a newer launcher adds come along by themselves.
     func sections(_ part: String) -> [[String]] {
         switch part {
+        case Self.shown: return [["show"]]
         case "look": return [["appearance"]]
         case "search": return [[], ["search"]]
         case "shortcuts": return [["keybinds"]]
         case "more":
-            let elsewhere: Set = ["appearance", "search", "keybinds", "hotkeys", "commands", "buried", "aliases", "extensions", "scripts", "link_groups"]
+            let elsewhere: Set = [
+                "show", "appearance", "search", "keybinds", "hotkeys", "commands", "buried", "aliases", "extensions", "scripts", "link_groups",
+            ]
             return section([]).filter { $0.value is Table && !elsewhere.contains($0.key) && knows([$0.key]) }.keys.sorted().map { [$0] }
         default: return []
         }
     }
-    static let parts = ["look", "search", "shortcuts", "commands", "more"]
+    static let shown = "what it shows"
+    static let parts = [shown, "look", "search", "shortcuts", "commands", "more"]
 
     /// Every place in the file that the settings app can change. A star stands for any name.
     var reach: [[String]] {
         let pages = Self.parts.flatMap(sections) + features.map { ["extensions", $0] }
-        return pages.flatMap { path in settings(path).map { path + [$0.key] } } + features.map { ["extensions", $0, "enabled"] } + [
+        return pages.flatMap { path in settings(path).map { path + [$0.key] } } + rows.flatMap(\.on) + features.map { ["extensions", $0, "enabled"] } + [
             ["commands", "disabled"], ["commands", "symbols", "*"], ["buried", "apps"], ["buried", "commands"], ["hotkeys", "apps", "*"],
             ["hotkeys", "commands", "*"], ["hotkeys", "launcher", "*"], ["aliases", "apps", "*"], ["aliases", "commands", "*"], ["apps", "shortcuts", "*"],
             ["scripts", "*"], ["link_groups", "*"],

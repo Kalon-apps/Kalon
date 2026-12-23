@@ -2,13 +2,17 @@ import SwiftUI
 
 extension SettingsModel {
     /// One change to the launcher's file. The launcher is asked whether it likes the result; if not, the old text comes back.
-    func setLauncher(_ path: [String], _ key: String, _ value: Any?, undoing: Bool = false, then done: @escaping (Bool) -> Void = { _ in }) {
+    func setLauncher(_ path: [String], _ key: String, _ value: Any?, then done: @escaping (Bool) -> Void = { _ in }) {
         // One of the person's own commands: what is left empty is left out.
         let value = path.first == "scripts" && value as? String == "" ? nil : value
+        changeLauncher([Launcher.Change(path: path + [key], value: value)], then: done)
+    }
+    /// Changes that belong together: written at once, and one step for Undo.
+    func changeLauncher(_ changes: [Launcher.Change], undoing: Bool = false, then done: @escaping (Bool) -> Void = { _ in }) {
         launcher.read()
-        let before = launcher.table.get(path + [key])
+        let before = changes.map { Launcher.Change(path: $0.path, value: launcher.table.get($0.path)) }
         let old = launcher.text
-        let new = TomlEdit.set(old, path, key, value)
+        let new = changes.reduce(old) { TomlEdit.set($0, Array($1.path.dropLast()), $1.path.last!, $1.value) }
         guard !old.isEmpty, new != old else {
             done(false)
             return
@@ -27,7 +31,7 @@ extension SettingsModel {
                 note = "The launcher did not accept that, so nothing was changed."
                 objectWillChange.send()
             } else if !undoing {
-                remember(.launcher(path, key, before))
+                remember(.launcher(before))
             }
             done(accepted)
         }
@@ -62,6 +66,7 @@ struct LauncherPage: View {
         if LauncherApp.installed {
             Segments(options: Launcher.parts, value: m.launcherPart) { m.launcherPart = $0 }
             switch m.launcherPart {
+            case Launcher.shown: LauncherShows(m: m)
             case "search": sections
             case "shortcuts":
                 Shortcuts(m: m)
@@ -178,6 +183,8 @@ struct LauncherSettings: View {
     @ObservedObject var m: SettingsModel
     let path: [String]
     var hide: Set<String> = [], title = "", all = false
+    /// Nothing here is for every day, so all of it waits behind the button.
+    var folded = false
     @AppStorage("everything") private var everything = false
     var body: some View {
         let list = m.launcher.settings(path).filter { !hide.contains($0.key) }
@@ -186,7 +193,7 @@ struct LauncherSettings: View {
         ForEach(own.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { section in
             Card(title: section.isEmpty ? title : section) { SettingRows(m: m, list: own.filter { $0.section == section }, t: .launcher(path)) }
         }
-        if own.isEmpty {
+        if own.isEmpty, !folded {
             if !rest.isEmpty {
                 Card(title: path.first == "keybinds" ? "Inside the launcher" : Launcher.title(path.last ?? "")) {
                     SettingRows(m: m, list: rest, t: .launcher(path))

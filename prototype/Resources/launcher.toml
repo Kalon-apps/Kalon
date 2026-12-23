@@ -115,14 +115,6 @@ section = "Window"
 default = true
 [[setting]]
 in = ["launcher.appearance"]
-key = "footer"
-name = "Bar along the bottom"
-type = "switch"
-section = "Window"
-help = "Shows messages and the actions shortcut."
-default = true
-[[setting]]
-in = ["launcher.appearance"]
 key = "actions_menu"
 name = "Actions menu opens on the"
 type = "choice"
@@ -202,12 +194,6 @@ section = "Opening"
 default = true
 [[setting]]
 in = ["launcher.search"]
-key = "expanded"
-name = "List every app before you type"
-type = "switch"
-section = "Results"
-[[setting]]
-in = ["launcher.search"]
 key = "rank_by_usage"
 name = "Put what you use most first"
 type = "switch"
@@ -249,6 +235,192 @@ name = "Short names for saved links"
 type = "switch"
 section = "Saved links"
 default = true
+
+# What the launcher's list can hold, for the part "What it shows": one switch for each kind of row. The row shows while everything under `on` is on.
+# Switching it on switches all of that on. Switching it off changes only the last, so an extension keeps its other commands.
+# `hides` is for commands that are left out by the beginning of their ids instead.
+[[row]]
+key = "apps"
+name = "Apps"
+help = "“saf” finds Safari."
+section = "What you can find"
+on = ["show.apps"]
+words = "applications programs"
+[[row]]
+key = "files"
+name = "Files"
+help = "“inv 24” finds Invoice-2024.pdf. Only once you type."
+section = "What you can find"
+on = ["extensions.files.enabled"]
+words = "documents folders"
+[[row]]
+key = "system_settings"
+name = "Pages of System Settings"
+help = "“displ” finds Displays. This switches on the extension System Settings too."
+section = "What you can find"
+on = ["extensions.system_settings.enabled", "extensions.system_settings.in_search"]
+words = "preferences macos"
+[[row]]
+key = "links"
+name = "Saved links"
+help = "Web addresses you saved, by their name or address."
+section = "What you can find"
+on = ["show.links"]
+words = "bookmarks websites"
+[[row]]
+key = "mac"
+name = "Commands of this Mac"
+help = "Sleep, empty the Trash, clipboard history, screenshots and more."
+section = "What you can find"
+on = ["show.mac_commands"]
+words = "extensions"
+[[row]]
+key = "own"
+name = "Your own commands"
+help = "What you made yourself: scripts, groups of links and command files."
+section = "What you can find"
+on = ["show.own_commands"]
+words = "scripts lua"
+[[row]]
+key = "bar"
+name = "The bar's own commands"
+help = "“night” finds Night Shift on or off. They count as your own commands, so those are switched on with them."
+section = "What you can find"
+on = ["show.own_commands"]
+hides = "script:lua:dbar-"
+words = "dbar status bar"
+[[row]]
+key = "launcher"
+name = "The launcher's own commands"
+help = "Its settings, its keys, restart."
+section = "What you can find"
+on = ["show.launcher_commands"]
+[[row]]
+key = "sums"
+name = "Sums"
+help = "“2 * 3” answers 6."
+section = "Answers while you type"
+on = ["extensions.calculator.enabled"]
+words = "calculator calculations math"
+[[row]]
+key = "units"
+name = "Dates, units and money"
+help = "“5 km to mi” or “next friday”. Rates for money come from the internet."
+section = "Answers while you type"
+on = ["extensions.natural_calc.enabled"]
+words = "convert currency currencies"
+[[row]]
+key = "web"
+name = "Web addresses"
+help = "“example.com” offers to open that page."
+section = "Answers while you type"
+on = ["show.web_addresses"]
+words = "url site browser"
+[[row]]
+key = "brew"
+name = "Homebrew packages"
+help = "“brew install wget” offers what fits."
+section = "Answers while you type"
+on = ["extensions.brew.enabled"]
+[[row]]
+key = "last"
+name = "Commands for what you typed"
+help = "At the end of the list, such as looking the word up. Name them under Search, with every setting shown."
+section = "Answers while you type"
+on = ["show.fallbacks"]
+words = "fallback fallbacks"
+[[row]]
+key = "music"
+name = "Music"
+help = "Play or pause Spotify."
+section = "Extras from other programs"
+on = ["extensions.spotify.enabled"]
+words = "spotify songs"
+[[row]]
+key = "games"
+name = "Games"
+help = "What you installed with Steam. This switches on the extension Steam games too."
+section = "Extras from other programs"
+on = ["extensions.steam.enabled", "extensions.steam.root_search"]
+words = "steam play"
+[[row]]
+key = "rex"
+name = "Coding agents in Rex"
+help = "Which ones run, and which wait for you. This switches on the extension Rex agents too."
+section = "Extras from other programs"
+on = ["extensions.rex.enabled", "extensions.rex.in_root"]
+words = "claude codex running"
+[[row]]
+key = "herdr"
+name = "Coding agents in Herdr"
+help = "The same for Herdr. This switches on the extension Herdr agents too."
+section = "Extras from other programs"
+on = ["extensions.herdr.enabled", "extensions.herdr.in_root"]
+words = "claude codex running"
+[[row]]
+key = "meaning"
+name = "Apps by what they do"
+help = "“video editor” finds iMovie. Needs a language model that runs on this Mac."
+section = "Extras from other programs"
+on = ["extensions.semantic.enabled"]
+words = "semantic meaning ai"
+[[row]]
+key = "before"
+name = "A list before you type"
+help = "All your apps at once. Off, the list stays empty until the first letter."
+section = "The list itself"
+on = ["search.expanded"]
+words = "empty expanded"
+[[row]]
+key = "labels"
+name = "What each row is"
+help = "Application, Command or Link, on the right. It also tells which apps are running."
+section = "The list itself"
+on = ["show.labels"]
+words = "labels kind"
+[[row]]
+key = "footer"
+name = "A line along the bottom"
+help = "Messages, and the keys for more actions."
+section = "The list itself"
+on = ["appearance.footer"]
+words = "footer bar"
+
+# What is left of the same subject, for people who know the ids of commands.
+[[setting]]
+in = ["launcher.show"]
+key = "hide"
+name = "Groups of commands to leave out"
+type = "list"
+help = "The beginnings of their ids, with commas between them. “spotify:” leaves out all of Spotify's."
+words = "ids hidden"
+[[setting]]
+in = ["launcher.search"]
+key = "fallbacks"
+name = "Commands for what you typed"
+type = "list"
+help = "Their ids, with commas between them, such as words:dictionary. They stand at the end of the list."
+words = "fallback"
+[[setting]]
+in = ["launcher.extensions.system_settings"]
+key = "in_search"
+name = "Show them in the main search"
+type = "switch"
+[[setting]]
+in = ["launcher.extensions.steam"]
+key = "root_search"
+name = "Show them in the main search"
+type = "switch"
+[[setting]]
+in = ["launcher.extensions.rex"]
+key = "in_root"
+name = "Show them in the main search"
+type = "switch"
+[[setting]]
+in = ["launcher.extensions.herdr"]
+key = "in_root"
+name = "Show them in the main search"
+type = "switch"
 
 # What each part of the launcher is, in our own words. One that is not here shows with the launcher's own explanation.
 [[extension]]

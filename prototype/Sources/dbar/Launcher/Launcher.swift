@@ -90,7 +90,11 @@ final class Launcher {
         let place = (["launcher"] + path).joined(separator: ".")
         let own = Set(SettingsList.launcher.filter { $0.places == [place] }.map(\.key))
         let all = section(path)
-        return all.keys.sorted().filter { !own.contains($0) && knows(path + [$0]) && !($0 == "enabled" && path.first == "extensions") }.compactMap { key in
+        // What the list shows has a part of its own. An extension keeps all of its settings together.
+        let rows = path.first == "extensions" ? [] : Set(SettingsList.launcherRows.flatMap(\.on))
+        return all.keys.sorted().filter {
+            !own.contains($0) && !rows.contains(path + [$0]) && knows(path + [$0]) && !($0 == "enabled" && path.first == "extensions")
+        }.compactMap { key in
             let type: String
             switch all[key]! {
             case is Bool: type = "switch"

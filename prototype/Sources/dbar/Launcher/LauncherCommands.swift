@@ -3,6 +3,8 @@ import Foundation
 /// The bar's commands in the launcher: a file each in its commands folder.
 enum LauncherCommands {
     static var folder: URL { LauncherApp.home.appendingPathComponent("commands") }
+    /// How the launcher's names for all of them begin.
+    static let ids = "script:lua:dbar-"
     /// How a command file begins. What it says about itself follows.
     static let head = "--[[" + LauncherApp.word
     /// The commands that come as they are, a file each.

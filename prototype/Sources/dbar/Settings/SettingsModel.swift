@@ -4,6 +4,8 @@ import SwiftUI
 enum Target: Hashable {
     case bar, style, panel, control, weather, notifications, popups, shelf, theme, wallpaper, pair
     case launcher([String])
+    /// The kinds of rows in the launcher's list.
+    case shows
     case group(String)
     case widget(String)
     case state(String, String)
@@ -21,9 +23,17 @@ enum Target: Hashable {
         case .wallpaper: ["wallpaper"]
         case .pair: ["launcher"]
         case .launcher(let p): ["launcher"] + p
+        case .shows: ["launcher", "shows"]
         case .group(let g): ["group", g]
         case .widget(let w): ["widget", w]
         case .state(let w, let s): ["widget", w, s]
+        }
+    }
+    /// Whether it is set in the launcher's file and not in the bar's.
+    var isLauncher: Bool {
+        switch self {
+        case .launcher, .shows: true
+        default: false
         }
     }
 }
@@ -53,11 +63,11 @@ final class SettingsModel: ObservableObject {
     @Published var query = ""
     @Published var searching = 0  // goes up when ⌘F is pressed
     @Published var lookPart = "bar"
-    @Published var launcherPart = "look"
+    @Published var launcherPart = Launcher.shown
     let launcher = Launcher()
     enum Step {
         case file(before: String, after: String)
-        case launcher([String], String, Any?)
+        case launcher([Launcher.Change])
     }
     func remember(_ step: Step) {
         history.append(step)
@@ -112,6 +122,7 @@ final class SettingsModel: ObservableObject {
     // MARK: reading
     func own(_ t: Target, _ k: String) -> Any? {
         if case .launcher(let p) = t { return launcher.table.get(p + [k]) }
+        if t == .shows { return showsInLauncher(k) }
         return config.user.get(t.path + [k])
     }
     /// What applies when this place does not set it itself.
@@ -128,7 +139,7 @@ final class SettingsModel: ObservableObject {
         case .group:
             if let v = config.base.get(t.path + [k]) { return v }
             return ["padding", "margin", "gap", "separator"].contains(k) ? nil : config.root.get(["style", k]) ?? s.fallback
-        case .launcher: return s.fallback
+        case .launcher, .shows: return s.fallback
         default: return config.base.get(t.path + [k]) ?? s.fallback
         }
     }
@@ -137,6 +148,10 @@ final class SettingsModel: ObservableObject {
     func set(_ t: Target, _ k: String, _ v: Any?) {
         if case .launcher(let p) = t {
             setLauncher(p, k, v)
+            return
+        }
+        if t == .shows {
+            showInLauncher(k, v as? Bool)
             return
         }
         edit(t.path + [k]) { TomlEdit.set($0, t.path, k, v) }
@@ -181,7 +196,7 @@ final class SettingsModel: ObservableObject {
             do { try file.write(before, over: after) } catch { complain(error) }
             lastEdit = nil
             read()
-        case .launcher(let p, let k, let v): setLauncher(p, k, v, undoing: true)
+        case .launcher(let before): changeLauncher(before, undoing: true)
         case nil: break
         }
     }

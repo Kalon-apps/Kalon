@@ -46,6 +46,7 @@ extension SettingsModel {
         add(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
         add(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
         if LauncherApp.installed {
+            add(launcher.rows.map(\.setting), .shows, "What the launcher shows", "launcher." + Launcher.shown)
             for part in Launcher.parts {
                 for path in launcher.sections(part) { add(launcher.settings(path), .launcher(path), "Launcher", "launcher." + part) }
             }

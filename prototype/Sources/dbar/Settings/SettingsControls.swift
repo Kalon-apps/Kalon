@@ -79,7 +79,7 @@ private struct SettingLine: View, Equatable {
         .buttonStyle(.plain).foregroundStyle(ink("primary")).opacity(back(own) ? 1 : 0).disabled(!back(own)).help(
             inherits ? "Use the shared setting again" : "Back to the look's own value")
     }
-    private var ours: Bool { if case .launcher = t { true } else { false } }
+    private var ours: Bool { t.isLauncher }
     /// The launcher's file spells everything out, so there the arrow shows only when a value differs from its start value.
     private func back(_ own: Any?) -> Bool {
         guard let own else { return false }

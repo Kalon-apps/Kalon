@@ -63,7 +63,7 @@ extension SettingsModel {
         guard !asked.isEmpty else { return .none }
         var seen = Set<String>()
         let fits = hits(asked, loose: loose).filter { hit in
-            if case .launcher = hit.target { return false }  // the launcher has a list of its own settings
+            if hit.target.isLauncher { return false }  // the launcher has a list of its own settings
             return (value.isEmpty || hit.setting.accepts(value)) && seen.insert(Self.address(hit.setting, hit.target)).inserted
         }
         guard let top = fits.map(\.score).max() else { return .none }

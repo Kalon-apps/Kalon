@@ -128,7 +128,7 @@ private struct AddOnPage: View {
         switch one.kind {
         case .bar(let ext): bar(ext)
         case .shelf: SettingCards(m: m, list: SettingsList.of("shelf").filter { $0.key != "enabled" }, t: .shelf, basics: ["keep"])
-        case .barCommands: CommandsCard(m: m, title: "Its commands", list: m.launcher.commands.filter { $0.id.hasPrefix("script:lua:dbar-") })
+        case .barCommands: CommandsCard(m: m, title: "Its commands", list: m.launcher.commands.filter { $0.id.hasPrefix(LauncherCommands.ids) })
         case .barSettings: EmptyView()
         case .launcher(let id):
             LauncherSettings(m: m, path: ["extensions", id], title: "Options", all: true)
