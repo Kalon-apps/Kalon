@@ -10,7 +10,7 @@ let asked = words.indices.filter { words[$0] != "--config" && ($0 == 0 || words[
 let isSettingsApp = Bundle.main.bundleIdentifier == "dev.kalon.Settings"
 
 let settingsFile = SettingsPlace.file(
-    given: option("--config"), isBar: !isSettingsApp && asked.isEmpty, lastUsed: SettingsPlace.shared?.string(forKey: "config"))
+    given: option("--config"), isBar: !isSettingsApp && asked.isEmpty, lastUsed: SettingsPlace.lastUsed)
 
 switch asked.first {
 case "do", "push", "notify":
@@ -70,8 +70,8 @@ app.delegate = delegate
 if delegate is BarApp {
     if let rehearsal = option("--do") {
         Rehearsal.play(rehearsal)
-    } else if !Rehearsal.quiet {
-        SettingsPlace.shared?.set(settingsFile.path, forKey: "config")
+    } else {
+        SettingsPlace.remember(settingsFile)
     }
 }
 app.run()

@@ -34,7 +34,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.delegate = self
         if !CommandLine.arguments.contains("--snapshot") {
             window.center()
-            window.setFrameAutosaveName("kalon.settings")
+            if !Rehearsal.quiet { window.setFrameAutosaveName("kalon.settings") }
         }
         menus()
         let args = CommandLine.arguments

@@ -23,5 +23,15 @@ extension UsingTheHomeFolder {
             #expect(SettingsPlace.file(given: nil, isBar: false, lastUsed: "/no/such/file.toml").path == usual)
             #expect(SettingsPlace.file(given: nil, isBar: false, lastUsed: nil).path == usual)
         }
+        /// A check runs with a copy of the settings. The person's own programs must not follow it there.
+        @Test func aHiddenRunLeavesTheRecordAlone() throws {
+            let record = try #require(UserDefaults(suiteName: home.folder.appendingPathComponent("record").path))
+            SettingsPlace.remember(home.file, hidden: true, in: record)
+            #expect(record.string(forKey: "config") == nil)
+            SettingsPlace.remember(home.file, hidden: false, in: record)
+            #expect(record.string(forKey: "config") == home.file.path)
+            SettingsPlace.remember(URL(fileURLWithPath: "/copy/kalon.toml"), hidden: true, in: record)
+            #expect(record.string(forKey: "config") == home.file.path)
+        }
     }
 }
