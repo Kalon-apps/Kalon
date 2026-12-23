@@ -37,6 +37,8 @@ final class SettingsModel: ObservableObject {
     @Published var page = "bar"
     /// The widget or group being changed, such as "widget.clock". nil shows the whole bar.
     @Published var widget: String?
+    /// The extension being looked at, such as "launcher.clipboard". nil shows the whole list.
+    @Published var addOn: String?
     /// Something worth telling. Long enough on screen to read it, and then it goes.
     @Published var note: String? {
         didSet {

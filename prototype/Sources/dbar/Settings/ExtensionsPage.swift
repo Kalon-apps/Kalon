@@ -1,85 +1,45 @@
 import SwiftUI
 
+/// Everything that can be added, for the bar and for the launcher, in one list. The gear of a row opens its own page.
 struct ExtensionsPage: View {
     @ObservedObject var m: SettingsModel
     @State private var asking: Extension?
+    @AppStorage("extensions.place") private var place = "all"
     var body: some View {
-        let mine = Extension.list(m.dir.appendingPathComponent("extensions"))
-        let have = Set(mine.map(\.id))
-        let more = Extension.list(m.store.appendingPathComponent("extensions")).filter { !have.contains($0.id) }
-        SettingCards(m: m, list: SettingsList.of("shelf"), t: .shelf, title: "Comes with dbar")
-        Card(title: "Installed") {
-            ForEach(mine) { e in
-                line(e) {
-                    if e.missing != nil { Button("Allow…") { asking = e } }
-                    if let newer = m.update(for: e) { Button("Update…") { asking = newer } }
-                    if !e.settings.isEmpty { Button("Options") { m.open("widget." + e.id) } }
-                    Button("Remove") { m.remove(e) }
-                    Switch(on: m.config.widgets.contains(e.id)) { m.move("w:" + e.id, to: m.config.widgets.contains(e.id) ? .out : .end("right")) }
-                }
+        Group {
+            if let one = m.addOns.first(where: { $0.id == m.addOn }) {
+                AddOnPage(m: m, one: one) { asking = $0 }.id(one.id)
+            } else {
+                list
             }
-            if mine.isEmpty { Text("Nothing yet. Add one from below.").foregroundStyle(ink("on_surface_variant")).padding(16) }
+        }.sheet(item: $asking) { e in Consent(m: m, e: e) { asking = nil } }
+    }
+    @ViewBuilder private var list: some View {
+        HStack {
+            if Raymarch.installed { Segments(options: ["all", "bar", "launcher"], value: place) { place = $0 } }
+            Spacer()
+            Menu("Make your own") {
+                Button("A widget for the bar") { create() }
+                if Raymarch.installed { Button("A command for the launcher") { m.newCommand() } }
+                Divider()
+                Button("Open the folder of the bar's") { show(m.dir.appendingPathComponent("extensions")) }
+                if Raymarch.installed { Button("Open the folder of the launcher's") { show(Raymarch.home.appendingPathComponent("commands")) } }
+            }.fixedSize()
         }
-        if !more.isEmpty { Card(title: "Available") { ForEach(more) { e in line(e) { Button("Install…") { asking = e } } } } }
-        Card(title: "Make your own") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(
-                    "An extension is a folder with two files: extension.toml says what it is, and main.lua says what it does. Its options appear here by themselves."
-                ).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button("Start a new one") { create() }
-                    Button("Open the folder") {
-                        try? FileManager.default.createDirectory(at: m.dir.appendingPathComponent("extensions"), withIntermediateDirectories: true)
-                        NSWorkspace.shared.open(m.dir.appendingPathComponent("extensions"))
-                    }
-                }
-            }.padding(16)
-        }
-        .sheet(item: $asking) { e in
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Symbol(name: e.icon, size: 20).frame(width: 44, height: 44).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 11))
-                    VStack(alignment: .leading) {
-                        Text(m.isInstalled(e) ? "Allow \(e.name)?" : m.config.widgets.contains(e.id) ? "Update \(e.name)?" : "Install \(e.name)?").font(
-                            .system(size: 16, weight: .semibold))
-                        Text("Version \(e.version), by \(e.author)").foregroundStyle(ink("on_surface_variant"))
-                    }
-                }
-                if e.permissions.isEmpty {
-                    Label("It asks for nothing. It can only show things in the bar.", systemImage: "checkmark.shield")
-                } else {
-                    Text("It asks to:")
-                    ForEach(e.permissions, id: \.self) {
-                        Label(
-                            Extension.explain($0),
-                            systemImage: ["network": "globe", "commands": "terminal", "files": "folder", "music": "music.note", "system": "cpu"][$0]
-                                ?? "questionmark")
-                    }
-                }
-                Text("macOS blocks anything it did not ask for.").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant"))
-                HStack {
-                    Spacer()
-                    Button("Cancel") { asking = nil }.keyboardShortcut(.cancelAction)
-                    Button(m.isInstalled(e) ? "Allow" : "Install") {
-                        m.accept(e)
-                        asking = nil
-                    }.keyboardShortcut(.defaultAction)
-                }
-            }.padding(22).frame(width: 400).foregroundStyle(ink("on_surface")).background(ink("surface"))
+        Card { rows(m.addOns.filter(fits)) }
+        let more = m.moreAddOns.filter(fits)
+        if !more.isEmpty { Card(title: "Not installed yet") { rows(more) } }
+    }
+    private func fits(_ one: AddOn) -> Bool { place == "all" || !Raymarch.installed || one.place.lowercased() == place }
+    private func rows(_ list: [AddOn]) -> some View {
+        ForEach(Array(list.enumerated()), id: \.element.id) { index, one in
+            if index > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 64) }
+            AddOnRow(m: m, one: one) { asking = $0 }
         }
     }
-    private func line<C: View>(_ e: Extension, @ViewBuilder _ end: () -> C) -> some View {
-        HStack(spacing: 12) {
-            Symbol(name: e.icon, size: 16).frame(width: 38, height: 38).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 9))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(e.name).fontWeight(.semibold)
-                Text(e.about).font(.system(size: 12)).foregroundStyle(ink("on_surface_variant"))
-                Text(e.permissions.isEmpty ? "Asks for nothing" : e.permissions.map(Extension.explain).joined(separator: ", ")).font(.system(size: 11))
-                    .foregroundStyle(ink("on_surface/0.5"))
-            }
-            Spacer()
-            end()
-        }.padding(14)
+    private func show(_ folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
     }
     private func create() {
         var n = 1
@@ -95,5 +55,148 @@ struct ExtensionsPage: View {
         m.redraw()
         m.move("w:my-widget-\(n)", to: .end("right"))
         NSWorkspace.shared.open(d)
+    }
+}
+
+private struct AddOnIcon: View {
+    let name: String
+    var size: CGFloat = 38
+    var body: some View {
+        Mark(name: name, size: size * 0.42).frame(width: size, height: size).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: size / 4))
+    }
+}
+private struct Tag: View {
+    let words: String
+    var body: some View {
+        Text(words).font(.system(size: 10, weight: .medium)).foregroundStyle(ink("on_surface_variant")).padding(.horizontal, 7).frame(height: 17).background(
+            ink("on_surface/0.07"), in: Capsule())
+    }
+}
+
+private struct AddOnRow: View {
+    @ObservedObject var m: SettingsModel
+    let one: AddOn, ask: (Extension) -> Void
+    @State private var over = false
+    var body: some View {
+        HStack(spacing: 12) {
+            AddOnIcon(name: one.icon)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Text(one.name).fontWeight(.semibold).lineLimit(1)
+                    Tag(words: one.place)
+                }
+                Text(one.about).font(.system(size: 12)).foregroundStyle(ink("on_surface_variant")).lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if case .bar(let ext) = one.kind, !m.isInstalled(ext) {
+                Button("Install…") { ask(ext) }
+            } else {
+                if case .bar(let ext) = one.kind {
+                    if ext.missing != nil { Button("Allow…") { ask(ext) } }
+                    if let newer = m.update(for: ext) { Button("Update…") { ask(newer) } }
+                }
+                Button {
+                    m.addOn = one.id
+                } label: {
+                    Symbol(name: "gearshape", size: 14).frame(width: 30, height: 30).background(ink(over ? "on_surface/0.1" : "none"), in: Circle())
+                        .contentShape(
+                            Circle())
+                }.buttonStyle(.plain).onHover { over = $0 }.help("Options of \(one.name)").accessibilityLabel("Options of \(one.name)")
+                Switch(on: m.isOn(one), label: one.name) { m.turn(one, on: !m.isOn(one)) }
+            }
+        }.padding(.horizontal, 14).padding(.vertical, 11)
+    }
+}
+
+/// One extension: what it is, everything that can be set about it, and the way out.
+private struct AddOnPage: View {
+    @ObservedObject var m: SettingsModel
+    let one: AddOn, ask: (Extension) -> Void
+    var body: some View {
+        HStack(spacing: 14) {
+            AddOnIcon(name: one.icon, size: 48)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(one.name).font(.system(size: 17, weight: .semibold))
+                    Tag(words: one.place)
+                }
+                Text(one.about).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Switch(on: m.isOn(one), label: one.name) { m.turn(one, on: !m.isOn(one)) }.padding(.trailing, 14)
+        }
+        switch one.kind {
+        case .bar(let ext): bar(ext)
+        case .shelf: SettingCards(m: m, list: SettingsList.of("shelf").filter { $0.key != "enabled" }, t: .shelf, basics: ["keep"])
+        case .barCommands: CommandsCard(m: m, title: "Its commands", list: m.launcher.commands.filter { $0.id.hasPrefix("script:lua:dbar-") })
+        case .launcher(let id):
+            LauncherSettings(m: m, path: ["extensions", id], title: "Options", all: true)
+            let commands = m.launcher.commands.filter { $0.owner == id }
+            if !commands.isEmpty { CommandsCard(m: m, title: "Its commands", list: commands) }
+        case .script(let id):
+            LauncherSettings(m: m, path: ["scripts", id], title: "Options", all: true)
+            CommandsCard(m: m, title: "In the launcher", list: m.launcher.commands.filter { $0.id == "script:" + id })
+            Button("Delete this command") { m.deleteCommand(id) }
+        case .file(let id, let url):
+            CommandsCard(m: m, title: "In the launcher", list: m.launcher.commands.filter { $0.id == "script:lua:" + id })
+            Button("Show its file") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        }
+    }
+    @ViewBuilder private func bar(_ ext: Extension) -> some View {
+        if !ext.settings.isEmpty { Card(title: "Options") { SettingRows(m: m, list: ext.settings.filter { !$0.hidden }, t: .widget(ext.id)) } }
+        Card(title: "What it may do") {
+            VStack(alignment: .leading, spacing: 9) {
+                if ext.permissions.isEmpty { Label("Nothing but show things in the bar.", systemImage: "checkmark.shield") }
+                ForEach(ext.permissions, id: \.self) { Label(Extension.explain($0), systemImage: Extension.symbol($0)) }
+                Text("macOS blocks everything else. Version \(ext.version), by \(ext.author).").font(.system(size: 11)).foregroundStyle(
+                    ink("on_surface_variant"))
+            }.padding(14)
+        }
+        HStack {
+            if ext.missing != nil { Button("Allow…") { ask(ext) } }
+            if let newer = m.update(for: ext) { Button("Update…") { ask(newer) } }
+            Button("How it looks in the bar") { m.open("widget." + ext.id) }
+            Button("Remove") {
+                m.addOn = nil
+                m.remove(ext)
+            }
+        }
+    }
+}
+
+/// Before anything new may run, it says what it asks for.
+private struct Consent: View {
+    @ObservedObject var m: SettingsModel
+    let e: Extension, done: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Symbol(name: e.icon, size: 20).frame(width: 44, height: 44).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 11))
+                VStack(alignment: .leading) {
+                    Text(m.isInstalled(e) ? "Allow \(e.name)?" : m.config.widgets.contains(e.id) ? "Update \(e.name)?" : "Install \(e.name)?").font(
+                        .system(size: 16, weight: .semibold))
+                    Text("Version \(e.version), by \(e.author)").foregroundStyle(ink("on_surface_variant"))
+                }
+            }
+            if e.permissions.isEmpty {
+                Label("It asks for nothing. It can only show things in the bar.", systemImage: "checkmark.shield")
+            } else {
+                Text("It asks to:")
+                ForEach(e.permissions, id: \.self) {
+                    Label(
+                        Extension.explain($0),
+                        systemImage: Extension.symbol($0))
+                }
+            }
+            Text("macOS blocks anything it did not ask for.").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant"))
+            HStack {
+                Spacer()
+                Button("Cancel") { done() }.keyboardShortcut(.cancelAction)
+                Button(m.isInstalled(e) ? "Allow" : "Install") {
+                    m.accept(e)
+                    done()
+                }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(22).frame(width: 400).foregroundStyle(ink("on_surface")).background(ink("surface"))
     }
 }

@@ -255,3 +255,288 @@ name = "Short names for saved links"
 type = "switch"
 section = "Saved links"
 default = true
+
+# What each part of the launcher is, in our own words. One that is not here shows with the launcher's own explanation.
+[[extension]]
+id = "ai"
+name = "Ask AI"
+icon = "bubble.left.and.text.bubble.right"
+about = "Asks a language model on this Mac one question."
+words = "llm chat gpt qwen"
+[[extension]]
+id = "airdrop"
+name = "AirDrop"
+icon = "airplayaudio"
+about = "Sends files or the clipboard to a device nearby."
+words = "share send"
+[[extension]]
+id = "bluetooth"
+name = "Bluetooth devices"
+icon = "bluetooth"
+about = "Connects and disconnects paired devices."
+words = "headphones airpods"
+[[extension]]
+id = "brew"
+name = "Homebrew"
+icon = "shippingbox"
+about = "Installs, removes and upgrades packages."
+words = "packages install"
+[[extension]]
+id = "calculator"
+name = "Calculator"
+icon = "plus.forwardslash.minus"
+about = "Answers sums as you type them."
+words = "math arithmetic"
+[[extension]]
+id = "clipboard"
+name = "Clipboard history"
+icon = "doc.on.clipboard"
+about = "Everything you copied, ready to paste again."
+words = "copy paste"
+[[extension]]
+id = "dictionary"
+name = "Dictionary"
+icon = "character.book.closed"
+about = "Meanings and synonyms of a word."
+words = "words thesaurus define"
+[[extension]]
+id = "downloads"
+name = "Downloads"
+icon = "arrow.down.circle"
+about = "Shows the newest file or picture you got."
+words = "files latest"
+[[extension]]
+id = "files"
+name = "Files"
+icon = "doc.text.magnifyingglass"
+about = "Finds files by name in the main search."
+words = "documents spotlight"
+[[extension]]
+id = "herdr"
+name = "Herdr agents"
+icon = "sparkles"
+about = "The coding agents running in Herdr."
+words = "claude codex agent"
+[[extension]]
+id = "keepassxc"
+name = "KeePassXC"
+icon = "key"
+about = "Searches a KeePassXC database and pastes the password."
+words = "passwords"
+[[extension]]
+id = "menu_bar"
+name = "Menu search"
+icon = "filemenu.and.selection"
+about = "Finds any menu item of the app in front."
+words = "menus commands"
+[[extension]]
+id = "natural_calc"
+name = "Dates, units and money"
+icon = "arrow.left.arrow.right"
+about = "Answers things like 5 km to mi, or next friday."
+words = "convert currency units"
+[[extension]]
+id = "passwords"
+name = "Passwords"
+icon = "lock.shield"
+about = "The launcher's own password manager."
+words = "login vault"
+[[extension]]
+id = "pdf"
+name = "PDFs"
+icon = "doc.richtext"
+about = "Lists your PDFs, the newest first."
+words = "documents read"
+[[extension]]
+id = "raymarch"
+name = "Launcher tools"
+icon = "command"
+about = "Its own settings, shortcuts, updates and the agent that changes it."
+words = "self modify update usage"
+[[extension]]
+id = "rex"
+name = "Rex agents"
+icon = "sparkles"
+about = "The coding agents running in Rex."
+words = "claude codex agent terminal"
+[[extension]]
+id = "screenshot"
+name = "Screenshots"
+icon = "camera.viewfinder"
+about = "Copies the screen, an area, or the text in it."
+words = "ocr capture"
+[[extension]]
+id = "semantic"
+name = "Search by meaning"
+icon = "brain"
+about = "Finds apps by what they do, with a model on this Mac."
+words = "embeddings ai"
+[[extension]]
+id = "spotify"
+name = "Spotify"
+icon = "music.note"
+about = "Plays, pauses and finds music for a mood."
+words = "music songs"
+[[extension]]
+id = "steam"
+name = "Steam games"
+icon = "gamecontroller"
+about = "Starts your installed games."
+words = "play"
+[[extension]]
+id = "symbols"
+name = "Emoji and symbols"
+icon = "face.smiling"
+about = "A grid of emoji and special characters."
+words = "unicode smiley"
+[[extension]]
+id = "system_settings"
+name = "System Settings"
+icon = "gearshape.2"
+about = "Finds any page of macOS System Settings."
+words = "preferences"
+[[extension]]
+id = "taildrop"
+name = "Taildrop"
+icon = "paperplane"
+about = "Sends files to your other devices through Tailscale."
+words = "tailscale share"
+[[extension]]
+id = "transcribe"
+name = "Dictation"
+icon = "mic"
+about = "Turns speech into text on this Mac."
+words = "voice whisper speech record"
+[[extension]]
+id = "uninstall"
+name = "Uninstall apps"
+icon = "trash"
+about = "Removes an app and the files it left behind."
+words = "delete remove"
+[[extension]]
+id = "wallpapers"
+name = "Wallpaper picker"
+icon = "photo.on.rectangle"
+about = "Full-screen choice of your wallpapers."
+words = "background picture theme"
+[[extension]]
+id = "wifi"
+name = "Wi-Fi networks"
+icon = "wifi"
+about = "Lists networks and joins one."
+words = "wireless internet"
+
+# One of the person's own commands, [scripts.NAME].
+[[setting]]
+in = ["launcher.scripts"]
+key = "name"
+name = "Name"
+type = "text"
+[[setting]]
+in = ["launcher.scripts"]
+key = "run"
+name = "What it runs"
+type = "text"
+help = "A line for the shell. {query} is what you typed."
+[[setting]]
+in = ["launcher.scripts"]
+key = "argument"
+name = "Ask for text first"
+type = "text"
+help = "The question to show. Leave it empty to run at once."
+[[setting]]
+in = ["launcher.scripts"]
+key = "output"
+name = "What comes out"
+type = "choice"
+options = ["silent", "show", "copy", "paste", "notify"]
+default = "silent"
+[[setting]]
+in = ["launcher.scripts"]
+key = "symbol"
+name = "Symbol"
+type = "symbol"
+[[setting]]
+in = ["launcher.scripts"]
+key = "description"
+name = "Other words to find it by"
+type = "text"
+[[setting]]
+in = ["launcher.scripts"]
+key = "confirm"
+name = "Ask before it runs"
+type = "switch"
+default = false
+[[setting]]
+in = ["launcher.scripts"]
+key = "cwd"
+name = "Start in this folder"
+type = "text"
+[[setting]]
+in = ["launcher.scripts"]
+key = "timeout"
+name = "Stop it after"
+type = "amount"
+help = "In seconds."
+default = 30
+
+# Things with a fixed set of values, which the file itself cannot say.
+[[setting]]
+in = ["launcher.color_picker"]
+key = "hotkey"
+name = "Pick a colour from the screen"
+type = "shortcut"
+section = "Colour picker"
+[[setting]]
+in = ["launcher.color_picker"]
+key = "format"
+name = "Copy it as"
+type = "choice"
+options = ["hex", "rgb", "hsl"]
+section = "Colour picker"
+[[setting]]
+in = ["launcher.color_picker"]
+key = "max_items"
+name = "Colours to remember"
+type = "amount"
+section = "Colour picker"
+[[setting]]
+in = ["launcher.color_picker"]
+key = "placeholder"
+name = "Hint in its search field"
+type = "text"
+section = "Colour picker"
+[[setting]]
+in = ["launcher.icon"]
+key = "style"
+name = "App icon"
+type = "choice"
+help = "Shows after the launcher is built again."
+options = ["eye_light", "eye_green", "eye_dark"]
+section = "App icon"
+[[setting]]
+in = ["launcher.macos"]
+key = "refresh"
+name = "Update processes and ports every"
+type = "amount"
+help = "In seconds, while their list is open."
+section = "Processes and ports"
+[[setting]]
+in = ["launcher.apps"]
+key = "import"
+name = "Read app shortcuts from"
+type = "list"
+help = "Settings files of window managers. The launcher only shows these keys beside the app."
+section = "Shortcuts of other programs"
+[[setting]]
+in = ["launcher.extensions.symbols"]
+key = "skin_tone"
+name = "Skin tone"
+type = "choice"
+options = ["", "light", "medium-light", "medium", "medium-dark", "dark"]
+[[setting]]
+in = ["launcher.extensions.raymarch"]
+key = "self_modify_effort"
+name = "How hard its agent thinks"
+type = "choice"
+options = ["", "low", "medium", "high", "xhigh", "max"]

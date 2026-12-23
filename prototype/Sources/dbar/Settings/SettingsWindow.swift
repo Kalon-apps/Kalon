@@ -17,15 +17,17 @@ struct Page: Identifiable {
             id: "notifications", name: "Notifications", icon: "bell", about: "Messages from apps, and small signs when something changes.",
             words: "banners toasts pop-ups popups osd volume brightness disturb focus"),
         Page(
-            id: "launcher", name: "Launcher", icon: "command", about: "Set up raymarch from here. Changes apply at once.",
+            id: "launcher", name: "Launcher", icon: "command", about: "Every setting of raymarch. Changes apply at once.",
             words: "raymarch search hotkey shortcut keys apps"),
-        Page(id: "extensions", name: "Extensions", icon: "puzzlepiece.extension", about: "More widgets, made by anyone.", words: "plugins install store"),
+        Page(
+            id: "extensions", name: "Extensions", icon: "puzzlepiece.extension", about: "Everything you can add, to the bar and to the launcher.",
+            words: "plugins install store features commands scripts"),
     ]
 }
 
 struct SettingsWindow: View {
     @ObservedObject var m: SettingsModel
-    var body: some View { GeometryReader { g in content(narrow: g.size.width < 860) } }
+    var body: some View { GeometryReader { g in content(narrow: g.size.width < 860) }.onChange(of: m.page, initial: true) { m.meetLauncher() } }
     @ViewBuilder private func content(narrow: Bool) -> some View {
         let page = Page.all.first { $0.id == m.page } ?? Page.all[0]
         HStack(spacing: 0) {
@@ -77,12 +79,8 @@ struct SettingsWindow: View {
                     case "colors": scroll { ColorsPage(m: m) }
                     case "control": scroll { ControlCenterPage(m: m) }
                     case "notifications": scroll { NotificationSettingsPage(m: m) }
-                    case "extensions": scroll { ExtensionsPage(m: m) }
-                    case "launcher":
-                        scroll { LauncherPage(m: m) }.onAppear {
-                            m.launcher.read()
-                            m.objectWillChange.send()
-                        }
+                    case "extensions": scroll { ExtensionsPage(m: m) }.id(m.addOn)
+                    case "launcher": scroll { LauncherPage(m: m) }.id(m.launcherPart)
                     default: if let widget = m.widget { scroll { WidgetPage(m: m, pick: widget) }.id(widget) } else { scroll { BarPage(m: m) } }
                     }
                 }
@@ -103,15 +101,16 @@ struct SettingsWindow: View {
     }
     private var searching: Bool { !m.query.trimmingCharacters(in: .whitespaces).isEmpty }
     @ViewBuilder private func heading(_ page: Page) -> some View {
-        if !searching, page.id == "bar", let widget = m.widget {
+        if !searching, let inner = page.id == "bar" ? m.widget : page.id == "extensions" ? m.addOn : nil {
             Button {
                 m.widget = nil
+                m.addOn = nil
             } label: {
                 HStack(spacing: 7) {
                     Symbol(name: "chevron.left", size: 14)
-                    Text("Bar").font(.system(size: 22, weight: .bold))
+                    Text(page.name).font(.system(size: 22, weight: .bold))
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).keyboardShortcut("[", modifiers: .command).help("Back to the whole bar").accessibilityHint(widget)
+            }.buttonStyle(.plain).keyboardShortcut("[", modifiers: .command).help("Back").accessibilityHint(inner)
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 Text(searching ? "Search" : page.name).font(.system(size: 22, weight: .bold))

@@ -121,4 +121,118 @@ import Testing
         let theme = Theme(config: Config(user: [:], dir: home.folder))
         #expect(Launcher.spec("#11223380") == "#112233/0.5" && Launcher.hex("#112233/0.5", theme) == "#11223380" && Launcher.hex("none", theme) == "#00000000")
     }
+
+    // MARK: everything the launcher has
+
+    private func leaves(_ table: Table, _ path: [String] = []) -> [[String]] {
+        table.flatMap { key, value in (value as? Table).map { leaves($0, path + [key]) } ?? [path + [key]] }
+    }
+    private func learned() async -> Launcher {
+        let launcher = Launcher()
+        var done = false
+        launcher.learn { done = true }
+        _ = await wait(8) { done }
+        return launcher
+    }
+    /// Its own program says what there is, so nothing is missing here, also after an update of the launcher.
+    @Test func everySettingCanBeReached() async {
+        guard let real, Launcher.program != nil else { return }
+        home.write(real, to: "raymarch/config.toml")
+        let launcher = await learned()
+        #expect(leaves(launcher.start).count > 150)
+        let reach = launcher.reach
+        let lost = Set(leaves(launcher.start) + leaves(launcher.table)).filter { path in
+            !reach.contains { $0 == path || ($0.last == "*" && path.starts(with: $0.dropLast())) }
+        }
+        #expect(lost.isEmpty, "\(lost.map { $0.joined(separator: ".") }.sorted())")
+        #expect(home.text("raymarch/config.toml") == real)  // looking changes nothing
+    }
+    /// A setting that is not in the file yet shows with the value it has, and can be changed.
+    @Test func whatTheFileLeavesOutIsThereToo() async {
+        guard Launcher.program != nil else { return }
+        home.write("hotkey = \"alt+d\"\n", to: "raymarch/config.toml")
+        home.write("")
+        let model = SettingsModel(file: home.file)
+        var done = false
+        model.launcher.learn { done = true }
+        _ = await wait(8) { done }
+        let found = model.launcher.settings(["extensions", "clipboard"]).first { $0.key == "max_items" }
+        #expect(found?.fallback as? Double == 200 && model.launcher.features.contains("clipboard"))
+        #expect(await set(model, ["extensions", "clipboard"], "max_items", 50.0))
+        #expect(home.text("raymarch/config.toml") == "hotkey = \"alt+d\"\n\n[extensions.clipboard]\nmax_items = 50\n")
+    }
+    @Test func everyCommandHasANameAndAPlace() async {
+        guard Launcher.program != nil else { return }
+        home.write("[scripts.hello]\nrun = \"echo hi\"\n[link_groups.work]\nTracker = \"https://example.com\"\n", to: "raymarch/config.toml")
+        home.write("--[[raymarch\nname = \"Copy Slug\"\nsymbol = \"link\"\n]]\nreturn 1\n", to: "raymarch/commands/slug.lua")
+        let launcher = await learned()
+        let all = launcher.commands
+        #expect(all.count > 40 && Set(all.map(\.id)).count == all.count && all.allSatisfy { !$0.name.isEmpty })
+        func owner(_ id: String) -> String? { all.first { $0.id == id }?.owner }
+        #expect(owner("clipboard:history") == "clipboard" && owner("words:dictionary") == "dictionary" && owner("ai:self_modify") == "raymarch")
+        #expect(owner("script:hello") == Launcher.yours && owner("work:search") == Launcher.yours && owner("script:lua:slug") == Launcher.yours)
+        #expect(all.first { $0.id == "script:lua:slug" }?.name == "Copy Slug")
+        for feature in launcher.features { #expect(launcher.about(feature).about.isEmpty == false, "\(feature) has no words of its own") }
+    }
+    @Test func aCommandIsSwitchedOffHiddenAndNamed() async {
+        guard Launcher.program != nil else { return }
+        home.write("[commands]\ndisabled = [\"macos:sleep\"]\n", to: "raymarch/config.toml")
+        home.write("")
+        let model = SettingsModel(file: home.file)
+        func text() -> String { home.text("raymarch/config.toml") ?? "" }
+        #expect(model.launcher.has("macos:sleep", in: ["commands", "disabled"]))
+        model.launcherList(["commands", "disabled"], "macos:ports", true)
+        #expect(
+            await wait { model.launcher.has("macos:ports", in: ["commands", "disabled"]) && model.launcher.has("macos:sleep", in: ["commands", "disabled"]) })
+        model.launcherList(["commands", "disabled"], "macos:sleep", false)
+        #expect(await wait { text().contains("disabled = [\"macos:ports\"]") })
+        #expect(await set(model, ["aliases", "commands"], "macos:ports", "p"))
+        #expect(model.launcher.pairs(["aliases", "commands"]).map { "\($0.name)=\($0.value)" } == ["macos:ports=p"])
+    }
+}
+
+/// Inside the other one, because both move the launcher's folder: they take turns.
+extension TheLauncherFile {
+    @Suite(.serialized) @MainActor struct OneListOfExtensions {
+        private let home = Home()
+        init() {
+            Raymarch.home = home.folder.appendingPathComponent("raymarch")
+            SettingsList.launcherFile = Project.folder.appendingPathComponent("Resources/launcher.toml")
+            home.write("[bar]\nleft = [\"clock\"]\ncenter = []\nright = [\"hello\"]\n")
+            home.write("name = \"Hello\"\ndescription = \"Says hello.\"\n", to: "extensions/hello/extension.toml")
+            home.write("", to: "extensions/hello/main.lua")
+        }
+        /// Those for the bar and those for the launcher stand in one list and are switched the same way.
+        @Test func barAndLauncherTogether() async {
+            home.write("[extensions.clipboard]\nenabled = true\n[scripts.say]\nname = \"Speak\"\nrun = \"say hi\"\n", to: "raymarch/config.toml")
+            let model = SettingsModel(file: home.file)
+            let list = model.addOns
+            #expect(list.map(\.name) == list.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+            #expect(Set(["bar.hello", "launcher.clipboard", "script.say", "shelf"]).isSubset(of: Set(list.map(\.id))))
+            #expect(Set(list.map(\.place)) == ["Bar", "Launcher"])
+            func one(_ id: String) -> AddOn { model.addOns.first { $0.id == id }! }
+            #expect(model.isOn(one("bar.hello")) && model.isOn(one("launcher.clipboard")) && model.isOn(one("script.say")))
+            model.turn(one("bar.hello"), on: false)
+            #expect(!model.config.widgets.contains("hello") && !model.isOn(one("bar.hello")))
+            model.turn(one("launcher.clipboard"), on: false)
+            #expect(await wait { !model.isOn(one("launcher.clipboard")) })
+            model.turn(one("script.say"), on: false)
+            #expect(await wait { !model.isOn(one("script.say")) })
+            #expect(home.text("raymarch/config.toml")?.contains("run = \"say hi\"") == true)  // off is not gone
+        }
+        @Test func withoutTheLauncherOnlyTheBarsShow() {
+            #expect(SettingsModel(file: home.file).addOns.allSatisfy { $0.place == "Bar" })
+        }
+        @Test func searchFindsThem() {
+            home.write("[extensions.clipboard]\nenabled = true\nmax_items = 200\n", to: "raymarch/config.toml")
+            let model = SettingsModel(file: home.file)
+            #expect(model.find("clipboard").jumps.contains { $0.open == "extensions.launcher.clipboard" })
+            #expect(model.find("hello").jumps.contains { $0.open == "extensions.bar.hello" })
+            #expect(model.find("clipboard items").found.contains { $0.open == "extensions.launcher.clipboard" })
+            model.open("extensions.launcher.clipboard")
+            #expect(model.page == "extensions" && model.addOn == "launcher.clipboard")
+            model.open("extensions")
+            #expect(model.addOn == nil)
+        }
+    }
 }

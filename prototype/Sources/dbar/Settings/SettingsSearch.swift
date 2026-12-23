@@ -82,15 +82,16 @@ extension SettingsModel {
         look(SettingsList.of("weather"), .weather, "Weather", "control.weather")
         look(SettingsList.of("notifications"), .notifications, "Notifications", "notifications")
         look(SettingsList.of("popups"), .popups, "Pop-ups", "notifications.popups")
-        look(SettingsList.of("shelf"), .shelf, "Notch shelf", "extensions")
+        look(SettingsList.of("shelf"), .shelf, "Notch shelf", "extensions.shelf")
         look(SettingsList.of("theme"), .theme, "Colours", "colors")
         look(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
         look(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
         if Raymarch.installed {
-            for (path, part) in [(["appearance"], "look"), ([], "search"), (["search"], "search")] {
-                look(
-                    SettingsList.launcher.filter { $0.places == [(["launcher"] + path).joined(separator: ".")] }, .launcher(path), "Launcher",
-                    "launcher." + part)
+            for part in Launcher.parts {
+                for path in launcher.sections(part) { look(launcher.settings(path), .launcher(path), "Launcher", "launcher." + part) }
+            }
+            for id in launcher.features {
+                look(launcher.settings(["extensions", id]), .launcher(["extensions", id]), launcher.about(id).name, "extensions.launcher." + id)
             }
         }
         let l = lanes()
@@ -123,8 +124,10 @@ extension SettingsModel {
         for g in groups { jump(g, "rectangle.3.group", "group." + g, "group") }
         for n in names("looks", "toml") { jump(n.capitalized, "paintbrush", "look", "look style") }
         for n in names("palettes", "json") { jump(n.replacingOccurrences(of: "-", with: " ").capitalized, "circle.lefthalf.filled", "colors", "palette theme") }
-        for e in Extension.list(store.appendingPathComponent("extensions")) where Extension.installed(e.id, dir) == nil {
-            jump(e.name, e.icon, "extensions", "extension install")
+        for one in addOns { jump(one.name, one.icon, "extensions." + one.id, "extension " + one.words) }
+        for one in moreAddOns { jump(one.name, one.icon, "extensions", "extension install") }
+        if Raymarch.installed {
+            for c in launcher.commands where c.owner != Launcher.yours { jump(c.name, "command", "launcher.commands", c.id + " command launcher") }
         }
         let sorted = out.enumerated().sorted { ($1.element.best, $0.offset) < ($0.element.best, $1.offset) }.map(\.element)
         return (Array(jumps.prefix(8)), sorted.prefix(12).map { r in Found(place: r.place, open: r.open, items: r.items.prefix(8).map { (s: $0.0, t: $0.1) }) })
@@ -135,6 +138,7 @@ extension SettingsModel {
         guard let first = parts.first else { return }
         query = ""
         widget = nil
+        addOn = nil
         switch first {
         case "widget", "group":
             page = "bar"
@@ -145,6 +149,9 @@ extension SettingsModel {
                 lookPart = parts[1]
                 UserDefaults.standard.set(true, forKey: "everything")
             }
+        case "extensions":
+            page = first
+            if parts.count > 1 { addOn = parts.dropFirst().joined(separator: ".") }
         case "launcher":
             page = first
             if parts.count > 1 { launcherPart = parts[1] }
@@ -173,7 +180,7 @@ struct SearchField: View {
         }.padding(.horizontal, 10).frame(width: 220, height: 30).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 8)).overlay(
             RoundedRectangle(cornerRadius: 8).strokeBorder(ink(on ? "primary" : "none"), lineWidth: 1.5)
         )
-        .onChange(of: m.searching) { on = true }.help("Search settings (⌘F)")
+        .onChange(of: m.searching) { on = true }.onChange(of: on) { if $1 { m.meetLauncher() } }.help("Search settings (⌘F)")
     }
 }
 struct ResultsPage: View {

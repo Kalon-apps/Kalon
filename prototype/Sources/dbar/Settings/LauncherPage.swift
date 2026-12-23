@@ -3,6 +3,8 @@ import SwiftUI
 extension SettingsModel {
     /// One change to the launcher's file. The launcher is asked whether it likes the result; if not, the old text comes back.
     func setLauncher(_ path: [String], _ key: String, _ value: Any?, undoing: Bool = false, then done: @escaping (Bool) -> Void = { _ in }) {
+        // One of the person's own commands: what is left empty is left out.
+        let value = path.first == "scripts" && value as? String == "" ? nil : value
         launcher.read()
         let before = launcher.table.get(path + [key])
         let old = launcher.text
@@ -30,123 +32,61 @@ extension SettingsModel {
             done(accepted)
         }
     }
+    /// Reads its file again, and the first time asks it for everything it knows.
+    func meetLauncher() {
+        guard Raymarch.installed else { return }
+        launcher.read()
+        objectWillChange.send()
+        if launcher.start.isEmpty { launcher.learn { [weak self] in self?.objectWillChange.send() } }
+    }
+    /// Puts something into one of the launcher's lists, or takes it out.
+    func launcherList(_ path: [String], _ item: String, _ on: Bool) {
+        launcher.read()
+        let list = launcher.list(path).filter { $0 != item } + (on ? [item] : [])
+        setLauncher(Array(path.dropLast()), path.last!, list as [Any])
+    }
+    /// A shortcut or a name of a command. Cleared, it leaves the file, unless the launcher would then fall back on one of its own.
+    func setLauncherWord(_ path: [String], _ key: String, _ text: String) {
+        let words = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var value: Any? = text
+        if text.isEmpty, launcher.start.get(path + [key]) == nil { value = nil }
+        if path.first == "aliases", words.count > 1 { value = words as [Any] }
+        setLauncher(path, key, value)
+    }
 }
 
+/// Every setting of the launcher, by subject. What it can do is on the Extensions page, together with the extensions of the bar.
 struct LauncherPage: View {
     @ObservedObject var m: SettingsModel
-    @State private var open: Set<String> = []
-    @AppStorage("everything") private var everything = false
     var body: some View {
-        if !Raymarch.installed {
-            missing
-        } else {
-            let on = Raymarch.connected(m.store)
-            let match = m.config.root.get(["launcher", "match_colors"]) as? Bool ?? false
-            let shaped = m.config.root.get(["launcher", "match_shape"]) as? Bool ?? false
-            Card(title: "The bar and the launcher together") {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Bar commands in the launcher")
-                        Text("Settings, position, look, colours, hide and control center.").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant"))
-                    }
-                    Spacer()
-                    Switch(on: on) { m.raymarch(!on) }
-                }.padding(.leading, 14).padding(.trailing, 48).padding(.vertical, 10)
-                line
-                SettingRows(m: m, list: SettingsList.of("launcher").filter { $0.key.hasPrefix("match_") }, t: .pair)
-            }
-            Segments(options: ["look", "search", "shortcuts", "features"], value: m.launcherPart) { m.launcherPart = $0 }
+        if Raymarch.installed {
+            Segments(options: Launcher.parts, value: m.launcherPart) { m.launcherPart = $0 }
             switch m.launcherPart {
-            case "search":
-                cards([""])
-                cards(["search"])
-            case "shortcuts": shortcuts
-            case "features": features
+            case "search": sections
+            case "shortcuts":
+                Shortcuts(m: m)
+                sections
+            case "commands": Commands(m: m)
+            case "more":
+                sections
+                More(m: m)
             default:
-                cards(["appearance"], hide: Set(match ? Launcher.match.map(\.0) : []).union(shaped ? Launcher.shape : []))
-                if match {
-                    Text("The colours follow the bar. Turn that off above to choose them here.").font(.system(size: 12)).foregroundStyle(
-                        ink("on_surface_variant"))
-                }
+                Card(title: "Together with the bar") { SettingRows(m: m, list: SettingsList.of("launcher").filter { $0.key.hasPrefix("match_") }, t: .pair) }
+                sections
             }
+        } else {
+            missing
         }
     }
-    private var line: some View { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14) }
-    private func rows(_ l: [Setting], _ path: [String]) -> some View {
-        ForEach(Array(l.enumerated()), id: \.element.key) { i, s in
-            if i > 0 { line }
-            SettingRow(m: m, s: s, t: .launcher(path)).id(path.joined() + s.key)
+    private var sections: some View {
+        ForEach(m.launcher.sections(m.launcherPart), id: \.self) { path in
+            LauncherSettings(m: m, path: path, hide: m.launcherPart == "look" ? taken : m.launcherPart == "search" ? ["hotkey"] : [])
         }
     }
-    @ViewBuilder private func cards(_ p: [String], hide: Set<String> = []) -> some View {
-        let path = p.filter { !$0.isEmpty }
-        let mine = SettingsList.launcher.filter { $0.places == [(["launcher"] + path).joined(separator: ".")] && !hide.contains($0.key) }
-        let more = m.launcher.rest(path).filter { !hide.contains($0.key) }
-        ForEach(mine.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { sec in
-            Card(title: sec) { rows(mine.filter { $0.section == sec }, path) }
-        }
-        if !more.isEmpty {
-            if everything { Card(title: "Everything else") { rows(more, path) } }
-            Button {
-                everything.toggle()
-            } label: {
-                HStack(spacing: 7) {
-                    Symbol(name: everything ? "chevron.up" : "chevron.down", size: 10)
-                    Text(everything ? "Show fewer settings" : "Show every setting (\(more.count) more)")
-                }.padding(.vertical, 4).contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(ink("primary"))
-        }
-    }
-    @ViewBuilder private var shortcuts: some View {
-        Card(title: "Open the launcher") { rows(SettingsList.launcher.filter { $0.key == "hotkey" }, []) }
-        let keys = (m.launcher.table.get(["hotkeys", "commands"]) as? Table ?? [:]).keys.sorted()
-        if !keys.isEmpty {
-            Card(title: "Work anywhere on your Mac") {
-                rows(
-                    keys.map { k in
-                        Setting([
-                            "in": ["launcher.hotkeys.commands"] as [Any], "key": k,
-                            "name": k.split(separator: ":").last.map { Launcher.title(String($0)) } ?? k,
-                            "help": k.split(separator: ":").first.map { Launcher.title(String($0)) } ?? "", "type": "shortcut",
-                        ])
-                    }, ["hotkeys", "commands"])
-                Text("To add one, select a command in the launcher and choose Actions, Set Hotkey.").font(.system(size: 11)).foregroundStyle(
-                    ink("on_surface_variant")
-                ).padding(14)
-            }
-        }
-        Card(title: "Inside the launcher") { rows(m.launcher.rest(["keybinds"]), ["keybinds"]) }
-    }
-    private var features: some View {
-        Card {
-            ForEach(Array(m.launcher.features.enumerated()), id: \.element) { i, n in
-                let path = ["extensions", n]
-                let on = m.launcher.table.get(path + ["enabled"]) as? Bool ?? false
-                let more = m.launcher.rest(path)
-                if i > 0 { line }
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Launcher.title(n)).fontWeight(.medium)
-                        if let h = m.launcher.notes["extensions." + n] {
-                            Text(h).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if !more.isEmpty {
-                        Button {
-                            if open.contains(n) { open.remove(n) } else { open.insert(n) }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Text("Options")
-                                Symbol(name: open.contains(n) ? "chevron.up" : "chevron.down", size: 9)
-                            }.contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(ink("primary"))
-                    }
-                    Switch(on: on) { m.setLauncher(path, "enabled", !on) }
-                }.padding(14)
-                if open.contains(n) { VStack(spacing: 0) { rows(more, path) }.padding(.leading, 16).background(ink("on_surface/0.03")) }
-            }
-        }
+    /// What the bar decides, when the launcher follows it.
+    private var taken: Set<String> {
+        func on(_ key: String) -> Bool { m.config.root.get(["launcher", key]) as? Bool ?? false }
+        return Set(on("match_colors") ? Launcher.match.map(\.0) : []).union(on("match_shape") ? Launcher.shape : [])
     }
     private var missing: some View {
         Card {
@@ -156,6 +96,102 @@ struct LauncherPage: View {
                     .foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
                 Button("See raymarch") { NSWorkspace.shared.open(URL(string: "https://github.com/SylvanFranklin/raymarch")!) }
             }.padding(18)
+        }
+    }
+
+    private struct Shortcuts: View {
+        @ObservedObject var m: SettingsModel
+        var body: some View {
+            Card(title: "Open the launcher") { SettingRows(m: m, list: m.launcher.settings([]).filter { $0.key == "hotkey" }, t: .launcher([])) }
+            let all = m.launcher.commands
+            let set = Set(m.launcher.pairs(["hotkeys", "commands"]).filter { !$0.value.isEmpty }.map(\.name))
+            Card(title: "Commands that work anywhere") {
+                ForEach(all.filter { set.contains($0.id) }) { command in
+                    CommandRow(command, m, named: true) {
+                        ShortcutControl(value: m.launcher.word(["hotkeys", "commands"], command.id)) {
+                            m.setLauncherWord(["hotkeys", "commands"], command.id, $0)
+                        }
+                    }
+                }
+                HStack {
+                    Text("Give another command a shortcut").foregroundStyle(ink("on_surface_variant"))
+                    Spacer()
+                    Button("Choose…") { m.launcherPart = "commands" }
+                }.padding(14)
+            }
+            PairsCard(
+                m: m, title: "Apps that open from anywhere", about: "The app's name as the launcher shows it, and its keys.", path: ["hotkeys", "apps"],
+                name: "App",
+                keys: true)
+        }
+    }
+
+    private struct Commands: View {
+        @ObservedObject var m: SettingsModel
+        var body: some View {
+            let all = Dictionary(grouping: m.launcher.commands, by: \.owner)
+            Text("Give a command keys or a short name, change its symbol, or switch it off.").foregroundStyle(ink("on_surface_variant"))
+            ForEach([Launcher.yours, Launcher.itself] + m.launcher.features, id: \.self) { owner in
+                if let list = all[owner] {
+                    CommandsCard(
+                        m: m, title: owner == Launcher.yours ? "Your own" : owner == Launcher.itself ? "This Mac" : m.launcher.about(owner).name, list: list)
+                }
+            }
+            HiddenCard(m: m)
+        }
+    }
+
+    private struct More: View {
+        @ObservedObject var m: SettingsModel
+        @State private var name = ""
+        var body: some View {
+            PairsCard(
+                m: m, title: "Short names of apps", about: "Type the short name to find the app. Several with commas.", path: ["aliases", "apps"], name: "App",
+                value: "Short name")
+            PairsCard(
+                m: m, title: "Shortcuts shown beside apps", about: "Only a reminder of keys that another program handles.", path: ["apps", "shortcuts"],
+                name: "App",
+                value: "Keys, such as ⌥ W")
+            ForEach(m.launcher.section(["link_groups"]).keys.sorted(), id: \.self) { group in
+                PairsCard(
+                    m: m, title: "Links: " + Launcher.title(group), about: "Found together as one command.", path: ["link_groups", group], name: "Title",
+                    value: "https://…")
+            }
+            HStack {
+                Entry(value: name, width: 180) { name = $0 }
+                Button("New group of links") {
+                    let id = String(name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.filter { $0.isASCII })
+                    guard !id.isEmpty else { return }
+                    m.setLauncher(["link_groups", id], "Example", "https://example.com")
+                    name = ""
+                }
+            }
+        }
+    }
+}
+
+/// One section of the launcher's file: the everyday settings under their titles, and the rest behind one button.
+struct LauncherSettings: View {
+    @ObservedObject var m: SettingsModel
+    let path: [String]
+    var hide: Set<String> = [], title = "", all = false
+    @AppStorage("everything") private var everything = false
+    var body: some View {
+        let list = m.launcher.settings(path).filter { !hide.contains($0.key) }
+        let own = list.filter { !$0.section.isEmpty || all }
+        let rest = list.filter { $0.section.isEmpty && !all }
+        ForEach(own.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { section in
+            Card(title: section.isEmpty ? title : section) { SettingRows(m: m, list: own.filter { $0.section == section }, t: .launcher(path)) }
+        }
+        if own.isEmpty {
+            if !rest.isEmpty {
+                Card(title: path.first == "keybinds" ? "Inside the launcher" : Launcher.title(path.last ?? "")) {
+                    SettingRows(m: m, list: rest, t: .launcher(path))
+                }
+            }
+        } else if !rest.isEmpty {
+            if everything { Card(title: "Everything else") { SettingRows(m: m, list: rest, t: .launcher(path)) } }
+            EverythingButton(more: everything ? 0 : rest.count)
         }
     }
 }

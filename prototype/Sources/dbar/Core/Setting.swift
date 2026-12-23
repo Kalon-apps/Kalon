@@ -3,7 +3,9 @@ import Foundation
 /// One setting: what it is called, what it accepts, where it may be used. Read from Resources/settings.toml or an extension's own file.
 struct Setting: Identifiable {
     let key: String, places: [String], without: [String], name: String, help: String, words: String, type: String, section: String, options: [String]
-    let min: Double, max: Double, step: Double, fallback: Any?, hidden: Bool, advanced: Bool
+    let min: Double, max: Double, step: Double, hidden: Bool, advanced: Bool
+    /// What it is when nobody sets it.
+    var fallback: Any?
     var id: String { places.joined() + key }
     init(_ t: Table) {
         key = t["key"] as? String ?? ""

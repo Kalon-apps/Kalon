@@ -29,6 +29,9 @@ struct Extension: Identifiable {
             "system": "See how busy your Mac is",
         ][p] ?? p
     }
+    static func symbol(_ permission: String) -> String {
+        ["network": "globe", "commands": "terminal", "files": "folder", "music": "music.note", "system": "cpu"][permission] ?? "questionmark"
+    }
     var data: URL { HomeFolder.full("~/Library/Application Support/dbar/\(id)") }
     /// Written by the bar, so not where the extension could put a link in its place.
     var log: URL { HomeFolder.full("~/Library/Logs/dbar/\(id).log") }
@@ -93,7 +96,9 @@ struct Extension: Identifiable {
                 ]
             }
         }
-        rules += ["(allow file-read* \(own) \(program))", "(allow file-write* \(mine) (literal \"/dev/null\"))", "(deny file-write* (literal \(Self.quoted(data))))"]
+        rules += [
+            "(allow file-read* \(own) \(program))", "(allow file-write* \(mine) (literal \"/dev/null\"))", "(deny file-write* (literal \(Self.quoted(data))))",
+        ]
         // Never: controlling other apps, asking the system to open things, or talking to dbar as if it were another program.
         // Nor preferences, where dbar keeps what each extension may do, nor jobs that would go on without a sandbox.
         rules += ["(deny appleevent-send)", "(deny lsopen)", "(deny distributed-notification-post)", "(deny user-preference-write)", "(deny job-creation)"]

@@ -3,6 +3,9 @@ import AppKit
 /// The launcher's own settings file. It is read again before every change, because the launcher and theme commands write to it too.
 final class Launcher {
     private(set) var text = "", table: Table = [:], notes: [String: String] = [:]
+    /// What everything is set to when the file says nothing. Empty until the launcher was asked; see learn.
+    private(set) var start: Table = [:]
+    private var said: [String: String] = [:]
     static var file: SettingsFile { SettingsFile(Raymarch.home.appendingPathComponent("config.toml")) }
     static var program: String? {
         let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.raymarch.Raymarch") ?? URL(fileURLWithPath: "/Applications/Raymarch.app")
@@ -15,7 +18,12 @@ final class Launcher {
         guard let now = try? Self.file.read(), now != text else { return }
         text = now
         table = (try? Toml.parse(now)) ?? [:]
-        notes = Self.notes(now)
+        notes = said.merging(Self.notes(now)) { $1 }
+    }
+    func begin(with text: String) {
+        start = (try? Toml.parse(text)) ?? [:]
+        said = Self.notes(text)
+        notes = said.merging(notes) { $1 }
     }
     /// The first change ever also keeps a spare copy beside the file.
     func write(_ new: String) throws {
@@ -77,30 +85,32 @@ final class Launcher {
     }
     static func title(_ k: String) -> String {
         let s = k.replacingOccurrences(of: "[_:]", with: " ", options: .regularExpression)
-        return s.prefix(1).uppercased() + s.dropFirst()
+        let short: Set = ["ai", "cli", "ocr", "pdf", "url", "id"]
+        let words = s.split(separator: " ").map { short.contains($0.lowercased()) ? $0.uppercased() : String($0) }.joined(separator: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    /// Settings of a section that have no place of their own above, described by the file itself.
+    /// Settings of a section that have no words of our own, described by the launcher's file itself.
     func rest(_ path: [String]) -> [Setting] {
-        let own = Set(SettingsList.launcher.filter { $0.places == [(["launcher"] + path).joined(separator: ".")] }.map(\.key))
-        let t = path.isEmpty ? table : table.get(path) as? Table ?? [:]
-        return t.keys.sorted().filter { !own.contains($0) && $0 != "enabled" }.compactMap { k in
-            let v = t[k]!
+        let place = (["launcher"] + path).joined(separator: ".")
+        let own = Set(SettingsList.launcher.filter { $0.places == [place] }.map(\.key))
+        let all = section(path)
+        return all.keys.sorted().filter { !own.contains($0) && !($0 == "enabled" && path.first == "extensions") }.compactMap { key in
             let type: String
-            switch v {
+            switch all[key]! {
             case is Bool: type = "switch"
             case is Double: type = "amount"
-            case let s as String: type = s.hasPrefix("#") && Palette.hex(s) != nil ? "hexcolor" : "text"
-            case let l as [Any] where l.allSatisfy { $0 is String }: type = "list"
+            case let text as String: type = text.hasPrefix("#") && Palette.hex(text) != nil ? "hexcolor" : "text"
+            case let list as [Any] where list.allSatisfy { $0 is String }: type = "list"
             default: return nil
             }
-            return Setting([
-                "in": [(["launcher"] + path).joined(separator: ".")] as [Any], "key": k, "name": Self.title(k),
-                "help": notes[(path + [k]).joined(separator: ".")] ?? "", "type": type,
+            var setting = Setting([
+                "in": [place] as [Any], "key": key, "name": Self.title(key), "help": notes[(path + [key]).joined(separator: ".")] ?? "", "type": type,
             ])
+            setting.fallback = start.get(path + [key])
+            return setting
         }
     }
-    var features: [String] { (table["extensions"] as? Table ?? [:]).filter { ($0.value as? Table)?["enabled"] is Bool }.keys.sorted() }
 
     // Colours: the launcher only knows #rrggbb and #rrggbbaa.
     static func hex(_ spec: String?, _ theme: Theme = Skin.theme) -> String {
@@ -157,8 +167,6 @@ final class Launcher {
 }
 extension SettingsList {
     static var launcherFile = Bundle.main.url(forResource: "launcher", withExtension: "toml")
-    static let launcher: [Setting] = {
-        guard let launcherFile, let text = try? String(contentsOf: launcherFile, encoding: .utf8), let table = try? Toml.parse(text) else { return [] }
-        return (table["setting"] as? [Table] ?? []).map(Setting.init)
-    }()
+    static let launcherTable: Table = launcherFile.flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { try? Toml.parse($0) } ?? [:]
+    static let launcher = (launcherTable["setting"] as? [Table] ?? []).map(Setting.init)
 }
