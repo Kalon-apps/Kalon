@@ -19,8 +19,11 @@ extension SettingsModel {
             .replacingOccurrences(of: "wi-fi", with: "wifi").components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
     }
     private var groupNames: [String] {
-        let l = lanes()
-        return Self.sides.flatMap { l[$0]!.compactMap(\.group) }
+        var seen = Set<String>()
+        return config.bars.flatMap { bar in
+            let l = lanes(of: bar)
+            return Self.sides.flatMap { l[$0]!.compactMap(\.group) }
+        }.filter { seen.insert($0).inserted }
     }
     /// Every place where something can be set, in the order in which answers are shown.
     struct Spot {
@@ -33,7 +36,14 @@ extension SettingsModel {
         func add(_ settings: [Setting], _ target: Target, _ place: String, _ open: String, named: Bool = false) {
             all.append(Spot(settings: settings, target: target, place: place, open: open, named: named))
         }
-        add(SettingsList.look, .bar, "Whole bar", "look.bar")
+        if hasSeveralBars {
+            let one = Set(SettingsList.looksOfOne.map(\.key))
+            add(SettingsList.looksOfOne, .bar, Bars.title(Config.main), "look.bar." + Config.main)
+            for name in config.names.dropFirst() { add(SettingsList.looksOfOne, .bars(name), Bars.fullTitle(name), "look.bar." + name) }
+            add(SettingsList.look.filter { !one.contains($0.key) }, .bar, "All bars", "look.bar")
+        } else {
+            add(SettingsList.look, .bar, "Whole bar", "look.bar")
+        }
         add(SettingsList.starting, .bar, "Starting", "bar")
         add(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes")
         add(SettingsList.of("panel"), .panel, "Panels", "look.panels")
@@ -56,7 +66,7 @@ extension SettingsModel {
             }
         }
         let away = Set(available)
-        for w in config.widgets + available {
+        for w in placed + available {
             let type = config.type(w)
             let a = Self.about(w, config).name
             let place = away.contains(w) ? a + " (not in the bar)" : a
@@ -134,7 +144,8 @@ extension SettingsModel {
             if q.allSatisfy({ hit($0, list) }) { jumps.append(Jump(name: n, icon: icon, open: open)) }
         }
         for p in Page.all { jump(p.name, p.icon, p.id, p.words) }
-        for w in config.widgets + available {
+        if hasSeveralBars { for name in config.names { jump(Bars.fullTitle(name), "menubar.rectangle", "bar." + name, "bar screen edge position") } }
+        for w in placed + available {
             let a = Self.about(w, config)
             jump(a.name, a.icon, "widget." + w, "widget")
         }
@@ -152,10 +163,11 @@ extension SettingsModel {
             sorted.prefix(12).map { list in Found(place: list[0].place, open: list[0].open, items: list.prefix(8).map { (s: $0.setting, t: $0.target) }) }
         )
     }
-    /// "look", "look.panels", "widget.weather", "widget.workspaces.empty", "group.system"
+    /// "look", "look.panels", "look.bar.side", "bar.side", "widget.weather", "widget.workspaces.empty", "group.system"
     func open(_ place: String) {
         let parts = place.split(separator: ".").map(String.init)
         guard let first = parts.first else { return }
+        let isAtTheBar = page == "bar" && query.isEmpty
         query = ""
         widget = nil
         addOn = nil
@@ -163,11 +175,18 @@ extension SettingsModel {
         case "find": query = parts.dropFirst().joined(separator: ".")
         case "widget", "group":
             page = "bar"
-            if parts.count > 1 { widget = first + "." + parts[1] }
+            if parts.count > 1 {
+                widget = first + "." + parts[1]
+                if !isAtTheBar { pick(theOneWith: parts[1]) }  // from somewhere else, so nobody has said which bar
+            }
+        case "bar":
+            page = first
+            pick(parts.dropFirst())
         case "look":
             page = first
             if parts.count > 1 {
                 lookPart = parts[1]
+                if lookPart == "bar" { pick(parts.dropFirst(2)) }
                 UserDefaults.standard.set(true, forKey: "everything")
             }
         case "colors":
@@ -181,6 +200,18 @@ extension SettingsModel {
             if parts.count > 1 { launcherPart = parts[1] }
         default: page = Page.all.contains { $0.id == first } ? first : "bar"
         }
+    }
+}
+
+extension SettingsModel {
+    /// A bar by its name, which may hold dots.
+    private func pick(_ parts: ArraySlice<String>) {
+        let name = parts.joined(separator: ".")
+        if config.names.contains(name) { picked = name }
+    }
+    private func pick(theOneWith name: String) {
+        func has(_ bar: Config) -> Bool { bar.widgets.contains(name) || bar.groupOf.values.contains(name) }
+        if !has(shown), let bar = config.bars.first(where: has) { picked = bar.name }
     }
 }
 

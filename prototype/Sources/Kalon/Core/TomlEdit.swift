@@ -83,6 +83,25 @@ enum TomlEdit {
         return String(decoding: bytes, as: UTF8.self)
     }
 
+    /// Gives a section, and the ones below it, another last name. Its place and its notes stay.
+    static func rename(_ text: String, _ table: [String], to new: String) -> String {
+        guard let file = try? Toml(text), let value = file.root.get(table) as? Table else { return text }
+        let other = table.dropLast() + [new]
+        func isPart(_ path: [String]) -> Bool { path.starts(with: table) }
+        if file.entries.contains(where: { entry in isPart(entry.path) && !entry.inside && !(entry.section >= 0 && isPart(file.sections[entry.section].path)) })
+            || file.entries.contains(where: { $0.inside && $0.path == table })
+        {
+            // Written without a section of its own, so there is no heading to change.
+            return value.keys.sorted().reduce(remove(text, table)) { set($0, Array(other), $1, value[$1]) }
+        }
+        var bytes = Array(text.utf8)
+        for section in file.sections.reversed() where isPart(section.path) {
+            let words = path((other + section.path.dropFirst(table.count))[...])
+            bytes.replaceSubrange(section.line, with: Array((section.repeats ? "[[\(words)]]" : "[\(words)]").utf8))
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
     // MARK: writing values
     static func literal(_ value: Any) -> String {
         switch value {

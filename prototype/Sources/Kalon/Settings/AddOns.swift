@@ -80,7 +80,7 @@ extension SettingsModel {
 
     func isOn(_ one: AddOn) -> Bool {
         switch one.kind {
-        case .bar(let ext): config.widgets.contains(ext.id)
+        case .bar(let ext): placed.contains(ext.id)
         case .shelf: config.flag("shelf", "enabled")
         case .barCommands: LauncherCommands.connected(store)
         case .barSettings: LauncherCommands.connected(store) && config.flag("launcher", "bar_settings")

@@ -174,7 +174,7 @@ private struct Consent: View {
             HStack(spacing: 12) {
                 Symbol(name: e.icon, size: 20).frame(width: 44, height: 44).background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 11))
                 VStack(alignment: .leading) {
-                    Text(m.isInstalled(e) ? "Allow \(e.name)?" : m.config.widgets.contains(e.id) ? "Update \(e.name)?" : "Install \(e.name)?").font(
+                    Text(m.isInstalled(e) ? "Allow \(e.name)?" : m.placed.contains(e.id) ? "Update \(e.name)?" : "Install \(e.name)?").font(
                         .system(size: 16, weight: .semibold))
                     Text("Version \(e.version), by \(e.author)").foregroundStyle(ink("on_surface_variant"))
                 }

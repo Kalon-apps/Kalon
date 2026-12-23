@@ -71,7 +71,7 @@ struct SavedBarsCard: View {
     }
     private func picture(_ name: String) -> Config {
         let text = try? String(contentsOf: m.dir.appendingPathComponent("bars/\(name).toml"), encoding: .utf8)
-        return Config(user: text.flatMap { try? Toml.parse($0) } ?? [:], dir: m.dir)
+        return text.flatMap { try? Toml($0) }.map { Config(user: $0, dir: m.dir) } ?? Config(user: [:], dir: m.dir)
     }
 }
 

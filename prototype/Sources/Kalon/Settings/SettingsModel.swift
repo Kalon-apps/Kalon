@@ -2,7 +2,10 @@ import SwiftUI
 
 /// Where a setting is being edited.
 enum Target: Hashable {
-    case bar, style, panel, control, weather, notifications, popups, shelf, picker, theme, wallpaper, pair
+    case bar
+    /// One more bar.
+    case bars(String)
+    case style, panel, control, weather, notifications, popups, shelf, picker, theme, wallpaper, pair
     case launcher([String])
     /// The kinds of rows in the launcher's list.
     case shows
@@ -12,6 +15,7 @@ enum Target: Hashable {
     var path: [String] {
         switch self {
         case .bar: ["bar"]
+        case .bars(let name): Bars.section(name)
         case .style: ["style"]
         case .panel: ["panel"]
         case .control: ["control"]
@@ -30,6 +34,13 @@ enum Target: Hashable {
         case .state(let w, let s): ["widget", w, s]
         }
     }
+    static func bar(called name: String) -> Target { name == Config.main ? .bar : .bars(name) }
+    var isBar: Bool {
+        switch self {
+        case .bar, .bars: true
+        default: false
+        }
+    }
     /// Whether it is set in the launcher's file and not in the bar's.
     var isLauncher: Bool {
         switch self {
@@ -45,6 +56,12 @@ final class SettingsModel: ObservableObject {
     let file: SettingsFile
     @Published private(set) var config: Config
     @Published private(set) var problem: String?
+    /// The bar the pages are about. With one bar that is always the main one.
+    @Published var picked = Config.main { didSet { shown = config.bar(picked) ?? config } }
+    /// The settings as they are for that bar.
+    private(set) var shown: Config
+    var bar: Target { .bar(called: picked) }
+    var hasSeveralBars: Bool { config.names.count > 1 }
     @Published var page = "bar"
     /// The widget or group being changed, such as "widget.clock". nil shows the whole bar.
     @Published var widget: String?
@@ -83,7 +100,8 @@ final class SettingsModel: ObservableObject {
 
     init(file: URL) {
         self.file = SettingsFile(file)
-        config = Config(user: [:], dir: file.deletingLastPathComponent())
+        let empty = Config(user: [:], dir: file.deletingLastPathComponent())
+        (config, shown) = (empty, empty)
         read()
         watchFiles()
         DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) {
@@ -95,6 +113,7 @@ final class SettingsModel: ObservableObject {
         do {
             text = try file.read()
             config = Config(user: try Toml(text), dir: dir)
+            if !config.names.contains(picked) { picked = Config.main } else { shown = config.bar(picked) ?? config }
             problem = config.problems.first
         } catch { problem = (error as? TomlError).map { "Line \($0.line) of the settings file: \($0.message)" } ?? error.localizedDescription }
         Skin.use(config)
@@ -133,15 +152,16 @@ final class SettingsModel: ObservableObject {
         switch t {
         case .widget(let w):
             if let v = config.base.get(t.path + [k]) { return v }
-            if let g = config.groupOf[w], !Config.boxOnly.contains(k), let v = config.root.get(["group", g, k]) { return v }
+            if let g = shown.groupOf[w], !Config.boxOnly.contains(k), let v = config.root.get(["group", g, k]) { return v }
             if s.type == "action" { return WidgetKinds.find(config.type(w)).clicks[k] }
-            return (Config.notShared.contains(k) && config.groupOf[w] != nil ? nil : config.root.get(["style", k])) ?? s.fallback
+            return (Config.notShared.contains(k) && shown.groupOf[w] != nil ? nil : config.root.get(["style", k])) ?? s.fallback
         case .state(let w, let st):
-            return config.base.get(t.path + [k]) ?? (k == "width" ? config.root.get(["widget", w, k]) : config.style(w, k, st)) ?? s.fallback
+            return config.base.get(t.path + [k]) ?? (k == "width" ? config.root.get(["widget", w, k]) : shown.style(w, k, st)) ?? s.fallback
         case .group:
             if let v = config.base.get(t.path + [k]) { return v }
             return ["padding", "margin", "gap", "separator"].contains(k) ? nil : config.root.get(["style", k]) ?? s.fallback
         case .launcher, .shows: return s.fallback
+        case .bars: return config.root.get(["bar", k]) ?? s.fallback
         default: return config.base.get(t.path + [k]) ?? s.fallback
         }
     }
@@ -158,7 +178,7 @@ final class SettingsModel: ObservableObject {
         }
         edit(t.path + [k]) { TomlEdit.set($0, t.path, k, v) }
     }
-    private func edit(_ path: [String], _ change: (String) -> String) {
+    func edit(_ path: [String], _ change: (String) -> String) {
         do {
             let old = try file.read()
             _ = try Toml.parse(old)  // a broken file is for its owner to mend first
@@ -210,11 +230,12 @@ final class SettingsModel: ObservableObject {
         var id: String { group.map { "g:" + $0 } ?? "w:" + (widgets.first ?? "") }
     }
     static let sides = ["left", "center", "right"]
-    func lanes() -> [String: [Entry]] {
+    func lanes() -> [String: [Entry]] { lanes(of: shown) }
+    func lanes(of bar: Config) -> [String: [Entry]] {
         var used = Set((config.root["group"] as? Table ?? [:]).keys)
         var out: [String: [Entry]] = [:]
         for s in Self.sides {
-            out[s] = config.groups(s).map { g in
+            out[s] = bar.groups(s).map { g in
                 if g.name != nil || g.widgets.count == 1 { return Entry(group: g.name, widgets: g.widgets) }
                 var n = 1
                 while used.contains("group-\(n)") { n += 1 }
@@ -224,9 +245,14 @@ final class SettingsModel: ObservableObject {
         }
         return out
     }
+    /// What is in some bar, each once, and what is in none.
+    var placed: [String] {
+        var seen = Set<String>()
+        return config.bars.flatMap(\.widgets).filter { seen.insert($0).inserted }
+    }
     var available: [String] {
-        let shown = Set(config.widgets)
-        return addable.filter { !shown.contains($0) }
+        let placed = Set(placed)
+        return addable.filter { !placed.contains($0) }
     }
     /// Everything that could be in the bar, in one fixed order.
     var addable: [String] {
@@ -239,10 +265,14 @@ final class SettingsModel: ObservableObject {
         case end(String)
         case inGroup(String)
         case out
-    }  // before an item, at the end of a side, inside a group, not in the bar
+        case bar(String)
+    }  // before an item, at the end of a side, inside a group, not in the bar, in another bar
 
     /// item is "w:clock" or "g:system".
-    func move(_ item: String, to place: Place) { if let new = Self.arranged(lanes(), item, to: place) { write(new) } }
+    func move(_ item: String, to place: Place) {
+        if case .bar(let name) = place { return send(item, to: name) }
+        if let new = Self.arranged(lanes(), item, to: place) { write(new) }
+    }
     /// The bar with one thing somewhere else. nil when it cannot go there.
     static func arranged(_ lanes: [String: [Entry]], _ item: String, to place: Place) -> [String: [Entry]]? {
         var l = lanes
@@ -263,7 +293,7 @@ final class SettingsModel: ObservableObject {
             }
         }
         switch place {
-        case .out: break
+        case .out, .bar: break
         case .end(let s): l[s]!.append(moved)
         case .inGroup(let g): for s in sides { if let i = l[s]!.firstIndex(where: { $0.group == g }) { l[s]![i].widgets.append(name) } }
         case .before(let t):
@@ -285,6 +315,7 @@ final class SettingsModel: ObservableObject {
     /// Where something would stand if it were let go here. Everything is judged by its middle, so a place never changes back and forth
     /// while the others make room, and the space between two things is as good as the things themselves. nil is nowhere.
     static func place(of item: String, at spot: CGPoint, in lanes: [String: [Entry]], _ frames: [String: CGRect]) -> Place? {
+        if let bar = frames.first(where: { $0.key.hasPrefix("bar:") && $0.value.contains(spot) }) { return .bar(String(bar.key.dropFirst(4))) }
         if frames["out"]?.contains(spot) == true { return .out }
         guard frames["lanes"]?.contains(spot) == true else { return nil }
         func far(_ side: String) -> CGFloat { frames["lane:" + side].map { max($0.minX - spot.x, spot.x - $0.maxX, 0) } ?? .infinity }
@@ -302,16 +333,22 @@ final class SettingsModel: ObservableObject {
         let used = config.user["widget"] as? Table ?? [:]
         while used["\(type)-\(n)"] != nil { n += 1 }
         let name = "\(type)-\(n)"
-        let left = (config.root.get(["bar", "left"]) as? [Any] ?? []) + [name]
-        edit(["add", name]) { TomlEdit.set(TomlEdit.set($0, ["widget", name], "type", type), ["bar"], "left", left) }
+        let left = (shown.root.get(["bar", "left"]) as? [Any] ?? []) + [name]
+        edit(["add", name]) { TomlEdit.set(TomlEdit.set($0, ["widget", name], "type", type), bar.path, "left", left) }
         open("widget." + name)
     }
     /// Only for the ones made with add.
     func canDelete(_ w: String) -> Bool { config.user.get(["widget", w, "type"]) != nil }
     func delete(_ w: String) {
-        if config.widgets.contains(w) { move("w:" + w, to: .out) }
+        takeOut(w)
         edit(["delete", w]) { TomlEdit.remove($0, ["widget", w]) }
         widget = nil
+    }
+    /// Out of every bar.
+    private func takeOut(_ w: String) {
+        for name in config.names {
+            if let bar = config.bar(name), bar.widgets.contains(w), let new = Self.arranged(lanes(of: bar), "w:" + w, to: .out) { write(new, in: bar) }
+        }
     }
     /// Puts a widget into a new group where it stands.
     func group(_ w: String) {
@@ -325,22 +362,28 @@ final class SettingsModel: ObservableObject {
     func ungroup(_ g: String) {
         var l = lanes()
         for s in Self.sides { l[s] = l[s]!.flatMap { e in e.group == g ? e.widgets.map { Entry(group: nil, widgets: [$0]) } : [e] } }
-        write(l, removing: g)
+        let isElsewhere = config.bars.contains { bar in bar.name != picked && Self.sides.contains { bar.groups($0).contains { $0.name == g } } }
+        write(l, removing: isElsewhere ? nil : g)
     }
-    private func write(_ l: [String: [Entry]], removing: String? = nil) {
-        edit(["layout", UUID().uuidString]) { t in
-            var t = t
-            for s in Self.sides {
-                let v = l[s]!.map { $0.group ?? $0.widgets[0] }
-                if v != (config.root.get(["bar", s]) as? [Any])?.compactMap({ $0 as? String }) { t = TomlEdit.set(t, ["bar"], s, v as [Any]) }
-            }
-            for e in l.values.joined() {
-                if let g = e.group, e.widgets != (config.root.get(["group", g, "widgets"]) as? [Any])?.compactMap({ $0 as? String }) {
-                    t = TomlEdit.set(t, ["group", g], "widgets", e.widgets as [Any])
-                }
-            }
+    private func write(_ l: [String: [Entry]], in bar: Config? = nil, removing: String? = nil) {
+        edit(["layout", UUID().uuidString]) { text in
+            let t = Self.text(text, with: l, in: bar ?? shown)
             return removing.map { TomlEdit.remove(t, ["group", $0]) } ?? t
         }
+    }
+    /// The settings with these lanes in that bar. Only what differs is written.
+    static func text(_ text: String, with l: [String: [Entry]], in bar: Config) -> String {
+        var t = text
+        for s in sides {
+            let v = l[s]!.map { $0.group ?? $0.widgets[0] }
+            if v != (bar.root.get(["bar", s]) as? [Any])?.compactMap({ $0 as? String }) { t = TomlEdit.set(t, Bars.section(bar.name), s, v as [Any]) }
+        }
+        for e in l.values.joined() {
+            if let g = e.group, e.widgets != (bar.root.get(["group", g, "widgets"]) as? [Any])?.compactMap({ $0 as? String }) {
+                t = TomlEdit.set(t, ["group", g], "widgets", e.widgets as [Any])
+            }
+        }
+        return t
     }
 
     // MARK: extensions, looks and palettes
@@ -360,7 +403,10 @@ final class SettingsModel: ObservableObject {
             return
         }
         install(ext)
-        if !config.widgets.contains(ext.id) { move("w:" + ext.id, to: .end("right")) }
+        // The page of extensions does not say which bar is picked, so it is the first that is there.
+        if !placed.contains(ext.id), let bar = config.bars.first(where: { $0.flag("bar", "enabled") }) ?? config.bar(Config.main),
+            let new = Self.arranged(lanes(of: bar), "w:" + ext.id, to: .end("right"))
+        { write(new, in: bar) }
     }
     func install(_ ext: Extension) {
         let files = FileManager.default
@@ -376,7 +422,7 @@ final class SettingsModel: ObservableObject {
         redraw()
     }
     func remove(_ ext: Extension) {
-        if config.widgets.contains(ext.id) { move("w:" + ext.id, to: .out) }
+        takeOut(ext.id)
         edit(["widget", ext.id]) { TomlEdit.remove($0, ["widget", ext.id]) }  // nobody would know them any more
         ext.forgetApproval()
         try? FileManager.default.trashItem(at: dir.appendingPathComponent("extensions/\(ext.id)"), resultingItemURL: nil)

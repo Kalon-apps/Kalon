@@ -24,7 +24,7 @@ extension SettingsModel {
         }
         for one in Actions.typed { add(one.name, one.title, one.symbol, words: one.words, hint: one.hint) }
         for page in Page.all { add("settings." + page.id, "Bar settings: " + page.name, page.icon, about: page.about) }
-        for ext in config.widgets.compactMap({ Extension.installed($0, dir) }) { add("panel." + ext.id, "Open " + ext.name, ext.icon, about: ext.about) }
+        for ext in config.inUse.compactMap({ Extension.installed($0, dir) }) { add("panel." + ext.id, "Open " + ext.name, ext.icon, about: ext.about) }
         return all
     }
 }

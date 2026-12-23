@@ -37,6 +37,7 @@ extension SettingsModel {
             !["to", "=", "kalon"].contains($0.lowercased())
         }
         guard !parts.isEmpty else { return nil }
+        if let done = oneBar(parts.map { $0.lowercased() }) { return done }
         if parts.count > 1, let done = whole(Self.words(parts[0])[...], parts.dropFirst().joined(separator: " ")) { return done }
         for loose in [false, true] {
             for count in stride(from: parts.count, to: 0, by: -1) {
@@ -68,9 +69,36 @@ extension SettingsModel {
         }
         guard let top = fits.map(\.score).max() else { return .none }
         var best = fits.filter { $0.score == top }
-        if best.count > 1 { best = best.filter { Self.words($0.setting.name) == asked || Self.words($0.setting.key) == asked } }
+        if best.count > 1 {
+            best = best.filter { hit in
+                let place = Self.words(hit.place)
+                let bare = asked.filter { !place.contains($0) }  // "side bar gap" is the gap
+                return [Self.words(hit.setting.name), Self.words(hit.setting.key)].contains { $0 == asked || $0 == bare }
+            }
+        }
         if best.count > 1 { best = best.filter { $0.target == .bar } }
         return best.count == 1 ? .one(best[0]) : .many
+    }
+    /// The two things about one of several bars that are no row in Settings: "side bar edge left" and "side bar off".
+    private func oneBar(_ words: [String]) -> String? {
+        guard hasSeveralBars else { return nil }
+        for name in config.names {
+            for title in [Bars.fullTitle(name), Bars.title(name), name] {
+                let called = title.lowercased().split(separator: " ").map(String.init)
+                guard words.starts(with: called) else { continue }
+                let rest = words.dropFirst(called.count).filter { !["edge", "position", "at"].contains($0) }
+                guard rest.count == 1, let word = rest.first else { continue }
+                if BarPlaces.edges.contains(word) {
+                    set(.bar(called: name), "position", word)
+                    return note ?? "\(Bars.fullTitle(name)): at the \(word)."
+                }
+                if ["on", "off", "show", "hide"].contains(word) {
+                    switchBar(name, on: ["on", "show"].contains(word))
+                    return note ?? "\(Bars.fullTitle(name)): \(["on", "show"].contains(word) ? "on" : "off")."
+                }
+            }
+        }
+        return nil
     }
     /// The few things that change the bar as a whole: "edge left", "look islands", "colours nord", "bar work".
     private func whole(_ first: ArraySlice<String>, _ value: String) -> String? {
@@ -107,7 +135,7 @@ extension SettingsModel {
     func commands(program: String) -> [String: String] {
         var all: [String: String] = [:]
         for spot in everywhere where !spot.named && !spot.open.hasPrefix("launcher") && !spot.open.hasPrefix("extensions.launcher") {
-            if case .widget(let name) = spot.target, !config.widgets.contains(name) { continue }
+            if case .widget(let name) = spot.target, !config.inUse.contains(name) { continue }
             for s in spot.settings where !s.hidden && s.name != s.key {
                 let address = Self.address(s, spot.target)
                 let words = Self.words(address) + Self.words(s.words).filter { !Self.words(address + " " + s.name).contains($0) }
@@ -151,6 +179,7 @@ extension Setting {
         case "color": return "primary, surface/0.5, #ff8800 or none"
         case "duration": return "10s, 5m or 1h"
         case "list": return "names with a comma between them"
+        case "screens": return "all, main, or names of screens"
         default: return name
         }
     }
@@ -186,6 +215,11 @@ extension Setting {
             guard let one = near.first, one == word || Set(options.filter { $0.hasPrefix(word) }).count < 2 else { return .unclear(hint) }
             value = one
         case "color": value = text.hasPrefix("#") ? text : word.replacingOccurrences(of: " ", with: "_")
+        case "screens":
+            let names = text.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.map {
+                ["all", "main"].contains($0.lowercased()) ? $0.lowercased() : $0
+            }
+            value = names.count == 1 ? names[0] : names
         case "list": value = text.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         case "text", "folder", "font", "format", "duration", "symbol", "action": break
         default: return .cannot

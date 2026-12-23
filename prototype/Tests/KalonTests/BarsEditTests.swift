@@ -1,0 +1,180 @@
+import Foundation
+import Testing
+
+@testable import Kalon
+
+/// The settings app with more than one bar.
+@MainActor @Suite(.serialized) struct EditingSeveralBars {
+    let home = Home("# mine\n[bar]\nleft = [\"clock\", \"sys\"]\ncenter = []\nright = [\"battery\"]\nthickness = 40\nwm_gap = 9\n[group.sys]\nwidgets = [\"volume\", \"wifi\"]\n")
+    private func model() -> SettingsModel { SettingsModel(file: home.file) }
+    private func side(_ model: SettingsModel, _ bar: String, _ name: String) -> String {
+        (model.config.bar(bar)?.root.get(["bar", name]) as? [Any] ?? ["?"]).compactMap { $0 as? String }.joined(separator: " ")
+    }
+
+    @Test func aNewBarWorksAtOnceAndIsOneStep() throws {
+        let model = model()
+        let start = home.text()
+        #expect(!model.hasSeveralBars && model.bar == .bar)
+        model.addBar()
+        #expect(model.config.names == ["main", "left-bar"] && model.picked == "left-bar" && model.problem == nil)
+        #expect(model.shown.str("bar", "position") == "left" && Bars.title(model.picked) == "Left bar")
+        #expect(side(model, "left-bar", "left") == "workspaces" && side(model, "left-bar", "right") == "control", "those that are in no bar yet")
+        model.addBar()
+        #expect(model.shown.str("bar", "position") == "bottom" && model.picked == "bottom-bar")
+        for _ in 0..<3 { model.addBar() }
+        #expect(model.config.names == ["main", "left-bar", "bottom-bar", "right-bar", "left-bar-2", "left-bar-3"])
+        for _ in 0..<5 { model.undo() }
+        #expect(home.text() == start && model.picked == "main")
+    }
+    @Test func everythingBelongsToThePickedBar() {
+        let model = model()
+        model.addBar()
+        model.set(model.bar, "thickness", 26.0)
+        model.move("w:clock", to: .before("w:workspaces"))
+        model.add("clock")
+        #expect(side(model, "left-bar", "left") == "clock workspaces clock-1" && side(model, "main", "left") == "clock sys")
+        #expect(model.config.num("bar", "thickness") == 40 && model.shown.num("bar", "thickness") == 26)
+        model.set(model.bar, "thickness", nil)
+        #expect(model.shown.num("bar", "thickness") == 40 && model.config.user.get(["bars", "left-bar", "thickness"]) == nil)
+        model.picked = "main"
+        #expect(model.lanes()["left"]?.map(\.id) == ["w:clock", "g:sys"])
+    }
+    @Test func whatAValueComesFrom() throws {
+        let model = model()
+        model.addBar()
+        let thickness = try #require(SettingsList.of("bars").first { $0.key == "thickness" })
+        #expect(model.own(model.bar, "thickness") == nil && model.inherited(model.bar, thickness) as? Double == 40)
+    }
+    @Test func aWidgetGoesToAnotherBar() {
+        let model = model()
+        model.addBar()
+        model.picked = "main"
+        model.move("w:battery", to: .bar("left-bar"))
+        #expect(side(model, "main", "right") == "" && side(model, "left-bar", "right") == "control battery")
+        model.move("g:sys", to: .bar("left-bar"))
+        #expect(side(model, "main", "left") == "clock" && side(model, "left-bar", "right") == "control battery sys")
+        #expect(model.config.root.get(["group", "sys", "widgets"]) as? [String] == ["volume", "wifi"])
+        model.move("w:session", to: .bar("left-bar"))
+        #expect(side(model, "left-bar", "right") == "control battery sys session", "one that was in no bar")
+        model.move("w:clock", to: .bar("main"))
+        #expect(side(model, "main", "left") == "clock", "dropped on its own bar it stays")
+        let before = home.text()
+        model.undo()
+        #expect(side(model, "left-bar", "right") == "control battery sys" && home.text() != before)
+    }
+    @Test func droppedOnABarsPicture() {
+        let frames = ["lanes": CGRect(x: 0, y: 100, width: 300, height: 200), "bar:side": CGRect(x: 0, y: 0, width: 80, height: 50)]
+        let lanes = Dictionary(uniqueKeysWithValues: SettingsModel.sides.map { ($0, [SettingsModel.Entry]()) })
+        #expect(SettingsModel.place(of: "w:clock", at: CGPoint(x: 20, y: 20), in: lanes, frames) == .bar("side"))
+        #expect(SettingsModel.place(of: "w:clock", at: CGPoint(x: 120, y: 20), in: lanes, frames) == nil)
+    }
+    @Test func aNewNameKeepsItsPlaceAndNotes() {
+        home.write(home.text()! + "\n# near my hand\n[bars.side]  # yes\ngap = 3\n[bars.low]\nposition = \"bottom\"\n")
+        let model = model()
+        model.renameBar("side", "My Dock")
+        #expect(home.text()!.contains("# near my hand\n[bars.\"My Dock\"]  # yes\ngap = 3\n") && model.config.names == ["main", "My Dock", "low"])
+        #expect(model.picked == "My Dock" && model.problem == nil)
+        for bad in ["low", "LOW", "main", "a/b", ""] {
+            model.note = nil
+            model.renameBar("My Dock", bad)
+            #expect(model.note != nil && model.config.names == ["main", "My Dock", "low"], "\(bad)")
+        }
+    }
+    @Test(arguments: ["bars.side.gap = 3\nbars.side.position = \"left\"\n", "bars = { side = { gap = 3, position = \"left\" } }\n", "[bars]\nside = { gap = 3, position = \"left\" }\n"])
+    func aNewNameHoweverItWasWritten(_ text: String) throws {
+        let table = try Toml.parse(TomlEdit.rename(text, ["bars", "side"], to: "low"))
+        #expect(TomlEdit.literal(table) == #"{ bars = { low = { gap = 3, position = "left" } } }"#)
+    }
+    @Test func aCopyHasEverythingAndIsItsOwn() {
+        let model = model()
+        model.duplicateBar("main")
+        #expect(model.picked == "main-copy" && model.problem == nil && side(model, "main-copy", "left") == "clock sys" && side(model, "main-copy", "center") == "")
+        #expect(model.config.user.get(["bars", "main-copy", "wm_gap"]) == nil, "what is about all bars is not copied")
+        model.set(model.bar, "thickness", 24.0)
+        model.duplicateBar("main-copy")
+        #expect(model.shown.num("bar", "thickness") == 24 && model.config.num("bar", "thickness") == 40)
+    }
+    @Test func offAndOnAndGone() {
+        let model = model()
+        model.addBar()
+        let with = home.text()
+        model.switchBar("left-bar", on: false)
+        #expect(!model.shown.flag("bar", "enabled") && model.config.inUse == ["clock", "volume", "wifi", "battery"])
+        model.switchBar("left-bar", on: true)
+        #expect(home.text() == with)
+        model.switchBar("main", on: false)
+        #expect(!model.config.flag("bar", "enabled") && model.config.inUse == ["workspaces", "control"])
+        model.switchBar("main", on: true)
+        model.deleteBar("left-bar")
+        #expect(model.config.names == ["main"] && model.picked == "main" && !home.text()!.contains("bars"))
+        model.undo()
+        #expect(home.text() == with && model.config.names.count == 2)
+        model.deleteBar("main")
+        #expect(home.text() == with)
+    }
+    /// A group described once may be in several bars.
+    @Test func whatAnotherBarStillUsesStays() {
+        home.write(home.text()! + "[bars.side]\nleft = [\"sys\", \"clock-1\"]\n[widget.clock-1]\ntype = \"clock\"\n")
+        let model = model()
+        model.ungroup("sys")
+        #expect(side(model, "main", "left") == "clock volume wifi" && model.config.bar("side")?.widgets == ["volume", "wifi", "clock-1"])
+        model.picked = "side"
+        model.ungroup("sys")
+        #expect(model.config.root.get(["group", "sys"]) == nil)
+        model.picked = "main"
+        #expect(model.placed == ["clock", "volume", "wifi", "battery", "clock-1"] && !model.available.contains("clock"))
+        model.delete("clock-1")
+        #expect(model.problem == nil && side(model, "side", "left") == "volume wifi", "gone from every bar")
+    }
+}
+
+/// Searching and changing by words, when a setting is there once for each bar.
+@MainActor @Suite(.serialized) struct FindingTheRightBar {
+    let home = Home("[bar]\nleft = [\"clock\"]\ncenter = []\nright = []\n[bars.side]\nposition = \"left\"\nleft = [\"music\"]\n[bars.left-bar]\nleft = [\"wifi\"]\n")
+    private func now(_ model: SettingsModel, _ path: String...) -> Any? { model.config.user.get(path) }
+
+    @Test func aResultSaysWhichBar() throws {
+        let model = SettingsModel(file: home.file)
+        let places = model.find("thickness").found.map(\.place)
+        #expect(Array(places.prefix(3)) == ["Main bar", "Side bar", "Left bar"], "\(places)")
+        let side = try #require(model.find("side bar thickness").found.first)
+        #expect(side.place == "Side bar" && side.items[0].t == .bars("side"))
+        #expect(model.find("space between bar and windows").found.first?.place == "All bars")
+        model.open(side.open)
+        #expect(model.page == "look" && model.picked == "side" && model.lookPart == "bar")
+        #expect(model.find("left bar").jumps.contains { $0.open == "bar.left-bar" })
+        model.open("bar.left-bar")
+        #expect(model.page == "bar" && model.picked == "left-bar")
+    }
+    /// From a menu or the search the page shows the bar with the widget. On the page itself the picked bar stays.
+    @Test func openingAWidgetPicksItsBar() {
+        let model = SettingsModel(file: home.file)
+        model.open("look")
+        model.open("widget.music")
+        #expect(model.picked == "side" && model.widget == "widget.music")
+        model.open("widget.clock")
+        #expect(model.picked == "side")
+        model.query = "clock"
+        model.open("widget.clock")
+        #expect(model.picked == "main")
+    }
+    @Test func changingOneByWords() {
+        let model = SettingsModel(file: home.file)
+        #expect(model.change("side bar thickness 30") == "Side bar · Thickness: 32 → 30" && now(model, "bars", "side", "thickness") as? Double == 30)
+        #expect(model.change("thickness 44") != nil && now(model, "bar", "thickness") as? Double == 44, "without a name it is the main one")
+        #expect(model.change("main bar gap 5") != nil && now(model, "bar", "gap") as? Double == 5)
+        #expect(model.change("left bar top gap 7") != nil && now(model, "bars", "left-bar", "margin") as? Double == 7)
+        #expect(model.change("side bar edge right") != nil && now(model, "bars", "side", "position") as? String == "right")
+        #expect(model.change("left bar bottom") != nil && now(model, "bars", "left-bar", "position") as? String == "bottom")
+        #expect(model.change("side bar off") != nil && now(model, "bars", "side", "enabled") as? Bool == false)
+        #expect(model.change("side bar on") != nil && now(model, "bars", "side", "enabled") == nil)
+        #expect(model.change("side bar screens main, Dell") != nil && now(model, "bars", "side", "screens") as? [String] == ["main", "Dell"])
+        #expect(model.change("edge left") != nil && now(model, "bar", "position") as? String == "left")
+        #expect(model.config.problems == [])
+    }
+    @Test func theLauncherHasTheSettingsOfEachBar() {
+        let all = SettingsModel(file: home.file).commands(program: "/kalon")
+        #expect(all.values.contains { $0.contains("\"bars.side.thickness\"") && $0.contains("Side bar: Thickness") })
+        #expect(all.values.contains { $0.contains("\"bar.thickness\"") } && !all.values.contains { $0.contains("bars.side.wm_gap") })
+    }
+}
