@@ -118,6 +118,39 @@ import Testing
         #expect(icon() == icon())
         for other in [icon("B"), icon(pid: 2), icon(hint: "Off"), icon(title: "wifi"), icon(updated: Date())] { #expect(icon() != other) }
     }
+    @Test func aNewPictureOfAnIconIsShownAndTheSameOneIsNotDrawnAgain() {
+        let (folder, heard) = (MenuBarArt.folder, Source.heard)
+        MenuBarArt.folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-icons-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: MenuBarArt.folder)
+            (MenuBarArt.folder, Source.heard) = (folder, heard)
+        }
+        func picture(_ gray: CGFloat) -> CGImage {
+            draw {
+                $0.setFillColor(CGColor(gray: gray, alpha: 1))
+                $0.fill(CGRect(x: 10, y: 10, width: 12, height: 12))
+            }
+        }
+        let icon = MenuBarIcon(id: "a#0", name: "A", bundle: "a", pid: 1, index: 0, element: AXUIElementCreateSystemWide(), hint: "")
+        let source = MenuBarIconsSource()
+        source.peeks = false
+        var redrawn = 0
+        Source.heard = { if $0 === source { redrawn += 1 } }
+        let none = MenuBarArt.dates(of: icon)
+        source.take([icon])
+        source.take([icon])
+        #expect(redrawn == 1 && source.icons.first?.picture == nil)
+
+        #expect(MenuBarArt.keep(picture(0), for: icon))
+        let first = MenuBarArt.dates(of: icon)
+        source.take([icon])
+        source.take([icon])
+        #expect(first != none && redrawn == 2 && source.icons.first?.picture != nil)
+
+        #expect(MenuBarArt.keep(picture(1), for: icon))
+        source.take([icon])
+        #expect(MenuBarArt.dates(of: icon) != first && redrawn == 3)
+    }
     @Test func aSecondIconIsNotMistakenForTheFirst() {
         #expect(MenuBarIcon.name("a.b", 0, of: 1) == "a.b#0" && MenuBarIcon.name("a.b", 0, of: 2) != MenuBarIcon.name("a.b", 0, of: 1))
         let two = MenuBarIcon(id: MenuBarIcon.name("a", 0, of: 2), name: "", bundle: "a", pid: 1, index: 0, element: AXUIElementCreateSystemWide(), hint: "")

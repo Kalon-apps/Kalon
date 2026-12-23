@@ -5,8 +5,9 @@ import AppKit
 /// Reading an app's own drawings loads macOS's whole image machinery and keeps it in memory. So a helper, which is Kalon
 /// started with `draw-icons`, looks inside the apps once, saves small pictures and ends. The bar only ever opens those.
 enum MenuBarArt {
-    private static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Kalon/menu-bar-icons")
-    static let names = folder.appendingPathComponent("seen.json")
+    /// Tests put theirs somewhere else.
+    static var folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Kalon/menu-bar-icons")
+    static var names: URL { folder.appendingPathComponent("seen.json") }
     private static let height = 48  // pixels: sharp up to 24 points
     private static func file(_ bundle: String) -> URL { folder.appendingPathComponent(bundle.replacingOccurrences(of: "/", with: "_") + ".png") }
 

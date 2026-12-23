@@ -94,8 +94,9 @@ final class MenuBarIconsSource: Source {
             if let self { show(icons) }
         }
     }
-    private func show(_ found: [MenuBarIcon]) {
-        guard running else { return }
+    private func show(_ found: [MenuBarIcon]) { if running { take(found) } }
+    /// Tells the bar only when something about them is different.
+    func take(_ found: [MenuBarIcon]) {
         for icon in found where !live.contains(icon.id) && icons.contains(where: { icon.saysMore(than: $0) }) {
             live.insert(icon.id)
             MenuBarArt.forget(icon)  // or the next start would show those words
