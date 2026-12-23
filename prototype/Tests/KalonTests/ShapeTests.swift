@@ -7,7 +7,7 @@ import Testing
 
 @MainActor @Suite struct Shape {
     private func files(_ folder: String) -> [URL] {
-        (FileManager.default.enumerator(at: Project.folder.appendingPathComponent("Sources/dbar/" + folder), includingPropertiesForKeys: nil)?.allObjects
+        (FileManager.default.enumerator(at: Project.folder.appendingPathComponent("Sources/Kalon/" + folder), includingPropertiesForKeys: nil)?.allObjects
             as? [URL] ?? []).filter { $0.pathExtension == "swift" }
     }
     /// SwiftUI costs megabytes as soon as it is used, so the bar never does. Panels and settings are programs of their own.
