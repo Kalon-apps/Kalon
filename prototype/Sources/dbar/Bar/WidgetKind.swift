@@ -9,6 +9,8 @@ protocol WidgetKind {
     static var needs: [Source] { get }
     /// What the mouse does unless a person's settings say otherwise.
     static var clicks: [String: String] { get }
+    /// What a right click's menu offers besides the settings.
+    static var menu: [String] { get }
     /// Long text that may be cut short when the bar gets crowded.
     static var stretches: Bool { get }
     /// What to show. nil hides the widget.
@@ -19,6 +21,7 @@ protocol WidgetKind {
 extension WidgetKind {
     static var needs: [Source] { [] }
     static var clicks: [String: String] { [:] }
+    static var menu: [String] { [] }
     static var stretches: Bool { false }
     static func content(_: Style) -> WidgetContent? { nil }
     static func view(_ style: Style) -> Widget { ContentWidget(style, self) }

@@ -32,6 +32,10 @@ class Widget: NSView {
         perform(action("click"))
         return true
     }
+    override func accessibilityPerformShowMenu() -> Bool {
+        perform(rightClick)
+        return true
+    }
     override func accessibilityChildren() -> [Any]? {
         let new = parts
         if new.map(\.name) != spokenParts.map(\.name) { spokenParts = new.map { Part($0.name, in: self) } }
@@ -135,7 +139,9 @@ class Widget: NSView {
         clicked(at: spot)
     }
     func clicked(at spot: NSPoint) { perform(action("click")) }
-    override func rightMouseDown(with event: NSEvent) { if let action = action("right_click") { perform(action) } else { super.rightMouseDown(with: event) } }
+    /// The person's own, from the widget, its group or [style]. Otherwise the widget's own menu.
+    var rightClick: String { style.config.style(name, "right_click") as? String ?? "panel.widget" }
+    override func rightMouseDown(with _: NSEvent) { perform(rightClick) }
     override func otherMouseUp(with event: NSEvent) { perform(action("middle_click")) }
     /// How far to scroll for one step.
     var scrollStep: CGFloat { 10 }

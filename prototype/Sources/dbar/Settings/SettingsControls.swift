@@ -95,7 +95,13 @@ struct SettingRow: View {
                 : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, Self.spoken($0)) }))
         case "color": ColorControl(value: v as? String ?? "", put: put)
         case "font": FontControl(value: v as? String ?? "", put: put)
-        case "action": ActionControl(value: v as? String ?? "none", put: put)
+        case "action":
+            // Without a right click of its own a widget opens its menu, which is not the same as "Nothing".
+            if s.key == "right_click", (v ?? m.config.root.get(["style", s.key])) == nil {
+                ActionControl(value: "", unset: "Its own menu", put: put)
+            } else {
+                ActionControl(value: v as? String ?? m.config.root.get(["style", s.key]) as? String ?? "none", put: put)
+            }
         case "symbol":
             HStack(spacing: 8) {
                 if let n = v as? String { Symbol(name: n) }
@@ -309,12 +315,16 @@ struct FontControl: View {
     private func title(_ f: String) -> String { ["system": "System", "mono": "System mono", "rounded": "System rounded"][f] ?? f }
 }
 struct ActionControl: View {
-    let value: String, put: (String?) -> Void
+    let value: String
+    /// What to show while nothing is chosen.
+    var unset: String? = nil
+    let put: (String?) -> Void
     @State private var custom = false
     var body: some View {
         let known = Actions.choices.first { $0.name == value }
         VStack(alignment: .trailing, spacing: 6) {
-            Picked(title: known?.title ?? "Own command", width: 240) {
+            let none = value.isEmpty ? unset : nil
+            Picked(title: known?.title ?? none ?? "Own command", width: 240) {
                 ForEach(Actions.choices.filter { $0.name != "raymarch.open" || Raymarch.installed }, id: \.name) { choice in
                     Button(choice.title) {
                         custom = false
@@ -324,7 +334,7 @@ struct ActionControl: View {
                 Divider()
                 Button("Own command…") { custom = true }
             }
-            if custom || known == nil { Entry(value: known == nil ? value : "", width: 240) { if !$0.isEmpty { put($0) } } }
+            if custom || (known == nil && none == nil) { Entry(value: known == nil ? value : "", width: 240) { if !$0.isEmpty { put($0) } } }
         }
     }
 }

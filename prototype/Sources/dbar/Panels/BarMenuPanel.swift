@@ -36,7 +36,7 @@ enum BarMenuPanel: PanelKind {
             VStack(alignment: .leading, spacing: 0) {
                 entry("About This Mac", "mac.about")
                 entry("System Settings…", "mac.settings")
-                Line()
+                MenuLine()
                 fold("Saved bars", .saved, bar ?? (bars.isEmpty ? "None" : "\(bars.count)"))
                 if open == .saved { kept }
                 position
@@ -46,10 +46,10 @@ enum BarMenuPanel: PanelKind {
                     fold("Menu bar icons", .icons, "\(icons.filter { !$0.isHidden(by: hidden) }.count) of \(icons.count)")
                     if open == .icons { pictures }
                 }
-                Line()
+                MenuLine()
                 if AppleMenuBar.canFade { toggle("Keep Apple’s menu bar away", $away, "apple_menu.toggle") }
                 if OmniWMRoom.possible { toggle("Keep OmniWM clear of the bar", $room, "omniwm_room.toggle") }
-                Line()
+                MenuLine()
                 entry("Settings…", "settings.open")
                 entry("Edit the settings file", "bar.config")
                 entry("Reload", "bar.reload")
@@ -157,8 +157,5 @@ enum BarMenuPanel: PanelKind {
             hidden = on ? hidden.filter { !names.contains($0) } : hidden + names
             for name in names { Bridges.current.icon(name, shown: on) }
         }
-    }
-    private struct Line: View {
-        var body: some View { Rectangle().fill(ink("outline_variant")).frame(height: 1).padding(.vertical, 5).padding(.horizontal, 10) }
     }
 }

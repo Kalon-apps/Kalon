@@ -2,7 +2,8 @@ import Foundation
 
 enum VolumeKind: WidgetKind {
     static let name = "volume", needs: [Source] = [SoundSource.output]
-    static let clicks = ["click": "panel.volume", "right_click": "volume.mute", "scroll_up": "volume.up", "scroll_down": "volume.down"]
+    static let clicks = ["click": "panel.volume", "scroll_up": "volume.up", "scroll_down": "volume.down"]
+    static let menu = ["volume.mute"]
 
     static func content(_ style: Style) -> WidgetContent? {
         let sound = SoundSource.output

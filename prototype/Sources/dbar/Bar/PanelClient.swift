@@ -16,6 +16,7 @@ final class PanelClient {
             toggle("script", from: view ?? BarApp.shared.bars.first?.widget(kind), widget: kind)
             return
         }
+        if kind == "widget", widget == nil { return }  // a widget's menu is nobody's without a widget
         var request = request(kind, widget, view, view?.bounds)
         if kind == "script" {
             guard let feed = FeedSource.shared.feeds[widget ?? ""], !feed.panel.isEmpty else { return }
@@ -111,6 +112,7 @@ final class PanelClient {
         case .bar(let order): BarOrder(rawValue: order).map(app.bar)
         case .note(let act, let id): app.note(act, id)
         case .held(let act): app.held(act)
+        case .put(let widget, let key, let literal): app.put(key, literal, of: widget)
         case .volume(let name, let level): app.set(volume: level, of: name)
         }
     }

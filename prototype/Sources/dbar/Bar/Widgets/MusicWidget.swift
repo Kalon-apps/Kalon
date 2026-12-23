@@ -3,8 +3,9 @@ import AppKit
 enum MusicKind: WidgetKind {
     static let name = "music", needs: [Source] = [MusicSource.shared], stretches = true
     static let clicks = [
-        "click": "panel.music", "right_click": "music.next", "middle_click": "music.toggle", "scroll_up": "volume.up", "scroll_down": "volume.down",
+        "click": "panel.music", "middle_click": "music.toggle", "scroll_up": "volume.up", "scroll_down": "volume.down",
     ]
+    static let menu = ["music.next"]
 
     static func content(_ style: Style) -> WidgetContent? {
         guard let song = MusicSource.shared.song, song.playing || style.option("hide_when", "never") != "paused" else { return nil }

@@ -26,6 +26,8 @@ enum PanelReply: Codable {
     case volume(String, Float)
     case note(NoteAct, String?)
     case held(HeldAct)
+    /// A setting of one widget, written as it stands in the file.
+    case put(widget: String, key: String, literal: String)
 }
 
 /// Which panel, and where it belongs.

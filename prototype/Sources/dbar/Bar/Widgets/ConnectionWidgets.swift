@@ -1,7 +1,7 @@
 import Foundation
 
 enum WifiKind: WidgetKind {
-    static let name = "wifi", needs: [Source] = [WifiSource.shared], clicks = ["click": "panel.wifi", "right_click": "wifi.settings"]
+    static let name = "wifi", needs: [Source] = [WifiSource.shared], clicks = ["click": "panel.wifi"], menu = ["wifi.settings"]
 
     static func content(_ style: Style) -> WidgetContent? {
         let now = WifiSource.shared.wifi
@@ -13,7 +13,7 @@ enum WifiKind: WidgetKind {
 }
 
 enum BluetoothKind: WidgetKind {
-    static let name = "bluetooth", needs: [Source] = [BluetoothSource.shared], clicks = ["click": "panel.bluetooth", "right_click": "bluetooth.settings"]
+    static let name = "bluetooth", needs: [Source] = [BluetoothSource.shared], clicks = ["click": "panel.bluetooth"], menu = ["bluetooth.settings"]
 
     static func content(_ style: Style) -> WidgetContent? {
         let connected = BluetoothSource.shared.devices.filter(\.connected)

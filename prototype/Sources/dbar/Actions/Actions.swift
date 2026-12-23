@@ -116,6 +116,8 @@ protocol Bridge {
     func set(volume: Float, of app: String)
     func note(_ act: NoteAct, _ id: String?)
     func held(_ act: HeldAct)
+    /// Changes one setting of one widget in the person's file.
+    func put(_ key: String, _ literal: String, of widget: String)
 }
 /// What goes with a message to an extension: where a slider stands, or what was typed.
 enum SentValue: Codable, Equatable {
@@ -138,4 +140,5 @@ struct NoBridge: Bridge {
     func set(volume _: Float, of _: String) {}
     func note(_: NoteAct, _: String?) {}
     func held(_: HeldAct) {}
+    func put(_: String, _: String, of _: String) {}
 }

@@ -127,4 +127,5 @@ extension PanelApp: Bridge {
     func set(volume: Float, of app: String) { reply(.volume(app, volume)) }
     func note(_ act: NoteAct, _ id: String?) { reply(.note(act, id)) }
     func held(_ act: HeldAct) { reply(.held(act)) }
+    func put(_ key: String, _ literal: String, of widget: String) { reply(.put(widget: widget, key: key, literal: literal)) }
 }

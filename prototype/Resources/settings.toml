@@ -265,6 +265,7 @@ type = "font"
 default = "system"
 [[setting]]
 in = ["style", "group", "widget", "state"]
+not = ["spacer", "control", "session"]
 section = "Text"
 key = "size"
 words = "font bigger smaller"
@@ -340,6 +341,7 @@ default = 0
 advanced = true
 [[setting]]
 in = ["style", "group", "widget"]
+not = ["workspaces", "spacer", "clock", "text"]
 section = "Icons"
 key = "icon_size"
 name = "Icon size"
@@ -585,6 +587,7 @@ default = true
 
 [[setting]]
 in = ["widget"]
+not = ["workspaces", "tray", "spacer", "clock", "text", "control", "session"]
 key = "text"
 name = "Show the text"
 section = "Text"
@@ -633,6 +636,7 @@ help = "An SF Symbol name, a Nerd Font character, or none."
 type = "symbol"
 [[setting]]
 in = ["widget"]
+not = ["workspaces", "tray", "spacer", "clock", "text", "control", "session"]
 key = "show_icon"
 name = "Show the icon"
 section = "Icons"
@@ -647,13 +651,15 @@ words = "action button mouse"
 name = "Click"
 type = "action"
 [[setting]]
-in = ["widget"]
+in = ["style", "group", "widget"]
 not = ["tray"]
 section = "Clicks"
 key = "right_click"
 words = "action button mouse"
 name = "Right-click"
+help = "Unless you choose something, it opens the widget’s own menu."
 type = "action"
+advanced = true
 [[setting]]
 in = ["widget"]
 section = "Clicks"
@@ -812,6 +818,7 @@ type = "number"
 max = 20
 step = 0.5
 default = 4.5
+advanced = true
 [[setting]]
 in = ["widget.music"]
 key = "artist"
