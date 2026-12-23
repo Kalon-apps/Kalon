@@ -23,7 +23,9 @@ import Testing
     @Test func textCanBeReadWhateverThePicture() {
         for hue in stride(from: 0.0, to: 360, by: 20) {
             for style in WallpaperColors.Style.allCases {
-                for dark in [true, false] { check(WallpaperColors.side((hue, 0.12), style, dark: dark), "\(hue) \(style) \(dark)") }
+                for dark in [true, false] {
+                    check(WallpaperColors.side(.init(hue: hue, chroma: 0.12, second: hue + 100), style, dark: dark), "\(hue) \(style) \(dark)")
+                }
             }
         }
     }
@@ -37,6 +39,34 @@ import Testing
         #expect(
             max(c.redComponent, c.greenComponent, c.blueComponent) - min(c.redComponent, c.greenComponent, c.blueComponent) < 0.06,
             "a gray picture gave \(plain)")
+    }
+    @Test func theSecondColourIsClearlyDifferent() throws {
+        let (red, blue, orange) = (Lab(red: 0.8, green: 0.15, blue: 0.1), Lab(red: 0.1, green: 0.3, blue: 0.8), Lab(red: 0.85, green: 0.3, blue: 0.1))
+        let found = WallpaperColors.strongest([Lab](repeating: red, count: 500) + [Lab](repeating: orange, count: 300) + [Lab](repeating: blue, count: 100))
+        #expect(abs(try #require(found.second) - blue.hue) < 8)
+        #expect(WallpaperColors.strongest([Lab](repeating: red, count: 500)).second == nil)
+    }
+    @Test func noTwoWaysLookTheSame() {
+        for dark in [true, false] {
+            let looks = WallpaperColors.Style.allCases.map { style in
+                let side = WallpaperColors.side(.init(hue: 40, chroma: 0.12, second: 200), style, dark: dark)
+                return ["primary", "tertiary", "surface"].map { side[$0]! }
+            }
+            #expect(Set(looks).count == looks.count)
+        }
+    }
+    @Test func aWallpaperCanHaveItsOwnWay() throws {
+        let home = Home("")
+        let own = ColorMix(config: try home.config("[theme]\nstyle = \"muted\"\n[wallpaper.own_styles]\n\"a b.jpg\" = \"vivid\"\n\"c.jpg\" = \"nonsense\"\n"))
+        #expect(own.config.problems == [] && !own.usesTool && own.names.count == 10 && own.general == "muted")
+        #expect(own.style(URL(fileURLWithPath: "/x/a b.jpg")) == "vivid" && own.style(URL(fileURLWithPath: "/x/c.jpg")) == "muted" && own.style(nil) == "muted")
+        let file = home.folder.appendingPathComponent("style")
+        let tool = ColorMix(
+            config: try home.config("[theme]\ncolors = \"/x\"\n[wallpaper]\nstyles = [\"tonal-spot\", \"neutral\"]\nstyle_file = \"\(file.path)\"\n"))
+        #expect(tool.config.problems == [] && tool.names == ["tonal-spot", "neutral"] && tool.general == "tonal-spot")
+        try tool.tellTool("neutral")
+        #expect(home.text("style") == "neutral\n" && ColorMix.title("tonal-spot") == "Tonal spot")
+        #expect(ColorMix(config: try home.config("[theme]\ncolors = \"/x\"\n")).names.isEmpty)
     }
     @Test func aFileThatIsNoPictureGivesNothing() {
         let home = Home("hello")
@@ -112,6 +142,21 @@ extension UsingTheHomeFolder {
             #expect(
                 themes.apply([]) == [] && home.text("app/themes/dbar") == nil && home.text("app/config") == "theme = old\nsize = 1\n"
                     && home.text("app/more.toml") == "[ui]\ntheme = \"mine\" # note\n" && AppThemes.active == [])
+        }
+        @Test func whetherAnAppIsInStep() throws {
+            defer { finish() }
+            let app = try theme()
+            let themes = AppThemes(all: [app], template: template)
+            #expect(themes.fit(app) == .older)
+            _ = themes.apply(["x"])
+            #expect(themes.fit(app) == .good)
+            let next = AppThemes(all: [app], template: Template(dark: ["primary": "#ff8000", "surface": "#222222"], light: template.light, isDark: true))
+            #expect(next.fit(app) == .older)
+            home.write("theme = newer\n", to: "app/config")
+            #expect(themes.fit(app) == .elsewhere)
+            home.write("theme = dbar\n", to: "app/config")
+            home.write("[ui]\ntheme = \"newer\"\n", to: "app/more.toml")
+            #expect(themes.fit(app) == .elsewhere)
         }
         @Test func aChoiceMadeSinceThenStays() throws {
             defer { finish() }

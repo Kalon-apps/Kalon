@@ -2,16 +2,44 @@ import AppKit
 
 /// Makes a whole palette, light and dark, out of a picture.
 ///
-/// One strong colour is chosen from the picture. Every role is then that colour at a fixed brightness, so text can always
+/// One strong colour is chosen from the picture, and the next one that is clearly different. Every role is then that colour at a fixed brightness, so text can always
 /// be read on what is behind it, whatever the picture looks like.
 enum WallpaperColors {
-    /// How colourful the result is.
-    enum Style: String, CaseIterable { case soft, vivid, faithful, gray }
+    /// The ways to mix colours out of what was found.
+    enum Style: String, CaseIterable { case soft, muted, vivid, faithful, duet, playful, bold, rainbow, opposite, gray }
+    /// What was found in a picture. `second` is the hue of its other strong colour, if there is one.
+    struct Source { var hue: Double, chroma: Double, second: Double? }
+    /// How far a role turns away from the picture's hue, and how colourful it is.
+    private struct Mix {
+        typealias Part = (turn: Double, chroma: Double)
+        let primary: Part, secondary: Part, tertiary: Part, surfaces: Double
+        init(_ source: Source, _ style: Style) {
+            let own = source.chroma
+            switch style {
+            case .gray: self.init((0, 0), (0, 0), (0, 0), 0)
+            case _ where own < 0.02: self.init((0, own), (0, own), (60, own), 0.003)  // a picture without colour stays without
+            case .soft: self.init((0, 0.10), (0, 0.04), (60, 0.065), 0.009)
+            case .muted: self.init((0, 0.045), (0, 0.025), (60, 0.03), 0.005)
+            case .vivid: self.init((0, 0.21), (0, 0.08), (60, 0.13), 0.014)
+            case .faithful: self.init((0, own), (0, own * 0.4), (60, own * 0.7), min(0.012, own * 0.1))
+            case .duet: self.init((0, 0.12), (0, 0.05), ((source.second ?? source.hue + 60) - source.hue, 0.12), 0.009)
+            case .playful: self.init((-50, 0.13), (-50, 0.06), (0, 0.10), 0.011)
+            case .bold: self.init((240, 0.13), (15, 0.06), (45, 0.10), 0.012)
+            case .rainbow: self.init((0, 0.15), (0, 0.05), (60, 0.09), 0)
+            case .opposite: self.init((180, 0.12), (0, 0.06), (120, 0.09), 0.009)
+            }
+        }
+        private init(_ primary: Part, _ secondary: Part, _ tertiary: Part, _ surfaces: Double) {
+            (self.primary, self.secondary, self.tertiary, self.surfaces) = (primary, secondary, tertiary, surfaces)
+        }
+    }
     static var file: URL { HomeFolder.cache.appendingPathComponent("wallpaper-colors.json") }
 
     static func palette(of picture: URL, _ style: Style) -> Data? {
-        guard let pixels = pixels(picture) else { return nil }
-        let source = strongest(pixels)
+        source(of: picture).flatMap { palette($0, style) }
+    }
+    static func source(of picture: URL) -> Source? { pixels(picture).map(strongest) }
+    static func palette(_ source: Source, _ style: Style) -> Data? {
         let all = ["dark": side(source, style, dark: true), "light": side(source, style, dark: false)]
         return JSON.data(all, [.prettyPrinted, .sortedKeys])
     }
@@ -36,7 +64,7 @@ enum WallpaperColors {
         }
     }
     /// The colour that covers much of the picture and is colourful too. A picture without colour gives almost none.
-    static func strongest(_ pixels: [Lab]) -> (hue: Double, chroma: Double) {
+    static func strongest(_ pixels: [Lab]) -> Source {
         var amount = [Double](repeating: 0, count: 36)
         var a = amount
         var b = amount
@@ -54,9 +82,13 @@ enum WallpaperColors {
             let share = count / Double(max(1, pixels.count))
             return (bin, share < 0.01 ? 0 : share * 0.7 + min(chroma, 0.16) * 2.4, chroma)
         }
-        guard let best = ranked.max(by: { $0.score < $1.score }), best.score > 0 else { return (260, 0.005) }
-        let hue = atan2(near(b, best.bin), near(a, best.bin)) * 180 / .pi
-        return (hue < 0 ? hue + 360 : hue, best.chroma)
+        func hue(_ bin: Int) -> Double {
+            let hue = atan2(near(b, bin), near(a, bin)) * 180 / .pi
+            return hue < 0 ? hue + 360 : hue
+        }
+        guard let best = ranked.max(by: { $0.score < $1.score }), best.score > 0 else { return Source(hue: 260, chroma: 0.005, second: nil) }
+        let others = ranked.filter { $0.score > 0 && (6...30).contains(abs($0.bin - best.bin)) }  // at least 60 degrees away, either way round
+        return Source(hue: hue(best.bin), chroma: best.chroma, second: others.max { $0.score < $1.score }.map { hue($0.bin) })
     }
 
     // MARK: the roles
@@ -73,28 +105,23 @@ enum WallpaperColors {
     private static let lines = [("surface_variant", 30, 90), ("on_surface_variant", 80, 30), ("outline", 60, 50), ("outline_variant", 30, 80)]
     private static let terminal = [("red", 25.0), ("green", 145), ("yellow", 90), ("blue", 255), ("magenta", 330), ("cyan", 200)]
 
-    static func side(_ source: (hue: Double, chroma: Double), _ style: Style, dark: Bool) -> [String: String] {
-        let plain = source.chroma < 0.02
-        let amounts: (Double, Double, Double, Double) =
-            switch style {  // primary, secondary, tertiary, surfaces
-            case .gray: (0, 0, 0, 0)
-            case _ where plain: (source.chroma, source.chroma, source.chroma, 0.003)
-            case .soft: (0.10, 0.04, 0.065, 0.009)
-            case .vivid: (0.21, 0.08, 0.13, 0.014)
-            case .faithful: (source.chroma, source.chroma * 0.4, source.chroma * 0.7, min(0.012, source.chroma * 0.1))
-            }
+    static func side(_ source: Source, _ style: Style, dark: Bool) -> [String: String] {
+        let mix = Mix(source, style)
         var all: [String: String] = [:]
         let hue = source.hue
         func pick(_ tones: (String, Int, Int)) -> Double { Double(dark ? tones.1 : tones.2) }
-        for (name, hue, chroma) in [("primary", hue, amounts.0), ("secondary", hue, amounts.1), ("tertiary", hue + 60, amounts.2), ("error", 27, 0.19)] {
+        for (name, hue, chroma) in [
+            ("primary", hue + mix.primary.turn, mix.primary.chroma), ("secondary", hue + mix.secondary.turn, mix.secondary.chroma),
+            ("tertiary", hue + mix.tertiary.turn, mix.tertiary.chroma), ("error", 27, 0.19),
+        ] {
             for tones in accents where name != "error" || !tones.0.contains("fixed") {
                 all[tones.0.isEmpty ? name : tones.0.contains("*") ? tones.0.replacingOccurrences(of: "*", with: name) : tones.0 + name] = Lab.hex(
                     tone: pick(tones), chroma: chroma, hue: hue)
             }
         }
-        for tones in surfaces { all[tones.0] = Lab.hex(tone: pick(tones), chroma: amounts.3, hue: hue) }
-        for tones in lines { all[tones.0] = Lab.hex(tone: pick(tones), chroma: amounts.3 * 1.8, hue: hue) }
-        all["inverse_primary"] = Lab.hex(tone: dark ? 40 : 80, chroma: amounts.0, hue: hue)
+        for tones in surfaces { all[tones.0] = Lab.hex(tone: pick(tones), chroma: mix.surfaces, hue: hue) }
+        for tones in lines { all[tones.0] = Lab.hex(tone: pick(tones), chroma: mix.surfaces * 1.8, hue: hue) }
+        all["inverse_primary"] = Lab.hex(tone: dark ? 40 : 80, chroma: mix.primary.chroma, hue: hue + mix.primary.turn)
         for (name, own) in terminal {  // red stays red, but leans towards the picture
             let away = (hue - own + 540).truncatingRemainder(dividingBy: 360) - 180
             let turned = own + max(-12, min(12, away * 0.4))

@@ -1023,8 +1023,15 @@ words = "scheme vivid saturation pastel material"
 name = "Colours of the wallpaper"
 help = "Faithful stays closest to the picture."
 type = "choice"
-options = ["soft", "vivid", "faithful", "gray"]
+options = ["soft", "muted", "vivid", "faithful", "duet", "playful", "bold", "rainbow", "opposite", "gray"]
 default = "soft"
+hidden = true
+[[setting]]
+in = ["theme"]
+key = "favorites"
+type = "list"
+default = []
+hidden = true
 [[setting]]
 in = ["theme"]
 key = "apps"
@@ -1067,10 +1074,43 @@ advanced = true
 in = ["wallpaper"]
 key = "preview"
 name = "Command that reads a picture's colours"
-help = "For a tool of your own. It gets the image as $1 and prints colours the way matugen does. Empty: dbar does it."
+help = "For a tool of your own. It gets the image as $1, a colour mode as $2, and prints colours the way matugen does. Empty: dbar does it."
 type = "text"
 default = ""
 advanced = true
+[[setting]]
+in = ["wallpaper"]
+key = "styles"
+name = "Colour modes of your tool"
+help = "The names it knows, separated by commas."
+type = "list"
+default = []
+advanced = true
+[[setting]]
+in = ["wallpaper"]
+key = "style_file"
+name = "File with the chosen colour mode"
+help = "dbar writes one of those names into it, and your tool reads it."
+type = "text"
+default = ""
+advanced = true
+[[setting]]
+in = ["wallpaper"]
+key = "style"
+type = "text"
+default = ""
+hidden = true
+[[setting]]
+in = ["wallpaper"]
+key = "own_styles"
+type = "icons"
+hidden = true
+[[setting]]
+in = ["wallpaper"]
+key = "favorites"
+type = "list"
+default = []
+hidden = true
 [[setting]]
 in = ["wallpaper"]
 key = "apps"

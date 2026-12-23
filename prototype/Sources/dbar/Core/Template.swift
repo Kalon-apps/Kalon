@@ -9,6 +9,15 @@ struct Template {
         var errorDescription: String? { what }
     }
 
+    init(dark: [String: String], light: [String: String], isDark: Bool) { (self.dark, self.light, self.isDark) = (dark, light, isDark) }
+    /// nil when it is not a palette.
+    init?(_ palette: Data, isDark: Bool) {
+        guard let sides = Palette.read(palette), let dark = sides["dark"] as? [String: String], let light = sides["light"] as? [String: String] else {
+            return nil
+        }
+        self.init(dark: dark, light: light, isDark: isDark)
+    }
+
     func fill(_ text: String) throws -> String {
         if text.contains("<*") { throw Problem(what: "This template uses blocks (<* … *>), which dbar does not know.") }
         return try text.replacing(#/\{\{\s*([^{}\n]+?)\s*\}\}/#) { try value(String($0.1)) }

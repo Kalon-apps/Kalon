@@ -14,8 +14,8 @@ struct Theme {
     var roles: [String: NSColor] = [:]
     let dark: Bool
 
-    init(config: Config, file: URL? = nil, data given: Data? = nil) {
-        dark = Theme.isDark(config)
+    init(config: Config, file: URL? = nil, data given: Data? = nil, dark side: Bool? = nil) {
+        dark = side ?? Theme.isDark(config)
         let fallback =
             dark
             ? [

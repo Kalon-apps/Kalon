@@ -121,6 +121,17 @@ struct AppThemes {
         }
         return problems
     }
+    enum Fit: Equatable { case good, older, elsewhere }
+    /// Whether the app's files say now what they should, and whether its settings still ask for them.
+    func fit(_ theme: AppTheme) -> Fit {
+        let written = try? theme.files.allSatisfy { try template.fill(theme.text($0)) == SettingsFile(HomeFolder.full($0.to)).read() }
+        guard written == true else { return .older }
+        func read(_ file: String) -> String { (try? SettingsFile(HomeFolder.full(file)).read()) ?? "" }
+        let asks =
+            theme.line.map { read($0.file).components(separatedBy: "\n").contains($0.text) } ?? true
+            && theme.values.allSatisfy { (try? Toml.parse(read($0.file)))?.get($0.table + [$0.key]) as? String == $0.value }
+        return asks ? .good : .elsewhere
+    }
     private func save(_ text: String, to path: String) throws -> Bool {
         let file = SettingsFile(HomeFolder.full(path))
         let old = try file.read()

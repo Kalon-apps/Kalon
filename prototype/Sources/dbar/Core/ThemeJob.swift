@@ -25,19 +25,18 @@ enum ThemeJob {
         }
         var problems: [String] = []
         if makesOwn(config) {
-            let style = WallpaperColors.Style(rawValue: config.str("theme", "style")) ?? .soft
-            if let picture = given.map({ URL(fileURLWithPath: $0) }) ?? wallpaper, let data = WallpaperColors.palette(of: picture, style) {
+            let picture = given.map { URL(fileURLWithPath: $0) } ?? wallpaper
+            let style = WallpaperColors.Style(rawValue: ColorMix(config: config).style(picture)) ?? .soft
+            if let data = picture.flatMap({ WallpaperColors.palette(of: $0, style) }) {
                 if data != (try? Data(contentsOf: WallpaperColors.file)) { try? data.write(to: WallpaperColors.file, options: .atomic) }
             } else {
                 problems.append("The wallpaper could not be read.")
             }
         }
         let colors = Theme.file(config)
-        if let data = try? Data(contentsOf: colors), let sides = Palette.read(data), let dark = sides["dark"] as? [String: String],
-            let light = sides["light"] as? [String: String]
-        {
-            let isDark = Theme.isDark(config)
-            problems += AppThemes(all: AppTheme.all(config.dir), template: Template(dark: dark, light: light, isDark: isDark)).apply(chosen(config))
+        if let data = try? Data(contentsOf: colors), let template = Template(data, isDark: Theme.isDark(config)) {
+            let isDark = template.isDark
+            problems += AppThemes(all: AppTheme.all(config.dir), template: template).apply(chosen(config))
             let command = config.str("theme", "command")
             let mark = folder.appendingPathComponent("theme-command")
             let now = Data((command + (isDark ? "1" : "0")).utf8) + data
