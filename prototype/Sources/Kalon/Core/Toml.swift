@@ -22,6 +22,14 @@ struct Toml {
     private var defined: Set<[String]> = [], closed: Set<[String]> = []
 
     static func parse(_ text: String) throws -> Table { try Toml(text).root }
+    /// What stands in a table, in the order of the file.
+    func names(in table: String) -> [String] {
+        let places = sections.map { (at: $0.line.lowerBound, path: $0.path) } + entries.map { (at: $0.statement.lowerBound, path: $0.path) }
+        var seen = Set<String>()
+        return places.sorted { $0.at < $1.at }.compactMap { place in
+            place.path.count > 1 && place.path[0] == table && seen.insert(place.path[1]).inserted ? place.path[1] : nil
+        }
+    }
 
     init(_ text: String) throws {
         bytes = Array(text.utf8)

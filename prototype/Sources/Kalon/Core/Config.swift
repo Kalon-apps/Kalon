@@ -4,18 +4,40 @@ func number(_ v: Any?) -> CGFloat? { (v as? Double).map { CGFloat($0) } }
 
 /// Settings = built-in defaults, then the chosen look file, then the user's file on top.
 struct Config {
-    let root: Table, dir: URL
+    private(set) var root: Table
+    let dir: URL
     /// What applies when the user's file says nothing: the look over the defaults.
     let base: Table, user: Table
     /// Mistakes in the user's file. The settings they are in are left out of `user`.
     let problems: [String]
+    /// The bar that "bar" is about here, and the names of all, the main one first. More in Bars.swift.
+    private(set) var name = Config.main
+    let names: [String]
+    private let mainBar: Table
 
-    init(file: SettingsFile) throws { self.init(user: try Toml.parse(file.read()), dir: file.url.deletingLastPathComponent()) }
-    init(user given: Table, dir: URL) {
+    init(file: SettingsFile) throws { self.init(user: try Toml(file.read()), dir: file.url.deletingLastPathComponent()) }
+    init(user file: Toml, dir: URL) { self.init(user: file.root, dir: dir, order: file.names(in: "bars")) }
+    /// `order` is that of the bars in the file, which a table does not know.
+    init(user given: Table, dir: URL, order: [String] = []) {
         self.dir = dir
         (user, problems) = SettingsList.check(given, in: dir)
         base = Config.look(user.get(["bar", "look"]) as? String ?? "flat", dir).merged(over: SettingsList.defaults)
         root = user.merged(over: base)
+        mainBar = root["bar"] as? Table ?? [:]
+        let others = Set((user["bars"] as? Table ?? [:]).keys)
+        names = [Config.main] + order.filter(others.contains) + others.subtracting(order).sorted()
+        findGroups()
+    }
+    /// The same settings, as another bar has them.
+    init?(_ all: Config, bar name: String) {
+        guard all.names.contains(name) else { return nil }
+        self = all
+        self.name = name
+        root["bar"] = name == Config.main ? mainBar : Config.bar(user.get(["bars", name]) as? Table ?? [:], under: mainBar)
+        findGroups()
+    }
+    private mutating func findGroups() {
+        (groupOf, alone) = ([:], [])
         for side in ["left", "center", "right"] {
             for group in groups(side) {
                 if let name = group.name {
@@ -75,7 +97,7 @@ struct Config {
         let name = own("music", "player") as? String ?? "spotify"
         return name == "spotify" ? MusicSource.spotify : name
     }
-    var watchesScreen: Bool { widgets.contains { type($0) == "privacy" && own($0, "screen") as? Bool == true } }
+    var watchesScreen: Bool { inUse.contains { type($0) == "privacy" && own($0, "screen") as? Bool == true } }
     func own(_ w: String, _ k: String) -> Any? { root.get(["widget", w, k]) }
     /// The palettes or wallpapers that come first, by the name of their file.
     func favorites(_ table: String) -> [String] { (root.get([table, "favorites"]) as? [Any] ?? []).compactMap { $0 as? String } }
@@ -97,7 +119,7 @@ struct Config {
 
     /// Every file that decides what the bar shows, besides the settings themselves.
     var files: [URL] {
-        let used = Set(widgets).filter { type($0) == "extension" }.sorted().map { dir.appendingPathComponent("extensions/\($0)") }
+        let used = Set(inUse).filter { type($0) == "extension" }.sorted().map { dir.appendingPathComponent("extensions/\($0)") }
         return [Theme.file(self), lookFile] + used.flatMap { [$0.appendingPathComponent("extension.toml"), $0.appendingPathComponent("main.lua")] }
     }
 
@@ -110,6 +132,7 @@ struct Config {
             return (nil, [n])
         }
     }
+    /// Those of this bar.
     var widgets: [String] { ["left", "center", "right"].flatMap { groups($0).flatMap(\.widgets) } }
     private(set) var groupOf: [String: String] = [:]
 

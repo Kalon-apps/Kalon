@@ -40,5 +40,5 @@ final class Home {
         try! Data(text.utf8).write(to: url)
     }
     func text(_ path: String = "kalon.toml") -> String? { try? String(contentsOf: folder.appendingPathComponent(path), encoding: .utf8) }
-    func config(_ text: String) throws -> Config { Config(user: try Toml.parse(text), dir: folder) }
+    func config(_ text: String) throws -> Config { Config(user: try Toml(text), dir: folder) }
 }

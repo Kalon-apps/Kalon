@@ -3,12 +3,19 @@
 # in: where the setting may be used. bar, style, group, widget, state, panel, theme, wallpaper, or one widget type (widget.clock).
 
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "position"
 name = "Screen edge"
 type = "choice"
 options = ["top", "bottom", "left", "right"]
 default = "top"
+hidden = true
+[[setting]]
+in = ["bar", "bars"]
+key = "enabled"
+name = "This bar is there"
+type = "switch"
+default = true
 hidden = true
 [[setting]]
 in = ["bar"]
@@ -33,19 +40,19 @@ name = "Start when you log in"
 type = "switch"
 default = false
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "left"
 type = "layout"
 default = ["clock", "workspaces", "music"]
 hidden = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "center"
 type = "layout"
 default = []
 hidden = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "right"
 type = "layout"
 default = ["modes", "privacy", "tray", "brightness", "volume", "wifi", "control", "battery"]
@@ -79,7 +86,7 @@ type = "number"
 max = 60
 default = 14
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "See-through"
 key = "background_opacity"
 words = "transparency transparent see-through translucent alpha"
@@ -90,7 +97,7 @@ max = 1
 step = 0.05
 default = 1
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "See-through"
 key = "blur"
 words = "glass frosted transparency"
@@ -99,7 +106,7 @@ help = "Shows once the bar is partly see-through."
 type = "switch"
 default = false
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Size and place"
 key = "thickness"
 words = "height size"
@@ -109,7 +116,7 @@ min = 22
 max = 60
 default = 32
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Size and place"
 key = "margin"
 words = "spacing margin outer top gap"
@@ -118,7 +125,7 @@ type = "number"
 max = 30
 default = 0
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Size and place"
 key = "margin_ends"
 words = "spacing margin"
@@ -128,7 +135,7 @@ max = 400
 default = 0
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Size and place"
 key = "padding"
 words = "spacing padding"
@@ -138,7 +145,7 @@ max = 40
 default = 8
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Size and place"
 key = "gap"
 words = "spacing gap"
@@ -148,7 +155,7 @@ max = 30
 default = 2
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Surface"
 key = "background"
 name = "Background"
@@ -156,7 +163,7 @@ type = "color"
 default = "surface"
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "opacity"
 words = "transparency transparent see-through translucent alpha fade"
 name = "Opacity of everything"
@@ -169,7 +176,7 @@ step = 0.05
 default = 1
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Surface"
 key = "radius"
 words = "round radius pill"
@@ -178,7 +185,7 @@ type = "number"
 max = 30
 default = 0
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "corners"
 words = "round radius"
 name = "Round which corners"
@@ -188,7 +195,7 @@ options = ["all", "top", "bottom", "left", "right"]
 default = "all"
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Surface"
 key = "border"
 words = "outline line stroke"
@@ -197,7 +204,7 @@ type = "color"
 default = "none"
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Surface"
 key = "border_width"
 words = "outline thickness"
@@ -208,7 +215,7 @@ step = 0.5
 default = 1
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Surface"
 key = "shadow"
 words = "depth"
@@ -217,7 +224,7 @@ type = "switch"
 default = false
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 section = "Movement"
 key = "animation"
 words = "speed duration transition"
@@ -229,7 +236,7 @@ step = 0.02
 default = 0.22
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "auto_hide"
 words = "autohide"
 name = "Hide until the pointer touches the edge"
@@ -237,7 +244,7 @@ section = "When it shows"
 type = "switch"
 default = false
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "fullscreen"
 name = "Show over full-screen apps"
 section = "When it shows"
@@ -245,13 +252,12 @@ type = "switch"
 default = false
 advanced = true
 [[setting]]
-in = ["bar"]
+in = ["bar", "bars"]
 key = "screens"
 words = "monitor display"
 name = "Screens"
 section = "When it shows"
-type = "choice"
-options = ["all", "main"]
+type = "screens"
 default = "all"
 advanced = true
 

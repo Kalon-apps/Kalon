@@ -38,6 +38,8 @@ enum SettingsList {
     static func of(_ place: String) -> [Setting] { all.filter { $0.places.contains(place) } }
     /// How the bar looks, and when it starts, are on different pages.
     static let look = of("bar").filter { $0.section != "Starting" }
+    /// The same for a bar beside the main one. What is about the whole program is left out.
+    static let looksOfOne = of("bars")
     static let starting = of("bar").filter { $0.section == "Starting" }  // on its own line: Swift 6.3 gives two closures in one declaration the same code
     /// Shared widget settings, without those this kind of widget describes in its own way or has no use for.
     static func shared(with type: String) -> [Setting] {
@@ -82,7 +84,8 @@ enum SettingsList {
             "# Every setting, for reference. Written by build.sh from the settings list; the bar does not read it.\n# Most specific wins: a widget's state > the widget > its group > [style] > the look file.\n"
         let titles =
             [
-                ("bar", "[bar]"), ("style", "[style]   # all of these also work in [group.NAME] and [widget.NAME]"), ("group", "[group.NAME]"),
+                ("bar", "[bar]"), ("bars", "[bars.NAME]   # one more bar, as many as you like. What it does not say it takes from [bar], except its widgets"),
+                ("style", "[style]   # all of these also work in [group.NAME] and [widget.NAME]"), ("group", "[group.NAME]"),
                 ("widget", "[widget.NAME]"),
             ]
             + [
@@ -98,7 +101,7 @@ enum SettingsList {
             ]
         for (place, title) in titles {
             out += "\n\(title)\n"
-            for s in of(place) where s.name != s.key || place == "bar" {
+            for s in of(place) where s.name != s.key || ["bar", "bars"].contains(place) {
                 if ["group", "widget", "state"].contains(place), s.places.contains("style") { continue }
                 let sample: Any =
                     s.fallback

@@ -94,7 +94,7 @@ final class SettingsModel: ObservableObject {
     private func read() {
         do {
             text = try file.read()
-            config = Config(user: try Toml.parse(text), dir: dir)
+            config = Config(user: try Toml(text), dir: dir)
             problem = config.problems.first
         } catch { problem = (error as? TomlError).map { "Line \($0.line) of the settings file: \($0.message)" } ?? error.localizedDescription }
         Skin.use(config)

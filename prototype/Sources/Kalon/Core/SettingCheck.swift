@@ -12,6 +12,11 @@ extension Setting {
                     ? "must be between \(TomlEdit.literal(limit.lowerBound)) and \(TomlEdit.literal(limit.upperBound))" : "needs a number without quotes"
         case "spacing": return (value as? [Any] ?? [value]).allSatisfy { Self.fits($0, limit) } ? nil : "needs a number, or a list of numbers"
         case "choice": return (value as? String).map(options.contains) == true ? nil : "can be " + options.map { "“\($0)”" }.joined(separator: ", ")
+        case "screens":
+            let names = value as? [Any] ?? [value]
+            guard names.allSatisfy({ $0 is String }) else { return "needs “all”, “main” or the names of screens" }
+            // A name nobody knows may be a screen that is not connected. This one is a slip of the finger.
+            return names.contains { ($0 as? String).map { $0.count == 4 && $0 != "main" && $0.sorted() == "main".sorted() } == true } ? "has an unknown name. Did you mean “main”?" : nil
         case "color":
             return (value as? String).map(Theme.isColor) == true ? nil : "needs a colour such as \"primary\", \"primary/0.5\", \"#ff8800\" or \"none\""
         case "duration":
@@ -63,6 +68,10 @@ extension SettingsList {
             return table.reduce(into: Table()) { good, item in
                 if also.contains(item.key) { return }
                 guard let setting = names[item.key] else {
+                    if let hint = Bars.hint(item.key, item.value, in: place) {
+                        problems.append(hint)
+                        return
+                    }
                     let near = (names.keys + also).min { (distance(item.key, $0), $0) < (distance(item.key, $1), $1) }
                     problems.append(
                         "“\(item.key)” in [\(place)] is not a setting" + (near.flatMap { distance(item.key, $0) <= 3 ? ". Did you mean “\($0)”?" : nil } ?? ""))
@@ -86,7 +95,13 @@ extension SettingsList {
                 good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, widget in
                     all[widget.key] = self.widget(widget.key, widget.value, folder, clean)
                 }
-            default: problems.append("[\(name)] is not a section")
+            case "bars":
+                good[name] = (value as? Table ?? [:]).reduce(into: Table()) { all, bar in
+                    if let wrong = Bars.problem(bar.key, bar.value) { problems.append(wrong) } else { all[bar.key] = clean(bar.value, of(name), "bars.\(bar.key)") }
+                }
+            default:
+                let near = (sections + ["bars", "group", "widget"]).min { distance(name, $0) < distance(name, $1) }
+                problems.append("[\(name)] is not a section" + (near.flatMap { distance(name, $0) < 3 ? ". Did you mean “\($0)”?" : nil } ?? ""))
             }
         }
         return (good, problems.sorted())

@@ -1,0 +1,47 @@
+import Foundation
+
+/// Any number of bars. `[bar]` is the main one, and each `[bars.NAME]` is one more.
+///
+/// The settings of one bar are a Config in which "bar" says what applies to that one. Whoever draws a bar, or a panel at it,
+/// reads them as if there were no others.
+extension Config {
+    static let main = "main"
+    /// The main one, then the others as they stand in the file.
+    var bars: [Config] { names.compactMap(bar) }
+    func bar(_ name: String) -> Config? { Config(self, bar: name) }
+    var isMain: Bool { name == Self.main }
+
+    /// The widgets of all bars that are switched on, each once.
+    var inUse: [String] {
+        var seen = Set<String>()
+        return bars.filter { $0.flag("bar", "enabled") }.flatMap(\.widgets).filter { seen.insert($0).inserted }
+    }
+
+    /// A bar has what the main one has, except what it says itself and what only one bar can have: its widgets, and whether it is there.
+    static func bar(_ own: Table, under main: Table) -> Table {
+        own.merged(over: main.merging(["enabled": true, "left": [Any](), "center": [Any](), "right": [Any]()]) { $1 })
+    }
+
+    /// "all", "main", or names of screens. A part of a name is enough.
+    func isOn(screen: @autoclosure () -> String, isMain: Bool) -> Bool {
+        let wish = root.get(["bar", "screens"])
+        return (wish as? [Any] ?? [wish ?? "all"]).compactMap { $0 as? String }.contains {
+            $0 == "all" || ($0 == "main" ? isMain : !$0.isEmpty && screen().localizedCaseInsensitiveContains($0))
+        }
+    }
+}
+
+/// What can be wrong about the sections of bars, besides the settings in them.
+enum Bars {
+    static func problem(_ name: String, _ value: Any) -> String? {
+        if name == Config.main { return "The bar “main” is the one in [bar]. Write its settings there, or choose another name" }
+        guard value is Table else { return "“\(name)” in [bars] needs the name of a bar around it, as in [bars.side]" }
+        return Shelf.safe(name) == nil ? "The bar “\(name)” needs a name without “/” that does not start with a dot" : nil
+    }
+    /// A real setting in the wrong place.
+    static func hint(_ key: String, _ value: Any, in place: String) -> String? {
+        if place == "bar", value is Table { return "[bar.\(key)] is written [bars.\(key)]" }
+        guard place.hasPrefix("bars."), SettingsList.of("bar").contains(where: { $0.key == key }) else { return nil }
+        return "“\(key)” in [\(place)] is about all bars. It belongs in [bar]"
+    }
+}
