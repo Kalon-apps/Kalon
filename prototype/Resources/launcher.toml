@@ -287,7 +287,7 @@ name = "The bar's own commands"
 help = "“night” finds Night Shift on or off. They count as your own commands, so those are switched on with them."
 section = "What you can find"
 on = ["show.own_commands"]
-hides = "script:lua:dbar-"
+hides = "script:lua:kalon-"
 words = "dbar status bar"
 [[row]]
 key = "launcher"

@@ -9,7 +9,7 @@ extension SettingsModel {
         var all: [String: String] = [:]
         func add(_ action: String, _ title: String, _ symbol: String, words: String = "", about: String = "", hint: String? = nil) {
             let parts = (action + " " + words).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
-            let file = "dbar-do-" + String(parts.joined(separator: "-").filter { $0.isASCII }.prefix(150))
+            let file = "kalon-do-" + String(parts.joined(separator: "-").filter { $0.isASCII }.prefix(150))
             let asked = hint == nil ? LauncherCommands.quoted(action) : LauncherCommands.quoted(action + ".") + " .. " + LauncherCommands.typed
             all[file] = LauncherCommands.command(
                 name: title, about: "\(about.isEmpty ? "Also called " + parts.joined(separator: " ") + "." : about) Done by the dbar status bar.",

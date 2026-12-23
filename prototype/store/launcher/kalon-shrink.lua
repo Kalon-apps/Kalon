@@ -7,5 +7,5 @@ output = "notify"
 timeout = 900
 ]]
 -- Copy the file in Finder first (⌘C). The small copy lands beside it and is ready to paste.
-local said, why, partly = @LAUNCHER@.exec({"@DBAR@", "shrink", @LAUNCHER@.query})
+local said, why, partly = @LAUNCHER@.exec({"@KALON@", "shrink", @LAUNCHER@.query})
 return said or (partly and partly ~= "" and partly) or why

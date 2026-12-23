@@ -4,4 +4,4 @@ description = "Open dbar's control center: Wi-Fi, Bluetooth, volume, brightness 
 symbol = "switch.2"
 output = "silent"
 ]]
-@LAUNCHER@.exec({"@DBAR@", "do", "panel.control"})
+@LAUNCHER@.exec({"@KALON@", "do", "panel.control"})

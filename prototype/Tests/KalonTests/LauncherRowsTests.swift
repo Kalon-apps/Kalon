@@ -75,7 +75,7 @@ extension TheLauncherFile {
         }
 
         // MARK: the bar's own commands
-        private let bars = "script:lua:dbar-"
+        private let bars = "script:lua:kalon-"
         @Test func theBarsCommandsAreOneSwitch() async throws {
             let model = await model("[show]\nhide = [\"script:lua:work-\", \"spotify:\"]\n")
             model.launcherCommands(true)

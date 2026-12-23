@@ -10,7 +10,7 @@ import Testing
         #expect(Project.ready)
         home.write("name = \"Hello\"\nicon = \"hand.wave\"\ndescription = \"Says hello.\"\n", to: "extensions/hello/extension.toml")
         home.write("name = \"Away\"\n", to: "extensions/away/extension.toml")
-        all = SettingsModel(file: home.file).actionCommands(program: "/a \"b\"/dbar", beside: Project.store)
+        all = SettingsModel(file: home.file).actionCommands(program: "/a \"b\"/kalon", beside: Project.store)
     }
     private func head(_ text: String) throws -> Table {
         try Toml.parse(text.components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[thyra\n", with: ""))
@@ -44,7 +44,7 @@ import Testing
         var names = Set<String>()
         for (file, text) in all {
             #expect(
-                file.hasPrefix("dbar-do-") && file.count < 200 && file.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0)) }, "\(file)"
+                file.hasPrefix("kalon-do-") && file.count < 200 && file.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0)) }, "\(file)"
             )
             let said = try head(text)
             let name = try #require(said["name"] as? String)
@@ -52,7 +52,7 @@ import Testing
             #expect((said["description"] as? String)?.isEmpty == false && ["silent"].contains(said["output"] as? String), "\(name)")
             let symbol = try #require(said["symbol"] as? String)
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(name): there is no picture \(symbol)")
-            #expect(text.contains("thyra.exec({\"/a \\\"b\\\"/dbar\", \"do\", "))
+            #expect(text.contains("thyra.exec({\"/a \\\"b\\\"/kalon\", \"do\", "))
             #expect((said["argument"] != nil) == text.contains("thyra.query"), "\(name)")
         }
     }
@@ -61,9 +61,9 @@ import Testing
     @Test func wordsOfAnExtensionStayWords() throws {
         home.write("name = \"]]]os.execute('evil')--\"\ndescription = \"]]\\nos.execute('evil')\"\nicon = \"a]]b\"\n", to: "extensions/hello/extension.toml")
         let text = try #require(
-            SettingsModel(file: home.file).actionCommands(program: "/dbar", beside: Project.store).values.first { $0.contains("panel.hello") })
+            SettingsModel(file: home.file).actionCommands(program: "/kalon", beside: Project.store).values.first { $0.contains("panel.hello") })
         let parts = text.components(separatedBy: "]]")
-        #expect(parts.count == 2 && parts[1] == "\nthyra.exec({\"/dbar\", \"do\", \"panel.hello\"})\n", "\(text)")
+        #expect(parts.count == 2 && parts[1] == "\nthyra.exec({\"/kalon\", \"do\", \"panel.hello\"})\n", "\(text)")
         #expect((try head(text)["description"] as? String)?.contains("evil") == true)
     }
 
@@ -128,17 +128,17 @@ extension TheLauncherFile {
             Set((try? FileManager.default.contentsOfDirectory(atPath: LauncherCommands.folder.path)) ?? [])
         }
         private func connect(_ more: [String: String]) throws {
-            try LauncherCommands.connect(store: Project.store, bar: "/dbar", settings: "/settings", looks: [], palettes: [], more: more)
+            try LauncherCommands.connect(store: Project.store, bar: "/kalon", settings: "/settings", looks: [], palettes: [], more: more)
         }
         @Test func comeAndGoWithoutTouchingYours() throws {
             home.write("return 1\n", to: "thyra/commands/mine.lua")
-            home.write("return 2\n", to: "thyra/commands/dbar-mine.lua")
-            home.write("return 3\n", to: "thyra/commands/dbar-do-notes.txt")
-            let yours: Set = ["mine.lua", "dbar-mine.lua", "dbar-do-notes.txt"]
-            try connect(["dbar-do-old": "return 1", "dbar-set-gap": "return 1"])
-            #expect(files.isSuperset(of: yours.union(["dbar-do-old.lua", "dbar-set-gap.lua", "dbar-toggle.lua"])))
-            try connect(["dbar-do-new": "return 1", "dbar-set-gap": "return 1"])
-            #expect(files.contains("dbar-do-new.lua") && files.contains("dbar-set-gap.lua") && !files.contains("dbar-do-old.lua"))
+            home.write("return 2\n", to: "thyra/commands/kalon-mine.lua")
+            home.write("return 3\n", to: "thyra/commands/kalon-do-notes.txt")
+            let yours: Set = ["mine.lua", "kalon-mine.lua", "kalon-do-notes.txt"]
+            try connect(["kalon-do-old": "return 1", "kalon-set-gap": "return 1"])
+            #expect(files.isSuperset(of: yours.union(["kalon-do-old.lua", "kalon-set-gap.lua", "kalon-toggle.lua"])))
+            try connect(["kalon-do-new": "return 1", "kalon-set-gap": "return 1"])
+            #expect(files.contains("kalon-do-new.lua") && files.contains("kalon-set-gap.lua") && !files.contains("kalon-do-old.lua"))
             LauncherCommands.disconnect(store: Project.store)
             #expect(files == yours)
         }
@@ -148,7 +148,7 @@ extension TheLauncherFile {
             let model = SettingsModel(file: home.file)
             model.store = Project.store
             model.launcherCommands(true)
-            #expect(files.count > 150 && files.allSatisfy { $0.hasPrefix("dbar-") })
+            #expect(files.count > 150 && files.allSatisfy { $0.hasPrefix("kalon-") })
             var said: String?
             let folder = home.folder.path
             let program = try #require(LauncherApp.program)
@@ -166,8 +166,8 @@ extension TheLauncherFile {
         /// One line for each would bury the person's own commands in the Settings app.
         @Test func doNotFillTheListsOfTheSettingsApp() throws {
             home.write("return 1\n", to: "thyra/commands/mine.lua")
-            try connect(["dbar-do-old": "return 1", "dbar-set-gap": "return 1"])
-            #expect(Launcher.files.map(\.id).contains("mine") && !Launcher.files.contains { $0.id.hasPrefix("dbar-do-") || $0.id.hasPrefix("dbar-set-") })
+            try connect(["kalon-do-old": "return 1", "kalon-set-gap": "return 1"])
+            #expect(Launcher.files.map(\.id).contains("mine") && !Launcher.files.contains { $0.id.hasPrefix("kalon-do-") || $0.id.hasPrefix("kalon-set-") })
         }
     }
 }

@@ -25,22 +25,22 @@ extension UsingTheHomeFolder {
         @Test func onlyWhatTheBarCanDoComesByItself() {
             with { model, count in
                 model.launcherCommands(true)
-                #expect(count("dbar-do-") > 50 && count("dbar-set-") == 0)
-                #expect(count("dbar-change") == 1)  // any setting can still be changed by typing it
+                #expect(count("kalon-do-") > 50 && count("kalon-set-") == 0)
+                #expect(count("kalon-change") == 1)  // any setting can still be changed by typing it
             }
         }
         @Test func theSwitchAddsThemAndTakesThemAway() throws {
             try with { model, count in
                 model.launcherCommands(true)
-                let actions = count("dbar-do-")
+                let actions = count("kalon-do-")
                 func one() throws -> AddOn { try #require(model.addOns.first { $0.id == "bar-settings" }) }
                 #expect(try !model.isOn(one()))
                 try model.turn(one(), on: true)
-                #expect(try model.isOn(one()) && count("dbar-set-") > 50 && count("dbar-do-") == actions)
+                #expect(try model.isOn(one()) && count("kalon-set-") > 50 && count("kalon-do-") == actions)
                 model.launcherCommands(true)  // as it is done after each start
-                #expect(count("dbar-set-") > 50)
+                #expect(count("kalon-set-") > 50)
                 try model.turn(one(), on: false)
-                #expect(try !model.isOn(one()) && count("dbar-set-") == 0 && count("dbar-do-") == actions)
+                #expect(try !model.isOn(one()) && count("kalon-set-") == 0 && count("kalon-do-") == actions)
             }
         }
         /// They need the others: without those nothing of the bar is in the launcher.
@@ -49,9 +49,9 @@ extension UsingTheHomeFolder {
                 let settings = try #require(model.addOns.first { $0.id == "bar-settings" })
                 let actions = try #require(model.addOns.first { $0.id == "bar-commands" })
                 model.turn(settings, on: true)
-                #expect(model.isOn(actions) && count("dbar-set-") > 50)
+                #expect(model.isOn(actions) && count("kalon-set-") > 50)
                 model.turn(actions, on: false)
-                #expect(!model.isOn(settings) && count("dbar-") == 0)
+                #expect(!model.isOn(settings) && count("kalon-") == 0)
             }
         }
     }

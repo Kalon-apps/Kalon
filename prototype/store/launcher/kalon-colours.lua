@@ -15,5 +15,5 @@ for _, n in ipairs(names) do
   if typed ~= "" and plain:sub(1, #typed) == typed then hit, count = n, count + 1 end
 end
 if count ~= 1 then return "Choose one of: " .. table.concat(names, ", ") end
-@LAUNCHER@.exec({"@DBAR@", "do", "bar.colors." .. hit})
+@LAUNCHER@.exec({"@KALON@", "do", "bar.colors." .. hit})
 return "Bar colours: " .. hit

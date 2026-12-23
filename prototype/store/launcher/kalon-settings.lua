@@ -4,4 +4,4 @@ description = "Open dbar's settings: layout, look, widgets, colours, wallpaper a
 symbol = "slider.horizontal.3"
 output = "silent"
 ]]
-@LAUNCHER@.exec({"@DBAR@", "do", "settings.open"})
+@LAUNCHER@.exec({"@KALON@", "do", "settings.open"})

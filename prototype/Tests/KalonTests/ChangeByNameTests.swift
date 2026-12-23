@@ -47,7 +47,7 @@ import Testing
     }
     /// Whatever the list of settings holds, the launcher has it, under a name it accepts.
     @Test func theLauncherHasThemAll() throws {
-        let all = model.commands(program: "/a \"b\"/dbar")
+        let all = model.commands(program: "/a \"b\"/kalon")
         #expect(all.count > 90 && all.keys.allSatisfy { $0.count < 200 && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0)) } })
         for s in SettingsList.look where !s.hidden && s.name != s.key {
             #expect(all.values.contains { $0.contains("\"bar.\(s.key)\"") }, "\(s.key)")

@@ -64,7 +64,7 @@ extension SettingsModel {
                         about: $0["description"] as? String ?? "Your own command.", words: "script command")
                 }
             }
-            list += Launcher.files.filter { !$0.id.hasPrefix("dbar-") }.map {
+            list += Launcher.files.filter { !$0.id.hasPrefix("kalon-") }.map {
                 AddOn(
                     id: "file." + $0.id, kind: .file($0.id, $0.file), name: $0.name, icon: $0.symbol, about: $0.about.isEmpty ? "Your own command." : $0.about,
                     words: "script command lua")
