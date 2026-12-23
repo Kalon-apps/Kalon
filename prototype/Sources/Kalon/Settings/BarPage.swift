@@ -62,20 +62,23 @@ private struct Arrangement: View {
         let now = m.lanes()
         let lanes = carry.item.flatMap { item in place.flatMap { SettingsModel.arranged(now, item, to: $0) } } ?? now
         let shown = Set(lanes.values.joined().flatMap(\.widgets))
-        let rest = (carry.item == nil ? m.addable : all).filter { !shown.contains($0) }
+        // What is on its way to another bar is not left over here.
+        let leaving = goal == nil ? [] : Set(now.values.joined().flatMap(\.widgets))
+        let rest = (carry.item == nil ? m.addable : all).filter { !shown.contains($0) && !leaving.contains($0) }
         let upright = ["left", "right"].contains(m.shown.str("bar", "position"))
         CarryArea(carry: carry) {
             // A widget lies on its group, so it comes first.
             (shown.map { "w:" + $0 } + rest.map { "w:" + $0 }) + lanes.values.joined().compactMap { $0.group.map { "g:" + $0 } }
         } over: { item, spot in
             if all.isEmpty { all = m.addable }
-            let new = SettingsModel.place(of: item, at: spot, in: lanes, carry.frames)
+            var new = SettingsModel.place(of: item, at: spot, in: lanes, carry.frames)
+            if new == .bar(m.picked) { new = nil }  // it is in this one, so it stays where it was
             if new != place { withAnimation(.snappy(duration: Motion.still ? 0 : 0.22)) { place = new } }
         } drop: {
             all = []
             guard let item = carry.item, let place else { return nil }
             m.move(item, to: place)
-            return goal.flatMap { $0 == m.picked ? nil : "bar:" + $0 }
+            return goal.map { "bar:" + $0 }
         } held: { item in
             let name = String(item.dropFirst(2))
             if item.hasPrefix("w:") {
@@ -218,7 +221,7 @@ struct Chip: View {
                     withAnimation(.snappy) { m.move("w:" + w, to: .end("right")) }
                 } label: {
                     Symbol(name: "plus", size: 10).frame(width: 16, height: 16).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Add to \(m.wordsForBar)")
+                }.buttonStyle(.plain).help(m.alsoIn(w).map { "It is in \($0). This puts it in \(m.wordsForBar) too." } ?? "Add to \(m.wordsForBar)")
             }
         }.padding(.horizontal, 10).frame(height: 32).background(ink("surface"), in: RoundedRectangle(cornerRadius: 8)).overlay(
             RoundedRectangle(cornerRadius: 8).strokeBorder(ink(over ? "primary" : "outline_variant"))

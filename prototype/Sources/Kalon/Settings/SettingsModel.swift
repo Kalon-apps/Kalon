@@ -62,6 +62,10 @@ final class SettingsModel: ObservableObject {
     private(set) var shown: Config
     var bar: Target { .bar(called: picked) }
     var hasSeveralBars: Bool { config.names.count > 1 }
+    /// The first other bar that has this widget.
+    func alsoIn(_ w: String) -> String? {
+        config.bars.first { $0.name != picked && $0.widgets.contains(w) }.map { "the " + Bars.fullTitle($0.name).lowercased() }
+    }
     /// The picked bar in the middle of a sentence.
     var wordsForBar: String { hasSeveralBars ? "the " + Bars.fullTitle(picked).lowercased() : "the bar" }
     @Published var page = "bar"

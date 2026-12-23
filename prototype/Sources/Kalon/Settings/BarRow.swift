@@ -104,9 +104,13 @@ struct EdgePicture: View {
             .overlay { strip(edge, on ? "primary" : "on_surface/0.35").opacity(faint ? 0.4 : 1) }
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ink(on ? "primary" : "outline_variant"), lineWidth: on ? 2 : 1))
     }
+    /// Those at the sides begin where the ones at the top and the bottom end, as on the screen.
     private func strip(_ edge: String, _ color: String) -> some View {
         let upright = ["left", "right"].contains(edge)
-        return RoundedRectangle(cornerRadius: 2).fill(ink(color)).frame(width: upright ? 7 : nil, height: upright ? nil : 7).padding(3).frame(
+        let all = others + [self.edge]
+        return RoundedRectangle(cornerRadius: 2).fill(ink(color)).frame(width: upright ? 7 : nil, height: upright ? nil : 7).padding(3).padding(
+            .top, upright && all.contains("top") ? 9 : 0
+        ).padding(.bottom, upright && all.contains("bottom") ? 9 : 0).frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: ["bottom": .bottom, "left": .leading, "right": .trailing][edge] ?? .top)
     }
 }

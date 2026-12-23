@@ -65,7 +65,7 @@ struct SavedBarsCard: View {
                     if let name { m.bars { try $0.save(name) } }
                 }
             } else {
-                Text("Save this bar").font(.system(size: 12)).frame(height: 22)
+                Text(m.hasSeveralBars ? "Save these bars" : "Save this bar").font(.system(size: 12)).frame(height: 22)
             }
         }
     }
@@ -100,27 +100,43 @@ struct NameField: View {
 private struct BarPicture: View {
     let config: Config
     var body: some View {
-        let edge = config.str("bar", "position")
-        let upright = ["left", "right"].contains(edge)
-        let thick = max(9, config.num("bar", "thickness") * 0.36)
-        let radius = config.num("bar", "radius") * 0.4
-        let shape = RoundedRectangle(cornerRadius: radius)
-        let strip = upright ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
-        RoundedRectangle(cornerRadius: 9).fill(
+        // As on the screen: top and bottom take the whole width, the first at an edge is the outer one.
+        VStack(spacing: 0) {
+            at("top")
+            HStack(spacing: 0) {
+                at("left")
+                Spacer(minLength: 0)
+                at("right", outerLast: true)
+            }.frame(maxHeight: .infinity)
+            at("bottom", outerLast: true)
+        }.frame(height: 74).background(
             LinearGradient(colors: [ink("primary/0.35"), ink("tertiary/0.22")], startPoint: .topLeading, endPoint: .bottomTrailing)
-        ).frame(height: 74).overlay(alignment: ["bottom": .bottom, "left": .leading, "right": .trailing][edge] ?? .top) {
-            strip {
-                marks("left")
-                Spacer(minLength: 2)
-                marks("center")
-                Spacer(minLength: 2)
-                marks("right")
-            }.padding(upright ? .vertical : .horizontal, 6).frame(width: upright ? thick : nil, height: upright ? nil : thick)
-                .background(ink(config.str("bar", "background")).opacity(config.num("bar", "background_opacity")), in: shape)
-                .overlay(shape.strokeBorder(ink(config.str("bar", "border"))))
-                .padding(upright ? .horizontal : .vertical, config.num("bar", "margin") * 0.5)
-                .padding(upright ? .vertical : .horizontal, config.num("bar", "margin_ends") * 0.4)
-        }.clipShape(RoundedRectangle(cornerRadius: 9))
+        ).clipShape(RoundedRectangle(cornerRadius: 9))
+    }
+    private func at(_ edge: String, outerLast: Bool = false) -> some View {
+        let bars = config.bars.filter { $0.flag("bar", "enabled") && $0.str("bar", "position") == edge }
+        return ForEach(outerLast ? bars.reversed() : bars, id: \.name) { BarStrip(config: $0) }
+    }
+}
+/// One bar in such a picture.
+private struct BarStrip: View {
+    let config: Config
+    var body: some View {
+        let upright = ["left", "right"].contains(config.str("bar", "position"))
+        let thick = max(9, config.num("bar", "thickness") * 0.36)
+        let shape = RoundedRectangle(cornerRadius: config.num("bar", "radius") * 0.4)
+        let strip = upright ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
+        strip {
+            marks("left")
+            Spacer(minLength: 2)
+            marks("center")
+            Spacer(minLength: 2)
+            marks("right")
+        }.padding(upright ? .vertical : .horizontal, 6).frame(width: upright ? thick : nil, height: upright ? nil : thick)
+            .background(ink(config.str("bar", "background")).opacity(config.num("bar", "background_opacity")), in: shape)
+            .overlay(shape.strokeBorder(ink(config.str("bar", "border"))))
+            .padding(upright ? .horizontal : .vertical, config.num("bar", "margin") * 0.5)
+            .padding(upright ? .vertical : .horizontal, config.num("bar", "margin_ends") * 0.4)
     }
     private func marks(_ side: String) -> some View {
         let widgets = config.groups(side).flatMap(\.widgets)

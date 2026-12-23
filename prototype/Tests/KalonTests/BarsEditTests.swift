@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 
 @testable import Kalon
@@ -186,5 +187,44 @@ import Testing
         #expect(turned("LG", ["Dell"]) == #"["Dell", "LG"]"# && turned("Dell U2720Q", ["Dell", "LG"]) == #""LG""#, "a part of the name is that screen")
         #expect(turned("LG", ["LG"]) == #""all""#)
         #expect([["all"], ["main"], ["LG"], ["LG", "Dell"], []].map(ScreensControl.title) == ["All screens", "Main screen", "LG", "2 screens", "No screen"])
+    }
+}
+
+/// The real page in a window nobody sees, with the pointer.
+@MainActor @Suite(.serialized) struct DraggingToAnotherBar {
+    @Test func aWidgetLetGoOnAPictureIsInThatBar() async throws {
+        let home = Home("[bar]\nleft = []\ncenter = []\nright = [\"battery\"]\n[bars.side]\nposition = \"left\"\n")
+        let model = SettingsModel(file: home.file)
+        Skin.use(model.config)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 900), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: VStack(alignment: .leading, spacing: 20) { BarPage(m: model) }.frame(width: 800, height: 900, alignment: .top))
+        Rehearsal.hide(window)
+        window.orderFrontRegardless()
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(400))
+        func send(_ kind: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) async throws {
+            window.sendEvent(
+                NSEvent.mouseEvent(
+                    with: kind, location: NSPoint(x: x, y: 900 - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        func drag(from y: CGFloat, to x: CGFloat) async throws {
+            try await send(.leftMouseDown, 660, y)
+            for share in [0.1, 0.5, 0.9, 1] { try await send(.leftMouseDragged, 660 + (x - 660) * share, y + (50 - y) * share) }
+            try await send(.leftMouseUp, x, 50)
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        func side() -> [String] { model.config.bar("side")?.widgets ?? [] }
+        func main() -> [String] { model.config.widgets }
+        // The rows are looked for from below, because the text of the page decides where they are. First onto the picked bar, where nothing happens.
+        for y in stride(from: 460.0, to: 300, by: -20) { try await drag(from: y, to: 46) }
+        #expect(main() == ["battery"] && side() == [] && model.picked == "main")
+        for y in stride(from: 460.0, to: 300, by: -20) where side().isEmpty { try await drag(from: y, to: 150) }
+        #expect(main() == [] && side() == ["battery"])
+        try await send(.leftMouseDown, 150, 50)
+        try await send(.leftMouseUp, 150, 50)
+        #expect(await wait(1) { model.picked == "side" }, "and a click picks the bar")
     }
 }
