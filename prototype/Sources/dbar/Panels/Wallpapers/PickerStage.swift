@@ -80,7 +80,7 @@ final class PickerStage: NSView {
         CATransaction.commit()
     }
     private func addLine() {
-        let line = Host(rootView: AnyView(PickerLine(model: model, hints: config.flag("wallpaper", "hints"))))
+        let line = Host(rootView: AnyView(PickerLine(model: model, hints: config.flag("picker", "hints"))))
         line.sizingOptions = []
         line.frame = CGRect(x: room.minX, y: room.minY + 16, width: room.width, height: 36)
         line.wantsLayer = true

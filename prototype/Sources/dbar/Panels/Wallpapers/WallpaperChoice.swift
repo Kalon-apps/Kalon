@@ -28,7 +28,7 @@ struct WallpaperChoice {
 enum PickerOrder: Equatable {
     case move(Way)
     case go(Int)
-    case first, last, use, look, star, back, turn
+    case first, last, use, look, star, back, turn, settings
 
     init?(key: UInt16, letter: String?) {
         switch (key, letter) {
@@ -43,6 +43,7 @@ enum PickerOrder: Equatable {
         case (115, _): self = .first  // Home
         case (119, _): self = .last  // End
         case (_, "s"), (_, "f"): self = .star
+        case (_, ","): self = .settings  // as Command and comma in every app
         default: return nil
         }
     }

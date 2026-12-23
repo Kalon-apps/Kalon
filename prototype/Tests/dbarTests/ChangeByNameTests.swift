@@ -22,7 +22,7 @@ import Testing
         #expect(model.change("thicknes 44") != nil && now("bar.thickness") as? Double == 44)  // a slip of the finger
         #expect(model.change("edge left") != nil && now("bar.position") as? String == "left")
         #expect(model.change("colours wallp") != nil && now("theme.source") as? String == "wallpaper")
-        #expect(model.change("wallpaper picker slices") != nil && now("wallpaper.look") as? String == "slices")
+        #expect(model.change("wallpaper picker slices") != nil && now("picker.look") as? String == "slices")
         #expect(model.change("thickness reset") != nil && now("bar.thickness") == nil)
         #expect(model.config.problems == [])
     }

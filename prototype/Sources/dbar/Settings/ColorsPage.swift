@@ -3,15 +3,22 @@ import SwiftUI
 struct ColorsPage: View {
     @ObservedObject var m: SettingsModel
     var body: some View {
+        Segments(options: ["colours", "wallpaper"], value: m.colorsPart) { m.colorsPart = $0 }
+        if m.colorsPart == "wallpaper" { wallpaper } else { colours }
+    }
+    @ViewBuilder private var colours: some View {
         PaletteCard(m: m)
         Card {
             SettingRows(m: m, list: ["mode", "eink"].compactMap { key in SettingsList.of("theme").first { $0.key == key } }, t: .theme)
         }
         if ["wallpaper", ""].contains(m.config.str("theme", "source")), !m.mix.names.isEmpty { MixCard(m: m, previews: m.previews) }
-        SettingCards(m: m, list: SettingsList.of("wallpaper"), t: .wallpaper, title: "Wallpaper")
+        SettingCards(m: m, list: SettingsList.of("theme").filter { ["colors", "command"].contains($0.key) }, t: .theme, title: "Your own colours")
+    }
+    /// The pictures come last, because there can be hundreds.
+    @ViewBuilder private var wallpaper: some View {
+        SettingCards(m: m, list: SettingsList.of("picker"), t: .picker, title: "Wallpaper picker", folds: false)
+        SettingCards(m: m, list: SettingsList.of("wallpaper"), t: .wallpaper, title: "Your wallpaper")
         WallpaperCard(m: m)
-        SettingCards(
-            m: m, list: SettingsList.of("theme").filter { ["colors", "command"].contains($0.key) }, t: .theme, title: "Your own colours", folds: false)
     }
 }
 

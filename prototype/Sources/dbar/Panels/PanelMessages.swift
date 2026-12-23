@@ -41,6 +41,8 @@ enum PanelReply: Codable {
 struct PanelRequest: Codable {
     /// The one that is no panel at the bar, but fills the screen below it.
     static let wallpapers = "wallpapers"
+    /// Where the settings app has everything about the wallpaper picker.
+    static let pickerPage = "colors.picker"
     /// A page of it may follow, as in "control.sound".
     var kind: String, widget = ""
     /// The widget that asked, and the bar it is in, in screen coordinates.
