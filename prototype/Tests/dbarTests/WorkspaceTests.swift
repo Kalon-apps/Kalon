@@ -5,12 +5,28 @@ import Testing
 
 @Suite struct Workspaces {
     @Test func omniWMsReport() {
-        let line = #"{"result":{"payload":{"monitors":[{"workspaces":[{"number":2,"displayName":"web","isFocused":true,"windows":[{},{}]},{"number":1}]}]}}}"#
+        let line =
+            #"{"result":{"kind":"workspace-bar","payload":{"monitors":[{"workspaces":[{"number":2,"displayName":"web","isFocused":true,"windows":[{},{}]},{"number":1}]}]}}}"#
         #expect(
             OmniWM.read(Data(line.utf8)) == [
                 Workspace(number: 1, name: "?", focused: false, windows: 0), Workspace(number: 2, name: "web", focused: true, windows: 2),
             ])
         #expect(OmniWM.read(Data("nonsense".utf8)) == nil)
+    }
+    /// OmniWM leaves apps out of its own bar when told to. Their windows still count here.
+    @Test func windowsLeftOutOfItsBarStillCount() throws {
+        func hear(_ kind: String, _ facts: String, _ old: [Workspace]) throws -> [Workspace] {
+            try #require(OmniWM.read(Data(#"{"result":{"kind":"\#(kind)","payload":\#(facts)}}"#.utf8), after: old))
+        }
+        let bar = #"{"monitors":[{"workspaces":[{"number":1,"isFocused":true,"windows":[]},{"number":2,"windows":[]}]}]}"#
+        var list = try hear(
+            "workspaces", #"{"workspaces":[{"number":1,"counts":{"tiled":1,"floating":1,"scratchpad":4}},{"number":2,"counts":{"total":0}}]}"#, [])
+        #expect(list.map(\.windows) == [2, 0])
+        list = try hear("workspace-bar", bar, list)
+        #expect(list.map(\.windows) == [2, 0] && list.map(\.focused) == [true, false])
+        list = try hear("windows", #"{"windows":[{"workspace":{"number":2}},{"workspace":{"number":2}},{"workspace":{"number":1},"isScratchpad":true}]}"#, list)
+        #expect(list.map(\.windows) == [0, 2] && list.map(\.focused) == [true, false])
+        #expect(OmniWM.read(Data(#"{"result":{"kind":"subscribed","payload":{}}}"#.utf8), after: list) == nil)
     }
     /// Two screens, each with its own current Space, and a full screen app between two Spaces.
     @Test func spacesAreNumberedLikeMissionControl() {
@@ -32,7 +48,8 @@ import Testing
             #expect(nest.margin > 0 && end >= nest.margin && end <= outer + nest.margin)
             for step in 0...10 where outer > 0 {
                 let angle = CGFloat(step) / 10 * .pi / 2
-                let x = end + inner - inner * cos(angle), y = nest.margin + inner - inner * sin(angle)
+                let x = end + inner - inner * cos(angle)
+                let y = nest.margin + inner - inner * sin(angle)
                 guard x < outer, y < outer else { continue }
                 #expect(outer - hypot(outer - x, outer - y) >= 1.4, "corner \(corner) in \(outer)")
             }
