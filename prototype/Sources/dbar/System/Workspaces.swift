@@ -70,8 +70,9 @@ final class OmniWM: WorkspaceKeeper {
         func all(_ places: [Table], windows: (Table, Int) -> Int) -> [Workspace] {
             places.map {
                 let number = $0["number"] as? Int ?? 0
-                return Workspace(
-                    number: number, name: $0["displayName"] as? String ?? "?", focused: $0["isFocused"] as? Bool ?? false, windows: windows($0, number))
+                // In the list with "isVisible", "isFocused" is only true while one of its own windows has the keyboard.
+                let inFront = $0["isVisible"] as? Bool ?? $0["isFocused"] as? Bool ?? false
+                return Workspace(number: number, name: $0["displayName"] as? String ?? "?", focused: inFront, windows: windows($0, number))
             }.sorted { $0.number < $1.number }
         }
         switch result["kind"] as? String {
