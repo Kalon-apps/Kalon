@@ -39,9 +39,8 @@ final class BrightnessSource: Source {
         screens = nil
     }
 
-    /// Never fully dark: a black screen looks like a broken one.
     func set(_ new: Float) {
-        _ = Self.put?(screen, max(0.02, min(1, new)))
+        _ = Self.put?(screen, max(0, min(1, new)))
         read()
     }
     func nudge(_ step: Float) { if let level { set(level + step) } }
