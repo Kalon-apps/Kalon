@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// What the bar can do, as commands for the launcher. Nothing here is carried out: these tests only read the commands.
 @MainActor @Suite struct ActionsInTheLauncher {

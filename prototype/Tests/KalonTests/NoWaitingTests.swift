@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// What is pressed or dragged answers at once, and what changes is seen to change.
 @MainActor @Suite(.serialized) struct NothingWaits {

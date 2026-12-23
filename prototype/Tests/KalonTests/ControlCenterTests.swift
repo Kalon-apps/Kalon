@@ -2,7 +2,7 @@ import AppKit
 import CoreAudio
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite struct ControlCenter {
     init() { #expect(Project.ready) }

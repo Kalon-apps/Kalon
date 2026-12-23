@@ -414,7 +414,7 @@ final class SettingsModel: ObservableObject {
             objectWillChange.send()
             return
         }
-        let bar = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("dbar.app/Contents/MacOS/dbar").path
+        let bar = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Kalon.app/Contents/MacOS/kalon").path
         let settings = Bundle.main.executablePath ?? bar
         do {
             try LauncherCommands.connect(

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// The project's own folder, and a temporary settings folder that goes away with the test.
 enum Project {

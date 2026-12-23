@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 extension UsingTheHomeFolder {
     @MainActor @Suite(.serialized) struct FilesAtTheNotch {

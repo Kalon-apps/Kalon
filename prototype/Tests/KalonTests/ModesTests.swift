@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// The icons for what is switched on.
 @MainActor @Suite(.serialized) struct SwitchedOn {

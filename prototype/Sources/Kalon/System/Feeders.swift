@@ -117,7 +117,7 @@ final class ScriptFeeder: Feeder {
 /// One extension: its own process, inside a macOS sandbox that allows only what it asked for.
 final class ExtensionFeeder: Feeder {
     /// The program that runs one extension.
-    static var host = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/dbar-lua")
+    static var host = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/kalon-lua")
     let recipe: String
     private let ext: Extension, settings: String
     private lazy var process = makeProcess()

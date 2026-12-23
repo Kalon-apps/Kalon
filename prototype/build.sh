@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds build/dbar.app and build/dbar Settings.app (needs only Apple's Command Line Tools).
+# Builds build/Kalon.app and build/Kalon Settings.app (needs only Apple's Command Line Tools).
 set -euo pipefail
 cd "$(dirname "$0")"
 ./prelude.sh
@@ -13,15 +13,15 @@ plist() { # folder, identifier, name, extra
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$3</string>
-<key>CFBundleExecutable</key><string>dbar</string><key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleExecutable</key><string>kalon</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.0.3</string><key>NSHighResolutionCapable</key><true/>$4
 </dict></plist>
 P
 }
-bar="build/dbar.app"; app="build/dbar Settings.app"
+bar="build/Kalon.app"; app="build/Kalon Settings.app"
 mkdir -p "$bar/Contents/MacOS" "$bar/Contents/Resources" "$app/Contents/MacOS" "$app/Contents/Resources"
-for a in "$bar" "$app"; do cp $bin/dbar "$a/Contents/MacOS/dbar"; cp Resources/settings.toml Resources/launcher.toml "$a/Contents/Resources/"; done
-cp $bin/dbar-lua $bin/dbar-shrink "$bar/Contents/MacOS/"
+for a in "$bar" "$app"; do cp $bin/kalon "$a/Contents/MacOS/kalon"; cp Resources/settings.toml Resources/launcher.toml "$a/Contents/Resources/"; done
+cp $bin/kalon-lua $bin/kalon-shrink "$bar/Contents/MacOS/"
 rm -rf "$app/Contents/Resources/store"; cp -R store "$app/Contents/Resources/store"
 fw="$bar/Contents/Resources/MediaRemoteAdapter.framework"
 if [ ! -e "$fw/MediaRemoteAdapter" ]; then
@@ -32,14 +32,14 @@ if [ ! -e "$fw/MediaRemoteAdapter" ]; then
   cp $v/bin/mediaremote-adapter.pl "$bar/Contents/Resources/"; cp $v/LICENSE "$bar/Contents/Resources/mediaremote-adapter-LICENSE.txt"
   codesign -s - -f "$fw/MediaRemoteAdapter" 2>/dev/null
 fi
-plist "$bar" dev.dbar.prototype dbar '<key>LSUIElement</key><true/>
+plist "$bar" dev.kalon.Kalon Kalon '<key>LSUIElement</key><true/>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Shows your Bluetooth devices in the bar.</string>
 <key>NSLocationWhenInUseUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>
-<key>NSAudioCaptureUsageDescription</key><string>macOS counts changing the volume of one app as recording it. dbar keeps and sends nothing.</string>
+<key>NSAudioCaptureUsageDescription</key><string>macOS counts changing the volume of one app as recording it. Kalon keeps and sends nothing.</string>
 <key>NSAppleEventsUsageDescription</key><string>Lets the session menu ask macOS to log out, restart or shut down.</string>
 <key>NSLocationUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>'
-plist "$app" dev.dbar.settings "dbar Settings" ''
+plist "$app" dev.kalon.Settings "Kalon Settings" ''
 codesign -s - -f --deep "$bar" 2>/dev/null; codesign -s - -f --deep "$app" 2>/dev/null
-"$bar/Contents/MacOS/dbar" settings-list > build/all-settings.toml
+"$bar/Contents/MacOS/kalon" settings-list > build/all-settings.toml
 [ ! -d config ] || cp build/all-settings.toml config/
-echo "built build/dbar.app and build/dbar Settings.app"
+echo "built build/Kalon.app and build/Kalon Settings.app"

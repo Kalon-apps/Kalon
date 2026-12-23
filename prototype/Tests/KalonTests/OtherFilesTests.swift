@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite struct Palettes {
     private let old = Data(

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite struct ChangingByName {
     private let home = Home("[bar]\nright = [\"clock\", \"battery\"]\n"), model: SettingsModel

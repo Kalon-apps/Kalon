@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 extension UsingTheHomeFolder {
     /// A command for every single setting fills the launcher's list with things nobody looks for. So they come only when asked for.

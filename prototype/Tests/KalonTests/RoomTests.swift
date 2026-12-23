@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// The bar at another edge: the window manager's gaps go along, and what the person chose stays.
 @Suite struct RoomForTheBar {

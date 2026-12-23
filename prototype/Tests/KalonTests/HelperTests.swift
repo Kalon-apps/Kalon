@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// Waits without holding up the main queue, which is where helpers report.
 @MainActor func wait(_ seconds: Double = 5, until ready: () -> Bool) async -> Bool {
@@ -39,8 +39,8 @@ private func running(_ mark: String) -> Int {
         let home = Home("")
         let app = home.folder.appendingPathComponent("Quiet.app/Contents")
         try FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: Project.folder.appendingPathComponent(".build/debug/dbar"), to: app.appendingPathComponent("MacOS/Quiet"))
-        let info: NSDictionary = ["CFBundleIdentifier": "dev.dbar.quiet", "CFBundleExecutable": "Quiet", "CFBundlePackageType": "APPL", "LSUIElement": true]
+        try FileManager.default.copyItem(at: Project.folder.appendingPathComponent(".build/debug/kalon"), to: app.appendingPathComponent("MacOS/Quiet"))
+        let info: NSDictionary = ["CFBundleIdentifier": "dev.kalon.quiet", "CFBundleExecutable": "Quiet", "CFBundlePackageType": "APPL", "LSUIElement": true]
         try info.write(to: app.appendingPathComponent("Info.plist"))
         var started: [String] = []
         var ended: [String] = []
@@ -52,9 +52,9 @@ private func running(_ mark: String) -> Int {
         process.standardInput = input
         process.environment = ["DBAR_HOME": home.folder.path, "DBAR_REHEARSAL": "1", "HOME": home.folder.path]
         try process.run()
-        #expect(await wait { started.contains("dev.dbar.quiet") })
+        #expect(await wait { started.contains("dev.kalon.quiet") })
         process.terminate()
-        #expect(await wait { ended.contains("dev.dbar.quiet") })
+        #expect(await wait { ended.contains("dev.kalon.quiet") })
         withExtendedLifetime(watch) {}
     }
     @Test func aFileInAFolderThatIsNotThereYetIsHeardOf() async {
@@ -147,7 +147,7 @@ private func running(_ mark: String) -> Int {
 
 @Suite(.serialized) @MainActor struct Extensions {
     init() {
-        ExtensionFeeder.host = Project.folder.appendingPathComponent(".build/debug/dbar-lua")
+        ExtensionFeeder.host = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
         _ = Project.ready
     }
 
@@ -389,7 +389,7 @@ private func running(_ mark: String) -> Int {
         let process = Process()
         let output = Pipe()
         let input = Pipe()
-        process.executableURL = Project.folder.appendingPathComponent(".build/debug/dbar-lua")
+        process.executableURL = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
         process.arguments = [Project.store.appendingPathComponent("extensions/world-clock/main.lua").path]
         process.environment = ["TZ": zone, "DBAR_SETTINGS": "{\"places\":[\"Asia/Tokyo\",\"\(zone)\"]}"]
         process.standardOutput = output

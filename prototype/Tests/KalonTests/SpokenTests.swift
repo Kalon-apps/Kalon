@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// The bar must also work for somebody who listens to the screen.
 @MainActor @Suite(.serialized) struct SpokenBars {

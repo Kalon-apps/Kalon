@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite(.serialized) struct Notes {
     private func note(_ title: String, _ app: String = "Mail") -> Note { Note(app: app, title: title, body: "") }

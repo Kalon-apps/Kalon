@@ -200,7 +200,7 @@ extension BarApp: Bridge {
         start.arguments = ["--config", file.url.path, "--page", page]
         DistributedNotificationCenter.default().postNotificationName(.init("dbar.page"), object: page, userInfo: nil, deliverImmediately: true)
         NSWorkspace.shared.openApplication(
-            at: Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("dbar Settings.app"), configuration: start)
+            at: Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Kalon Settings.app"), configuration: start)
     }
     func change(_ change: BarChange) {
         switch change {

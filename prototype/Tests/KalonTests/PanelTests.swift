@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @Suite struct GrowingOutOfTheBar {
     init() { #expect(Project.ready) }

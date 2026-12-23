@@ -2,7 +2,7 @@ import AVFoundation
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// `dbar shrink`, as its own program, with a clipboard of its own.
 @MainActor @Suite(.serialized) struct ShrinkingAFile {
@@ -11,7 +11,7 @@ import Testing
     init() throws { try FileManager.default.createDirectory(at: home.folder, withIntermediateDirectories: true) }
 
     private func shrink(_ words: String...) async throws -> (said: String, worked: Bool) {
-        let program = Project.folder.appendingPathComponent(".build/debug/dbar-shrink")
+        let program = Project.folder.appendingPathComponent(".build/debug/kalon-shrink")
         let board = board.name.rawValue
         return try await Task.detached {
             let process = Process()
@@ -95,7 +95,7 @@ import Testing
         let file = home.folder.appendingPathComponent("film.mov")
         try await film(file)
         let process = Process()
-        process.executableURL = Project.folder.appendingPathComponent(".build/debug/dbar-shrink")
+        process.executableURL = Project.folder.appendingPathComponent(".build/debug/kalon-shrink")
         process.arguments = ["1", file.path]
         process.environment = ["DBAR_CLIPBOARD": board.name.rawValue, "HOME": NSHomeDirectory()]
         process.standardOutput = FileHandle.nullDevice

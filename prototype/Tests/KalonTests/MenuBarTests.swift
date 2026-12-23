@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite struct AppIcons {
     private func draw(_ size: Int = 40, _ paint: (CGContext) -> Void) -> CGImage {

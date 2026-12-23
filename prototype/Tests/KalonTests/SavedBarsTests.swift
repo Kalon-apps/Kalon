@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @Suite struct BarsKeptUnderAName {
     static let top = """

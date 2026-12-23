@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 extension TheLauncherFile {
     /// How the bar finds and opens the launcher. No key is pressed here: without a settings file there is none to press.

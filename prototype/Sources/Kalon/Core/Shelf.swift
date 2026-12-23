@@ -6,7 +6,7 @@ enum Shelf {
         let own = Bundle.main.resourceURL!.appendingPathComponent("store")
         return FileManager.default.fileExists(atPath: own.path)
             ? own
-            : Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("dbar Settings.app/Contents/Resources/store")
+            : Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Kalon Settings.app/Contents/Resources/store")
     }()
 
     /// A look or palette name that cannot lead out of its folder.

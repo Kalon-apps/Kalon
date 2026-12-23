@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// The colours the bar wears while a wallpaper is only looked at.
 @MainActor @Suite(.serialized) struct TryingColoursOn {

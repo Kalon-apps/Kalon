@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// Any program that may control the Mac can move a window, also the bar's. It once lay across the lower part of the screen until the next start.
 @MainActor @Suite struct TheBarStaysAtItsEdge {

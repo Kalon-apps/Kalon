@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// What a person sets about the wallpaper picker, and what it does with that.
 @Suite struct WishesForThePicker {

@@ -2,7 +2,7 @@ import AppKit
 import Metal
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// The whole picker in a window nobody sees, with real clicks.
 /// `DBAR_PICTURES=FOLDER` saves what it looks like there, with the settings in FOLDER/dbar.toml.

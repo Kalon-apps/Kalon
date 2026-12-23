@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// Whatever people put in the bar, nothing may lie on top of anything else or stick out.
 @MainActor @Suite(.serialized) struct CrowdedBars {

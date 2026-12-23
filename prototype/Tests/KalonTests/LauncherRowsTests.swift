@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 extension TheLauncherFile {
     /// “What it shows”: one switch for each kind of row in the launcher's list.

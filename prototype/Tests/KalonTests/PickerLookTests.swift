@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// Where the tiles are, in each look. One that is added later is tested here too.
 @Suite struct TheLooksOfThePicker {

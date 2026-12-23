@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite struct Shape {
     private func files(_ folder: String) -> [URL] {

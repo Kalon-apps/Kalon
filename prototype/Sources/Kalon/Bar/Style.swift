@@ -21,5 +21,5 @@ struct Style {
     func edge(_ key: String, _ side: String) -> CGFloat { Config.edge({ config.style(name, $0) }, key, side) }
 
     /// How tall the widget's box is, or how wide on a vertical bar.
-    var height: CGFloat { dbar.number(config.style(name, "height")) ?? look.thickness - number("inset") * 2 }
+    var height: CGFloat { Kalon.number(config.style(name, "height")) ?? look.thickness - number("inset") * 2 }
 }

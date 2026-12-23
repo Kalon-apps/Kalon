@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// Turning the volume or muting it must not push the other widgets aside, not even for a moment.
 @MainActor @Suite(.serialized) struct LevelsInTheBar {

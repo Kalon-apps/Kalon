@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite(.serialized) struct AWidgetsMenu {
     init() { #expect(Project.ready) }

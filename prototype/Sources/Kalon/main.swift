@@ -7,7 +7,7 @@ let words = Array(CommandLine.arguments.dropFirst())
 func option(_ name: String) -> String? { words.firstIndex(of: name).flatMap { words.indices.contains($0 + 1) ? words[$0 + 1] : nil } }
 /// The words that are not about which settings file to use.
 let asked = words.indices.filter { words[$0] != "--config" && ($0 == 0 || words[$0 - 1] != "--config") }.map { words[$0] }
-let isSettingsApp = Bundle.main.bundleIdentifier == "dev.dbar.settings"
+let isSettingsApp = Bundle.main.bundleIdentifier == "dev.kalon.Settings"
 
 /// The file given, or the one the running bar uses, or the usual place.
 let settingsFile: URL = {
@@ -37,7 +37,7 @@ case let word? where word == "wallpaper" && asked.count == 2 || word.hasPrefix("
     }
     exit(0)
 case "shrink":
-    let program = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/dbar-shrink").path
+    let program = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/kalon-shrink").path
     var given: [UnsafeMutablePointer<CChar>?] = [strdup(program)] + words.dropFirst().map { strdup($0) } + [nil]
     execv(program, &given)
     exit(1)

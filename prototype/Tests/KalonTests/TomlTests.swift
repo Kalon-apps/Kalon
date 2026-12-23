@@ -1,6 +1,6 @@
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 @MainActor @Suite struct TomlReading {
     @Test func readsEveryKindOfText() throws {

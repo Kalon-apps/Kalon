@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import dbar
+@testable import Kalon
 
 /// Writes down what an action asked for instead of doing it.
 final class Notebook: Bridge {
