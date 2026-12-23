@@ -2,6 +2,8 @@ import AppKit
 
 struct Song {
     var title = "", artist = "", album = "", app = "", playing = false, length = 0.0, art: NSImage?
+    /// The cover is still that of the song before. Better for a moment than a hole.
+    var artIsOld = false
     private var elapsed = 0.0, measured = Date()
     func position(at now: Date) -> Double { min(length, elapsed + (playing ? now.timeIntervalSince(measured) : 0)) }
 }
@@ -69,8 +71,12 @@ final class MusicSource: Source {
         guard player != Self.any else { return }
         read()
         guard let announcement = Self.announcements[player] else { return }
-        announcements = DistributedNotificationCenter.default().addObserver(forName: .init(announcement), object: nil, queue: .main) { [weak self] _ in
-            for wait in [0.15, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.read() } }  // the cover arrives a little later
+        announcements = DistributedNotificationCenter.default().addObserver(forName: .init(announcement), object: nil, queue: .main) { [weak self] note in
+            guard let self else { return }
+            read()
+            fetchCover(of: note.userInfo?["Track ID"] as? String)
+            // macOS gets the cover half a second later. By then it is only needed when Spotify's own did not come.
+            for wait in [0.7, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.read(last: wait > 1) } }
         }
         quits = AppWatch(ended: { [weak self] in if let self, $0.contains(where: { $0.bundleIdentifier == self.player }) { accept([:]) } })
     }
@@ -81,6 +87,7 @@ final class MusicSource: Source {
         song = nil
         if let token = announcements { DistributedNotificationCenter.default().removeObserver(token) }
         announcements = nil
+        track = ""
     }
 
     // MARK: controls
@@ -95,9 +102,16 @@ final class MusicSource: Source {
     private func tellSpotify(_ words: String) { run("/usr/bin/osascript", ["-e", "tell application \"Spotify\" to \(words)"]) }
 
     // MARK: reading
-    func read() {
+    func read(last: Bool = false) {
         guard running, player != Self.any, !NSRunningApplication.runningApplications(withBundleIdentifier: player).isEmpty else { return }
-        Adapter.get(player) { [weak self] in self?.accept($0) }
+        Adapter.get(player) { [weak self] in
+            self?.accept($0)
+            if last, self?.song?.artIsOld == true {
+                self?.song?.art = nil
+                self?.song?.artIsOld = false
+                self?.changed()
+            }
+        }
     }
     private func accept(_ facts: Table) {
         guard running else { return }
@@ -109,10 +123,44 @@ final class MusicSource: Source {
         var new = Song(facts)
         if let art = (facts["artworkData"] as? String).flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }) {
             new.art = NSImage.thumbnail(art, pixels: artSize)
-        } else if let old = song, old.title == new.title, old.artist == new.artist {
+        } else if let old = song {
             new.art = old.art
+            new.artIsOld = old.artIsOld || old.title != new.title || old.artist != new.artist
         }
         return new
+    }
+
+    // MARK: the cover, from Spotify itself
+    private var track = ""
+    /// Spotify knows the address of the cover at once, and a small copy is here in a fifth of a second.
+    /// Other programs do the work and end, so the bar never loads what the internet needs.
+    private func fetchCover(of id: String?) {
+        guard player == Self.spotify, let id, id != track else { return }
+        track = id
+        run("/bin/sh", ["-c", Self.coverScript(pixels: artSize)]) { [weak self] data in
+            guard let self, track == id, let art = NSImage.thumbnail(data, pixels: artSize) else { return }
+            func show() {
+                song?.art = art
+                song?.artIsOld = false
+                changed()
+            }
+            // The title may be a moment behind.
+            if song?.artIsOld == true || song?.art == nil {
+                show()
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if self.track == id { show() } }
+            }
+        }
+    }
+    /// Spotify keeps each cover in 640, 300 and 64 pixels, told apart by a part of the name. Only its own servers are asked.
+    static func coverScript(pixels: Int) -> String {
+        let size = pixels <= 64 ? "00004851" : pixels <= 300 ? "00001e02" : "0000b273"
+        return """
+            u=$(/usr/bin/osascript -e 'tell application "Spotify" to artwork url of current track') || exit
+            case "$u" in https://i.scdn.co/image/*|https://*.spotifycdn.com/*) ;; *) exit ;; esac
+            s=$(printf %s "$u" | /usr/bin/sed 's#/ab67616d0000b273#/ab67616d\(size)#')
+            exec /usr/bin/curl -sf --proto '=https' -m 5 --max-filesize 3000000 -- "$s"
+            """
     }
 
     /// The small open source helper that may read "now playing". macOS refuses this to ordinary apps.
@@ -122,10 +170,14 @@ final class MusicSource: Source {
         static func send(_ command: String) { run("/usr/bin/perl", base + ["send", command]) }
         static func seek(_ seconds: Double) { run("/usr/bin/perl", base + ["seek", "\(Int(seconds * 1_000_000))"]) }
         static func get(_ player: String, _ done: @escaping (Table) -> Void) {
-            run("/usr/bin/perl", base + ["get", "--micros", "--bundle-id=\(player)"]) { done((try? JSONSerialization.jsonObject(with: $0) as? [Table])?.first ?? [:]) }
+            run("/usr/bin/perl", base + ["get", "--micros", "--bundle-id=\(player)"]) {
+                done((try? JSONSerialization.jsonObject(with: $0) as? [Table])?.first ?? [:])
+            }
         }
         static func stream(covers: Bool, _ heard: @escaping (Table) -> Void) -> LineProcess {
-            LineProcess(.init(program: "/usr/bin/perl", arguments: base + ["stream", "--micros", "--no-diff", "--debounce=80"] + (covers ? [] : ["--no-artwork"]))) { line in
+            LineProcess(
+                .init(program: "/usr/bin/perl", arguments: base + ["stream", "--micros", "--no-diff", "--debounce=80"] + (covers ? [] : ["--no-artwork"]))
+            ) { line in
                 if let facts = (try? JSONSerialization.jsonObject(with: line) as? Table)?["payload"] as? Table { heard(facts) }
             }
         }

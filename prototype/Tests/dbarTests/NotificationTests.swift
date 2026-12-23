@@ -94,6 +94,20 @@ import Testing
         let song = Song(facts("x", at: 63.094, since: 1000.59))
         #expect(abs(song.position(at: Date(timeIntervalSince1970: 1002.09)) - 64.594) < 0.001 && song.length == 200)
     }
+    /// With made-up answers in place of Spotify and the internet.
+    @Test(arguments: [
+        ("https://i.scdn.co/image/ab67616d0000b273abc", 64, "https://i.scdn.co/image/ab67616d00004851abc"),
+        ("https://i.scdn.co/image/ab67616d0000b273abc", 240, "https://i.scdn.co/image/ab67616d00001e02abc"),
+        ("https://i.scdn.co/image/ab6765630000ba8a1", 64, "https://i.scdn.co/image/ab6765630000ba8a1"),  // a podcast has other names
+        ("https://example.com/image/1", 64, ""), ("file:///etc/passwd", 64, ""), ("", 64, ""),
+    ]) func theCoverComesFromSpotifyInTheRightSize(_ given: String, _ pixels: Int, _ asked: String) async {
+        let script = MusicSource.coverScript(pixels: pixels)
+        #expect(script.contains("/usr/bin/osascript") && script.contains("/usr/bin/curl"))
+        let stand = "say() { echo '\(given)'; }; get() { for last; do :; done; echo \"$last\"; }\n"
+        let harmless = script.replacingOccurrences(of: "/usr/bin/osascript", with: "say").replacingOccurrences(of: "exec /usr/bin/curl", with: "get")
+        let said = await withCheckedContinuation { done in _ = run("/bin/sh", ["-c", stand + harmless]) { done.resume(returning: $0) } }
+        #expect(String(decoding: said, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == asked)
+    }
     /// macOS tells of a jump inside a song, Spotify does not. What other apps play in the meantime is nobody's business.
     @Test func onlyTheChosenPlayerIsHeard() {
         let spotify = MusicSource.spotify
