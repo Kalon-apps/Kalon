@@ -132,14 +132,25 @@ struct PanelLook {
     }
 
     /// Where a panel of this size goes: at the widget that asked, but never past the ends of the bar or the screen,
-    /// and beside the bars at the edges next to this one when there is room.
+    /// and beside the bars at the edges next to this one when there is room. Another bar at the same edge, farther in, is not covered:
+    /// the panel begins behind it.
     func shape(_ size: CGSize, anchor: CGRect, bar: CGRect, canvas: CGRect, side: PanelShape.Side, clearOf others: [Standing] = []) -> PanelShape {
+        let usual = shape(size, anchor: anchor, bar: bar, canvas: canvas, side: side, clearOf: others, past: 0)
+        let box = usual.box(on: side).offsetBy(dx: canvas.minX, dy: canvas.minY)
+        let past = others.filter { other in
+            let frame = other.frame
+            let beside = side.vertical ? frame.minY < box.maxY && frame.maxY > box.minY : frame.minX < box.maxX && frame.maxX > box.minX
+            return other.edge == side.edge && beside && canvas.intersects(frame)
+        }.map { BarPlaces.reach($0.frame, side.edge, canvas) }.max() ?? 0
+        return past > 0 ? shape(size, anchor: anchor, bar: bar, canvas: canvas, side: side, clearOf: others, past: past) : usual
+    }
+    private func shape(_ size: CGSize, anchor: CGRect, bar: CGRect, canvas: CGRect, side: PanelShape.Side, clearOf others: [Standing], past: CGFloat) -> PanelShape {
         let (along, away) = side.turn(size)
         let middle = side.vertical ? anchor.midY - canvas.minY : anchor.midX - canvas.minX
         let from = side.vertical ? bar.minY - canvas.minY : bar.minX - canvas.minX
         let to = side.vertical ? bar.maxY - canvas.minY : bar.maxX - canvas.minX
-        // The notch is no bar: too short to grow a panel out of.
-        let joined = attached && to - from >= along + 2 * (radius + barRadius)
+        // The notch is no bar: too short to grow a panel out of. Nor can it grow through another bar.
+        let joined = attached && past == 0 && to - from >= along + 2 * (radius + barRadius)
         var room = joined ? from + barRadius + radius...to - barRadius - radius : 8...max(8, (side.vertical ? canvas.height : canvas.width) - 8)
         let free = Standing.free(canvas, notch: 0, others.filter { ["left", "right"].contains($0.edge) != side.vertical })
         let space = joined ? radius : 8
@@ -148,7 +159,7 @@ struct PanelLook {
         if most - least >= along { room = least...most }
         let start = max(room.lowerBound, min(middle - along / 2, room.upperBound - along)).rounded()
         return PanelShape(
-            start: start, end: start + along, depth: away, radius: radius, hollow: joined ? max(1, radius) : 0, lift: joined ? 0 : distance + lineWidth,
+            start: start, end: start + along, depth: away, radius: radius, hollow: joined ? max(1, radius) : 0, lift: joined ? 0 : past + distance + lineWidth,
             overlap: joined ? lineWidth : 0)
     }
 }

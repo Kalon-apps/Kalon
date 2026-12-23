@@ -151,6 +151,35 @@ import Testing
         #expect(place(20, []).0 < 46 && place(700, others) == place(700, []))
         #expect(place(20, [Standing(frame: CGRect(x: 0, y: 0, width: 1500, height: 40), edge: "bottom")]) == place(20, []))
     }
+    /// Two bars at one edge: a panel of the outer one begins behind the inner one, unless that one ends before it.
+    @Test(arguments: BarPlaces.edges, [true, false]) func aPanelOfTheOuterBarLeavesTheInnerOneFree(_ edge: String, _ attached: Bool) throws {
+        let config = try home.config("[panel]\nattached = \(attached)\nradius = 12\ndistance = 6\n")
+        let look = PanelLook(config, Theme(config: config))
+        let upright = ["left", "right"].contains(edge)
+        func bars(_ ends: CGFloat) -> [CGRect] {
+            let wishes = [(40.0, 0.0), (30, ends)].map { BarPlaces.Wish(edge: edge, thickness: $0, margin: 0, ends: $1, hides: false) }
+            return BarPlaces(wishes, on: screen, notch: 0).frames.compactMap { $0 }
+        }
+        func panel(_ ends: CGFloat, at spot: CGFloat, elsewhere: CGFloat = 0) -> (CGRect, PanelShape) {
+            let (bar, inner) = (bars(ends)[0], bars(ends)[1].offsetBy(dx: elsewhere, dy: elsewhere))
+            var canvas = screen
+            switch edge {
+            case "top": canvas.size.height -= 40
+            case "bottom": (canvas.origin.y, canvas.size.height) = (40, 860)
+            case "left": (canvas.origin.x, canvas.size.width) = (40, 1460)
+            default: canvas.size.width -= 40
+            }
+            let side = PanelShape.Side(edge: edge, canvas: canvas.size)
+            let anchor = CGRect(x: upright ? bar.minX : spot, y: upright ? spot : bar.minY, width: 20, height: 20)
+            let shape = look.shape(
+                CGSize(width: 200, height: 200), anchor: anchor, bar: bar, canvas: canvas, side: side, clearOf: [Standing(frame: inner, edge: edge)])
+            return (shape.box(on: side).offsetBy(dx: canvas.minX, dy: canvas.minY), shape)
+        }
+        let (box, shape) = panel(0, at: 450)
+        #expect(!box.intersects(bars(0)[1]) && shape.lift >= 36 && shape.hollow == 0 && screen.contains(box))
+        #expect(panel(340, at: 60).1 == panel(0, at: 60, elsewhere: 5000).1, "the inner one is too short to be in the way, or on another screen")
+        #expect(panel(340, at: 60).1.lift < 36)
+    }
     @Test func aPanelWearsTheColoursOfItsBar() throws {
         let config = try home.config("[bar]\nbackground = \"none\"\n[panel]\nattached = true\n[bars.side]\nbackground = \"primary\"\n")
         let theme = Theme(config: config)
