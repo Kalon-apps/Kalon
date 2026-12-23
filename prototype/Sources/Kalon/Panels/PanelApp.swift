@@ -136,14 +136,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         escape = nil
         keep = nil
         if tell { reply(.closed) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: tidy)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }  // a panel's worth of memory goes back to macOS
         restSoon(patience)
-    }
-    /// AppKit lets go of a closed panel only when the next event comes, and none may come any more. So here is an empty one.
-    private func tidy() {
-        let empty = NSEvent.otherEvent(
-            with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0)
-        if let empty { NSApp.postEvent(empty, atStart: false) }
     }
     private func restSoon(_ patience: Double = patience) {
         guard !isOpen, Toasts.shared.isEmpty else { return }
