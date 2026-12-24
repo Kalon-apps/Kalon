@@ -17,11 +17,11 @@ struct WidgetMenu {
         isWidget = type != ProblemKind.name
         (title, icon) = isWidget ? SettingsModel.about(name, config) : ("Settings problem", "exclamationmark.triangle")
         // The widget's own settings first, in the order they are listed, then the shared ones. Only what a small panel can change in place,
-        // and nothing that is marked as advanced.
+        // and nothing the list keeps out of here.
         let list = (Extension.installed(name, config.dir)?.settings ?? SettingsList.of("widget." + type)) + SettingsList.shared(with: type)
         entries = Array(
             list.compactMap { setting -> Entry? in
-                guard !setting.hidden, !setting.advanced, ["switch", "choice", "number"].contains(setting.type),
+                guard setting.inMenu, ["switch", "choice", "number"].contains(setting.type),
                     let value = config.style(name, setting.key) ?? setting.fallback, setting.problem(value) == nil
                 else { return nil }
                 return Entry(setting: setting, value: value)

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct LookPage: View {
     @ObservedObject var m: SettingsModel
-    @AppStorage("everything") private var everything = false
     var body: some View {
         Card(title: "Start from") {
             Tiles(columns: 3) {
@@ -20,37 +19,28 @@ struct LookPage: View {
                 }
             }.padding(14)
         }
-        if everything {
-            Segments(options: ["bar", "text and boxes", "panels"], value: m.lookPart) { m.lookPart = $0 }
-            switch m.lookPart {
-            case "panels": SettingCards(m: m, list: SettingsList.of("panel"), t: .panel)
-            case "text and boxes": SettingCards(m: m, list: SettingsList.of("style"), t: .style)
-            default: bar { SettingCards(m: m, list: $0, t: $1, folds: $2) }
+        Segments(options: ["bar", "all widgets", "panels"], value: m.lookPart) { m.lookPart = $0 }
+        switch m.lookPart {
+        case "panels":
+            about("The control center, the menus and everything else that opens from the bar.")
+            folded(m.groups(SettingsList.of("panel"), .panel))
+        case "all widgets":
+            about("What every widget starts with. A single widget can still differ: click it on the Bar page.")
+            folded(m.groups(SettingsList.of("style"), .style))
+        default:
+            if m.hasSeveralBars {
+                BarRow(m: m)
+                if m.picked != Config.main { about("Faded values come from the main bar.") }
             }
-        } else {
-            bar { list, target, _ in Card { line(list, target) } }
-            Card { line(SettingsList.of("style"), .style) }
-            EverythingButton(more: (SettingsList.look + SettingsList.of("style") + SettingsList.of("panel")).filter { !$0.hidden && $0.advanced }.count)
+            SettingGroups(m: m, groups: m.groups(m.hasSeveralBars ? SettingsList.looksOfOne : SettingsList.look, m.bar))
         }
     }
-    /// The settings of the bar. With several there is a row to pick one, and what is about all of them stands below.
-    @ViewBuilder private func bar<C: View>(@ViewBuilder _ cards: (_ list: [Setting], _ target: Target, _ last: Bool) -> C) -> some View {
-        if m.hasSeveralBars {
-            let one = Set(SettingsList.looksOfOne.map(\.key))
-            BarRow(m: m)
-            if m.picked != Config.main {
-                Text("Faded values come from the main bar.").font(.system(size: 12)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4)
-            }
-            cards(SettingsList.looksOfOne, m.bar, false)
-            Text("All bars").font(.system(size: 14, weight: .semibold))
-            cards(SettingsList.look.filter { !one.contains($0.key) }, .bar, true)
-        } else {
-            cards(SettingsList.look, .bar, true)
-        }
+    private func about(_ words: String) -> some View {
+        Text(words).font(.system(size: 12)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4).fixedSize(horizontal: false, vertical: true)
     }
-    /// Only the settings most people touch, and those changed already.
-    private func line(_ list: [Setting], _ target: Target) -> some View {
-        SettingRows(m: m, list: list.filter { !$0.hidden && (!$0.advanced || m.own(target, $0.key) != nil) }, t: target)
+    @ViewBuilder private func folded(_ groups: [SettingGroup]) -> some View {
+        SettingGroups(m: m, groups: groups, opens: 1)
+        OpenEverything(m: m, groups: groups)
     }
 }
 /// A small drawing of a look, from its real settings and your real colours.

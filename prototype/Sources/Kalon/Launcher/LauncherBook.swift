@@ -26,7 +26,24 @@ extension Launcher {
             known.fallback = start.get(path + [known.key]) ?? known.fallback
             return known
         }
-        return known + (path.first == "scripts" ? [] : rest(path))
+        let all = known + (path.first == "scripts" ? [] : rest(path))
+        guard !["extensions", "scripts"].contains(path.first) else { return all }
+        return all.map { setting in
+            var setting = setting
+            if setting.section.isEmpty { setting.section = Self.others(path) }
+            return setting
+        }
+    }
+    /// What the settings are called together that say nothing about where they belong.
+    private static func others(_ path: [String]) -> String {
+        switch path.first {
+        case nil: "More about opening"
+        case "appearance": "More about its look"
+        case "search": "More about searching"
+        case "keybinds": "Inside the launcher"
+        case "show": "Leave out groups of commands"
+        default: title(path.last ?? "")
+        }
     }
     /// The sections of the launcher page. Sections a newer launcher adds come along by themselves.
     func sections(_ part: String) -> [[String]] {

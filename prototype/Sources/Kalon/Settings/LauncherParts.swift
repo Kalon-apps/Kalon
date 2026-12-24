@@ -101,10 +101,21 @@ struct PairsCard: View {
     @ObservedObject var m: SettingsModel
     let title: String, about: String, path: [String], name: String
     var value = "", keys = false
+    /// Closed until somebody asks for it.
+    var folds = false
     @State private var newName = ""
     @State private var newValue = ""
+    private var id: String { path.joined(separator: "/") }
     var body: some View {
-        Card(title: title) {
+        if folds {
+            let open = m.folds[id] ?? false
+            Fold(title: title, about: [about], open: open) { m.folds[id] = !open } content: { rows }
+        } else {
+            Card(title: title) { rows }
+        }
+    }
+    @ViewBuilder private var rows: some View {
+        Group {
             Text(about).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).padding(.horizontal, 14).padding(.top, 11)
             ForEach(m.launcher.pairs(path), id: \.name) { pair in
                 HStack {

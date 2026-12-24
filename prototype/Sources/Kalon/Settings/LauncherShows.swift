@@ -40,13 +40,16 @@ struct PrefixBox: View {
 /// What the launcher's list holds: one switch for each kind of row.
 struct LauncherShows: View {
     @ObservedObject var m: SettingsModel
-    @AppStorage("everything") private var everything = false
     var body: some View {
         if m.prefix(.shows, "links") != nil {
             Text("The small box is for a prefix: rows with one are only listed after you type it. With / for saved links, “/ git” searches just those.")
                 .foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
         }
-        SettingCards(m: m, list: m.launcher.rows.map(\.setting), t: .shows, folds: false)
+        SettingGroups(m: m, groups: m.groups(m.launcher.rows.map(\.setting), .shows) + m.groups(m.launcher.settings(["show"]), .launcher(["show"])), opens: 1)
+        PairsCard(
+            m: m, title: "Prefixes of other commands",
+            about: "By the beginning of their ids, such as script:lua:work-, or by the whole id of one command. Left empty, they are in the normal list.",
+            path: ["prefix", "commands"], name: "Id", value: "Prefix", folds: true)
         Card {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -58,12 +61,5 @@ struct LauncherShows: View {
                 Button("Choose…") { m.launcherPart = "commands" }
             }.padding(14)
         }
-        if everything {
-            PairsCard(
-                m: m, title: "Prefixes of other commands",
-                about: "By the beginning of their ids, such as script:lua:work-, or by the whole id of one command. Left empty, they are in the normal list.",
-                path: ["prefix", "commands"], name: "Id", value: "Prefix")
-        }
-        LauncherSettings(m: m, path: ["show"], folded: true)
     }
 }

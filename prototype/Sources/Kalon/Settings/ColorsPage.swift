@@ -3,22 +3,31 @@ import SwiftUI
 struct ColorsPage: View {
     @ObservedObject var m: SettingsModel
     var body: some View {
-        Segments(options: ["colours", "wallpaper"], value: m.colorsPart) { m.colorsPart = $0 }
-        if m.colorsPart == "wallpaper" { wallpaper } else { colours }
+        Segments(options: ["colours", "wallpaper", "picker"], value: m.colorsPart) { m.colorsPart = $0 }
+        switch m.colorsPart {
+        case "wallpaper": wallpaper
+        case "picker": picker
+        default: colours
+        }
     }
     @ViewBuilder private var colours: some View {
         PaletteCard(m: m)
         Card {
-            SettingRows(m: m, list: ["mode", "eink"].compactMap { key in SettingsList.of("theme").first { $0.key == key } }, t: .theme)
+            SettingRows(m: m, list: SettingsList.of("theme").filter { !$0.hidden && $0.section.isEmpty }, t: .theme)
         }
         if ["wallpaper", ""].contains(m.config.str("theme", "source")), !m.mix.names.isEmpty { MixCard(m: m, previews: m.previews) }
-        SettingCards(m: m, list: SettingsList.of("theme").filter { ["colors", "command"].contains($0.key) }, t: .theme, title: "Your own colours")
+        SettingGroups(m: m, groups: m.groups(SettingsList.of("theme").filter { !$0.section.isEmpty }, .theme), opens: 0)
     }
     /// The pictures come last, because there can be hundreds.
     @ViewBuilder private var wallpaper: some View {
-        SettingCards(m: m, list: SettingsList.of("picker"), t: .picker, title: "Wallpaper picker", folds: false)
-        SettingCards(m: m, list: SettingsList.of("wallpaper"), t: .wallpaper, title: "Your wallpaper")
+        SettingGroups(m: m, groups: m.groups(SettingsList.of("wallpaper"), .wallpaper), title: "Your wallpaper")
         WallpaperCard(m: m)
+    }
+    @ViewBuilder private var picker: some View {
+        Text("The picker shows your wallpapers over the whole screen, to choose one from the keyboard.").font(.system(size: 12)).foregroundStyle(
+            ink("on_surface_variant")
+        ).padding(.leading, 4)
+        SettingGroups(m: m, groups: m.groups(SettingsList.of("picker"), .picker), title: "Wallpaper picker")
     }
 }
 

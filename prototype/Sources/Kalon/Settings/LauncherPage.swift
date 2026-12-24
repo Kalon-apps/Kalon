@@ -67,26 +67,24 @@ struct LauncherPage: View {
             Segments(options: Launcher.parts, value: m.launcherPart) { m.launcherPart = $0 }
             switch m.launcherPart {
             case Launcher.shown: LauncherShows(m: m)
-            case "search": sections
+            case "search": SettingGroups(m: m, groups: sections, opens: 1)
             case "shortcuts":
                 Shortcuts(m: m)
-                sections
+                SettingGroups(m: m, groups: sections, opens: 0)
             case "commands": Commands(m: m)
             case "more":
-                sections
+                SettingGroups(m: m, groups: sections)
                 More(m: m)
             default:
-                Card(title: "Together with the bar") { SettingRows(m: m, list: SettingsList.of("launcher").filter { $0.key.hasPrefix("match_") }, t: .pair) }
-                sections
+                SettingGroups(m: m, groups: m.groups(SettingsList.of("launcher"), .pair) + sections, opens: 1)
             }
         } else {
             missing
         }
     }
-    private var sections: some View {
-        ForEach(m.launcher.sections(m.launcherPart), id: \.self) { path in
-            LauncherSettings(m: m, path: path, hide: m.launcherPart == "look" ? taken : m.launcherPart == "search" ? ["hotkey"] : [])
-        }
+    private var sections: [SettingGroup] {
+        let hide = m.launcherPart == "look" ? taken : m.launcherPart == "search" ? ["hotkey"] : []
+        return m.launcher.sections(m.launcherPart).flatMap { path in m.groups(m.launcher.settings(path).filter { !hide.contains($0.key) }, .launcher(path)) }
     }
     /// What the bar decides, when the launcher follows it.
     private var taken: Set<String> {
@@ -174,34 +172,6 @@ struct LauncherPage: View {
                     name = ""
                 }
             }
-        }
-    }
-}
-
-/// One section of the launcher's file: the everyday settings under their titles, and the rest behind one button.
-struct LauncherSettings: View {
-    @ObservedObject var m: SettingsModel
-    let path: [String]
-    var hide: Set<String> = [], title = "", all = false
-    /// Nothing here is for every day, so all of it waits behind the button.
-    var folded = false
-    @AppStorage("everything") private var everything = false
-    var body: some View {
-        let list = m.launcher.settings(path).filter { !hide.contains($0.key) }
-        let own = list.filter { !$0.section.isEmpty || all }
-        let rest = list.filter { $0.section.isEmpty && !all }
-        ForEach(own.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { section in
-            Card(title: section.isEmpty ? title : section) { SettingRows(m: m, list: own.filter { $0.section == section }, t: .launcher(path)) }
-        }
-        if own.isEmpty, !folded {
-            if !rest.isEmpty {
-                Card(title: path.first == "keybinds" ? "Inside the launcher" : Launcher.title(path.last ?? "")) {
-                    SettingRows(m: m, list: rest, t: .launcher(path))
-                }
-            }
-        } else if !rest.isEmpty {
-            if everything { Card(title: "Everything else") { SettingRows(m: m, list: rest, t: .launcher(path)) } }
-            EverythingButton(more: everything ? 0 : rest.count)
         }
     }
 }

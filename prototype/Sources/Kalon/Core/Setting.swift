@@ -2,17 +2,31 @@ import Foundation
 
 /// One setting: what it is called, what it accepts, where it may be used. Read from Resources/settings.toml or an extension's own file.
 struct Setting: Identifiable {
-    let key: String, places: [String], without: [String], name: String, help: String, words: String, type: String, section: String, options: [String]
+    let key: String, places: [String], without: [String], name: String, help: String, words: String, type: String, options: [String]
+    /// The group it stands in.
+    var section: String
     /// The most the file may hold, where more makes no sense. nil when it may go past the slider.
     let most: Double?
-    let min: Double, max: Double, step: Double, hidden: Bool, advanced: Bool
+    let min: Double, max: Double, step: Double, hidden: Bool
+    /// It waits behind "more", at the end of its group.
+    var advanced: Bool
+    /// Whether the short menu of a widget in the bar may have it.
+    let inMenu: Bool
+    /// The setting it depends on, and after it the values of that one with which it counts. Without values, anything but "none".
+    let needs: [String]
+    /// The only kinds of widgets that make use of it, when it says so, and those that make none.
+    let only: [String], idle: [String]
     /// What it is when nobody sets it.
     var fallback: Any?
     var id: String { places.joined() + key }
     init(_ t: Table) {
         key = t["key"] as? String ?? ""
         places = (t["in"] as? [Any] ?? []).compactMap { $0 as? String }
-        without = (t["not"] as? [Any] ?? []).compactMap { $0 as? String }
+        func list(_ key: String) -> [String] { (t[key] as? [Any] ?? []).compactMap { $0 as? String } }
+        without = list("not")
+        needs = list("needs")
+        only = list("only")
+        idle = list("idle")
         name = t["name"] as? String ?? key
         help = t["help"] as? String ?? ""
         words = t["words"] as? String ?? ""
@@ -26,6 +40,7 @@ struct Setting: Identifiable {
         fallback = t["default"]
         hidden = t["hidden"] as? Bool ?? false
         advanced = t["advanced"] as? Bool ?? false
+        inMenu = !hidden && !advanced && t["menu"] as? Bool ?? true
     }
 }
 
@@ -39,11 +54,13 @@ enum SettingsList {
         }
     }()
     static func of(_ place: String) -> [Setting] { all.filter { $0.places.contains(place) } }
-    /// How the bar looks, and when it starts, are on different pages.
-    static let look = of("bar").filter { $0.section != "Starting" }
+    /// How the bar looks and how it behaves are on different pages.
+    static let look = of("bar").filter { !behaviours.contains($0.section) }
+    static let behaviour = of("bar").filter { behaviours.contains($0.section) }
     /// The same for a bar beside the main one. What is about the whole program is left out.
-    static let looksOfOne = of("bars")
-    static let starting = of("bar").filter { $0.section == "Starting" }  // on its own line: Swift 6.3 gives two closures in one declaration the same code
+    static let looksOfOne = of("bars").filter { !behaviours.contains($0.section) }
+    static let behaviourOfOne = of("bars").filter { behaviours.contains($0.section) }
+    private static let behaviours: Set = ["How it behaves", "With the rest of your Mac"]
     /// Shared widget settings, without those this kind of widget describes in its own way or has no use for.
     static func shared(with type: String) -> [Setting] {
         let own = Set(of("widget." + type).map(\.key))
@@ -62,6 +79,16 @@ enum SettingsList {
         }
         return t
     }()
+
+    /// A long list that says nothing about what matters, such as that of an extension, still starts short.
+    static func calm(_ list: [Setting]) -> [Setting] {
+        guard list.count > 8, list.allSatisfy({ !$0.advanced && $0.section.isEmpty }) else { return list }
+        return list.enumerated().map { place, setting in
+            var setting = setting
+            setting.advanced = place >= 6
+            return setting
+        }
+    }
 
     static let states = ["focused", "occupied", "empty"]
 

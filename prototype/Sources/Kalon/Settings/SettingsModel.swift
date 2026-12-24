@@ -86,6 +86,10 @@ final class SettingsModel: ObservableObject {
     private var noteEnds: DispatchWorkItem?
     @Published var query = ""
     @Published var searching = 0  // goes up when ⌘F is pressed
+    /// The groups the person has opened or closed. Every start of the app is calm again.
+    @Published var folds: [String: Bool] = [:]
+    /// The kind of workspaces being changed, such as "empty". Without one it is the widget as a whole.
+    @Published var kind = ""
     @Published var lookPart = "bar"
     @Published var colorsPart = "colours"
     @Published var launcherPart = Launcher.shown

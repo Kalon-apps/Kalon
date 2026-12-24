@@ -2,6 +2,11 @@
 # not: widget types that have no use for it.
 # most: the most the file may hold, where more makes no sense, such as an opacity over 1. Otherwise the file may go past the slider.
 # in: where the setting may be used. bar, style, group, widget, state, panel, theme, wallpaper, or one widget type (widget.clock).
+# section: the group it stands in. Without one it is the widget's or the page's own and stands on top.
+# advanced: waits behind "more" at the end of its group. Something the person has set never waits there.
+# needs: another setting of the same place that must be set for this one to count, or have one of the values after it. Until then it is hidden.
+# only, idle: the only widget types that make use of it, or those that make none. For the others it is hidden, unless it is set.
+# menu: false keeps it out of the short menu behind a right click on a widget. What is advanced is never in there.
 
 [[setting]]
 in = ["bar", "bars"]
@@ -33,14 +38,6 @@ type = "text"
 default = ""
 hidden = true
 [[setting]]
-in = ["bar"]
-section = "Starting"
-key = "start_at_login"
-words = "boot autostart launch login open startup"
-name = "Start when you log in"
-type = "switch"
-default = false
-[[setting]]
 in = ["bar", "bars"]
 key = "left"
 type = "layout"
@@ -58,6 +55,49 @@ key = "right"
 type = "layout"
 default = ["modes", "privacy", "tray", "brightness", "volume", "wifi", "control", "battery"]
 hidden = true
+[[setting]]
+in = ["bar", "bars"]
+key = "auto_hide"
+words = "autohide"
+name = "Hide until the pointer touches the edge"
+section = "How it behaves"
+type = "switch"
+default = false
+[[setting]]
+in = ["bar", "bars"]
+key = "fullscreen"
+name = "Show over full-screen apps"
+section = "How it behaves"
+type = "switch"
+default = false
+[[setting]]
+in = ["bar", "bars"]
+key = "screens"
+words = "monitor display"
+name = "Screens"
+section = "How it behaves"
+type = "screens"
+default = "all"
+
+[[setting]]
+in = ["bar", "bars"]
+section = "How it behaves"
+key = "animation"
+words = "speed duration transition"
+name = "Animation time"
+help = "In seconds. 0 turns movement off."
+type = "number"
+max = 0.6
+step = 0.02
+default = 0.22
+[[setting]]
+in = ["bar"]
+section = "With the rest of your Mac"
+key = "start_at_login"
+words = "boot autostart launch login open startup"
+name = "Start when you log in"
+type = "switch"
+default = false
 [[setting]]
 in = ["bar"]
 section = "With the rest of your Mac"
@@ -86,9 +126,59 @@ help = "Counts while windows are kept clear of the bar."
 type = "number"
 max = 60
 default = 14
+needs = ["wm_room"]
 [[setting]]
 in = ["bar", "bars"]
-section = "See-through"
+section = "Size and shape"
+key = "thickness"
+words = "height size"
+name = "Thickness"
+type = "number"
+min = 22
+max = 60
+default = 32
+[[setting]]
+in = ["bar", "bars"]
+section = "Size and shape"
+key = "margin"
+words = "spacing margin outer top gap"
+name = "Distance from the edge"
+type = "number"
+max = 30
+default = 0
+[[setting]]
+in = ["bar", "bars"]
+section = "Size and shape"
+key = "margin_ends"
+words = "spacing margin"
+name = "Distance from the corners"
+type = "number"
+max = 400
+default = 0
+advanced = true
+[[setting]]
+in = ["bar", "bars"]
+section = "Size and shape"
+key = "padding"
+words = "spacing padding"
+name = "Space at both ends"
+type = "number"
+max = 40
+default = 8
+advanced = true
+[[setting]]
+in = ["bar", "bars"]
+section = "Size and shape"
+key = "gap"
+words = "spacing gap"
+name = "Space between widgets"
+type = "number"
+max = 30
+default = 2
+advanced = true
+[[setting]]
+in = ["bar", "bars"]
+section = "Colours"
 key = "background_opacity"
 words = "transparency transparent see-through translucent alpha"
 name = "Bar opacity"
@@ -100,7 +190,7 @@ step = 0.05
 default = 1
 [[setting]]
 in = ["bar", "bars"]
-section = "See-through"
+section = "Colours"
 key = "blur"
 words = "glass frosted transparency"
 name = "Blur what is behind"
@@ -109,67 +199,17 @@ type = "switch"
 default = false
 [[setting]]
 in = ["bar", "bars"]
-section = "Size and place"
-key = "thickness"
-words = "height size"
-name = "Thickness"
-type = "number"
-min = 22
-max = 60
-default = 32
-[[setting]]
-in = ["bar", "bars"]
-section = "Size and place"
-key = "margin"
-words = "spacing margin outer top gap"
-name = "Distance from the edge"
-type = "number"
-max = 30
-default = 0
-[[setting]]
-in = ["bar", "bars"]
-section = "Size and place"
-key = "margin_ends"
-words = "spacing margin"
-name = "Distance from the corners"
-type = "number"
-max = 400
-default = 0
-advanced = true
-[[setting]]
-in = ["bar", "bars"]
-section = "Size and place"
-key = "padding"
-words = "spacing padding"
-name = "Space at both ends"
-type = "number"
-max = 40
-default = 8
-advanced = true
-[[setting]]
-in = ["bar", "bars"]
-section = "Size and place"
-key = "gap"
-words = "spacing gap"
-name = "Space between widgets"
-type = "number"
-max = 30
-default = 2
-advanced = true
-[[setting]]
-in = ["bar", "bars"]
-section = "Surface"
+section = "Colours"
 key = "background"
 name = "Background"
 type = "color"
 default = "surface"
-advanced = true
 [[setting]]
 in = ["bar", "bars"]
 key = "opacity"
 words = "transparency transparent see-through translucent alpha fade"
 name = "Opacity of everything"
-section = "Surface"
+section = "Colours"
 help = "Fades the text and icons too."
 type = "number"
 min = 0.1
@@ -180,7 +220,7 @@ default = 1
 advanced = true
 [[setting]]
 in = ["bar", "bars"]
-section = "Surface"
+section = "Size and shape"
 key = "radius"
 words = "round radius pill"
 name = "Rounded corners"
@@ -192,23 +232,23 @@ in = ["bar", "bars"]
 key = "corners"
 words = "round radius"
 name = "Round which corners"
-section = "Surface"
+section = "Size and shape"
 type = "choice"
 options = ["all", "top", "bottom", "left", "right"]
 default = "all"
 advanced = true
+needs = ["radius"]
 [[setting]]
 in = ["bar", "bars"]
-section = "Surface"
+section = "Colours"
 key = "border"
 words = "outline line stroke"
 name = "Border"
 type = "color"
 default = "none"
-advanced = true
 [[setting]]
 in = ["bar", "bars"]
-section = "Surface"
+section = "Colours"
 key = "border_width"
 words = "outline thickness"
 name = "Border width"
@@ -216,54 +256,16 @@ type = "number"
 max = 4
 step = 0.5
 default = 1
-advanced = true
+needs = ["border"]
 [[setting]]
 in = ["bar", "bars"]
-section = "Surface"
+section = "Size and shape"
 key = "shadow"
 words = "depth"
 name = "Shadow"
 type = "switch"
 default = false
 advanced = true
-[[setting]]
-in = ["bar", "bars"]
-section = "Movement"
-key = "animation"
-words = "speed duration transition"
-name = "Animation time"
-help = "In seconds. 0 turns movement off."
-type = "number"
-max = 0.6
-step = 0.02
-default = 0.22
-advanced = true
-[[setting]]
-in = ["bar", "bars"]
-key = "auto_hide"
-words = "autohide"
-name = "Hide until the pointer touches the edge"
-section = "When it shows"
-type = "switch"
-default = false
-[[setting]]
-in = ["bar", "bars"]
-key = "fullscreen"
-name = "Show over full-screen apps"
-section = "When it shows"
-type = "switch"
-default = false
-advanced = true
-[[setting]]
-in = ["bar", "bars"]
-key = "screens"
-words = "monitor display"
-name = "Screens"
-section = "When it shows"
-type = "screens"
-default = "all"
-advanced = true
-
 [[setting]]
 in = ["style", "group", "widget", "state"]
 not = ["modes"]
@@ -273,6 +275,7 @@ words = "typeface family text"
 name = "Font"
 type = "font"
 default = "system"
+idle = ["spacer"]
 [[setting]]
 in = ["style", "group", "widget", "state"]
 not = ["modes", "spacer", "control", "session"]
@@ -295,26 +298,28 @@ name = "Text weight"
 type = "choice"
 options = ["light", "regular", "medium", "semibold", "bold"]
 default = "medium"
-advanced = true
+menu = false
+idle = ["spacer"]
 [[setting]]
 in = ["style", "group", "widget", "state"]
-section = "Text"
+section = "Colours"
 key = "foreground"
 words = "font"
 name = "Text colour"
 type = "color"
 default = "on_surface"
-advanced = true
+idle = ["spacer"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
-section = "Text"
+section = "Colours"
 key = "detail"
 name = "Quieter text colour"
 help = "The date and the artist."
 type = "color"
 default = "on_surface_variant/0.8"
 advanced = true
+only = ["clock", "music"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
@@ -323,6 +328,7 @@ key = "detail_font"
 name = "Quieter text font"
 type = "font"
 advanced = true
+only = ["clock", "music"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
@@ -334,6 +340,7 @@ min = 8
 max = 24
 step = 0.5
 advanced = true
+only = ["clock", "music"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
@@ -343,6 +350,7 @@ name = "Quieter text weight"
 type = "choice"
 options = ["light", "regular", "medium", "semibold", "bold"]
 advanced = true
+only = ["clock", "music"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
@@ -355,58 +363,66 @@ max = 5
 step = 0.5
 default = 0
 advanced = true
+idle = ["tray", "spacer"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["workspaces", "spacer", "clock", "text"]
-section = "Icons"
+section = "Icon"
 key = "icon_size"
 name = "Icon size"
 type = "number"
 min = 8
 max = 26
 default = 13
+needs = ["show_icon"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
-section = "Icons"
+section = "Colours"
 key = "icon_color"
 name = "Icon colour"
 type = "color"
-advanced = true
+needs = ["show_icon"]
+idle = ["workspaces", "tray", "spacer"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
-section = "Icons"
+section = "Icon"
 key = "icon_gap"
 words = "spacing"
 name = "Space between icon and text"
 type = "number"
 max = 16
 default = 6
-advanced = true
+menu = false
+needs = ["show_icon"]
+idle = ["workspaces", "tray", "spacer"]
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["modes"]
 key = "icon_side"
 name = "Icon goes"
-section = "Icons"
+section = "Icon"
 type = "choice"
 options = ["before", "after"]
 default = "before"
-advanced = true
+menu = false
+needs = ["show_icon"]
+idle = ["workspaces", "tray", "spacer"]
 [[setting]]
 in = ["style", "group", "widget"]
-section = "Box"
+section = "Size and shape"
 key = "padding"
 words = "spacing padding"
 name = "Space inside"
 type = "number"
 max = 30
 default = 8
-advanced = true
+menu = false
+idle = ["tray", "spacer"]
 [[setting]]
 in = ["group", "widget"]
-section = "Box"
+section = "Size and shape"
 key = "margin"
 words = "spacing margin"
 name = "Space around"
@@ -414,17 +430,17 @@ type = "number"
 max = 40
 [[setting]]
 in = ["style", "group", "widget", "state"]
-section = "Box"
+section = "Size and shape"
 key = "height"
 name = "Height"
 help = "Normally follows the bar's thickness."
 type = "number"
 min = 10
 max = 56
-advanced = true
+menu = false
 [[setting]]
 in = ["style"]
-section = "Box"
+section = "Size and shape"
 key = "inset"
 name = "Space above and below"
 help = "Used when no height is set."
@@ -434,57 +450,57 @@ default = 4
 advanced = true
 [[setting]]
 in = ["style", "group", "widget", "state"]
-section = "Box"
+section = "Size and shape"
 key = "radius"
 words = "round radius pill"
 name = "Rounded corners"
 type = "number"
 max = 24
 default = 7
-advanced = true
+menu = false
 [[setting]]
 in = ["style", "group", "widget"]
 key = "corners"
 words = "round radius"
 name = "Round which corners"
-section = "Box"
+section = "Size and shape"
 type = "choice"
 options = ["all", "top", "bottom", "left", "right"]
 default = "all"
 advanced = true
+needs = ["radius"]
 [[setting]]
 in = ["style", "group", "widget", "state"]
-section = "Box"
+section = "Colours"
 key = "background"
 name = "Background"
 type = "color"
 default = "none"
-advanced = true
 [[setting]]
 in = ["style", "group", "widget", "state"]
 key = "background_opacity"
 words = "transparency transparent see-through translucent alpha"
-name = "Box opacity"
-help = "Only for the boxes behind widgets. The whole bar has its own, under Look, Bar."
-section = "Box"
+name = "Background opacity"
+help = "Only for what is behind widgets. The whole bar has its own, under Look, Bar."
+section = "Colours"
 type = "number"
 max = 1
 most = 1
 step = 0.05
 default = 1
-advanced = true
+menu = false
+needs = ["background"]
 [[setting]]
 in = ["style", "group", "widget", "state"]
-section = "Box"
+section = "Colours"
 key = "border"
 words = "outline line stroke"
 name = "Border"
 type = "color"
 default = "none"
-advanced = true
 [[setting]]
 in = ["style", "group", "widget", "state"]
-section = "Box"
+section = "Colours"
 key = "border_width"
 words = "outline thickness"
 name = "Border width"
@@ -492,32 +508,24 @@ type = "number"
 max = 4
 step = 0.5
 default = 1
-advanced = true
+menu = false
+needs = ["border"]
 [[setting]]
 in = ["style", "group", "widget"]
-section = "Box"
+section = "Colours"
 key = "hover_background"
 words = "hover highlight"
 name = "Background under the pointer"
 type = "color"
 default = "on_surface/0.10"
 advanced = true
+idle = ["workspaces", "tray", "spacer", "modes"]
 [[setting]]
 in = ["style", "group", "widget"]
-not = ["modes"]
-key = "tooltip"
-words = "hover hint"
-name = "Show a hint under the pointer"
-section = "Box"
-type = "switch"
-default = true
-advanced = true
-[[setting]]
-in = ["style", "group", "widget"]
-section = "Box"
+section = "Colours"
 key = "opacity"
 words = "transparency transparent see-through translucent alpha fade"
-name = "Opacity"
+name = "Opacity of everything"
 type = "number"
 min = 0.1
 max = 1
@@ -525,6 +533,7 @@ most = 1
 step = 0.05
 default = 1
 advanced = true
+help = "Fades the text and icons too."
 [[setting]]
 in = ["style", "group", "widget"]
 key = "padding_start"
@@ -565,7 +574,6 @@ type = "layout"
 hidden = true
 [[setting]]
 in = ["group"]
-section = "Group"
 key = "gap"
 words = "spacing gap"
 name = "Space between its widgets"
@@ -574,7 +582,6 @@ type = "spacing"
 max = 30
 [[setting]]
 in = ["group"]
-section = "Group"
 key = "separator"
 name = "Lines between its widgets"
 type = "color"
@@ -583,7 +590,6 @@ in = ["group"]
 key = "fold"
 words = "collapse expand hover drawer"
 name = "Fold up"
-section = "Group"
 help = "Shows only its first or last widget until you point at it."
 type = "choice"
 options = ["never", "first", "last"]
@@ -592,20 +598,19 @@ default = "never"
 in = ["group"]
 key = "fold_delay"
 name = "Wait before opening"
-section = "Group"
 help = "In seconds."
 type = "number"
 max = 1
 step = 0.05
 default = 0.1
-advanced = true
+needs = ["fold"]
 [[setting]]
 in = ["group"]
 key = "enabled"
 name = "Shown"
-section = "Group"
 type = "switch"
 default = true
+help = "Off, it keeps its place but is not in the bar."
 
 [[setting]]
 in = ["widget"]
@@ -625,52 +630,57 @@ name = "Your own label"
 section = "Text"
 help = "Goes in front of the text."
 type = "text"
+idle = ["workspaces", "tray", "spacer"]
 [[setting]]
 in = ["widget"]
 key = "enabled"
 name = "Shown"
-section = "Box"
 type = "switch"
 default = true
 advanced = true
+help = "Off, it keeps its place but is not in the bar."
 [[setting]]
 in = ["widget"]
-section = "Box"
+section = "Size and shape"
 key = "min_width"
 name = "Smallest width"
 type = "number"
 max = 300
 advanced = true
+idle = ["workspaces", "tray", "spacer", "modes"]
 [[setting]]
 in = ["widget"]
 not = ["modes"]
-section = "Box"
+section = "Size and shape"
 key = "max_width"
 name = "Largest width"
 type = "number"
 min = 40
 max = 600
 advanced = true
+idle = ["workspaces", "tray", "spacer"]
 [[setting]]
 in = ["widget"]
 not = ["modes"]
-section = "Icons"
+section = "Icon"
 key = "icon"
 name = "Icon"
 help = "An SF Symbol name, a Nerd Font character, or none."
 type = "symbol"
+needs = ["show_icon"]
+idle = ["workspaces", "tray", "spacer"]
 [[setting]]
 in = ["widget"]
 not = ["modes", "workspaces", "tray", "spacer", "clock", "text", "control", "session"]
 key = "show_icon"
 name = "Show the icon"
-section = "Icons"
+section = "Icon"
 type = "switch"
 default = true
 [[setting]]
 in = ["widget"]
 not = ["modes", "tray", "workspaces"]
-section = "Clicks"
+section = "Clicks and pointer"
 key = "click"
 words = "action button mouse"
 name = "Click"
@@ -678,24 +688,22 @@ type = "action"
 [[setting]]
 in = ["style", "group", "widget"]
 not = ["tray"]
-section = "Clicks"
+section = "Clicks and pointer"
 key = "right_click"
 words = "action button mouse"
 name = "Right-click"
 help = "Unless you choose something, it opens the widget’s own menu."
 type = "action"
-advanced = true
 [[setting]]
 in = ["widget"]
-section = "Clicks"
+section = "Clicks and pointer"
 key = "middle_click"
 words = "action button mouse"
 name = "Middle-click"
 type = "action"
-advanced = true
 [[setting]]
 in = ["widget"]
-section = "Clicks"
+section = "Clicks and pointer"
 key = "scroll_up"
 words = "action wheel mouse"
 name = "Scroll up"
@@ -703,7 +711,7 @@ type = "action"
 advanced = true
 [[setting]]
 in = ["widget"]
-section = "Clicks"
+section = "Clicks and pointer"
 key = "scroll_down"
 words = "action wheel mouse"
 name = "Scroll down"
@@ -711,13 +719,24 @@ type = "action"
 advanced = true
 [[setting]]
 in = ["widget"]
-section = "Clicks"
+section = "Clicks and pointer"
 key = "on_hover"
 words = "action hover mouse"
-name = "Pointer over it"
+name = "When the pointer is over it"
 type = "action"
 advanced = true
 
+[[setting]]
+in = ["style", "group", "widget"]
+not = ["modes"]
+key = "tooltip"
+words = "hover hint"
+name = "Show a hint under the pointer"
+section = "Clicks and pointer"
+type = "switch"
+default = true
+advanced = true
+idle = ["workspaces", "tray", "spacer"]
 [[setting]]
 in = ["widget.workspaces"]
 key = "style"
@@ -735,12 +754,20 @@ type = "spacing"
 max = 24
 default = 0
 [[setting]]
-in = ["widget.workspaces", "state"]
+in = ["widget.workspaces"]
+key = "width"
+name = "Width of each workspace"
+type = "number"
+min = 8
+max = 80
+[[setting]]
+in = ["state"]
 key = "width"
 name = "Width"
 type = "number"
 min = 8
 max = 80
+section = "Size and shape"
 [[setting]]
 in = ["widget.workspaces"]
 key = "hide_empty"
@@ -754,12 +781,7 @@ name = "Number on"
 type = "choice"
 options = ["all", "in use", "none"]
 default = "all"
-[[setting]]
-in = ["widget.workspaces"]
-key = "separator"
-name = "Lines between them"
-type = "color"
-default = "none"
+needs = ["style", "numbers"]
 [[setting]]
 in = ["widget.workspaces"]
 key = "sliding"
@@ -768,10 +790,19 @@ type = "switch"
 default = true
 [[setting]]
 in = ["widget.workspaces"]
+key = "separator"
+name = "Lines between them"
+type = "color"
+default = "none"
+advanced = true
+[[setting]]
+in = ["widget.workspaces"]
 key = "labels"
 name = "Your own labels"
 help = "Separated by commas, in order: web, code, chat"
 type = "list"
+advanced = true
+needs = ["label_on"]
 [[setting]]
 in = ["widget.workspaces.focused"]
 key = "foreground"
@@ -801,19 +832,19 @@ type = "format"
 default = "EEE d|HH:mm"
 [[setting]]
 in = ["widget.clock"]
+key = "timezone"
+words = "city country utc"
+name = "Time zone"
+help = "Such as Europe/London. Empty means yours."
+type = "text"
+[[setting]]
+in = ["widget.clock"]
 key = "vertical_format"
 name = "Format on a side bar"
 help = "Use \\n for a new line."
 type = "format"
 default = "HH\nmm"
 advanced = true
-[[setting]]
-in = ["widget.clock"]
-key = "timezone"
-words = "city country utc"
-name = "Time zone"
-help = "Such as Europe/London. Empty means yours."
-type = "text"
 [[setting]]
 in = ["widget.music"]
 key = "player"
@@ -835,6 +866,7 @@ type = "number"
 min = 10
 max = 40
 default = 18
+needs = ["art"]
 [[setting]]
 in = ["widget.music"]
 key = "art_radius"
@@ -844,6 +876,7 @@ max = 20
 step = 0.5
 default = 4.5
 advanced = true
+needs = ["art"]
 [[setting]]
 in = ["widget.music"]
 key = "artist"
@@ -937,77 +970,7 @@ hidden = true
 
 [[setting]]
 in = ["panel"]
-section = "Panels"
-key = "font"
-words = "typeface family text"
-name = "Font"
-help = "Normally the bar's font."
-type = "font"
-advanced = true
-[[setting]]
-in = ["panel"]
-section = "Panels"
-key = "size"
-words = "font bigger smaller"
-name = "Text size"
-type = "number"
-min = 10
-max = 18
-step = 0.5
-default = 13
-advanced = true
-[[setting]]
-in = ["panel"]
-section = "Panels"
-key = "background"
-name = "Background"
-type = "color"
-default = "surface"
-advanced = true
-[[setting]]
-in = ["panel"]
-section = "Panels"
-key = "border"
-words = "outline line stroke"
-name = "Border"
-type = "color"
-default = "outline_variant"
-advanced = true
-[[setting]]
-in = ["panel"]
-section = "Panels"
-key = "border_width"
-words = "outline thickness"
-name = "Border width"
-type = "number"
-max = 4
-step = 0.5
-default = 1
-advanced = true
-[[setting]]
-in = ["panel"]
-section = "Panels"
-key = "radius"
-words = "round radius pill"
-name = "Rounded corners"
-type = "number"
-max = 30
-default = 14
-advanced = true
-[[setting]]
-in = ["panel"]
-section = "Panels"
-key = "padding"
-words = "spacing padding"
-name = "Space inside"
-type = "number"
-min = 6
-max = 30
-default = 14
-advanced = true
-[[setting]]
-in = ["panel"]
-section = "Panels"
+section = "How they open"
 key = "attached"
 words = "grow join flow connected merge detached separate"
 name = "Grow out of the bar"
@@ -1016,7 +979,7 @@ type = "switch"
 default = true
 [[setting]]
 in = ["panel"]
-section = "Panels"
+section = "How they open"
 key = "animation"
 words = "speed movement motion slow fast"
 name = "Movement"
@@ -1027,14 +990,97 @@ step = 0.05
 default = 0.5
 [[setting]]
 in = ["panel"]
-section = "Panels"
+section = "How they open"
 key = "distance"
 name = "Distance from the bar"
 type = "number"
 max = 30
 default = 8
-advanced = true
 
+[[setting]]
+in = ["panel"]
+section = "Text"
+key = "font"
+words = "typeface family text"
+name = "Font"
+help = "Normally the bar's font."
+type = "font"
+[[setting]]
+in = ["panel"]
+section = "Text"
+key = "size"
+words = "font bigger smaller"
+name = "Text size"
+type = "number"
+min = 10
+max = 18
+step = 0.5
+default = 13
+[[setting]]
+in = ["panel"]
+section = "Colours"
+key = "background"
+name = "Background"
+type = "color"
+default = "surface"
+[[setting]]
+in = ["panel"]
+key = "background_opacity"
+words = "transparency transparent see-through translucent alpha"
+name = "Background opacity"
+section = "Colours"
+type = "number"
+min = 0
+max = 1
+most = 1
+step = 0.05
+default = 1
+[[setting]]
+in = ["panel"]
+key = "blur"
+words = "glass frosted transparency"
+name = "Blur what is behind"
+section = "Colours"
+type = "switch"
+default = false
+[[setting]]
+in = ["panel"]
+section = "Colours"
+key = "border"
+words = "outline line stroke"
+name = "Border"
+type = "color"
+default = "outline_variant"
+[[setting]]
+in = ["panel"]
+section = "Colours"
+key = "border_width"
+words = "outline thickness"
+name = "Border width"
+type = "number"
+max = 4
+step = 0.5
+default = 1
+needs = ["border"]
+[[setting]]
+in = ["panel"]
+section = "Size and shape"
+key = "radius"
+words = "round radius pill"
+name = "Rounded corners"
+type = "number"
+max = 30
+default = 14
+[[setting]]
+in = ["panel"]
+section = "Size and shape"
+key = "padding"
+words = "spacing padding"
+name = "Space inside"
+type = "number"
+min = 6
+max = 30
+default = 14
 [[setting]]
 in = ["theme"]
 key = "mode"
@@ -1087,7 +1133,7 @@ name = "Also run when the colours change"
 help = "A command of yours. It gets the colour file as $1, and dark or light as $2."
 type = "text"
 default = ""
-advanced = true
+section = "Your own colours"
 [[setting]]
 in = ["theme"]
 key = "colors"
@@ -1095,7 +1141,7 @@ name = "Colour file"
 help = "Empty: Kalon reads the wallpaper itself. Otherwise a file with colours that something else writes."
 type = "text"
 default = ""
-advanced = true
+section = "Your own colours"
 [[setting]]
 in = ["wallpaper"]
 key = "folder"
@@ -1120,7 +1166,7 @@ name = "Which one comes next"
 type = "choice"
 options = ["random", "by name"]
 default = "random"
-advanced = true
+needs = ["change"]
 [[setting]]
 in = ["wallpaper"]
 key = "light_folder"
@@ -1174,6 +1220,7 @@ help = "Your screen blurred, one plain colour, or your screen as it is."
 type = "choice"
 options = ["blur", "colour", "nothing"]
 default = "blur"
+section = "Behind the pictures"
 [[setting]]
 in = ["picker"]
 key = "blur"
@@ -1184,6 +1231,8 @@ min = 2
 max = 60
 step = 1
 default = 12
+section = "Behind the pictures"
+needs = ["background", "blur"]
 [[setting]]
 in = ["picker"]
 key = "tint"
@@ -1196,6 +1245,8 @@ max = 1
 most = 1
 step = 0.05
 default = 0.25
+section = "Behind the pictures"
+needs = ["background", "blur"]
 [[setting]]
 in = ["picker"]
 key = "tile_size"
@@ -1218,6 +1269,7 @@ min = 0
 max = 12
 step = 1
 default = 0
+needs = ["look", "honeycomb", "wall"]
 [[setting]]
 in = ["picker"]
 key = "columns"
@@ -1229,6 +1281,7 @@ min = 0
 max = 20
 step = 1
 default = 0
+needs = ["look", "honeycomb", "wall"]
 [[setting]]
 in = ["picker"]
 key = "beside"
@@ -1240,6 +1293,7 @@ min = 0
 max = 8
 step = 1
 default = 0
+needs = ["look", "depth", "slices"]
 [[setting]]
 in = ["picker"]
 key = "tile_gap"
@@ -1251,6 +1305,7 @@ min = 0
 max = 40
 step = 1
 default = 8
+needs = ["look", "honeycomb", "wall", "slices"]
 [[setting]]
 in = ["picker"]
 key = "dim"
@@ -1363,6 +1418,7 @@ key = "idle_color"
 name = "Colour when idle"
 type = "color"
 default = "on_surface/0.3"
+needs = ["hide_idle", "false"]
 [[setting]]
 in = ["widget.privacy"]
 key = "gap"
@@ -1393,38 +1449,15 @@ type = "format"
 default = "Text"
 [[setting]]
 in = ["panel"]
-key = "background_opacity"
-words = "transparency transparent see-through translucent alpha"
-name = "Background opacity"
-section = "Panels"
-type = "number"
-min = 0
-max = 1
-most = 1
-step = 0.05
-default = 1
-advanced = true
-[[setting]]
-in = ["panel"]
-key = "blur"
-words = "glass frosted transparency"
-name = "Blur what is behind"
-section = "Panels"
-type = "switch"
-default = false
-advanced = true
-[[setting]]
-in = ["panel"]
 key = "shadow"
 words = "depth"
 name = "Shadow"
-section = "Panels"
+section = "Size and shape"
 type = "switch"
 default = true
-advanced = true
 [[setting]]
 in = ["launcher"]
-section = "Together"
+section = "Together with the bar"
 key = "match_colors"
 name = "Use the bar's colours"
 help = "The launcher follows your wallpaper or palette, like the bar."
@@ -1432,7 +1465,7 @@ type = "switch"
 default = false
 [[setting]]
 in = ["launcher"]
-section = "Together"
+section = "Together with the bar"
 key = "match_shape"
 words = "font corners border round blur"
 name = "Use the shape of the bar's panels"
@@ -1527,6 +1560,7 @@ name = "Your town"
 help = "Asked from open-meteo.com. Leave it empty and nothing is sent."
 type = "text"
 default = ""
+section = "Weather"
 [[setting]]
 in = ["weather"]
 key = "units"
@@ -1535,6 +1569,8 @@ name = "Temperature in"
 type = "choice"
 options = ["celsius", "fahrenheit"]
 default = "celsius"
+section = "Weather"
+needs = ["town"]
 
 [[setting]]
 in = ["notifications"]
@@ -1544,6 +1580,7 @@ name = "Show them in the style of the bar"
 help = "Takes the place of the banners macOS shows. Needs the Accessibility permission."
 type = "switch"
 default = true
+section = "From apps"
 [[setting]]
 in = ["notifications"]
 key = "position"
@@ -1552,6 +1589,8 @@ name = "Where they appear"
 type = "choice"
 options = ["top_right", "top", "top_left", "bottom_right", "bottom", "bottom_left"]
 default = "top_right"
+section = "From apps"
+needs = ["enabled"]
 [[setting]]
 in = ["notifications"]
 key = "seconds"
@@ -1563,6 +1602,8 @@ min = 2
 max = 30
 step = 1
 default = 6
+section = "From apps"
+needs = ["enabled"]
 [[setting]]
 in = ["notifications"]
 key = "leave_alone"
@@ -1571,6 +1612,8 @@ name = "Leave these apps to macOS"
 help = "Names with a comma between, such as Calendar, Mail."
 type = "list"
 default = []
+section = "From apps"
+needs = ["enabled"]
 [[setting]]
 in = ["notifications"]
 key = "width"
@@ -1582,6 +1625,8 @@ max = 520
 step = 10
 default = 350
 advanced = true
+section = "From apps"
+needs = ["enabled"]
 [[setting]]
 in = ["popups"]
 key = "show"
@@ -1591,6 +1636,7 @@ help = "With volume or brightness here, their keys go to Kalon, so the one from 
 type = "arrange"
 options = ["volume", "brightness", "microphone", "device", "battery", "music", "awake", "bluetooth"]
 default = ["volume", "brightness", "microphone", "device", "battery"]
+section = "When something changes"
 [[setting]]
 in = ["popups"]
 key = "position"
@@ -1599,6 +1645,8 @@ name = "Where it appears"
 type = "choice"
 options = ["top", "center", "bottom"]
 default = "top"
+section = "When something changes"
+needs = ["show"]
 [[setting]]
 in = ["popups"]
 key = "seconds"
@@ -1611,6 +1659,8 @@ max = 5
 step = 0.1
 default = 1.4
 advanced = true
+section = "When something changes"
+needs = ["show"]
 [[setting]]
 in = ["widget.notifications"]
 key = "count"

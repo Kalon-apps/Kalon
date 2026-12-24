@@ -262,7 +262,7 @@ import Testing
 @MainActor @Suite struct Searching {
     @Test(arguments: [
         ("transparency", "Whole bar/Bar opacity"), ("clock format", "Clock/Format"), ("clock color", "Clock/Text colour"),
-        ("bold", "Text and boxes/Text weight"), ("timezone", "Clock/Time zone"), ("thicknes", "Whole bar/Thickness"), ("thikness", "Whole bar/Thickness"),
+        ("bold", "All widgets/Text weight"), ("timezone", "Clock/Time zone"), ("thicknes", "Whole bar/Thickness"), ("thikness", "Whole bar/Thickness"),
         ("dark", "Colours/Light or dark"),
     ])
     func findsSettings(_ words: String, _ wanted: String) {

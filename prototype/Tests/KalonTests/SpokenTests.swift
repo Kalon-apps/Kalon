@@ -52,7 +52,7 @@ import Testing
             ])
     }
     @Test func startingIsNotPartOfTheLook() {
-        #expect(SettingsList.starting.map(\.key) == ["start_at_login"])
+        #expect(SettingsList.behaviour.contains { $0.key == "start_at_login" })
         #expect(!SettingsList.look.contains { $0.key == "start_at_login" } && SettingsList.look.count > 8)
     }
 }

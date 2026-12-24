@@ -6,14 +6,8 @@ struct SettingRow: View {
     let s: Setting, t: Target
     var body: some View {
         let own = m.own(t, s.key)
-        SettingLine(m: m, s: s, t: t, own: own, value: own ?? m.inherited(t, s), idle: idle, prefix: m.prefix(t, s.key), skin: Skin.version).equatable()
-    }
-    /// An opacity without a background to fade cannot do anything: say so instead of sitting there.
-    private var idle: Bool {
-        guard s.key == "background_opacity", !t.isBar,
-            let b = SettingsList.all.first(where: { $0.key == "background" && !$0.hidden && $0.places.contains("style") })
-        else { return false }
-        return ["none", ""].contains((t == .panel ? m.config.str("panel", "background") : (m.own(t, "background") ?? m.inherited(t, b)) as? String ?? "none"))
+        SettingLine(m: m, s: s, t: t, own: own, value: own ?? m.inherited(t, s), waits: m.waits(s, t), prefix: m.prefix(t, s.key), skin: Skin.version)
+            .equatable()
     }
 }
 extension SettingRow {
@@ -25,10 +19,13 @@ extension SettingRow {
 }
 /// Its name, its control, and a way back to the shared value.
 private struct SettingLine: View, Equatable {
-    let m: SettingsModel, s: Setting, t: Target, own: Any?, value: Any?, idle: Bool, prefix: LauncherPrefix?, skin: Int
+    let m: SettingsModel, s: Setting, t: Target, own: Any?, value: Any?
+    /// Why it does nothing at the moment.
+    let waits: String?
+    let prefix: LauncherPrefix?, skin: Int
     static func == (a: Self, b: Self) -> Bool {
         // These show something from elsewhere as well.
-        !["action", "icons", "shown", "arrange"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.idle == b.idle && a.prefix == b.prefix
+        !["action", "icons", "shown", "arrange"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.waits == b.waits && a.prefix == b.prefix
             && a.skin == b.skin && text(a.own) == text(b.own) && text(a.value) == text(b.value)
     }
     private static func text(_ value: Any?) -> String? { value.map(TomlEdit.literal) }
@@ -54,8 +51,8 @@ private struct SettingLine: View, Equatable {
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(s.name)
-            if idle {
-                Text("There is no box to fade yet. Choose a Background above first.").font(.system(size: 11)).foregroundStyle(ink("primary")).fixedSize(
+            if let waits {
+                Text(waits).font(.system(size: 11)).foregroundStyle(ink("primary")).fixedSize(
                     horizontal: false, vertical: true)
             } else if !s.help.isEmpty {
                 Text(s.help.prefix(1).uppercased() + s.help.dropFirst()).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).fixedSize(
@@ -71,7 +68,7 @@ private struct SettingLine: View, Equatable {
     private func end(_ own: Any?, _ value: Any?) -> some View {
         HStack(spacing: 10) {
             if let prefix { PrefixBox(m: m, key: s.key, name: s.name, prefix: prefix) }
-            control(value).opacity(idle ? 0.3 : own == nil && inherits ? 0.62 : 1).allowsHitTesting(!idle).help(own == nil && fromMain ? "From the main bar" : "")
+            control(value).opacity(waits != nil ? 0.3 : own == nil && inherits ? 0.62 : 1).disabled(waits != nil).help(own == nil && fromMain ? "From the main bar" : "")
             reset(own)
         }
     }
@@ -86,11 +83,7 @@ private struct SettingLine: View, Equatable {
             fromMain ? "The same as the main bar again" : inherits ? "Use the shared setting again" : "Back to the look's own value")
     }
     private var ours: Bool { t.isLauncher }
-    /// The launcher's file spells everything out, so there the arrow shows only when a value differs from its start value.
-    private func back(_ own: Any?) -> Bool {
-        guard let own else { return false }
-        return !ours || s.fallback.map { TomlEdit.literal($0) != TomlEdit.literal(own) } ?? false
-    }
+    private func back(_ own: Any?) -> Bool { SettingsModel.isSet(own, s, t) }
     private var inherits: Bool {
         switch t {
         case .widget, .group, .state, .bars: true
@@ -246,14 +239,20 @@ struct NumberControl: View {
     }
 }
 struct Segments: View {
-    let options: [String], value: String, put: (String) -> Void
+    let options: [String], value: String
+    /// Those with a dot, because something was changed there.
+    var marked: Set<String> = []
+    let put: (String) -> Void
     var body: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { o in
                 Button {
                     put(o)
                 } label: {
-                    Text(o.prefix(1).uppercased() + o.dropFirst()).font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).frame(height: 24)
+                    HStack(spacing: 5) {
+                        Text(o.prefix(1).uppercased() + o.dropFirst()).font(.system(size: 12, weight: .medium))
+                        if marked.contains(o) { Circle().fill(ink(o == value ? "on_primary" : "primary")).frame(width: 5, height: 5).accessibilityLabel("Changed") }
+                    }.padding(.horizontal, 12).frame(height: 24)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain)
                     .foregroundStyle(ink(o == value ? "on_primary" : "on_surface")).background(
@@ -526,45 +525,6 @@ struct SettingRows: View {
         }
     }
 }
-/// The one switch between the everyday settings and all of them. It counts for every page.
-struct EverythingButton: View {
-    let more: Int
-    @AppStorage("everything") private var everything = false
-    var body: some View {
-        if more > 0 || everything {
-            Button {
-                everything.toggle()
-            } label: {
-                HStack(spacing: 7) {
-                    Symbol(name: everything ? "chevron.up" : "chevron.down", size: 10)
-                    Text(everything ? "Show fewer settings" : "Show every setting (\(more) more)")
-                }.padding(.vertical, 4).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).foregroundStyle(ink("primary")).padding(.leading, 4)
-        }
-    }
-}
-/// The settings of one place, under their section titles. Built entirely from the settings list.
-struct SettingCards: View {
-    @ObservedObject var m: SettingsModel
-    let list: [Setting], t: Target
-    var title = ""
-    /// When given, only these count as everyday settings here.
-    var basics: Set<String>?
-    /// Whether the way to all settings stands below. One on a page is enough.
-    var folds = true
-    @AppStorage("everything") private var everything = false
-    var body: some View {
-        // The everyday ones first. The rest unfold, and anything you have already changed always shows.
-        let all = list.filter { !$0.hidden }
-        let shown = all.filter { everything || (basics?.contains($0.key) ?? !$0.advanced) || m.own(t, $0.key) != nil }
-        ForEach(shown.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { section in
-            Card(title: section.isEmpty ? title : section) { SettingRows(m: m, list: shown.filter { $0.section == section }, t: t) }
-        }
-        if folds { EverythingButton(more: all.count - shown.count) }
-    }
-}
-
 /// Which things show, and in what order. Click to switch one on or off, drag to move it.
 struct ArrangeControl: View {
     let setting: Setting, value: [String], put: ([String]) -> Void

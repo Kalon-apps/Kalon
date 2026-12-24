@@ -127,15 +127,15 @@ private struct AddOnPage: View {
         }
         switch one.kind {
         case .bar(let ext): bar(ext)
-        case .shelf: SettingCards(m: m, list: SettingsList.of("shelf").filter { $0.key != "enabled" }, t: .shelf, basics: ["keep"])
+        case .shelf: SettingGroups(m: m, groups: m.groups(SettingsList.of("shelf").filter { $0.key != "enabled" }, .shelf))
         case .barCommands: CommandsCard(m: m, title: "Its commands", list: m.launcher.commands.filter { $0.id.hasPrefix(LauncherCommands.ids) })
         case .barSettings: EmptyView()
         case .launcher(let id):
-            LauncherSettings(m: m, path: ["extensions", id], title: "Options", all: true)
+            SettingGroups(m: m, groups: m.groups(m.launcher.settings(["extensions", id]), .launcher(["extensions", id])), title: "Options")
             let commands = m.launcher.commands.filter { $0.owner == id }
             if !commands.isEmpty { CommandsCard(m: m, title: "Its commands", list: commands) }
         case .script(let id):
-            LauncherSettings(m: m, path: ["scripts", id], title: "Options", all: true)
+            SettingGroups(m: m, groups: m.groups(m.launcher.settings(["scripts", id]), .launcher(["scripts", id])), title: "Options")
             CommandsCard(m: m, title: "In the launcher", list: m.launcher.commands.filter { $0.id == "script:" + id })
             Button("Delete this command") { m.deleteCommand(id) }
         case .file(let id, let url):
@@ -144,7 +144,7 @@ private struct AddOnPage: View {
         }
     }
     @ViewBuilder private func bar(_ ext: Extension) -> some View {
-        if !ext.settings.isEmpty { Card(title: "Options") { SettingRows(m: m, list: ext.settings.filter { !$0.hidden }, t: .widget(ext.id)) } }
+        SettingGroups(m: m, groups: m.groups(ext.settings, .widget(ext.id)), title: "Options")
         Card(title: "What it may do") {
             VStack(alignment: .leading, spacing: 9) {
                 if ext.permissions.isEmpty { Label("Nothing but show things in the bar.", systemImage: "checkmark.shield") }

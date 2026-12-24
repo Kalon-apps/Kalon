@@ -30,15 +30,16 @@ extension SettingsModel {
             all.append(Spot(settings: settings, target: target, place: place, open: open, named: named))
         }
         if hasSeveralBars {
-            let one = Set(SettingsList.looksOfOne.map(\.key))
+            let one = Set(SettingsList.behaviourOfOne.map(\.key))
             add(SettingsList.looksOfOne, .bar, Bars.title(Config.main), "look.bar." + Config.main)
             for name in config.names.dropFirst() { add(SettingsList.looksOfOne, .bars(name), Bars.fullTitle(name), "look.bar." + name) }
-            add(SettingsList.look.filter { !one.contains($0.key) }, .bar, "All bars", "look.bar")
+            for name in config.names { add(SettingsList.behaviourOfOne, .bar(called: name), Bars.fullTitle(name), "bar." + name) }
+            add(SettingsList.behaviour.filter { !one.contains($0.key) }, .bar, "All bars", "bar")
         } else {
             add(SettingsList.look, .bar, "Whole bar", "look.bar")
+            add(SettingsList.behaviour, .bar, "Whole bar", "bar")
         }
-        add(SettingsList.starting, .bar, "Starting", "bar")
-        add(SettingsList.of("style"), .style, "Text and boxes", "look.text and boxes")
+        add(SettingsList.of("style"), .style, "All widgets", "look.all widgets")
         add(SettingsList.of("panel"), .panel, "Panels", "look.panels")
         add(SettingsList.of("control"), .control, "Control center", "control")
         add(SettingsList.of("weather"), .weather, "Weather", "control.weather")
@@ -55,7 +56,7 @@ extension SettingsModel {
                 for path in launcher.sections(part) { add(launcher.settings(path), .launcher(path), "Launcher", "launcher." + part) }
             }
             for id in launcher.features {
-                add(launcher.settings(["extensions", id]), .launcher(["extensions", id]), launcher.about(id).name, "extensions.launcher." + id)
+                add(SettingsList.calm(launcher.settings(["extensions", id])), .launcher(["extensions", id]), launcher.about(id).name, "extensions.launcher." + id)
             }
         }
         let away = Set(available)
@@ -64,7 +65,7 @@ extension SettingsModel {
             let a = Self.about(w, config).name
             let place = away.contains(w) ? a + " (not in the bar)" : a
             let open = "widget." + w
-            add(Extension.installed(w, dir)?.settings ?? SettingsList.of("widget." + type), .widget(w), place, open)
+            add(ownSettings(w), .widget(w), place, open)
             if type == "workspaces" {
                 for (s, n) in [("focused", "Current workspace"), ("occupied", "Workspaces in use"), ("empty", "Empty workspaces")] {
                     add(SettingsList.of("state"), .state(w, s), n, open + "." + s, named: true)
@@ -164,6 +165,7 @@ extension SettingsModel {
         query = ""
         widget = nil
         addOn = nil
+        kind = ""
         switch first {
         case "find": query = parts.dropFirst().joined(separator: ".")
         case "widget", "group":
@@ -171,7 +173,7 @@ extension SettingsModel {
             if parts.count > 1 {
                 widget = first + "." + parts[1]
                 if !isAtTheBar { pick(theOneWith: parts[1]) }  // from somewhere else, so nobody has said which bar
-                pick(parts.dropFirst(2))
+                if parts.count > 2, SettingsList.states.contains(parts[2]) { kind = parts[2] } else { pick(parts.dropFirst(2)) }
             }
         case "bar":
             page = first
@@ -181,11 +183,10 @@ extension SettingsModel {
             if parts.count > 1 {
                 lookPart = parts[1]
                 if lookPart == "bar" { pick(parts.dropFirst(2)) }
-                UserDefaults.standard.set(true, forKey: "everything")
             }
         case "colors":
             page = first
-            colorsPart = parts.count > 1 ? "wallpaper" : "colours"
+            colorsPart = parts.count > 1 && ["wallpaper", "picker"].contains(parts[1]) ? parts[1] : "colours"
         case "extensions":
             page = first
             if parts.count > 1 { addOn = parts.dropFirst().joined(separator: ".") }
@@ -257,7 +258,7 @@ struct ResultsPage: View {
         ForEach(r.found) { f in
             VStack(alignment: .leading, spacing: 8) {
                 Button {
-                    m.open(f.open)
+                    m.open(f.open, showing: f.items)
                 } label: {
                     HStack(spacing: 5) {
                         Text(f.place)

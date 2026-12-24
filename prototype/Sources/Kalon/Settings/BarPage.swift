@@ -22,7 +22,11 @@ struct BarPage: View {
             }
             Arrangement(m: m)
         }
-        SettingCards(m: m, list: SettingsList.starting, t: .bar, title: "Starting")
+        if m.hasSeveralBars {
+            Text("How it behaves is about \(m.wordsForBar), the rest about all bars.").font(.system(size: 12)).foregroundStyle(ink("on_surface_variant")).padding(
+                .leading, 4)
+        }
+        SettingGroups(m: m, groups: m.behaviour, opens: 0)
     }
 }
 /// Where the picked bar is.
