@@ -144,6 +144,25 @@ import Testing
         #expect(made.seconds > 3 && made.pictures > 30 && made.sounds == 1, "\(made)")
         _ = await close(film, at: 6)
     }
+    /// A screen on which nothing moves sends no pictures, while the sound goes on. None of it may get lost.
+    @Test func soundGoesOnWhileTheScreenStandsStill() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("a.mov"), cut = folder.appendingPathComponent("cut.mov")
+        let film = try Film(file, width: 320, height: 240, plan: Plan(["sound=Mac"]))
+        film.picture(picture(0, 0))
+        for number in 0..<80 {
+            film.sound(silence(Double(number) / 10), voice: false)
+            if number % 10 == 9 { film.still(at: time(Double(number) / 10)) }  // once a second, as the recording does
+            try await Task.sleep(for: .milliseconds(12))
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        try FileManager.default.copyItem(at: file, to: cut)
+        let early = try await facts(cut)
+        #expect(early.seconds > 4 && early.sounds == 1, "cut off: \(early)")
+        #expect(await close(film, at: 8))
+        let sound = try #require(try await AVURLAsset(url: file).loadTracks(withMediaType: .audio).first)
+        #expect(try await sound.load(.timeRange).duration.seconds > 7.5)
+    }
     @Test func withoutAPictureNoFileStays() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("a.mov")

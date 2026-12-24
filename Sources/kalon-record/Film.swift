@@ -55,6 +55,22 @@ final class Film {
         if video.isReadyForMoreMediaData, video.append(sample) { frames += 1 } else { dropped += 1 }
         last = sample
     }
+    /// A screen that stands still sends no pictures, and without one the file is not closed off, so it would not play
+    /// when it is cut off. The last picture is shown again, which costs next to nothing.
+    func still(at now: CMTime) {
+        guard writer.status == .writing, let last, now - last.presentationTimeStamp >= CMTime(value: 9, timescale: 10),
+            video.isReadyForMoreMediaData, let again = again(last, at: now)
+        else { return }
+        video.append(again)
+        self.last = again
+    }
+    private func again(_ sample: CMSampleBuffer, at time: CMTime) -> CMSampleBuffer? {
+        var timing = CMSampleTimingInfo(duration: one, presentationTimeStamp: time, decodeTimeStamp: .invalid)
+        var copy: CMSampleBuffer?
+        CMSampleBufferCreateCopyWithNewTiming(
+            allocator: nil, sampleBuffer: sample, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleBufferOut: &copy)
+        return copy
+    }
     /// What is heard before the first picture is left out.
     func sound(_ sample: CMSampleBuffer, voice isVoice: Bool) {
         guard writer.status == .writing, let last, sample.presentationTimeStamp >= last.presentationTimeStamp || frames > 1,
@@ -74,12 +90,8 @@ final class Film {
             done(kept)
             return
         }
-        if end - last.presentationTimeStamp > one + one, video.isReadyForMoreMediaData {
-            var timing = CMSampleTimingInfo(duration: one, presentationTimeStamp: end - one, decodeTimeStamp: .invalid)
-            var again: CMSampleBuffer?
-            CMSampleBufferCreateCopyWithNewTiming(
-                allocator: nil, sampleBuffer: last, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleBufferOut: &again)
-            if let again { video.append(again) }
+        if end - last.presentationTimeStamp > one + one, video.isReadyForMoreMediaData, let last = again(last, at: end - one) {
+            video.append(last)
         }
         if end > last.presentationTimeStamp { writer.endSession(atSourceTime: end) }
         writer.inputs.forEach { $0.markAsFinished() }

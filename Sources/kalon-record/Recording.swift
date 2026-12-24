@@ -49,6 +49,7 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         setup.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
         setup.queueDepth = 6
         setup.showsCursor = plan.pointer
+        setup.ignoreShadowsSingleWindow = true  // a film has no see-through, so a shadow would be a black rim
         setup.capturesAudio = plan.macSound
         setup.excludesCurrentProcessAudio = true
         setup.sampleRate = 48_000
@@ -79,6 +80,7 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             seconds += 1
+            film.still(at: CMClockGetTime(CMClockGetHostTimeClock()))
             if film.problem != nil { end(because: film.problem?.localizedDescription) }
             if film.frames == 0, seconds >= 10 { end(because: "macOS sent no picture.") }
             if let window, (CGWindowListCopyWindowInfo(.optionIncludingWindow, window) as? [Any])?.isEmpty ?? true {

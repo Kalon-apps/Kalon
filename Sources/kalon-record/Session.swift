@@ -95,6 +95,8 @@ final class Session {
             DispatchQueue.main.async {
                 if let problem { Self.say("problem \(problem)") }
                 if let file { self?.leave("saved \(file.path)") }
+                // Stopped before there was anything is no fault.
+                if problem == nil { self?.leave("cancelled") }
                 exit(1)
             }
         }
