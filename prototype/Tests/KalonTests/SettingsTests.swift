@@ -270,6 +270,15 @@ import Testing
         let first = model.find(words).found.first
         #expect((first.map { "\($0.place)/\($0.items[0].s.name)" } ?? "").hasPrefix(wanted))
     }
+    /// Names and groups change. The words somebody has got used to still lead there.
+    @Test(arguments: [
+        ("box opacity", "background_opacity"), ("box colour", "background"), ("box corners", "radius"), ("surface", "background"), ("surface border", "border"),
+        ("icons", "icon_size"), ("starting", "start_at_login"), ("pointer over", "hover_background"),
+    ])
+    func oldWordsStillFindIt(_ words: String, _ key: String) {
+        let model = SettingsModel(file: Home().file)
+        #expect(model.find(words).found.contains { $0.items.contains { $0.s.key == key } })
+    }
     @Test func nonsenseFindsNothing() {
         let model = SettingsModel(file: Home().file)
         for words in ["qqzzxx", "  "] { #expect(model.find(words).found.isEmpty && model.find(words).jumps.isEmpty) }

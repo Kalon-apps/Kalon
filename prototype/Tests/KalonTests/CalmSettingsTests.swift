@@ -29,9 +29,12 @@ import Testing
     // MARK: nothing is lost
     /// What the app could reach before there were groups, written down by that version.
     private static let before = [
-        "bar": "hide_apple_menu wm_room wm_gap background_opacity blur thickness margin margin_ends padding gap background opacity radius corners border border_width shadow animation auto_hide fullscreen screens start_at_login",
-        "bars": "background_opacity blur thickness margin margin_ends padding gap background opacity radius corners border border_width shadow animation auto_hide fullscreen screens",
-        "style": "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding height inset radius corners background background_opacity border border_width hover_background tooltip opacity right_click",
+        "bar":
+            "hide_apple_menu wm_room wm_gap background_opacity blur thickness margin margin_ends padding gap background opacity radius corners border border_width shadow animation auto_hide fullscreen screens start_at_login",
+        "bars":
+            "background_opacity blur thickness margin margin_ends padding gap background opacity radius corners border border_width shadow animation auto_hide fullscreen screens",
+        "style":
+            "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding height inset radius corners background background_opacity border border_width hover_background tooltip opacity right_click",
         "panel": "font size background border border_width radius padding attached animation distance background_opacity blur shadow",
         "control": "cards shortcuts labels pages remember sidebar width",
         "weather": "town units",
@@ -40,30 +43,51 @@ import Testing
         "picker": "look hints background blur tint tile_size rows columns beside tile_gap dim",
         "wallpaper": "folder change order light_folder dark_folder",
         "theme": "mode eink command colors",
-        "group": "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity gap separator fold fold_delay enabled right_click",
+        "group":
+            "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity gap separator fold fold_delay enabled right_click",
         "state": "font size weight foreground height radius background background_opacity border border_width width",
         "launcher": "match_colors match_shape",
         "shelf": "keep",
-        "widget.workspaces": "style gap width hide_empty label_on separator sliding labels font size weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon right_click middle_click scroll_up scroll_down on_hover",
-        "widget.clock": "format vertical_format timezone font size weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.music": "player art art_size art_radius artist hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.battery": "value icon_style low low_color charging_color hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.wifi": "show_name font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.bluetooth": "hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.volume": "text font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.brightness": "text font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.privacy": "screen show_app active_color hide_idle idle_color gap watch font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.modes": "show gap foreground icon_size padding margin height radius corners background background_opacity border border_width hover_background opacity enabled min_width right_click middle_click scroll_up scroll_down on_hover",
-        "widget.tray": "monochrome real_icons gap hide icons font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon middle_click scroll_up scroll_down on_hover",
-        "widget.app": "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.control": "font weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.notifications": "count hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.shelf": "hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.session": "font weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.text": "content font size weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.spacer": "width font weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.script": "run every stream font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
-        "widget.extension": "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.workspaces":
+            "style gap width hide_empty label_on separator sliding labels font size weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon right_click middle_click scroll_up scroll_down on_hover",
+        "widget.clock":
+            "format vertical_format timezone font size weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.music":
+            "player art art_size art_radius artist hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.battery":
+            "value icon_style low low_color charging_color hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.wifi":
+            "show_name font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.bluetooth":
+            "hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.volume":
+            "text font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.brightness":
+            "text font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.privacy":
+            "screen show_app active_color hide_idle idle_color gap watch font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.modes":
+            "show gap foreground icon_size padding margin height radius corners background background_opacity border border_width hover_background opacity enabled min_width right_click middle_click scroll_up scroll_down on_hover",
+        "widget.tray":
+            "monochrome real_icons gap hide icons font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon middle_click scroll_up scroll_down on_hover",
+        "widget.app":
+            "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.control":
+            "font weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.notifications":
+            "count hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.shelf":
+            "hide_when font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.session":
+            "font weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.text":
+            "content font size weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.spacer":
+            "width font weight foreground detail detail_font detail_size detail_weight offset icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.script":
+            "run every stream font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
+        "widget.extension":
+            "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
     ]
     /// Every setting of a page, whether it shows, waits behind "more" or does nothing at the moment. The search leads to the last ones.
     @Test func everySettingCanStillBeReached() {
@@ -166,7 +190,8 @@ import Testing
         #expect(all(groups).contains(key))
     }
     @Test(arguments: [
-        ("clock", "border_width", ""), ("clock", "border_width", "border = \"none\""), ("clock", "background_opacity", ""), ("wifi", "icon_side", "show_icon = false"),
+        ("clock", "border_width", ""), ("clock", "border_width", "border = \"none\""), ("clock", "background_opacity", ""),
+        ("wifi", "icon_side", "show_icon = false"),
         ("music", "art_size", "art = false"), ("workspaces", "label_on", "style = \"dots\""), ("workspaces", "labels", "label_on = \"none\""),
         ("workspaces", "labels", "style = \"dots\""), ("clock", "corners", "radius = 0"), ("privacy", "idle_color", ""), ("wifi", "detail", ""),
         ("workspaces", "icon", ""), ("tray", "max_width", ""),
@@ -175,7 +200,10 @@ import Testing
         let quiet = model("[widget.\(name)]\n\(with)\n")
         #expect(!all(widget(quiet, name)).contains(key))
         let list = quiet.ownSettings(name) + SettingsList.shared(with: name)
-        guard let setting = list.first(where: { $0.key == key }) else { Issue.record("no \(key)"); return }
+        guard let setting = list.first(where: { $0.key == key }) else {
+            Issue.record("no \(key)")
+            return
+        }
         #expect(quiet.waits(setting, .widget(name))?.hasSuffix(".") == true, "it can say why")
         // Set by the person it stays in sight.
         let mine = model("[widget.\(name)]\n\(with)\n" + Self.lines([setting]))
@@ -200,7 +228,13 @@ import Testing
         #expect(all(quiet.groups(SettingsList.of("notifications"), .notifications)) == ["enabled"])
         #expect(all(quiet.groups(SettingsList.of("popups"), .popups)) == ["show"])
         #expect(all(quiet.groups(SettingsList.of("picker"), .picker)) == ["look", "hints", "background", "tile_size", "beside", "dim"])
-        #expect(!all(quiet.groups(SettingsList.of("wallpaper"), .wallpaper)).contains("order"))
+    }
+    /// The command for the next wallpaper follows the order too, also while the bar changes nothing by itself.
+    @Test func theOrderOfWallpapersAlwaysCounts() { #expect(all(model().groups(SettingsList.of("wallpaper"), .wallpaper)).contains("order")) }
+    /// The kinds of workspaces have an opacity of their own, so that of the widget needs a background of the widget.
+    @Test func anOpacityThatReachesNoKindWaits() {
+        #expect(!all(widget(model(), "workspaces")).contains("background_opacity"))
+        #expect(all(widget(model("[widget.workspaces]\nbackground = \"surface\""), "workspaces")).contains("background_opacity"))
     }
 
     // MARK: what was changed
@@ -211,7 +245,21 @@ import Testing
         #expect(widget(model, "clock").filter { $0.title != "Size and shape" }.allSatisfy { $0.changed == 0 })
     }
 
+    @Test(arguments: ["clock", "workspaces"]) func everythingOpensWithOneClick(_ name: String) {
+        let model = model()
+        let groups = model.groups(onPageOf: name)
+        #expect(groups.contains { $0.title.isEmpty } && groups.count > 4 && !model.isAllOpen(groups))
+        model.fold(groups, open: true)
+        #expect(groups.allSatisfy { model.isOpen($0) && ($0.more == 0 || model.showsMore($0)) } && model.isAllOpen(groups))
+        model.fold(groups, open: false)
+        #expect(!groups.contains { model.isOpen($0) || model.showsMore($0) })
+    }
+
     // MARK: extensions
+    @Test func anExtensionThatGoesInCirclesDoesNoHarm() {
+        extensionSettings(3) { "needs = [\"k\(($0 + 1) % 3)\"]\ndefault = true\n" }
+        #expect(all(widget(model("[bar]\nleft = [\"many\"]"), "many")).isSuperset(of: ["k0", "k1", "k2"]))
+    }
     private func extensionSettings(_ count: Int, _ extra: (Int) -> String = { _ in "" }) {
         home.write(
             "name = \"Many\"\n" + (0..<count).map { "[[setting]]\nkey = \"k\($0)\"\nname = \"Name \($0)\"\ntype = \"switch\"\n" + extra($0) }.joined(),
@@ -272,7 +320,8 @@ import Testing
     }
     @Test func groupsOfOnePageAreNotThoseOfAnother() throws {
         let model = model()
-        let clock = widget(model, "clock"), music = widget(model, "music")
+        let clock = widget(model, "clock")
+        let music = widget(model, "music")
         #expect(Set(clock.map(\.id)).isDisjoint(with: music.map(\.id)) && Set(clock.map(\.id)).count == clock.count)
         // The kinds of workspaces share theirs, so that switching between them keeps the page as it is.
         let states = SettingsList.states.map { model.groups(SettingsList.of("state"), .state("workspaces", $0)).map(\.id) }

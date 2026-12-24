@@ -23,8 +23,7 @@ struct WidgetPage: View {
         title(
             about.name, about.icon,
             ext?.about ?? "Faded values come from \(m.shown.groupOf[name].map { "the group “\($0)” or " } ?? "")the look of the whole bar.")
-        let all = m.groups(m.ownSettings(name) + SettingsList.shared(with: type), .widget(name))
-        if type == "workspaces" { groups(all, kinds: true) } else { groups(all) }
+        groups(m.groups(onPageOf: name), kinds: type == "workspaces")
         HStack {
             let shown = m.shown.widgets.contains(name)
             Button(shown ? "Take out of \(m.wordsForBar)" : "Put in \(m.wordsForBar)") {
@@ -36,11 +35,10 @@ struct WidgetPage: View {
     }
     /// Its own settings first, and the others by subject.
     @ViewBuilder private func groups(_ all: [SettingGroup], kinds: Bool = false) -> some View {
-        let shared = m.kind.isEmpty || !kinds ? all.filter { !$0.title.isEmpty } : m.groups(SettingsList.of("state"), .state(name, m.kind))
         SettingGroups(m: m, groups: all.filter(\.title.isEmpty))
         if kinds { kindPicker }
-        SettingGroups(m: m, groups: shared, opens: 0)
-        OpenEverything(m: m, groups: shared)
+        SettingGroups(m: m, groups: all.filter { !$0.title.isEmpty }, opens: 0)
+        OpenEverything(m: m, groups: all)
     }
     /// The current workspace, those in use and the empty ones can each look different. The groups below are about the picked one.
     private var kindPicker: some View {

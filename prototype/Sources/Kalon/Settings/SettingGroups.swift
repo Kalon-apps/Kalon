@@ -34,16 +34,18 @@ extension SettingsModel {
 
     // MARK: what does nothing
     /// Why a setting does nothing where it stands, in words. nil when it counts.
-    func waits(_ s: Setting, _ t: Target) -> String? {
+    func waits(_ s: Setting, _ t: Target) -> String? { waits(s, t, after: []) }
+    /// `after` are the settings that led here. An extension may have two that need each other.
+    private func waits(_ s: Setting, _ t: Target, after: [String]) -> String? {
         if case .widget(let name) = t, !(s.idle.isEmpty && s.only.isEmpty) {
             let type = config.type(name)
             if s.idle.contains(type) || !(s.only.isEmpty || s.only.contains(type)) { return "This widget makes no use of it." }
         }
-        guard let key = s.needs.first, let other = neighbours(t).first(where: { $0.key == key }) else { return nil }
-        if let why = waits(other, t) { return why }
+        guard let key = s.needs.first, !after.contains(key), let other = neighbours(t).first(where: { $0.key == key }) else { return nil }
+        if let why = waits(other, t, after: after + [s.key]) { return why }
         let wanted = Array(s.needs.dropFirst())
-        let values = [own(t, key) ?? inherited(t, other)] + heirs(t).map { config.root.get($0.path + [key]) }
-        if values.contains(where: { Self.fits($0, wanted) }) { return nil }
+        if Self.fits(own(t, key) ?? inherited(t, other), wanted) { return nil }
+        if heirs(of: s.key, t).contains(where: { Self.fits(config.root.get($0.path + [key]), wanted) }) { return nil }
         guard wanted.isEmpty else {
             let names = wanted.map { $0 == "false" ? "off" : SettingRow.spoken($0) }
             return "Counts while “\(other.name)” is \(names.formatted(.list(type: .or).locale(Locale(identifier: "en_GB"))))."
@@ -72,9 +74,11 @@ extension SettingsModel {
         default: SettingsList.of(t.path[0])
         }
     }
-    /// Those in use that take a value from this place when they have none themselves.
-    private func heirs(_ t: Target) -> [Target] {
-        func states(_ name: String) -> [Target] { config.type(name) == "workspaces" ? SettingsList.states.map { .state(name, $0) } : [] }
+    /// Those in use that take this setting from here when they have none themselves. The kinds of workspaces never take the opacity.
+    private func heirs(of key: String, _ t: Target) -> [Target] {
+        func states(_ name: String) -> [Target] {
+            key != "background_opacity" && config.type(name) == "workspaces" ? SettingsList.states.map { .state(name, $0) } : []
+        }
         switch t {
         case .bar: return config.names.dropFirst().map(Target.bars)
         case .style: return groupNames.map(Target.group) + placed.flatMap { [.widget($0)] + states($0) }
@@ -83,7 +87,9 @@ extension SettingsModel {
         }
     }
     /// What only this widget or extension has.
-    func ownSettings(_ name: String) -> [Setting] { SettingsList.calm(Extension.installed(name, dir)?.settings ?? SettingsList.of("widget." + config.type(name))) }
+    func ownSettings(_ name: String) -> [Setting] {
+        SettingsList.calm(Extension.installed(name, dir)?.settings ?? SettingsList.of("widget." + config.type(name)))
+    }
 
     // MARK: open and closed
     /// The kinds of workspaces share theirs with the widget, so that switching between them keeps the page as it is.
@@ -96,6 +102,14 @@ extension SettingsModel {
     func showsMore(_ group: SettingGroup) -> Bool { folds[group.id + "/more"] ?? false }
     func fold(_ group: SettingGroup, open: Bool) { folds[group.id] = open }
     func fold(_ group: SettingGroup, more: Bool) { folds[group.id + "/more"] = more }
+    /// All of them at once, with the rare settings too.
+    func fold(_ groups: [SettingGroup], open: Bool) {
+        for group in groups {
+            fold(group, open: open)
+            fold(group, more: open)
+        }
+    }
+    func isAllOpen(_ groups: [SettingGroup]) -> Bool { groups.allSatisfy { isOpen($0) && ($0.more == 0 || showsMore($0)) } }
     /// Opens a page with these settings in sight.
     func open(_ place: String, showing items: [(s: Setting, t: Target)]) {
         open(place)
@@ -106,6 +120,13 @@ extension SettingsModel {
     }
 
     // MARK: pages
+    /// What the page of a widget shows: its own settings, then the shared ones, or those of the kind of workspace that is picked.
+    func groups(onPageOf name: String) -> [SettingGroup] {
+        let type = config.type(name)
+        let all = groups(ownSettings(name) + SettingsList.shared(with: type), .widget(name))
+        guard type == "workspaces", !kind.isEmpty else { return all }
+        return all.filter(\.title.isEmpty) + groups(SettingsList.of("state"), .state(name, kind))
+    }
     /// When the bar shows, how it gets along with the rest of the Mac, and when it starts.
     var behaviour: [SettingGroup] {
         let one = Set(SettingsList.behaviourOfOne.map(\.key))
@@ -162,14 +183,9 @@ struct OpenEverything: View {
     @ObservedObject var m: SettingsModel
     let groups: [SettingGroup]
     var body: some View {
-        let all = groups.allSatisfy { m.isOpen($0) && ($0.more == 0 || m.showsMore($0)) }
+        let all = m.isAllOpen(groups)
         Button {
-            withAnimation(.fold) {
-                for group in groups {
-                    m.fold(group, open: !all)
-                    m.fold(group, more: !all)
-                }
-            }
+            withAnimation(.fold) { m.fold(groups, open: !all) }
         } label: {
             HStack(spacing: 7) {
                 Symbol(name: all ? "chevron.up" : "chevron.down", size: 10)
