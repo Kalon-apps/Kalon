@@ -165,7 +165,7 @@ tip = "In OpenCode, type /theme and choose {name}."
 [opencode.was]
 files = { "*/opencode/themes/matugen.json" = "*/opencode/themes/{name}.json" }
 names = { '"matugen"' = '"{name}"' }
-settings = [{ file = "~/.config/opencode/tui.json", line = '"theme"\s*:' }, { file = "~/.config/opencode/cli.json", line = '"(theme|name)"\s*:' }, { file = "~/.config/opencode/opencode.json", line = '"theme"\s*:' }]
+settings = [{ file = "~/.config/opencode/tui.json", line = '"theme"\s*:' }, { file = "~/.config/opencode/cli.json", line = '"(theme|name)"\s*:' }, { file = "~/.config/opencode/opencode.json", line = '"theme"\s*:' }, { file = "~/.local/state/opencode/kv.json", line = '"theme"\s*:' }]
 
 [sublime-text]
 name = "Sublime Text"

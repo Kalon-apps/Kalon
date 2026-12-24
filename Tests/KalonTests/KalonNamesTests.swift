@@ -375,6 +375,17 @@ extension UsingTheHomeFolder {
             let app = try #require(AppTheme.all(home.folder, shipped: store).first { $0.id == "claude-code" })
             #expect(app.run == "sh claude-code-apply.sh" && home.text("themes/claude-code/claude-code-apply.sh") != nil)
         }
+        @Test func openCodesOwnChoiceIsMovedToo() throws {
+            defer { finish() }
+            home.write(
+                "[opencode]\nneeds = \"~/.config/opencode\"\nfiles = [{ from = \"o\", to = \"~/.config/opencode/themes/matugen.json\" }]\n",
+                to: "themes/opencode/app.toml")
+            home.write("o", to: "themes/opencode/o")
+            home.write("old", to: ".config/opencode/themes/matugen.json")
+            home.write("{\"theme\":\"matugen\"}", to: ".local/state/opencode/kv.json")
+            wasOn("opencode")
+            #expect(run(["opencode"]) == [] && home.text(".local/state/opencode/kv.json") == "{\"theme\":\"kalon\"}")
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")
