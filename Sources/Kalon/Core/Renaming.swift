@@ -119,6 +119,12 @@ struct Renaming {
                 kept.append(one)
             }
             for key in ["needs", "values", "tip"] { table[key] = ours[key] }
+            // What tells the running app comes along, with the program it names.
+            for key in ["signal", "run"] where ours[key] != nil { table[key] = ours[key] }
+            for word in (ours["run"] as? String ?? "").split(separator: " ").map(String.init)
+            where FileManager.default.fileExists(atPath: shipped.appendingPathComponent(word).path) {
+                _ = try Self.place(word, of: shipped, in: folder)
+            }
         }
         // The line and the values that choose the theme in the app's settings.
         if var line = table["line"] as? Table, let text = line["text"] as? String, Self.rename(text, names) != text {

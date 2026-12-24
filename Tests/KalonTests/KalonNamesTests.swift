@@ -364,6 +364,17 @@ extension UsingTheHomeFolder {
             #expect(home.text(".config/zellij/config.kdl") == "theme \"kalon\"\n")
             #expect(home.text(".config/zellij/x.json")?.contains("\"kalon\"") == true && home.text("themes/zellij/app.toml")?.contains("matugen") == false)
         }
+        @Test func aClaudeCodeFormatOfOnesOwnKeepsFollowingLightAndDark() throws {
+            defer { finish() }
+            home.write("{\n  \"theme\": \"custom:kalon\"\n}\n", to: ".claude/settings.json")
+            home.write(
+                "[claude-code]\nneeds = \"~/.claude/settings.json\"\nfiles = [{ from = \"c\", to = \"~/.claude/themes/kalon.json\" }]\n",
+                to: "themes/claude-code/app.toml")
+            home.write("c", to: "themes/claude-code/c")
+            #expect(run(["claude-code"]) == [])
+            let app = try #require(AppTheme.all(home.folder, shipped: store).first { $0.id == "claude-code" })
+            #expect(app.run == "sh claude-code-apply.sh" && home.text("themes/claude-code/claude-code-apply.sh") != nil)
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")
