@@ -13,9 +13,9 @@ struct MeetingLink: Equatable {
         }
         return nil
     }
+    private static let pattern = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9+.-])https://[^\s<>"']+"#)
     private static func addresses(in text: String) -> [String] {
         guard text.contains("https://") else { return [] }
-        let pattern = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9+.-])https://[^\s<>"']+"#)
         return pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).prefix(50).compactMap {
             Range($0.range, in: text).map { String(text[$0]).replacingOccurrences(of: "&amp;", with: "&").trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}>")) }
         }

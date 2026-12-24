@@ -20,6 +20,8 @@ struct CalendarEvent: Equatable {
     var allDay = false
     var place = "", notes = "", url = ""
     var declined = false, cancelled = false
+    /// What the same event has in every calendar it is in.
+    var uid = ""
     /// The address that shows it in the calendar app. Empty when there is none.
     var opens = ""
 }
@@ -37,9 +39,12 @@ func calmText(_ text: String, most: Int = 200) -> String {
 /// One event as it is shown.
 struct DayEvent: Identifiable {
     let id: String
-    var event: CalendarEvent
+    let event: CalendarEvent
     let title: String, color: String, holiday: Bool
-    let link: MeetingLink?
+    /// Looked for only when somebody asks: the clock and the month have no use for it, and notes can be long.
+    var link: MeetingLink? { MeetingLink.find(url: event.url, place: event.place, notes: event.notes) }
+    /// All-day ones are never over: there is nothing to come too late to.
+    func isOver(_ now: Date) -> Bool { !event.allDay && event.end <= now }
 }
 
 /// The events of a stretch of days, sorted once, so that looking at a day costs nothing.
@@ -57,8 +62,9 @@ struct EventDays {
             var day = calendar.startOfDay(for: max(item.event.start, first))
             while day < last && (day < item.event.end || day == calendar.startOfDay(for: item.event.start)) {
                 days[day, default: []].append(item)
+                // Its start again: where the clock goes forward at midnight, a day begins at one, and the next at twelve.
                 guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-                day = next
+                day = calendar.startOfDay(for: next)
             }
         }
         for (day, list) in days {
@@ -75,31 +81,30 @@ struct EventDays {
     /// What is to be seen: from calendars that are there and wanted, each thing once, without what was declined or called off.
     static func shown(_ events: [CalendarEvent], _ calendars: [CalendarInfo], leftOut: Set<String>, holidays: Bool) -> [DayEvent] {
         let known = Dictionary(calendars.map { ($0.id, $0) }) { first, _ in first }
+        let wanted = events.filter { event in known[event.calendar].map { !leftOut.contains($0.id) && (holidays || !$0.holidays) } ?? false }
+        /// The same event in another calendar, and not one that only looks like it.
+        func same(_ event: CalendarEvent) -> String? { event.uid.isEmpty ? nil : "\(event.uid) \(event.start.timeIntervalSince1970)" }
+        // Answering in one calendar counts for the copy in the other.
+        let no = Set(wanted.filter { $0.declined || $0.cancelled }.compactMap(same))
         var all: [DayEvent] = [], place: [String: Int] = [:]
-        for var event in events {
-            guard let info = known[event.calendar], !leftOut.contains(info.id), holidays || !info.holidays else { continue }
+        // macOS gives them in no fixed order, and which copy stays must not depend on it.
+        for event in wanted.sorted(by: { ($0.start, $0.calendar) < ($1.start, $1.calendar) })
+        where !event.declined && !event.cancelled && !(same(event).map(no.contains) ?? false) {
+            let info = known[event.calendar]!
             let title = calmText(event.title)
+            let item = DayEvent(
+                id: "\(event.id) \(event.start.timeIntervalSince1970)", event: event, title: title.isEmpty ? "No title" : title, color: info.color,
+                holiday: info.holidays)
             let key = "\(title.lowercased())\n\(event.start.timeIntervalSince1970)\n\(event.end.timeIntervalSince1970)\n\(event.allDay)"
-            let link = MeetingLink.find(url: event.url, place: event.place, notes: event.notes)
-            if let at = place[key] {
-                // Answering in one calendar counts for the copy in the other.
-                event.declined = event.declined || all[at].event.declined
-                event.cancelled = event.cancelled || all[at].event.cancelled
-                if all[at].link == nil, link != nil {
-                    all[at] = DayEvent(id: all[at].id, event: event, title: all[at].title, color: all[at].color, holiday: all[at].holiday, link: link)
-                } else {
-                    all[at].event.declined = event.declined
-                    all[at].event.cancelled = event.cancelled
-                }
+            guard let at = place[key] else {
+                place[key] = all.count
+                all.append(item)
                 continue
             }
-            place[key] = all.count
-            all.append(
-                DayEvent(
-                    id: "\(event.id) \(event.start.timeIntervalSince1970)", event: event, title: title.isEmpty ? "No title" : title, color: info.color,
-                    holiday: info.holidays, link: link))
+            // A holiday stays a holiday; otherwise the copy that can be joined is kept.
+            if !all[at].holiday, item.holiday || (all[at].link == nil && item.link != nil) { all[at] = item }
         }
-        return all.filter { !$0.event.declined && !$0.event.cancelled }
+        return all
     }
 
     func on(_ day: Date) -> [DayEvent] { days[calendar.startOfDay(for: day)] ?? [] }

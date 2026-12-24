@@ -95,10 +95,40 @@ enum Made {
     }
     @Test func aDeclinedCopyHidesTheOther() {
         let found = days([
-            Made.event("Party", "2026-03-02 19:00", "2026-03-02 20:00"),
-            Made.event("Party", "2026-03-02 19:00", "2026-03-02 20:00", in: "home") { $0.declined = true },
+            Made.event("Party", "2026-03-02 19:00", "2026-03-02 20:00") { $0.uid = "one" },
+            Made.event("Party", "2026-03-02 19:00", "2026-03-02 20:00", in: "home") { $0.uid = "one"; $0.declined = true },
         ])
         #expect(titles(found, "2026-03-02") == [])
+    }
+    /// Two meetings that only look alike: saying no to one must not take the other away.
+    @Test func decliningALookalikeKeepsTheOther() {
+        let found = days([
+            Made.event("Interview", "2026-03-02 10:00", "2026-03-02 11:00") { $0.uid = "one" },
+            Made.event("Interview", "2026-03-02 10:00", "2026-03-02 11:00", in: "home") { $0.uid = "two"; $0.declined = true },
+        ])
+        #expect(titles(found, "2026-03-02") == ["Interview"])
+    }
+    @Test func aHolidayStaysOneWhateverComesFirst() {
+        let pair = [Made.allDay("Feast", "2026-03-02", in: "home"), Made.allDay("Feast", "2026-03-02", in: "feasts")]
+        for events in [pair, pair.reversed()] {
+            #expect(days(events).holiday(Made.at("2026-03-02")) == "Feast")
+            #expect(days(events).on(Made.at("2026-03-02")).count == 1)
+        }
+        // With holidays off the person's own entry is still there.
+        #expect(titles(days(pair, holidays: false), "2026-03-02") == ["Feast"])
+    }
+    @Test func whatHasEndedIsOverOnWhateverDay() {
+        let found = days([Made.event("Talk", "2026-03-02 09:00", "2026-03-02 10:00"), Made.allDay("Whole", "2026-03-02")])
+        let items = found.on(Made.at("2026-03-02"))
+        #expect(items.map { $0.isOver(Made.at("2026-03-05 12:00")) } == [false, true])
+        #expect(items.map { $0.isOver(Made.at("2026-03-02 09:30")) } == [false, false])
+    }
+    /// In Chile the clock goes forward at midnight, so that day begins at one.
+    @Test func aDayThatBeginsAtOneLosesNothing() {
+        let chile = Made.zone("America/Santiago")
+        let event = CalendarEvent(id: "1", calendar: "work", title: "Trip", start: Made.at("2026-09-05 00:00", chile), end: Made.at("2026-09-08 23:59", chile), allDay: true)
+        let found = EventDays([event], Made.all, leftOut: [], holidays: true, from: Made.at("2026-09-01 12:00", chile), count: 14, calendar: chile)
+        for day in 5...8 { #expect(found.on(Made.at("2026-09-0\(day) 12:00", chile)).count == 1, "\(day)") }
     }
     @Test func atMostThreeDotsOfDifferentColours() {
         let found = days(
