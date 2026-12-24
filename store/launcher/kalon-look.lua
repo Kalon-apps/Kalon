@@ -1,7 +1,9 @@
 --[[@LAUNCHER@
-name = "Bar Look"
+name = "Kalon Look"
 description = "Change the style of the Kalon status bar: flat, capsules, floating, islands, outline."
 symbol = "paintbrush"
+app = "@ICON@"
+words = "bar"
 argument = "flat, capsules, floating…"
 output = "notify"
 ]]
@@ -15,4 +17,4 @@ for _, n in ipairs(names) do
 end
 if count ~= 1 then return "Choose one of: " .. table.concat(names, ", ") end
 @LAUNCHER@.exec({"@KALON@", "do", "bar.look." .. hit})
-return "Bar look: " .. hit
+return "Kalon look: " .. hit

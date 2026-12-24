@@ -20,10 +20,19 @@ enum LauncherApp {
 
     /// Where the app is. Empty means that macOS is asked; the tests say it themselves.
     static var app: URL?
+    private static var place: URL {
+        app ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) ?? URL(fileURLWithPath: "/Applications/\(name).app")
+    }
     static var program: String? {
-        let app = app ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) ?? URL(fileURLWithPath: "/Applications/\(name).app")
-        let path = app.appendingPathComponent("Contents/MacOS/" + word).path
+        let path = place.appendingPathComponent("Contents/MacOS/" + word).path
         return FileManager.default.isExecutableFile(atPath: path) ? path : nil
+    }
+    /// What the first lines of a command may say in the version that is installed. One without this list only knows what it always knew,
+    /// and refuses a command that says more.
+    static var commandKeys: Set<String> { commandKeys(of: place) }
+    static func commandKeys(of app: URL) -> Set<String> {
+        let said = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["ThyraCommandKeys"] as? String ?? ""
+        return Set(said.split(separator: " ").map(String.init))
     }
 
     /// The shortcut that opens it, from its own settings.

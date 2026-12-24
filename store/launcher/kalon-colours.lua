@@ -1,7 +1,9 @@
 --[[@LAUNCHER@
-name = "Bar Colours"
+name = "Kalon Colours"
 description = "Colour the Kalon status bar from the wallpaper or a palette such as Nord, Gruvbox or Catppuccin."
 symbol = "paintpalette"
+app = "@ICON@"
+words = "bar"
 argument = "wallpaper, nord, gruvbox…"
 output = "notify"
 ]]
@@ -16,4 +18,4 @@ for _, n in ipairs(names) do
 end
 if count ~= 1 then return "Choose one of: " .. table.concat(names, ", ") end
 @LAUNCHER@.exec({"@KALON@", "do", "bar.colors." .. hit})
-return "Bar colours: " .. hit
+return "Kalon colours: " .. hit

@@ -133,7 +133,7 @@ extension SettingsModel {
 
     /// One command for the launcher for each setting, by the name of its file. The name holds the search words,
     /// because the launcher looks there too.
-    func commands(program: String) -> [String: String] {
+    func commands(program: String, icon: String) -> [String: String] {
         var all: [String: String] = [:]
         for spot in everywhere where !spot.named && !spot.open.hasPrefix("launcher") && !spot.open.hasPrefix("extensions.launcher") {
             if case .widget(let name) = spot.target, !config.inUse.contains(name) { continue }
@@ -147,7 +147,7 @@ extension SettingsModel {
                 all[file] = LauncherCommands.command(
                     name: "Kalon: " + place + s.name,
                     about: (["Change this setting of the Kalon status bar."] + [s.help].filter { !$0.isEmpty }).joined(separator: " "),
-                    symbol: "slider.horizontal.3", output: simple ? "notify" : "silent", hint: simple && s.type != "switch" ? s.hint : nil,
+                    symbol: "slider.horizontal.3", app: icon, output: simple ? "notify" : "silent", hint: simple && s.type != "switch" ? s.hint : nil,
                     run: "return ("
                         + LauncherCommands.exec([LauncherCommands.quoted(program), "\"set\"", LauncherCommands.quoted(address), LauncherCommands.typed]) + ")")
             }

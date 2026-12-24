@@ -262,7 +262,7 @@ import Testing
         func toggles(_ text: String) -> Set<String> {
             home.write(text)
             let model = SettingsModel(file: home.file)
-            let all = model.actionCommands(program: "/kalon", beside: Project.store)
+            let all = model.actionCommands(program: "/kalon", icon: "", beside: Project.store)
             #expect(all.keys.allSatisfy { $0.allSatisfy(\.isASCII) })
             return Set(model.config.names.filter { name in all.values.contains { $0.contains("\"bar.toggle.\(name)\"") } })
         }
@@ -271,7 +271,7 @@ import Testing
         #expect(toggles("[bar]\n[bars.side]\nenabled = false\n") == [], "the command for all bars is enough")
     }
     @Test func theLauncherHasTheSettingsOfEachBar() {
-        let all = SettingsModel(file: home.file).commands(program: "/kalon")
+        let all = SettingsModel(file: home.file).commands(program: "/kalon", icon: "")
         #expect(all.values.contains { $0.contains("\"bars.side.thickness\"") && $0.contains("Side bar: Thickness") })
         #expect(all.values.contains { $0.contains("\"bar.thickness\"") } && !all.values.contains { $0.contains("bars.side.wm_gap") })
     }

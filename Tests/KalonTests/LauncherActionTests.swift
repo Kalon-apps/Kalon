@@ -10,8 +10,9 @@ import Testing
         #expect(Project.ready)
         home.write("name = \"Hello\"\nicon = \"hand.wave\"\ndescription = \"Says hello.\"\n", to: "extensions/hello/extension.toml")
         home.write("name = \"Away\"\n", to: "extensions/away/extension.toml")
-        all = SettingsModel(file: home.file).actionCommands(program: "/a \"b\"/kalon", beside: Project.store)
+        all = SettingsModel(file: home.file).actionCommands(program: "/a \"b\"/kalon", icon: Self.icon, beside: Project.store)
     }
+    private static let icon = "/a \"b\"/Kalon Settings.app"
     private func head(_ text: String) throws -> Table {
         try Toml.parse(text.components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[thyra\n", with: ""))
     }
@@ -44,7 +45,8 @@ import Testing
         var names = Set<String>()
         for (file, text) in all {
             #expect(
-                file.hasPrefix("kalon-do-") && file.count < 200 && file.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0)) }, "\(file)"
+                file.hasPrefix("kalon-do-") && file.count < 200 && file.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0)) },
+                "\(file)"
             )
             let said = try head(text)
             let name = try #require(said["name"] as? String)
@@ -61,7 +63,7 @@ import Testing
     @Test func wordsOfAnExtensionStayWords() throws {
         home.write("name = \"]]]os.execute('evil')--\"\ndescription = \"]]\\nos.execute('evil')\"\nicon = \"a]]b\"\n", to: "extensions/hello/extension.toml")
         let text = try #require(
-            SettingsModel(file: home.file).actionCommands(program: "/kalon", beside: Project.store).values.first { $0.contains("panel.hello") })
+            SettingsModel(file: home.file).actionCommands(program: "/kalon", icon: "", beside: Project.store).values.first { $0.contains("panel.hello") })
         let parts = text.components(separatedBy: "]]")
         #expect(parts.count == 2 && parts[1] == "\nthyra.exec({\"/kalon\", \"do\", \"panel.hello\"})\n", "\(text)")
         #expect((try head(text)["description"] as? String)?.contains("evil") == true)
@@ -72,7 +74,8 @@ import Testing
     private func finds(_ words: String) -> [String] {
         func plain(_ text: String) -> String { " " + text.lowercased().map { "-_.:/".contains($0) ? " " : String($0) }.joined() }
         return all.filter { file, text in
-            let place = plain((((try? head(text))?["name"] as? String) ?? "") + " " + file)
+            let said = try? head(text)
+            let place = plain([said?["name"] as? String ?? "", file, said?["words"] as? String ?? ""].joined(separator: " "))
             return place.contains(plain(words)) || words.split(separator: " ").allSatisfy { place.contains(" " + $0.lowercased()) }
         }.compactMap { $0.value.components(separatedBy: "\"do\", \"").last?.components(separatedBy: "\"")[0] }
     }
@@ -100,9 +103,40 @@ import Testing
         ("clear notifications", "notifications.clear"), ("mixer", "panel.control.sound"), ("shelf", "panel.shelf"), ("empty shelf", "shelf.clear"),
         ("saved bar", "bar.use."), ("switch bar", "bar.next"), ("save bar", "bar.save."), ("workspace", "workspace."), ("next desktop", "workspace.next"),
         ("reload bar", "bar.reload"), ("config file", "bar.config"), ("about this mac", "mac.about"), ("hide menu bar", "apple_menu.toggle"),
-        ("bar settings colours", "settings.colors"), ("bar settings colors", "settings.colors"), ("open hello", "panel.hello"),
+        ("bar settings colours", "settings.colors"), ("bar settings colors", "settings.colors"), ("kalon settings look", "settings.look"),
+        ("bar settings look", "settings.look"), ("about kalon", "settings.about"), ("open hello", "panel.hello"),
     ])
     func everydayWordsFindIt(_ words: String, _ action: String) { #expect(finds(words).contains(action), "“\(words)” finds \(finds(words))") }
+
+    /// What is Kalon's own shows its app. What does one clear thing shows that thing.
+    @Test func kalonsOwnShowItsApp() throws {
+        func app(_ action: String) throws -> String? {
+            try head(#require(all.values.first { $0.contains("\"do\", \"\(action)\"") }, "\(action)"))["app"] as? String
+        }
+        for page in Page.all { #expect(try app("settings." + page.id) == Self.icon, "\(page.id)") }
+        for own in ["bar.next", "bar.reload", "bar.config", "bar.use.", "bar.save.", "panel.bar", "wm_room.toggle", "apple_menu.toggle"] {
+            #expect(try app(own) == Self.icon, "\(own)")
+        }
+        for other in [
+            "volume.set.", "volume.up", "brightness.set.", "wifi.toggle", "music.toggle", "screenshot.open", "wallpaper.pick", "panel.calendar", "panel.hello",
+            "night_light.toggle", "mac.about",
+        ] {
+            #expect(try app(other) == nil, "\(other)")
+        }
+    }
+    /// The app is called Kalon Settings. The bar is only the bar: hiding it, reloading it, saving it.
+    @Test func theSettingsAreCalledKalonSettings() throws {
+        let names = try all.values.map { try #require(head($0)["name"] as? String) }
+        #expect(names.contains("Kalon Settings: Colours") && names.contains("About Kalon") && names.contains("Reload the bar"))
+        #expect(!names.contains { $0.localizedCaseInsensitiveContains("bar settings") })
+        #expect(Actions.choice("settings.open")?.title == "Open Kalon Settings")
+    }
+    /// Thyra remembers a shortcut by the name of the file.
+    @Test(arguments: [
+        ("kalon-do-wallpaper-pick-picker-choose-background", "wallpaper.pick"), ("kalon-do-settings-look", "settings.look"),
+        ("kalon-do-settings-colors", "settings.colors"), ("kalon-do-bar-reload-refresh-restart-bar", "bar.reload"),
+    ])
+    func theNamesOfTheFilesStay(_ file: String, _ action: String) { #expect(all[file]?.contains("\"\(action)\"") == true) }
 
     /// Of those that fit equally well, the launcher shows the one with the shortest name and words first.
     @Test(arguments: [
@@ -124,11 +158,76 @@ extension TheLauncherFile {
     @Suite(.serialized) @MainActor struct TheCommandsFolder {
         private let home = Home("")
         init() { LauncherApp.home = home.folder.appendingPathComponent(LauncherApp.word) }
+        private func text(_ file: String) throws -> String { try String(contentsOf: LauncherCommands.folder.appendingPathComponent(file), encoding: .utf8) }
+        private func head(_ file: String) throws -> Table {
+            try Toml.parse(text(file).components(separatedBy: "]]")[0].replacingOccurrences(of: "--[[thyra\n", with: ""))
+        }
         private var files: Set<String> {
             Set((try? FileManager.default.contentsOfDirectory(atPath: LauncherCommands.folder.path)) ?? [])
         }
-        private func connect(_ more: [String: String]) throws {
-            try LauncherCommands.connect(store: Project.store, bar: "/kalon", settings: "/settings", looks: [], palettes: [], more: more)
+        private func connect(_ more: [String: String], _ known: Set<String> = ["app", "words"]) throws {
+            try LauncherCommands.connect(
+                store: Project.store, bar: "/kalon", settings: "/settings", icon: "/Kalon Settings.app", looks: [], palettes: [], more: more, known: known)
+        }
+        /// Kalon's own commands show its app, under Kalon's name, and what they were called before still finds them.
+        @Test func theyShowTheAppAndAreCalledKalon() throws {
+            try connect([
+                "kalon-do-one": LauncherCommands.command(name: "One", about: "", symbol: "star", app: "/A.app", words: "two", output: "silent", run: "return 1")
+            ])
+            for (file, name) in [
+                ("kalon-change", "Kalon"), ("kalon-look", "Kalon Look"), ("kalon-colours", "Kalon Colours"), ("kalon-position", "Kalon Position"),
+                ("kalon-control", "Kalon Control Center"), ("kalon-toggle", "Hide or Show Bar"),
+            ] {
+                let said = try head(file + ".lua")
+                #expect(said["name"] as? String == name && said["app"] as? String == "/Kalon Settings.app" && said["symbol"] != nil, "\(file)")
+                if name.hasPrefix("Kalon ") { #expect((said["words"] as? String)?.contains("bar") == true, "\(file)") }
+            }
+            for file in ["kalon-record", "kalon-shrink"] { #expect(try head(file + ".lua")["app"] == nil, "\(file)") }
+            #expect(try head("kalon-do-one.lua")["app"] as? String == "/A.app" && head("kalon-do-one.lua")["words"] as? String == "two")
+            #expect(try files.allSatisfy { try !text($0).contains("@") })
+        }
+        /// An older Thyra refuses a command that says something it does not know, so it is not told.
+        @Test(arguments: [nil, "name description symbol", "name description symbol words"]) func anOlderThyraIsToldLess(_ keys: String?) throws {
+            let info = keys.map { "<key>ThyraCommandKeys</key><string>\($0)</string>" } ?? ""
+            home.write("<plist version=\"1.0\"><dict>\(info)</dict></plist>", to: "Thyra.app/Contents/Info.plist")
+            let known = LauncherApp.commandKeys(of: home.folder.appendingPathComponent("Thyra.app"))
+            #expect(known == Set((keys ?? "").split(separator: " ").map(String.init)))
+            let one = LauncherCommands.command(
+                name: "One", about: "a", symbol: "star", app: "/A.app", words: "two", output: "silent", run: "app = 1\nwords = 2")
+            try connect(["kalon-do-one": one], known)
+            for file in files {
+                #expect(try head(file)["app"] == nil, "\(file)")
+                #expect(try head(file)["words"] == nil || keys?.contains("words") == true, "\(file)")
+            }
+            #expect(try head("kalon-look.lua")["name"] as? String == "Kalon Look" && head("kalon-look.lua")["symbol"] != nil)
+            #expect(try text("kalon-do-one.lua").hasSuffix("]]\napp = 1\nwords = 2\n"))
+        }
+        /// “Bar Settings” only opened the app that Thyra finds by itself.
+        @Test(arguments: ["Kalon", "Another"]) func theCommandThatOnlyOpenedTheSettingsGoes(_ name: String) throws {
+            let old = """
+                --[[thyra
+                name = "Bar Settings"
+                description = "Open \(name)'s settings: layout, look, widgets, colours, wallpaper and extensions of the status bar."
+                symbol = "slider.horizontal.3"
+                output = "silent"
+                ]]
+                thyra.exec({"/Applications/Kalon.app/Contents/MacOS/kalon", "do", "settings.open"})
+
+                """
+            home.write(old, to: "thyra/commands/kalon-settings.lua")
+            try connect([:])
+            #expect(!files.contains("kalon-settings.lua") && LauncherCommands.connected(Project.store))
+            home.write(old, to: "thyra/commands/kalon-settings.lua")
+            LauncherCommands.disconnect(store: Project.store)
+            #expect(files.isEmpty)
+            for mine in [
+                old.replacingOccurrences(of: "Bar Settings", with: "My Settings"), old + "print(1)\n", old.replacingOccurrences(of: "})", with: ", \"x\"})"),
+            ] {
+                home.write(mine, to: "thyra/commands/kalon-settings.lua")
+                try connect([:])
+                LauncherCommands.disconnect(store: Project.store)
+                #expect(try files == ["kalon-settings.lua"] && text("kalon-settings.lua") == mine)
+            }
         }
         @Test func comeAndGoWithoutTouchingYours() throws {
             home.write("return 1\n", to: "thyra/commands/mine.lua")

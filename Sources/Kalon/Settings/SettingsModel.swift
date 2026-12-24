@@ -503,13 +503,15 @@ final class SettingsModel: ObservableObject {
             objectWillChange.send()
             return
         }
-        let bar = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Kalon.app/Contents/MacOS/kalon").path
+        let apps = Bundle.main.bundleURL.deletingLastPathComponent()
+        let bar = apps.appendingPathComponent("Kalon.app/Contents/MacOS/kalon").path
+        let icon = apps.appendingPathComponent("Kalon Settings.app").path
         let settings = Bundle.main.executablePath ?? bar
         do {
             try LauncherCommands.connect(
-                store: store, bar: bar, settings: settings, looks: names("looks", "toml"), palettes: names("palettes", "json"),
-                more: (config.flag("launcher", "bar_settings") ? commands(program: settings) : [:]).merging(
-                    actionCommands(program: bar, beside: store)
+                store: store, bar: bar, settings: settings, icon: icon, looks: names("looks", "toml"), palettes: names("palettes", "json"),
+                more: (config.flag("launcher", "bar_settings") ? commands(program: settings, icon: icon) : [:]).merging(
+                    actionCommands(program: bar, icon: icon, beside: store)
                 ) { $1 })
         } catch {
             note = "Could not add the commands: \(error.localizedDescription)"

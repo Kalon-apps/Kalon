@@ -164,7 +164,7 @@ final class Notebook: Bridge {
     @MainActor @Test func theLauncherHasACommandForEachBar() {
         let home = Home("[bar]\nleft = [\"clock\"]\n")
         func toggles() -> [String: String] {
-            SettingsModel(file: home.file).actionCommands(program: "/kalon", beside: home.folder).filter { $0.value.contains("\"bar.toggle") }
+            SettingsModel(file: home.file).actionCommands(program: "/kalon", icon: "", beside: home.folder).filter { $0.value.contains("\"bar.toggle") }
         }
         let one = toggles()
         #expect(one.count == 1 && one.values.allSatisfy { $0.contains("Hide or show the bar") })

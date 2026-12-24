@@ -1,7 +1,9 @@
 --[[@LAUNCHER@
-name = "Bar Position"
+name = "Kalon Position"
 description = "Move the Kalon status bar to another edge of the screen."
 symbol = "rectangle.topthird.inset.filled"
+app = "@ICON@"
+words = "bar"
 argument = "top, bottom, left or right"
 output = "notify"
 ]]
