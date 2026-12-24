@@ -42,6 +42,7 @@ extension SettingsModel {
         add(SettingsList.of("style"), .style, "All widgets", "look.all widgets")
         add(SettingsList.of("panel"), .panel, "Panels", "look.panels")
         add(SettingsList.of("control"), .control, "Control center", "control")
+        add(SettingsList.of("calendar"), .calendar, "Calendar", "control.calendar")
         add(SettingsList.of("weather"), .weather, "Weather", "control.weather")
         add(SettingsList.of("notifications"), .notifications, "Notifications", "notifications")
         add(SettingsList.of("popups"), .popups, "Pop-ups", "notifications.popups")

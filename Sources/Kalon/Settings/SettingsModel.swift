@@ -5,7 +5,7 @@ enum Target: Hashable {
     case bar
     /// One more bar.
     case bars(String)
-    case style, panel, control, weather, notifications, popups, shelf, picker, theme, wallpaper, pair
+    case style, panel, control, calendar, weather, notifications, popups, shelf, picker, theme, wallpaper, pair
     case launcher([String])
     /// The kinds of rows in the launcher's list.
     case shows
@@ -19,6 +19,7 @@ enum Target: Hashable {
         case .style: ["style"]
         case .panel: ["panel"]
         case .control: ["control"]
+        case .calendar: ["calendar"]
         case .weather: ["weather"]
         case .notifications: ["notifications"]
         case .popups: ["popups"]

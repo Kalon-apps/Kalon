@@ -51,7 +51,7 @@ extension Setting {
 }
 
 extension SettingsList {
-    static let sections = ["bar", "style", "panel", "control", "weather", "notifications", "popups", "shelf", "picker", "theme", "wallpaper", "launcher"]
+    static let sections = ["bar", "style", "panel", "control", "calendar", "weather", "notifications", "popups", "shelf", "picker", "theme", "wallpaper", "launcher"]
 
     /// Everything the bar understands, and what is wrong with the rest, the closest real name included.
     static func check(_ user: Table, in folder: URL) -> (good: Table, problems: [String]) {

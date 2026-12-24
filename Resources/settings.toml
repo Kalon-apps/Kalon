@@ -1710,3 +1710,65 @@ name = "Hide it when"
 type = "choice"
 options = ["never", "empty"]
 default = "empty"
+
+# Meetings and holidays in the calendar.
+[[setting]]
+in = ["calendar"]
+section = "Calendar"
+key = "events"
+words = "meetings events appointments google icloud outlook agenda"
+name = "Show my events"
+help = "Read from the calendars macOS has (System Settings, Internet Accounts). macOS asks you once."
+type = "switch"
+default = false
+[[setting]]
+in = ["calendar"]
+section = "Calendar"
+key = "holidays"
+words = "feast public free day country"
+name = "Show holidays"
+help = "From your holiday calendars. Add one in Calendar: File, New Holiday Calendar."
+type = "switch"
+default = true
+needs = ["events"]
+[[setting]]
+in = ["calendar"]
+section = "Calendar"
+key = "next"
+words = "next meeting clock bar reminder countdown"
+name = "Next meeting beside the clock"
+help = "Its title is then there for anyone who sees your screen."
+type = "switch"
+default = false
+needs = ["events"]
+[[setting]]
+in = ["calendar"]
+section = "Calendar"
+key = "lead"
+words = "minutes before early meeting"
+name = "Show it this many minutes before"
+type = "number"
+min = 5
+max = 120
+step = 5
+default = 15
+advanced = true
+needs = ["next"]
+[[setting]]
+in = ["calendar"]
+section = "Calendar"
+key = "title_length"
+words = "meeting title long short cut"
+name = "Longest title beside the clock"
+type = "number"
+min = 8
+max = 60
+default = 24
+advanced = true
+needs = ["next"]
+[[setting]]
+in = ["calendar"]
+key = "left_out"
+type = "list"
+default = []
+hidden = true
