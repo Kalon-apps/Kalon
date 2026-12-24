@@ -10,14 +10,14 @@ Kalon is the status bar, Galene the window manager, Thyra the launcher.
 - [ ] One page that shows how the three work together, and that each works alone
 
 ## Icons
-- [ ] Better icons for all three, made as one family
-- [ ] Also for Kalon Settings
-- [ ] Readable at 16, 32 and 512 points, on light and dark
+- [x] Better icons for all three, made as one family
+- [x] Also for Kalon Settings
+- [x] Readable at 16, 32 and 512 points, on light and dark
 
 ## GitHub
 - [x] Galene: private repository
-- [ ] Kalon: repository
-- [ ] Thyra: repository, with the credit to raymarch by Sylvan Franklin
+- [x] Kalon: private repository
+- [x] Thyra: private repository, with the credit to raymarch by Sylvan Franklin
 - [ ] Choose a licence for Kalon. Galene stays GPL-2.0-only, Thyra stays MIT
 - [ ] Decide what to do with the build checks Galene took over from OmniWM. They are switched off, and on a private repository they can cost money
 - [ ] Our own checks: build and tests for each change, small enough to stay free
