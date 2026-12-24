@@ -15,7 +15,7 @@ You need macOS 15 or later and Apple's Command Line Tools (`xcode-select --insta
 
 ```sh
 git clone https://github.com/Kalon-apps/Kalon.git
-cd Kalon/prototype
+cd Kalon
 ./build.sh      # makes Kalon.app and Kalon Settings.app in build/
 ./install.sh    # puts both into /Applications
 ./run.sh        # starts the bar

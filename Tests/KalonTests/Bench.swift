@@ -17,7 +17,7 @@ enum Project {
         return SettingsList.all.count > 80
     }()
     /// The launcher as its own project beside this one built it, so that the tests need nothing installed.
-    private static let builtLauncher = folder.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Thyra/.build/Thyra.app")
+    private static let builtLauncher = folder.deletingLastPathComponent().appendingPathComponent("Thyra/.build/Thyra.app")
     /// Some tests ask the launcher itself. Where there is none they are skipped, and the test run says so.
     static var hasLauncher: Bool { ready && LauncherApp.program != nil }
 }

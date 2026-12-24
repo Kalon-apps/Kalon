@@ -5,6 +5,6 @@ build/
 # The launcher copy has its own history, and its original has no licence yet.
 /launcher/
 # Personal settings
-/prototype/config/
+/config/
 # Downloaded at a fixed version by build.sh
-/prototype/vendor
+/vendor
