@@ -15,7 +15,7 @@ struct Page: Identifiable {
             words: "theme terminal kitty ghostty zed obsidian templates follow sync"),
         Page(
             id: "control", name: "Control center", icon: "switch.2", about: "Switches, sound, weather and more, in one panel.",
-            words: "quick settings toggles panel weather town"),
+            words: "quick settings toggles panel weather town calendar meetings holidays events"),
         Page(
             id: "notifications", name: "Notifications", icon: "bell", about: "Messages from apps, and small signs when something changes.",
             words: "banners toasts pop-ups popups osd volume brightness disturb focus"),
