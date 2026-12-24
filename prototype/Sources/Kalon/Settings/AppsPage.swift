@@ -31,6 +31,8 @@ struct ColoredApp: Identifiable, Equatable {
 /// Looks at the apps' files, away from the main thread.
 final class ColoredApps: ObservableObject {
     @Published private(set) var all: [ColoredApp] = []
+    /// Looked, and there is no app that can wear the colours.
+    @Published private(set) var foundNone = false
     /// What went wrong the last time, by the name of the app.
     var troubles: [String: String] = [:]
     private let queue = DispatchQueue(label: "apps", qos: .userInitiated)
@@ -56,7 +58,11 @@ final class ColoredApps: ObservableObject {
                     tip: on ? theme.tip : nil, folder: theme.added)
             }
             let sorted = found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            DispatchQueue.main.async { if self?.all != sorted { self?.all = sorted } }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if self.all != sorted { self.all = sorted }
+                if self.foundNone != sorted.isEmpty { self.foundNone = sorted.isEmpty }
+            }
         }
     }
 }
@@ -85,6 +91,12 @@ struct AppsPage: View {
             }.padding(14)
         }
         Card(title: "On this Mac") {
+            if apps.foundNone {
+                Text("None of the apps Kalon knows is here yet. Once you use one, such as kitty, Zed or Obsidian, it appears in this list.").font(
+                    .system(size: 11)
+                ).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true).padding(14).frame(
+                    maxWidth: .infinity, alignment: .leading)
+            }
             ForEach(apps.all) { app in
                 if app.id != apps.all.first?.id { Rectangle().fill(ink("on_surface/0.07")).frame(height: 1).padding(.leading, 54) }
                 row(app)
