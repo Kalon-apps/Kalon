@@ -351,6 +351,19 @@ extension UsingTheHomeFolder {
             #expect(home.text("themes/obsidian/obsidian.css") == "mine {}")
             #expect(home.text("v/.obsidian/themes/Kalon/theme.css")?.contains("--") == true)
         }
+        @Test func linesAndValuesOfOnesOwnFormatGetTheNewNames() throws {
+            defer { finish() }
+            home.write(
+                "[zellij]\nneeds = \"~/.config/zellij\"\nfiles = [{ from = \"z\", to = \"~/.config/zellij/themes/matugen.kdl\" }]\nline = { file = \"~/.config/zellij/config.kdl\", text = 'theme \"matugen\"' }\nvalues = [{ file = \"~/.config/zellij/x.json\", key = \"theme\", value = \"matugen\" }]\n",
+                to: "themes/zellij/app.toml")
+            home.write("c", to: "themes/zellij/z")
+            home.write("theme \"matugen\"\n", to: ".config/zellij/config.kdl")
+            home.write("{\"theme\": \"matugen\"}\n", to: ".config/zellij/x.json")
+            wasOn("zellij")
+            #expect(run(["zellij"]) == [] && run(["zellij"]) == [])
+            #expect(home.text(".config/zellij/config.kdl") == "theme \"kalon\"\n")
+            #expect(home.text(".config/zellij/x.json")?.contains("\"kalon\"") == true && home.text("themes/zellij/app.toml")?.contains("matugen") == false)
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")

@@ -120,6 +120,25 @@ struct Renaming {
             }
             for key in ["needs", "values", "tip"] { table[key] = ours[key] }
         }
+        // The line and the values that choose the theme in the app's settings.
+        if var line = table["line"] as? Table, let text = line["text"] as? String, Self.rename(text, names) != text {
+            line["text"] = Self.rename(text, names)
+            table["line"] = line
+            changed = true
+        }
+        if var values = table["values"] as? [Any] {
+            for (index, value) in values.enumerated() {
+                guard var one = value as? Table, let text = one["value"] as? String else { continue }
+                // In a file the value stands in quotes, and some old names are known with them.
+                let quoted = Self.rename("\"\(text)\"", names)
+                let new = quoted == "\"\(text)\"" ? Self.rename(text, names) : String(quoted.dropFirst().dropLast())
+                guard new != text else { continue }
+                one["value"] = new
+                values[index] = one
+                changed = true
+            }
+            table["values"] = values
+        }
         // Templates and programs beside the format.
         for beside in formatFiles(in: own) where beside.lastPathComponent != "app.toml" {
             let file = SettingsFile(beside)
