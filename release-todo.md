@@ -38,5 +38,7 @@ Kalon is the status bar, Galene the window manager, Thyra the launcher.
 ## Loose ends
 - [ ] Final performance numbers, old against new, in the performance report
 - [ ] Galene: the 411 tests that show windows, and the 43 that fail without fish, Nushell or a screen
+- [ ] Galene: the format check still demands the copyright line of OmniWM in every file, so about 19 newer files fail it. Decide on one header rule before the checks run on GitHub
+- [ ] Thyra: check that the panel cannot hang when an app folder is on a network drive that stopped answering
 - [ ] Galene: windows all go to workspace 1 when it takes over from another window manager
 - [ ] Give the repository folder and `prototype` their final names
