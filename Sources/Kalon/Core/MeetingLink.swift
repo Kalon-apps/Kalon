@@ -30,8 +30,10 @@ struct MeetingLink: Equatable {
         else { return nil }
         let path = parts.path
         guard !path.contains("..") else { return nil }
-        if unwrap, host.hasSuffix(".safelinks.protection.outlook.com") {
-            guard let inner = parts.queryItems?.first(where: { $0.name == "url" })?.value, let found = MeetingLink(inner, unwrap: false) else { return nil }
+        // Outlook and Google put links into addresses of their own. What is inside is held to the same list.
+        let wrapped = host.hasSuffix(".safelinks.protection.outlook.com") ? "url" : host == "www.google.com" && path == "/url" ? "q" : nil
+        if unwrap, let wrapped {
+            guard let inner = parts.queryItems?.first(where: { $0.name == wrapped })?.value, let found = MeetingLink(inner, unwrap: false) else { return nil }
             self = found
             return
         }

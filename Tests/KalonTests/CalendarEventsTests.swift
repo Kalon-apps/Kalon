@@ -251,6 +251,19 @@ enum Made {
         #expect(found("(\(zoom)).") == zoom)
         #expect(found("<\(zoom)?pwd=a&amp;b=2>") == zoom + "?pwd=a&b=2")
     }
+    /// Google's invitations do the same with theirs.
+    @Test func unwrappedFromGooglesAddress() {
+        let wrapped = "https://www.google.com/url?q=https%3A%2F%2Fzoom.us%2Fj%2F1&sa=D"
+        #expect(found(wrapped) == "https://zoom.us/j/1")
+        for other in [
+            wrapped.replacingOccurrences(of: "zoom.us", with: "evil.example"), wrapped.replacingOccurrences(of: "www.google.com", with: "google.com.evil.example"),
+            wrapped.replacingOccurrences(of: "www.google.com", with: "sites.google.com"), wrapped.replacingOccurrences(of: "/url?", with: "/urls?"),
+            "https://www.google.com/url?q=" + wrapped.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!,
+            "https://www.google.com/url?q=http%3A%2F%2Fzoom.us%2Fj%2F1",
+        ] {
+            #expect(found(other) == nil, "\(other)")
+        }
+    }
     /// Outlook wraps links in an address of its own.
     @Test func unwrappedFromOutlooksSafeLinks() {
         let wrapped = "https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fzoom.us%2Fj%2F1&data=x"
