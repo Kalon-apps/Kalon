@@ -2,6 +2,7 @@ import Foundation
 
 enum ClockKind: WidgetKind {
     static let name = "clock", needs: [Source] = [ClockSource.shared], clicks = ["click": "panel.calendar"]
+    static func needs(_: String, _ config: Config) -> [Source] { CalendarSettings(config).next ? needs + [NextMeetingSource.shared] : needs }
 
     static func content(_ style: Style) -> WidgetContent? {
         let now = DateFormatter()
@@ -12,6 +13,21 @@ enum ClockKind: WidgetKind {
         }
         if style.vertical { return WidgetContent(text: show(style.option("vertical_format", "HH\nmm"))) }
         let parts = style.option("format", "EEE d MMM|HH:mm").components(separatedBy: "|")  // the part before | is quieter
-        return parts.count > 1 ? WidgetContent(text: show(parts[1]), detail: show(parts[0]), detailFirst: true) : WidgetContent(text: show(parts[0]))
+        var content =
+            parts.count > 1 ? WidgetContent(text: show(parts[1]), detail: show(parts[0]), detailFirst: true) : WidgetContent(text: show(parts[0]))
+        if let (words, title) = meeting(style.config) {
+            content.text += " · " + words
+            content.hint = title
+        }
+        return content
+    }
+    /// The meeting that is about to start. A bar on the side has no room for it.
+    private static func meeting(_ config: Config) -> (words: String, title: String)? {
+        let settings = CalendarSettings(config), source = NextMeetingSource.shared
+        guard settings.next else { return nil }
+        let now = Date()
+        return NextMeeting.of(source.events, source.calendars, leftOut: settings.leftOut, now: now, lead: settings.lead).map {
+            ($0.words(now, length: settings.length), $0.title)
+        }
     }
 }
