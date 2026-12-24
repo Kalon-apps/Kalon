@@ -1,0 +1,23 @@
+{
+  "name": "{{name_file}}-theme",
+  "displayName": "{{name}}",
+  "version": "1.0.0",
+  "publisher": "{{name_file}}",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "contributes": {
+    "themes": [
+      {
+        "label": "{{name}} Light",
+        "uiTheme": "vs",
+        "path": "./themes/light.json"
+      },
+      {
+        "label": "{{name}} Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/dark.json"
+      }
+    ]
+  }
+}

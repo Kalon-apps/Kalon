@@ -1,0 +1,33 @@
+/* Written by {{name}}. */
+@media (prefers-color-scheme: dark) {
+  :root, #main-window {
+    --lwt-accent-color: {{colors.surface_container_high.dark.hex}} !important;
+    --lwt-text-color: {{colors.on_surface.dark.hex}} !important;
+    --toolbar-bgcolor: {{colors.surface_container.dark.hex}} !important;
+    --toolbar-color: {{colors.on_surface.dark.hex}} !important;
+    --toolbar-field-background-color: {{colors.surface.dark.hex}} !important;
+    --toolbar-field-color: {{colors.on_surface.dark.hex}} !important;
+    --arrowpanel-background: {{colors.surface_container_low.dark.hex}} !important;
+    --arrowpanel-color: {{colors.on_surface.dark.hex}} !important;
+    --sidebar-background-color: {{colors.surface_container_low.dark.hex}} !important;
+    --sidebar-text-color: {{colors.on_surface.dark.hex}} !important;
+    --tab-selected-bgcolor: {{colors.surface.dark.hex}} !important;
+    --color-accent-primary: {{colors.primary.dark.hex}} !important;
+  }
+}
+@media (prefers-color-scheme: light) {
+  :root, #main-window {
+    --lwt-accent-color: {{colors.surface_container_high.light.hex}} !important;
+    --lwt-text-color: {{colors.on_surface.light.hex}} !important;
+    --toolbar-bgcolor: {{colors.surface_container.light.hex}} !important;
+    --toolbar-color: {{colors.on_surface.light.hex}} !important;
+    --toolbar-field-background-color: {{colors.surface.light.hex}} !important;
+    --toolbar-field-color: {{colors.on_surface.light.hex}} !important;
+    --arrowpanel-background: {{colors.surface_container_low.light.hex}} !important;
+    --arrowpanel-color: {{colors.on_surface.light.hex}} !important;
+    --sidebar-background-color: {{colors.surface_container_low.light.hex}} !important;
+    --sidebar-text-color: {{colors.on_surface.light.hex}} !important;
+    --tab-selected-bgcolor: {{colors.surface.light.hex}} !important;
+    --color-accent-primary: {{colors.primary.light.hex}} !important;
+  }
+}

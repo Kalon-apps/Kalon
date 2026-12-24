@@ -1,89 +1,122 @@
 # Apps that can wear Kalon's colours. To add one of your own, make a file like this one at themes/apps.toml in your settings folder.
 #
-#   needs    a file or folder that is there when you have the app
-#   files    from: a template beside this file, to: where the app reads its theme (with md5: a template from Noctalia's community, downloaded when chosen)
-#   line     a line for the app's settings; "instead" is the start of the line it takes the place of
-#   values   the same for a settings file in TOML
+#   needs    a file or folder that is there when you have the app; program: or a command that is
+#   files    from: a template beside this file, to: where the app reads its theme, side: always "light" or "dark"
+#            (with md5: a template from Noctalia's community, downloaded when chosen)
+#   line     a line for the app's settings; "instead" is the start of the line it takes the place of, top: it goes first
+#   values   the same for a settings file in TOML, or JSON
 #   signal   the running program and the signal that makes it look again; run: a command that does the same
 #   tip      what you have to do once yourself
+#   was      how this app's theme was called before: files (old = new), names (old = new), settings (the files
+#            and lines that choose a theme), take (programs that replace older ones), carry (files that come along)
 #
-# The templates in this folder are from Noctalia (MIT licence, see NOCTALIA-LICENSE.txt).
+# {name} is the name in a file name, {Name} the one people read. In a template: {{name_file}}, {{name}}, {{Mode}}.
+# {obsidian}, {firefox} and {zen} stand for the vaults and the profile in use.
+#
+# The templates ghostty, kitty.conf, alacritty.toml, wezterm.toml, btop.theme, helix.toml and cava.ini are from
+# Noctalia (MIT licence, see NOCTALIA-LICENSE.txt).
 
 [ghostty]
 name = "Ghostty"
 needs = "~/.config/ghostty/config"
-files = [{ from = "ghostty", to = "~/.config/ghostty/themes/kalon" }]
-line = { file = "~/.config/ghostty/config", text = "theme = kalon", instead = "theme" }
+files = [
+  { from = "ghostty", to = "~/.config/ghostty/themes/{Name} Light", side = "light" },
+  { from = "ghostty", to = "~/.config/ghostty/themes/{Name} Dark", side = "dark" },
+]
+line = { file = "~/.config/ghostty/config", text = "theme = light:{Name} Light,dark:{Name} Dark", instead = "theme" }
 signal = "ghostty USR2"
+[ghostty.was]
+files = { "~/.config/ghostty/themes/kalon" = "", "*/ghostty/themes/wallpaper-light" = "*/ghostty/themes/{Name} Light", "*/ghostty/themes/wallpaper-dark" = "*/ghostty/themes/{Name} Dark" }
+names = { "wallpaper-light" = "{Name} Light", "wallpaper-dark" = "{Name} Dark", "theme = kalon" = "theme = light:{Name} Light,dark:{Name} Dark" }
+settings = [{ file = "~/.config/ghostty/config", line = '^\s*theme\s*=' }, { file = "~/.config/ghostty/config.ghostty", line = '^\s*theme\s*=' }]
 
 [kitty]
 name = "kitty"
 needs = "~/.config/kitty/kitty.conf"
-files = [{ from = "kitty.conf", to = "~/.config/kitty/themes/kalon.conf" }]
-line = { file = "~/.config/kitty/kitty.conf", text = "include themes/kalon.conf" }
+files = [{ from = "kitty.conf", to = "~/.config/kitty/themes/{name}.conf" }]
+line = { file = "~/.config/kitty/kitty.conf", text = "include themes/{name}.conf" }
 signal = "kitty USR1"
+
+[kitty.was]
+files = { "*/kitty/matugen.conf" = "*/kitty/{name}.conf" }
+names = { "matugen.conf" = "{name}.conf" }
+settings = [{ file = "~/.config/kitty/kitty.conf", line = '^\s*include\s' }]
 
 [alacritty]
 name = "Alacritty"
 needs = "~/.config/alacritty"
-files = [{ from = "alacritty.toml", to = "~/.config/alacritty/themes/kalon.toml" }]
-tip = 'Add this to alacritty.toml, under [general]: import = ["~/.config/alacritty/themes/kalon.toml"]'
+files = [{ from = "alacritty.toml", to = "~/.config/alacritty/themes/{name}.toml" }]
+tip = 'Add this to alacritty.toml, under [general]: import = ["~/.config/alacritty/themes/{name}.toml"]'
 
 [wezterm]
 name = "WezTerm"
 needs = "~/.config/wezterm"
 files = [{ from = "wezterm.toml", to = "~/.config/wezterm/colors/kalon.toml" }]
-tip = 'Add this to wezterm.lua: config.color_scheme = "kalon"'
+tip = 'Add this to wezterm.lua: config.color_scheme = "{name}"'
 
 [btop]
 name = "btop"
 needs = "~/.config/btop/btop.conf"
-files = [{ from = "btop.theme", to = "~/.config/btop/themes/kalon.theme" }]
-line = { file = "~/.config/btop/btop.conf", text = 'color_theme = "kalon"', instead = "color_theme" }
+files = [{ from = "btop.theme", to = "~/.config/btop/themes/{name}.theme" }]
+line = { file = "~/.config/btop/btop.conf", text = 'color_theme = "{name}"', instead = "color_theme" }
 signal = "btop USR2"
+
+[btop.was]
+files = { "*/btop/themes/matugen.theme" = "*/btop/themes/{name}.theme" }
+names = { '"matugen"' = '"{name}"' }
+settings = [{ file = "~/.config/btop/btop.conf", line = '^\s*color_theme' }]
 
 [helix]
 name = "Helix"
 needs = "~/.config/helix"
-files = [{ from = "helix.toml", to = "~/.config/helix/themes/kalon.toml" }]
-values = [{ file = "~/.config/helix/config.toml", key = "theme", value = "kalon" }]
+files = [{ from = "helix.toml", to = "~/.config/helix/themes/{name}.toml" }]
+values = [{ file = "~/.config/helix/config.toml", key = "theme", value = "{name}" }]
 signal = "hx USR1"
 
 [cava]
 name = "cava"
 needs = "~/.config/cava/config"
-files = [{ from = "cava.ini", to = "~/.config/cava/themes/kalon" }]
-tip = 'Add this to the cava settings, under [color]: theme = "kalon"'
+files = [{ from = "cava.ini", to = "~/.config/cava/themes/{name}" }]
+tip = 'Add this to the cava settings, under [color]: theme = "{name}"'
 
 [zed]
 name = "Zed"
 needs = "~/.config/zed"
-files = [{ from = "zed/zed.json", to = "~/.config/zed/themes/kalon.json", md5 = "75abcd53e282026cfc277a57951eaf53" }]
-tip = "In Zed, choose the theme Noctalia Dark or Noctalia Light."
+files = [{ from = "zed.json", to = "~/.config/zed/themes/{name}.json" }]
+tip = "In Zed, choose the themes {Name} Light and {Name} Dark."
+[zed.was]
+files = { "*/zed/themes/matugen.json" = "*/zed/themes/{name}.json" }
+names = { '"Matugen"' = '"{Name}"', '"Matugen Light"' = '"{Name} Light"', '"Matugen Dark"' = '"{Name} Dark"', '"Noctalia Light"' = '"{Name} Light"', '"Noctalia Dark"' = '"{Name} Dark"' }
+settings = [{ file = "~/.config/zed/settings.json", line = '"(theme|light|dark)"\s*:' }]
 
 [zellij]
 name = "Zellij"
 needs = "~/.config/zellij/config.kdl"
-files = [{ from = "zellij/zellij.kdl", to = "~/.config/zellij/themes/kalon.kdl", md5 = "ddedd48765b26cd6d8835e26a9d77699" }]
-line = { file = "~/.config/zellij/config.kdl", text = 'theme "noctalia"', instead = "theme" }
+files = [{ from = "zellij.kdl", to = "~/.config/zellij/themes/{name}.kdl" }]
+line = { file = "~/.config/zellij/config.kdl", text = 'theme "{name}"', instead = "theme" }
+[zellij.was]
+files = { "*/zellij/themes/matugen.kdl" = "*/zellij/themes/{name}.kdl" }
+names = { "matugen {" = "{name} {", '"matugen"' = '"{name}"', '"noctalia"' = '"{name}"' }
+settings = [{ file = "~/.config/zellij/config.kdl", line = '^\s*theme\s' }]
 
 [yazi]
 name = "Yazi"
 needs = "~/.config/yazi"
 files = [
-  { from = "yazi/yazi.toml", to = "~/.config/yazi/flavors/kalon.yazi/flavor.toml", md5 = "8d836a793111ea1dab8c3f14fdf4f158" },
-  { from = "yazi/yazi.tmTheme", to = "~/.config/yazi/flavors/kalon.yazi/tmtheme.xml", md5 = "48ce50cbdc345e4a61d8a3dc95b4fce8" },
+  { from = "yazi/yazi.toml", to = "~/.config/yazi/flavors/{name}.yazi/flavor.toml", md5 = "8d836a793111ea1dab8c3f14fdf4f158" },
+  { from = "yazi/yazi.tmTheme", to = "~/.config/yazi/flavors/{name}.yazi/tmtheme.xml", md5 = "48ce50cbdc345e4a61d8a3dc95b4fce8" },
 ]
 values = [
-  { file = "~/.config/yazi/theme.toml", table = "flavor", key = "dark", value = "kalon" },
-  { file = "~/.config/yazi/theme.toml", table = "flavor", key = "light", value = "kalon" },
+  { file = "~/.config/yazi/theme.toml", table = "flavor", key = "dark", value = "{name}" },
+  { file = "~/.config/yazi/theme.toml", table = "flavor", key = "light", value = "{name}" },
 ]
 
 [bat]
 name = "bat"
 needs = "~/.config/bat"
-files = [{ from = "bat/bat.tmTheme", to = "~/.config/bat/themes/kalon.tmTheme", md5 = "48ce50cbdc345e4a61d8a3dc95b4fce8" }]
-line = { file = "~/.config/bat/config", text = '--theme="kalon"', instead = "--theme" }
+program = "bat"
+files = [{ from = "bat/bat.tmTheme", to = "~/.config/bat/themes/{name}.tmTheme", md5 = "48ce50cbdc345e4a61d8a3dc95b4fce8" }]
+line = { file = "~/.config/bat/config", text = '--theme="{name}"', instead = "--theme" }
 run = "bat cache --build"
 
 [eza]
@@ -94,29 +127,174 @@ files = [{ from = "eza/theme.yml", to = "~/.config/eza/theme.yml", md5 = "352774
 [superfile]
 name = "superfile"
 needs = "~/.config/superfile/config.toml"
-files = [{ from = "superfile/superfile.toml", to = "~/.config/superfile/theme/kalon.toml", md5 = "2561a97cfef8f0fd06498a080e3f2c8d" }]
-values = [{ file = "~/.config/superfile/config.toml", key = "theme", value = "kalon" }]
+files = [{ from = "superfile/superfile.toml", to = "~/.config/superfile/theme/{name}.toml", md5 = "2561a97cfef8f0fd06498a080e3f2c8d" }]
+values = [{ file = "~/.config/superfile/config.toml", key = "theme", value = "{name}" }]
 
 [claude-code]
 name = "Claude Code"
 needs = "~/.claude/settings.json"
-files = [{ from = "claude-code/claude-code.json", to = "~/.claude/themes/kalon.json", md5 = "dca299f5f0eeedfb137c77283e03d25b" }]
-tip = "In Claude Code, type /theme and choose Noctalia."
+files = [
+  { from = "claude-code.json", to = "~/.claude/themes/{name}-light.json", side = "light" },
+  { from = "claude-code.json", to = "~/.claude/themes/{name}-dark.json", side = "dark" },
+  { from = "claude-code-mode", to = "~/.cache/kalon/claude-code-mode" },
+]
+run = "sh claude-code-apply.sh"
+tip = "In Claude Code, type /theme and choose {Name} once. Light and dark then follow."
+[claude-code.was]
+files = { "~/.claude/themes/kalon.json" = "", "*/.claude/themes/wallpaper-light.json" = "*/.claude/themes/{name}-light.json", "*/.claude/themes/wallpaper-dark.json" = "*/.claude/themes/{name}-dark.json" }
+names = { "custom:wallpaper-light" = "custom:{name}-light", "custom:wallpaper-dark" = "custom:{name}-dark", "custom:kalon" = "custom:{name}-light", '"Wallpaper Light"' = '"{Name} Light"', '"Wallpaper Dark"' = '"{Name} Dark"' }
+settings = [{ file = "~/.claude/settings.json", line = '"theme"\s*:' }]
+take = { "apply.sh" = "claude-code-apply.sh" }
 
 [codex]
 name = "Codex"
 needs = "~/.codex/config.toml"
-files = [{ from = "codex/codex.tmTheme", to = "~/.codex/themes/kalon.tmTheme", md5 = "747c1eef78b58d9574e698eaef4e3c3b" }]
-values = [{ file = "~/.codex/config.toml", table = "tui", key = "theme", value = "kalon" }]
+files = [{ from = "codex/codex.tmTheme", to = "~/.codex/themes/{name}.tmTheme", md5 = "747c1eef78b58d9574e698eaef4e3c3b" }]
+values = [{ file = "~/.codex/config.toml", table = "tui", key = "theme", value = "{name}" }]
 
 [opencode]
 name = "OpenCode"
 needs = "~/.config/opencode"
-files = [{ from = "opencode/opencode.json", to = "~/.config/opencode/themes/kalon.json", md5 = "60dceb2f128685dd1c435878f6c76c7a" }]
-tip = "In OpenCode, type /theme and choose kalon."
+files = [{ from = "opencode/opencode.json", to = "~/.config/opencode/themes/{name}.json", md5 = "60dceb2f128685dd1c435878f6c76c7a" }]
+tip = "In OpenCode, type /theme and choose {name}."
+
+[opencode.was]
+files = { "*/opencode/themes/matugen.json" = "*/opencode/themes/{name}.json" }
+names = { '"matugen"' = '"{name}"' }
+settings = [{ file = "~/.config/opencode/tui.json", line = '"theme"\s*:' }, { file = "~/.config/opencode/cli.json", line = '"(theme|name)"\s*:' }, { file = "~/.config/opencode/opencode.json", line = '"theme"\s*:' }]
 
 [sublime-text]
 name = "Sublime Text"
 needs = "~/Library/Application Support/Sublime Text/Packages/User"
-files = [{ from = "sublime-text/noctalia.sublime-color-scheme", to = "~/Library/Application Support/Sublime Text/Packages/User/kalon.sublime-color-scheme", md5 = "15a47d732974c9bdecc2419848d7c999" }]
-tip = "In Sublime Text, choose the colour scheme kalon."
+files = [{ from = "sublime-text/noctalia.sublime-color-scheme", to = "~/Library/Application Support/Sublime Text/Packages/User/{name}.sublime-color-scheme", md5 = "15a47d732974c9bdecc2419848d7c999" }]
+tip = "In Sublime Text, choose the colour scheme {name}."
+
+[obsidian]
+name = "Obsidian"
+needs = "{obsidian}"
+files = [
+  { from = "obsidian.css", to = "{obsidian}/themes/{Name}/theme.css" },
+  { from = "obsidian.json", to = "{obsidian}/themes/{Name}/manifest.json" },
+]
+values = [{ file = "{obsidian}/appearance.json", key = "cssTheme", value = "{Name}" }]
+tip = "If Obsidian shows another theme, choose {Name} under Settings, Appearance."
+[obsidian.was]
+files = { "*/snippets/matugen.css" = "" }
+
+[rex]
+name = "Rex"
+needs = "~/.config/rex"
+files = [
+  { from = "ghostty", to = "~/.config/rex/themes/{Name} Light", side = "light" },
+  { from = "ghostty", to = "~/.config/rex/themes/{Name} Dark", side = "dark" },
+]
+run = "sh rex-apply.sh"
+tip = "Switch on Remote Control in Rex."
+[rex.was]
+files = { "*/rex/themes/Wallpaper Light" = "*/rex/themes/{Name} Light", "*/rex/themes/Wallpaper Dark" = "*/rex/themes/{Name} Dark" }
+take = { "apply.sh" = "rex-apply.sh" }
+
+[spicetify]
+name = "Spotify (Spicetify)"
+needs = "~/.config/spicetify"
+files = [{ from = "spicetify.ini", to = "~/.config/spicetify/Themes/{Name}/color.ini" }]
+run = "sh spicetify-apply.sh"
+[spicetify.was]
+files = { "~/.config/spicetify/Themes/Wallpaper" = "~/.config/spicetify/Themes/{Name}" }
+names = { "Wallpaper" = "{Name}" }
+settings = [{ file = "~/.config/spicetify/config-xpui.ini", line = '^\s*current_theme' }]
+take = { "apply.sh" = "spicetify-apply.sh" }
+carry = ["user.css"]
+
+[nvim]
+name = "Neovim"
+needs = "~/.config/nvim"
+files = [{ from = "nvim.lua", to = "~/.config/nvim/colors/{name}.lua" }]
+tip = "Add this to your Neovim settings: vim.cmd.colorscheme('{name}')"
+
+[vscode]
+name = "Visual Studio Code"
+needs = "~/.vscode"
+files = [
+  { from = "vscode-package.json", to = "~/Library/Application Support/Kalon/vscode-theme/package.json" },
+  { from = "vscode.json", to = "~/Library/Application Support/Kalon/vscode-theme/themes/light.json", side = "light" },
+  { from = "vscode.json", to = "~/Library/Application Support/Kalon/vscode-theme/themes/dark.json", side = "dark" },
+]
+tip = "In VS Code, run “Developer: Install Extension from Location…”, choose Library/Application Support/Kalon/vscode-theme, then choose {Name} Light or Dark."
+
+[obs]
+name = "OBS"
+needs = "~/Library/Application Support/obs-studio"
+files = [
+  { from = "obs-light.ovt", to = "~/Library/Application Support/obs-studio/themes/{Name}_Light.ovt" },
+  { from = "obs-dark.ovt", to = "~/Library/Application Support/obs-studio/themes/{Name}_Dark.ovt" },
+]
+tip = "In OBS, choose Yami and then {Name} Light or Dark under Settings, Appearance. New colours show after OBS starts again."
+
+[pi]
+name = "Pi"
+needs = "~/.pi/agent"
+files = [
+  { from = "pi.json", to = "~/.pi/agent/themes/{Name} Light.json", side = "light" },
+  { from = "pi.json", to = "~/.pi/agent/themes/{Name} Dark.json", side = "dark" },
+]
+tip = "In Pi, set the theme to {Name} Light/{Name} Dark."
+
+[delta]
+name = "delta"
+needs = "~/.config/delta"
+program = "delta"
+files = [{ from = "delta.gitconfig", to = "~/.config/delta/{name}.gitconfig" }]
+tip = "Once: git config --global include.path ~/.config/delta/{name}.gitconfig, then git config --global delta.features {name}"
+
+[fzf]
+name = "fzf"
+needs = "~/.config/fzf"
+program = "fzf"
+files = [{ from = "fzf.sh", to = "~/.config/fzf/{name}.sh" }]
+tip = "Add this to your shell settings: source ~/.config/fzf/{name}.sh"
+
+[theke]
+name = "Theke"
+needs = "~/.config/theke"
+files = [{ from = "theke.toml", to = "~/.config/theke/colors.toml" }]
+
+[herdr]
+name = "Herdr"
+needs = "~/.config/herdr-app"
+files = [
+  { from = "herdr.json", to = "~/.config/herdr-app/themes/{Name} Light.json", side = "light" },
+  { from = "herdr.json", to = "~/.config/herdr-app/themes/{Name} Dark.json", side = "dark" },
+]
+tip = "In Herdr, choose {Name} Light or Dark in the theme menu."
+
+[firefox]
+name = "Firefox"
+needs = "{firefox}"
+files = [{ from = "firefox.css", to = "{firefox}/chrome/{name}.css" }]
+line = { file = "{firefox}/chrome/userChrome.css", text = '@import "{name}.css";', top = true }
+tip = "In about:config set toolkit.legacyUserProfileCustomizations.stylesheets to true. New colours show after Firefox starts again."
+
+[zen]
+name = "Zen"
+needs = "{zen}"
+files = [{ from = "firefox.css", to = "{zen}/chrome/{name}.css" }]
+line = { file = "{zen}/chrome/userChrome.css", text = '@import "{name}.css";', top = true }
+tip = "In about:config set toolkit.legacyUserProfileCustomizations.stylesheets to true. New colours show after Zen starts again."
+
+[cmdr]
+name = "Cmdr"
+needs = "~/.config/cmdr/theme.css"
+files = [{ from = "cmdr.css", to = "~/.config/cmdr/theme.css" }]
+tip = "Only a Cmdr that was built to read theme.css shows this."
+
+# No renaming needed beyond the files: these names are only in formats of your own.
+[hermes.was]
+files = { "*/.hermes/skins/wallpaper.yaml" = "*/.hermes/skins/{name}.yaml" }
+names = { "name: wallpaper" = "name: {name}", "skin: wallpaper" = "skin: {name}" }
+settings = [{ file = "~/.hermes/config.yaml", line = '^\s*skin\s*:' }]
+
+[vaultdraw.was]
+files = { "*/vaultdraw/themes/Wallpaper.json" = "*/vaultdraw/themes/{Name}.json" }
+names = { '"Wallpaper"' = '"{Name}"' }
+settings = [{ file = "~/.config/vaultdraw/config.toml", line = '^\s*(theme|light|dark)\s*=' }]

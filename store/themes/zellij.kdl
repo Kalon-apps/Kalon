@@ -1,0 +1,16 @@
+// Written by {{name}}.
+themes {
+    {{name_file}} {
+        fg "{{colors.on_surface.default.hex}}"
+        bg "{{colors.surface.default.hex}}"
+        black "{{colors.surface_container.default.hex}}"
+        red "{{colors.red.default.hex}}"
+        green "{{colors.green.default.hex}}"
+        yellow "{{colors.yellow.default.hex}}"
+        blue "{{colors.blue.default.hex}}"
+        magenta "{{colors.magenta.default.hex}}"
+        cyan "{{colors.cyan.default.hex}}"
+        white "{{colors.on_surface_variant.default.hex}}"
+        orange "{{colors.orange.default.hex}}"
+    }
+}
