@@ -21,7 +21,7 @@ import Testing
         let shape = Pixels(Pixels(picture)!.shape()!)!
         #expect(shape.alpha(3, 3) > 200 && shape.alpha(20, 20) < 60)
     }
-    /// OmniWM: a black star, and beside it a yellow badge with a number.
+    /// A black star, and beside it a yellow badge with a number.
     @Test func aDarkMarkBesideABrightBadgeStays() {
         let picture = draw {
             $0.setFillColor(CGColor(gray: 0, alpha: 1))

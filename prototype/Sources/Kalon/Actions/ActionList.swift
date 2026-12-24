@@ -124,7 +124,7 @@ extension Actions {
         Action(name: "apple_menu.toggle", title: "Keep Apple’s menu bar away, or not", words: "hide menu bar show menu bar") {
             Bridges.current.bar(.appleMenu)
         },
-        Action(name: "wm_room.toggle", title: "Keep windows clear of the bar, or not", symbol: "rectangle.split.3x1", words: "gap overlap galene omniwm") {
+        Action(name: "wm_room.toggle", title: "Keep windows clear of the bar, or not", symbol: "rectangle.split.3x1", words: "gap overlap galene") {
             Bridges.current.bar(.wmRoom)
         },
         Action(name: "bar.next", title: "Next saved bar", symbol: "arrow.triangle.2.circlepath", words: "switch bar change bar") { Bridges.current.bar(.next) },
