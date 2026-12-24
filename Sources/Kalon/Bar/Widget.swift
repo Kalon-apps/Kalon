@@ -143,7 +143,8 @@ class Widget: NSView {
         if ["script", "extension"].contains(kind.name), style.option("click") as String? == nil, let feed = FeedSource.shared.feeds[name],
             let click = feed.click
         {
-            Actions.perform(click, by: feed.trusted ? .person : .stranger, from: self, widget: name)
+            // By name only, never a command for the shell: nothing on the widget says what a click will do.
+            Actions.perform(click, by: .stranger, from: self, widget: name)
         } else {
             perform(action("click"))
         }

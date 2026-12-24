@@ -9,7 +9,7 @@ final class Recorder: Source {
     private(set) var phase = "idle"
     private(set) var last: URL?
     private var count: Int?, began: Date?, problem: String?
-    private var child: Child?, buffer = Data()
+    private var child: Child?, buffer = Data(), shrinking = false
     /// Panels and menus get out of the picture first.
     var willStart: () -> Void = {}
     var told: (String) -> Void = { Notifications.shared.deliver(Note(app: "Kalon", title: "Screen recording", body: $0)) }
@@ -41,19 +41,33 @@ final class Recorder: Source {
                 NSPasteboard.general.writeObjects([last as NSURL])
             case "shrink":
                 let shrink = Self.program.deletingLastPathComponent().appendingPathComponent("kalon-shrink").path
+                guard !shrinking else { return told("Still making it smaller.") }
+                shrinking = true
+                told("Making it smaller…")
                 run(shrink, [last.path], limit: 900) { [weak self] in
-                    self?.told(String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+                    self?.shrinking = false
+                    let said = String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                    self?.told(said.isEmpty ? "It could not be made smaller." : said)
                 }
             default: break
             }
         }
     }
 
+    /// Taken off the bar, or switched off, while it records: with it go the red dot and the way to stop, so it stops.
+    func follow(_ config: Config) {
+        if phase != "idle", indicator(config) == nil { finish() }
+    }
+    private func indicator(_ config: Config) -> Extension? {
+        config.inUse.filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }
+            .first { $0.permissions.contains("recording") && $0.missing == nil }
+    }
+
     private func begin(_ what: String, _ config: Config) {
         guard phase == "idle" else { return }
-        // The red dot and the way to stop are an extension's. Without it nothing is recorded, so nothing is recorded unseen.
-        let shown = config.inUse.filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }
-        guard let ext = shown.first(where: { $0.permissions.contains("recording") && $0.missing == nil }) else {
+        // The red dot and the way to stop are an extension's, so without one on a bar nothing is started. A bar that is hidden
+        // or behind a full screen hides the dot with it; macOS shows its own mark for recording then.
+        guard let ext = indicator(config) else {
             return told("Switch on Screen recorder first: Kalon Settings, Extensions.")
         }
         try? FileManager.default.createDirectory(at: ext.data, withIntermediateDirectories: true)
@@ -85,7 +99,9 @@ final class Recorder: Source {
             switch parts.first {
             case "count": count = Int(rest)
             case "recording": (phase, began, count) = ("recording", Date(), nil)
-            case "saved": last = URL(fileURLWithPath: rest)
+            case "saved":
+                last = URL(fileURLWithPath: rest)
+                told("Saved \(last!.lastPathComponent) in \((last!.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath).")
             case "problem":
                 problem = rest
                 told(rest)

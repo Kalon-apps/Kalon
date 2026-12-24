@@ -9,7 +9,7 @@ final class Film {
     private let video: AVAssetWriterInput
     private let one: CMTime
     private var macSound: AVAssetWriterInput?, voice: AVAssetWriterInput?
-    private var last: CMSampleBuffer?
+    private var last: CMSampleBuffer?, first = CMTime.invalid
     private(set) var frames = 0, dropped = 0
 
     init(_ url: URL, width: Int, height: Int, plan: Plan) throws {
@@ -51,7 +51,17 @@ final class Film {
 
     func picture(_ sample: CMSampleBuffer) {
         guard writer.status == .writing else { return }
-        if last == nil { writer.startSession(atSourceTime: sample.presentationTimeStamp) }
+        var sample = sample
+        if let last {
+            // One taken just before the last picture was shown again comes too late for its own time. It follows at once.
+            if sample.presentationTimeStamp <= last.presentationTimeStamp {
+                guard let later = again(sample, at: last.presentationTimeStamp + CMTime(value: 1, timescale: 600)) else { return }
+                sample = later
+            }
+        } else {
+            first = sample.presentationTimeStamp
+            writer.startSession(atSourceTime: first)
+        }
         if video.isReadyForMoreMediaData, video.append(sample) { frames += 1 } else { dropped += 1 }
         last = sample
     }
@@ -72,11 +82,11 @@ final class Film {
         return copy
     }
     /// What is heard before the first picture is left out.
-    func sound(_ sample: CMSampleBuffer, voice isVoice: Bool) {
-        guard writer.status == .writing, let last, sample.presentationTimeStamp >= last.presentationTimeStamp || frames > 1,
-            let input = isVoice ? voice : macSound, input.isReadyForMoreMediaData
-        else { return }
-        input.append(sample)
+    @discardableResult func sound(_ sample: CMSampleBuffer, voice isVoice: Bool) -> Bool {
+        guard writer.status == .writing, last != nil, sample.presentationTimeStamp >= first, let input = isVoice ? voice : macSound,
+            input.isReadyForMoreMediaData
+        else { return false }
+        return input.append(sample)
     }
 
     /// Closes the film. A screen that stood still sent no pictures, so the last one is shown again at the end.

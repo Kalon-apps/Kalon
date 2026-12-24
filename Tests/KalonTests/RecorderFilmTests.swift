@@ -169,6 +169,33 @@ import Testing
         let sound = try #require(try await AVURLAsset(url: file).loadTracks(withMediaType: .audio).first)
         #expect(try await sound.load(.timeRange).duration.seconds > 7.5)
     }
+    /// A picture taken just before the last one was shown again arrives after it. The film must go on.
+    @Test func aPictureThatComesLateDoesNoHarm() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("a.mov")
+        let film = try Film(file, width: 320, height: 240, plan: Plan(["sound=Mac"]))
+        film.picture(picture(0, 0))
+        try await Task.sleep(for: .milliseconds(100))
+        film.still(at: time(2))
+        #expect(film.sound(silence(1.9), voice: false), "sound from just before the last picture is kept")
+        film.picture(picture(1.99, 1))
+        try await Task.sleep(for: .milliseconds(100))
+        film.picture(picture(2.5, 2))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(film.problem == nil && film.frames == 3)
+        #expect(await close(film, at: 3))
+        #expect(try await facts(file).pictures == 5)  // the four, and the last once more at the end
+    }
+    @Test func aStopBeforeTheFirstPictureIsNoFault() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let recording = Recording()
+        recording.film = try Film(folder.appendingPathComponent("a.mov"), width: 320, height: 240, plan: Plan([]))
+        let ended: (URL?, String?) = await withCheckedContinuation { waiting in
+            recording.ended = { waiting.resume(returning: ($0, $1)) }
+            recording.stop()
+        }
+        #expect(ended.0 == nil && ended.1 == nil, "\(ended)")
+    }
     @Test func withoutAPictureNoFileStays() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("a.mov")

@@ -42,6 +42,14 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
 uses the Accessibility and Screen Recording permissions of your terminal.
 
+## Screen recording
+
+Switch on **Screen recorder** in Kalon Settings, Extensions. Its button records the whole screen, a part of it or one window;
+a red dot and the time show while it does, and a click on them stops. Films go to the Desktop unless you choose another folder.
+Everything on the screen is in them, notifications too. With sound **both**, your Mac and your voice are two tracks in the film;
+some web players play only the first, and **Make smaller** mixes them into one. While the recorder is on, the launcher's command
+and `kalon do record.screen` start it, and so can any program on your Mac that runs that.
+
 ## App colours
 
 Switch an app on in **Kalon Settings**, page **Apps**. Everywhere the theme has one name: **Kalon Light** and **Kalon Dark**

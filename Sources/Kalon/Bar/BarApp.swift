@@ -118,6 +118,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         listen()
         PopUps.shared.settle()
         Feeders.shared.use(config, restart: restart)
+        Recorder.shared.follow(config)
         themer.use(config, file.url)
         wallpapers.use(config, file.url)
         shelf.use(config, theme)

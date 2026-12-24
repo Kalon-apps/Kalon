@@ -48,7 +48,20 @@ import Testing
         recorder.obey("toggle", config)
         #expect(await wait { recorder.phase == "idle" })
         #expect(recorder.message["file"] as? String == "a b.mov")
-        #expect(home.text("heard") == "stop\n" && recorder.last?.path == "/tmp/a b.mov" && home.text("asked") == asked && told.isEmpty)
+        #expect(home.text("heard") == "stop\n" && recorder.last?.path == "/tmp/a b.mov" && home.text("asked") == asked)
+        #expect(told == ["Saved a b.mov in /tmp."])
+    }
+    @Test func takingItOffTheBarStopsTheRecording() async throws {
+        let config = try install()
+        defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+        recorder.told = { _ in }
+        recorder.obey("screen", config)
+        #expect(await wait { recorder.phase == "recording" })
+        recorder.follow(config)
+        #expect(recorder.phase == "recording")
+        recorder.follow(try home.config("[bar]\nright=[]\n"))
+        #expect(await wait { recorder.phase == "idle" })
+        #expect(home.text("heard") == "stop\n")
     }
     /// The red dot and the way to stop it are the extension's. Without one nothing is recorded.
     @Test(arguments: ["off", "not allowed", "other"]) func nothingIsRecordedUnseen(_ why: String) async throws {
@@ -94,7 +107,9 @@ import Testing
         for action in ["record.screen", "record.region", "record.window", "record.toggle", "record.open", "record.show", "record.copy", "record.shrink"] {
             #expect(!Actions.perform(action, by: .stranger, widget: "test-maynot"), "\(action)")
             #expect(Actions.perform(action, by: .stranger, widget: "test-may"), "\(action)")
-            #expect(Actions.perform(action, by: .stranger), "a command for the launcher comes like this")
+            // A command for the launcher comes like this. Only starting is offered there: not what hands the film around.
+            let starts = ["record.screen", "record.region", "record.window", "record.toggle"].contains(action)
+            #expect(Actions.perform(action, by: .stranger) == starts, "\(action)")
             #expect(Actions.perform(action))
         }
         #expect(Actions.perform("record.stop", by: .stranger, widget: "test-maynot"), "anyone may stop")

@@ -63,9 +63,12 @@ enum Actions {
     static func perform(_ given: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
         let action = current(given)
         if action.isEmpty || action == "none" { return true }
-        // A click in an extension's panel: only one that was allowed to record may start that. Anyone may stop.
-        if action.hasPrefix("record."), action != "record.stop", origin == .stranger, let widget, !Extension.mayRecord(widget) {
-            NSLog("Kalon: refused “\(action)” from \(widget), which may not record")
+        // A click in an extension's panel: only one that was allowed to record may do anything with recordings. Another
+        // program (the launcher's command is one) may only start and stop, never copy or open a film. Anyone may stop.
+        if action.hasPrefix("record."), action != "record.stop", origin == .stranger,
+            !(widget.map(Extension.mayRecord) ?? ["record.screen", "record.region", "record.window", "record.toggle"].contains(action))
+        {
+            NSLog("Kalon: refused “\(action)” from \(widget ?? "another program")")
             return false
         }
         if let known = byName[action] {

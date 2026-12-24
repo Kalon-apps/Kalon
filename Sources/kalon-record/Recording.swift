@@ -13,7 +13,9 @@ enum Target {
 /// Takes pictures and sound from macOS into a film until told to stop.
 final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {  // all of it is touched on its queue
     private let queue = DispatchQueue(label: "kalon-record")
-    private var stream: SCStream?, film: Film?, ending = false
+    private var stream: SCStream?, ending = false
+    private var awake: NSObjectProtocol?
+    var film: Film?
     /// Once, when the film is closed: where it is, or nil when there is none, and what went wrong.
     var ended: (URL?, String?) -> Void = { _, _ in }
     /// Once, when the first picture is in.
@@ -56,19 +58,30 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         setup.channelCount = 2
         setup.captureMicrophone = plan.microphone
 
-        let film = try Film(plan.newFile(), width: size.width, height: size.height, plan: plan)
+        // Begun on the queue, so that a stop either comes before and nothing is made, or finds it and closes it.
+        let film: Film? = try queue.sync {
+            guard !ending else { return nil }
+            self.film = try Film(plan.newFile(), width: size.width, height: size.height, plan: plan)
+            return self.film
+        }
+        guard let film else { return }
         let stream = SCStream(filter: filter, configuration: setup, delegate: self)
         do {
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
             if plan.macSound { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
             if plan.microphone { try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: queue) }
-            queue.sync { (self.film, self.stream) = (film, stream) }
+            queue.sync { self.stream = stream }
             try await stream.startCapture()
         } catch {
-            film.finish(at: .zero) { _ in }
+            queue.sync { film.finish(at: .zero) { _ in } }
             throw error
         }
-        queue.async { self.look(after: window) }
+        queue.async {
+            guard !self.ending else { return }
+            // A long meeting is watched without a touch: neither the screen nor the Mac may doze off meanwhile.
+            self.awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Recording the screen")
+            self.look(after: window)
+        }
     }
 
     /// Once a second: a window that was closed, a disk that fills up, a writer that gave up.
@@ -118,7 +131,11 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         @unknown default: break
         }
     }
-    func stream(_: SCStream, didStopWithError error: Error) { queue.async { self.end(because: error.localizedDescription) } }
+    func stream(_: SCStream, didStopWithError error: Error) {
+        // "Stop sharing" in the menu bar of macOS is a stop like any other.
+        let asked = (error as? SCStreamError)?.code == .userStopped
+        queue.async { self.end(because: asked ? nil : error.localizedDescription) }
+    }
 
     func stop(because reason: String? = nil) { queue.async { self.end(because: reason) } }
     private func end(because reason: String?) {
@@ -128,7 +145,12 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         let now = CMClockGetTime(CMClockGetHostTimeClock())
         guard let film else { return ended(nil, reason) }
         let close = { [self] in
-            film.finish(at: now) { [self] kept in ended(kept ? film.url : nil, reason ?? (kept ? nil : "Nothing was recorded.")) }
+            // Stopped before the first picture: there is no film, and nothing went wrong. A writer that failed says so.
+            let failure = film.problem?.localizedDescription
+            film.finish(at: now) { [self] kept in
+                awake.map(ProcessInfo.processInfo.endActivity)
+                ended(kept ? film.url : nil, reason ?? failure)
+            }
         }
         guard let stream else { return close() }
         // macOS is asked to stop, but not waited for longer than this.
