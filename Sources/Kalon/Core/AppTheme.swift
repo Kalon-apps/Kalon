@@ -149,7 +149,7 @@ struct AppThemes {
         themes.tell = tell
         var problems = themes.apply(chosen.filter { id in !pending.contains { $0.id == id } }, keeping: chosen)
         for renaming in pending {
-            do { try themes.move(renaming, own: own, shipped: shipped) } catch {
+            do { try themes.move(renaming, chosen, own: own, shipped: shipped) } catch {
                 problems.append("\(themes.all.first { $0.id == renaming.id }?.name ?? renaming.id): \(error.localizedDescription)")
                 // As it was, and coloured as before.
                 problems += themes.apply([renaming.id], keeping: chosen).filter { !problems.contains($0) }
@@ -159,7 +159,7 @@ struct AppThemes {
     }
     /// One app to its new names, in this order: copies, the new theme, the app's settings, telling the app, and the
     /// old files last. Whatever fails before the app is told, every file gets back what it held.
-    private func move(_ renaming: Renaming, own: URL, shipped: URL) throws {
+    private func move(_ renaming: Renaming, _ chosen: [String], own: URL, shipped: URL) throws {
         let id = renaming.id
         let wasOn = Self.active.contains(id)
         let now = all.first { $0.id == id }
@@ -187,7 +187,7 @@ struct AppThemes {
             let carried = renaming.carried(old).map(\.to)
             for url in old.map(HomeFolder.full) + targets + others { try Renaming.keep(url) }
             made = Snapshot(targets + targets.map(Self.spare) + others + carried)
-            let trouble = next.apply([id], keeping: [id], telling: false)
+            let trouble = next.apply([id], keeping: chosen, telling: false)
             if let first = trouble.first { throw Template.Problem(what: String(first.drop { $0 != ":" }.dropFirst(2))) }
             if wasOn {
                 try renaming.follow(old, names)

@@ -215,6 +215,20 @@ extension UsingTheHomeFolder {
             #expect(run(["obsidian"]) == [] && run([]) == [])
             #expect(["a", "b", "c"].map { home.text($0 + "/.obsidian/appearance.json")?.filter { $0 != " " } } == ["a", "b", "c"].map { "{\"cssTheme\":\"of\($0)\"}" })
         }
+        /// Moving one app leaves the other chosen ones on.
+        @Test func oneAppMovingSwitchesNoOtherOff() throws {
+            defer { finish() }
+            home.write("theme = old\n", to: ".config/ghostty/config")
+            #expect(run(["ghostty"]) == [])
+            oldZed(ours)
+            var told: [String] = []
+            #expect(
+                run(["ghostty", "zed"]) {
+                    told.append($0.id)
+                    return true
+                } == [])
+            #expect(home.text(".config/ghostty/config") == "theme = light:Kalon Light,dark:Kalon Dark\n" && told == ["zed"])
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")
