@@ -65,6 +65,10 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func snapshot(_ file: String, _ size: NSSize) {
         window.setContentSize(size)
         if let i = CommandLine.arguments.firstIndex(of: "--find") { m.query = CommandLine.arguments[i + 1] }
+        // --open "widget/clock/Text,widget/clock/Text/more" shows groups as if they had been clicked.
+        if let i = CommandLine.arguments.firstIndex(of: "--open") {
+            for id in CommandLine.arguments[i + 1].split(separator: ",") { m.folds[String(id)] = true }
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--offer") {
             m.offered = (try? AppFormat.read(URL(fileURLWithPath: CommandLine.arguments[i + 1]))) ?? []
         }
