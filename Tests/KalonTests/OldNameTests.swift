@@ -10,6 +10,7 @@ import Testing
     private static let allowed = [
         "dbar-prototype-feedback.md": "the owner's notes from that time",
         "dbar-round-3-preview.png": "the picture those notes speak of",
+        ".gitignore": "an older checkout still has personal settings in that folder",
         "release-todo.md": "speaks of whose work Galene and Thyra are based on",
         "Sources/Kalon/System/WindowManager.swift": "OmniWM may be the window manager that is running",
         "Sources/Kalon/System/Workspaces.swift": "says why both are asked in the same way",

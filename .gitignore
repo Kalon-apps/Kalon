@@ -2,9 +2,10 @@
 build/
 .DS_Store
 .anchor/
-# The launcher copy has its own history, and its original has no licence yet.
+# An older copy of the launcher, with a history of its own
 /launcher/
-# Personal settings
+# Personal settings, and what an older checkout still has in the folder where all of this once lay
 /config/
+/prototype/
 # Downloaded at a fixed version by build.sh
 /vendor
