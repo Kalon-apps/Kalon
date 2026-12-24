@@ -45,8 +45,8 @@ extension Setting {
 
     /// A look may change how things look, and nothing else: no commands, no clicks, nothing about what is in the bar.
     var isAppearance: Bool {
-        !hidden && section != "Starting" && ["number", "spacing", "switch", "choice", "color", "font"].contains(type)
-            && !["screens", "fullscreen", "auto_hide"].contains(key)
+        !hidden && ["number", "spacing", "switch", "choice", "color", "font"].contains(type)
+            && !["screens", "fullscreen", "auto_hide", "start_at_login"].contains(key)
     }
 }
 
