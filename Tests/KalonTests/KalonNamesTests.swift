@@ -319,7 +319,7 @@ extension UsingTheHomeFolder {
             #expect(try shipped("fzf").present)
         }
         /// Claude Code's program changes its setting only from a theme of ours.
-        @Test(arguments: [("custom:wallpaper-light", "custom:kalon-dark"), ("custom:kalon", "custom:kalon-dark"), ("light-daltonized", "light-daltonized")])
+        @Test(arguments: [("custom:wallpaper-light", "custom:kalon-dark"), ("custom:kalon", "custom:kalon-dark"), ("light-daltonized", "light-daltonized"), ("custom:kalon-mine", "custom:kalon-mine"), ("custom:wallpaper-x", "custom:wallpaper-x")])
         func claudeCodeFollowsOnlyFromOurs(_ before: String, _ after: String) throws {
             defer { finish() }
             home.write("{\n  \"theme\": \"\(before)\"\n}\n", to: ".claude/settings.json")

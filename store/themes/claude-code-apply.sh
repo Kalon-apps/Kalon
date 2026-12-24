@@ -10,8 +10,8 @@ path = os.path.realpath(os.path.expanduser("~/.claude/settings.json"))
 with open(path, encoding="utf-8") as f:
     settings = json.load(f)
 now, new = str(settings.get("theme", "")), "custom:" + name + "-" + mode
-ours = ("custom:" + name, "custom:wallpaper-")
-if now != new and now.startswith(ours):
+ours = ["custom:" + base + side for base in (name, "wallpaper") for side in ("", "-light", "-dark")]
+if now != new and now in ours:
     settings["theme"] = new
     handle, temp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".settings-")
     with os.fdopen(handle, "w", encoding="utf-8") as f:
