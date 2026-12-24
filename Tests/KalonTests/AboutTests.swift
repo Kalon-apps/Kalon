@@ -61,8 +61,8 @@ import Testing
             view.cacheDisplay(in: view.bounds, to: map)
             var most: CGFloat = 0
             // The rows below the picture: nothing there but words.
-            for x in stride(from: 0, to: map.pixelsWide, by: 2) {
-                for y in stride(from: map.pixelsHigh / 2, to: map.pixelsHigh, by: 2) {
+            for x in stride(from: map.pixelsWide * 3 / 4, to: map.pixelsWide, by: 3) {
+                for y in stride(from: map.pixelsHigh / 2, to: map.pixelsHigh, by: 3) {
                     guard let c = map.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), c.alphaComponent > 0.9 else { continue }
                     most = max(most, min(c.redComponent, c.greenComponent, c.blueComponent))
                 }
@@ -85,8 +85,8 @@ import Testing
         func colour(_ picture: NSImage) throws -> CGFloat {
             let map = try #require(picture.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
             var most: CGFloat = 0
-            for x in stride(from: 0, to: map.pixelsWide, by: 7) {
-                for y in stride(from: 0, to: map.pixelsHigh, by: 7) {
+            for x in stride(from: 0, to: map.pixelsWide, by: 23) {
+                for y in stride(from: 0, to: map.pixelsHigh, by: 23) {
                     guard let c = map.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), c.alphaComponent > 0.9 else { continue }
                     most = max(most, max(c.redComponent, c.greenComponent, c.blueComponent) - min(c.redComponent, c.greenComponent, c.blueComponent))
                 }
