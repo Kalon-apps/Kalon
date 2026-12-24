@@ -4,11 +4,21 @@ import Foundation
 /// An app that can wear Kalon's colours: which files to write, and how its own settings are told to use them.
 /// The list is `themes/apps.toml` that comes with Kalon, and one of the same form in the person's settings folder.
 struct AppTheme: Identifiable {
-    struct File { let from: String, to: String, md5: String? }
+    struct File {
+        let from: String, to: String, md5: String?
+        /// "light" or "dark" for a file that always shows that side.
+        var side: String?
+    }
     /// One line in a settings file. `instead` is the beginning of the line it takes the place of.
-    struct Line { let file: String, text: String, instead: String? }
+    struct Line {
+        let file: String, text: String, instead: String?
+        /// It has to stand before everything else.
+        var top = false
+    }
     struct Value { let file: String, table: [String], key: String, value: String }
     let id: String, name: String, needs: String, files: [File], line: Line?, values: [Value], signal: [String], run: String?
+    /// A command whose presence also means the app is here.
+    let program: String?
     /// What the person has to do once by hand.
     let tip: String?
     let folder: URL
@@ -22,25 +32,29 @@ struct AppTheme: Identifiable {
         guard let files = table["files"] as? [Any], let needs = table["needs"] as? String else { return nil }
         self.id = id
         self.folder = folder
-        self.needs = needs
+        self.needs = ThemeName.fill(needs)
         name = table["name"] as? String ?? id
-        tip = table["tip"] as? String
+        program = table["program"] as? String
+        tip = (table["tip"] as? String).map(ThemeName.fill)
         run = table["run"] as? String
-        self.files = files.compactMap { $0 as? Table }.compactMap { file in
-            (file["from"] as? String).flatMap { from in (file["to"] as? String).map { File(from: from, to: $0, md5: file["md5"] as? String) } }
+        func word(_ table: Table, _ key: String) -> String? { (table[key] as? String).map(ThemeName.fill) }
+        self.files = files.compactMap { $0 as? Table }.flatMap { file -> [File] in
+            guard let from = file["from"] as? String, let to = word(file, "to") else { return [] }
+            return Places.expand(to).map { File(from: from, to: $0, md5: file["md5"] as? String, side: file["side"] as? String) }
         }
         line = (table["line"] as? Table).flatMap { line in
-            (line["file"] as? String).flatMap { file in (line["text"] as? String).map { Line(file: file, text: $0, instead: line["instead"] as? String) } }
+            guard let file = word(line, "file").flatMap({ Places.expand($0).first }), let text = word(line, "text") else { return nil }
+            return Line(file: file, text: text, instead: line["instead"] as? String, top: line["top"] as? Bool ?? false)
         }
-        values = (table["values"] as? [Any] ?? []).compactMap { $0 as? Table }.compactMap { value in
-            guard let file = value["file"] as? String, let key = value["key"] as? String, let text = value["value"] as? String else { return nil }
-            return Value(file: file, table: (value["table"] as? String).map { [$0] } ?? [], key: key, value: text)
+        values = (table["values"] as? [Any] ?? []).compactMap { $0 as? Table }.flatMap { value -> [Value] in
+            guard let file = word(value, "file"), let key = value["key"] as? String, let text = word(value, "value") else { return [] }
+            return Places.expand(file).map { Value(file: $0, table: (value["table"] as? String).map { [$0] } ?? [], key: key, value: text) }
         }
         signal = (table["signal"] as? String ?? "").split(separator: " ").map(String.init)
     }
-    static func all(_ own: URL) -> [AppTheme] {
+    static func all(_ own: URL, shipped: URL? = nil) -> [AppTheme] {
         var found: [String: AppTheme] = [:]
-        for folder in [Shelf.folder, own].map({ $0.appendingPathComponent("themes") }) {
+        for folder in [shipped ?? Shelf.folder.appendingPathComponent("themes"), own.appendingPathComponent("themes")] {
             guard let text = try? String(contentsOf: folder.appendingPathComponent("apps.toml"), encoding: .utf8), let table = try? Toml.parse(text) else {
                 continue
             }
@@ -59,7 +73,16 @@ struct AppTheme: Identifiable {
         }
         return found.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
-    var present: Bool { FileManager.default.fileExists(atPath: HomeFolder.full(needs).path) }
+    var present: Bool {
+        let files = FileManager.default
+        if Places.expand(needs).contains(where: { files.fileExists(atPath: HomeFolder.full($0).path) }) { return true }
+        guard let program else { return false }
+        // Another home folder is being checked: the Mac's own programs do not count then.
+        let folders = ["~/.local/bin"] + (HomeFolder.path == HomeFolder.real ? ["/opt/homebrew/bin", "/usr/local/bin"] : [])
+        return folders.contains { files.fileExists(atPath: HomeFolder.full($0 + "/" + program).path) }
+    }
+    /// The file's template, filled for its side.
+    func filled(_ file: File, _ template: Template) throws -> String { try (file.side.map(template.side) ?? template).fill(text(file)) }
 
     // MARK: the templates
     private static var fetched: URL { HomeFolder.full("~/Library/Application Support/Kalon/templates") }
@@ -106,6 +129,43 @@ struct AppThemes {
     }
     static var active: Set<String> { Set(read().keys) }
 
+    /// Everything one change of colours does: old names move, then the colours are written. Tells what went wrong, by app.
+    static func run(_ chosen: [String], own: URL, shipped: URL, template: Template) -> [String] {
+        var problems: [String] = []
+        var old: [(Renaming, [String])] = []
+        for renaming in Renaming.all(shipped) where chosen.contains(renaming.id) {
+            do {
+                var files = try renaming.format(in: own, shipped: shipped)
+                // Files Kalon wrote under another name, for an app that is on.
+                files += renaming.was.files.compactMap { $0.value.isEmpty && !$0.key.hasPrefix("*") ? $0.key : nil }
+                old.append((renaming, files))
+            } catch { problems.append("\(renaming.id): \(error.localizedDescription)") }
+        }
+        let on = active
+        let themes = AppThemes(all: AppTheme.all(own, shipped: shipped), template: template)
+        let wrong = themes.apply(chosen)
+        for (renaming, files) in old where on.contains(renaming.id) {
+            guard let theme = themes.all.first(where: { $0.id == renaming.id }), theme.present,
+                !wrong.contains(where: { $0.hasPrefix(theme.name + ":") })
+            else { continue }
+            do {
+                try forget(renaming)
+                try renaming.finish(files)
+            } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
+        }
+        return problems + wrong
+    }
+    /// What would be given back on switching off must not be a theme that is gone.
+    private static func forget(_ renaming: Renaming) throws {
+        var all = read()
+        guard var before = all[renaming.id] else { return }
+        func gone(_ text: String?) -> Bool { text.map { Renaming.rename($0, renaming.was.names) != $0 } ?? false }
+        if gone(before.line) { before.line = nil }
+        before.values = before.values.map { gone($0) ? nil : $0 }
+        all[renaming.id] = before
+        try write(all)
+    }
+
     /// Tells what went wrong, by app.
     func apply(_ chosen: [String]) -> [String] {
         var problems: [String] = []
@@ -120,7 +180,7 @@ struct AppThemes {
         }
         for theme in all where chosen.contains(theme.id) && theme.present {
             do {
-                let texts = try theme.files.map { try template.fill(theme.text($0)) }
+                let texts = try theme.files.map { try theme.filled($0, template) }
                 if before[theme.id] == nil {
                     before[theme.id] = try putIn(theme, texts) { note in
                         before[theme.id] = note
@@ -137,17 +197,18 @@ struct AppThemes {
     enum Fit: Equatable { case good, older, elsewhere }
     /// Whether the app's files say now what they should, and whether its settings still ask for them.
     func fit(_ theme: AppTheme) -> Fit {
-        let written = try? theme.files.allSatisfy { try template.fill(theme.text($0)) == SettingsFile(HomeFolder.full($0.to)).read() }
+        let written = try? theme.files.allSatisfy { try theme.filled($0, template) == SettingsFile(HomeFolder.full($0.to)).read() }
         guard written == true else { return .older }
         func read(_ file: String) -> String { (try? SettingsFile(HomeFolder.full(file)).read()) ?? "" }
         let asks =
             theme.line.map { read($0.file).components(separatedBy: "\n").contains($0.text) } ?? true
-            && theme.values.allSatisfy { (try? Toml.parse(read($0.file)))?.get($0.table + [$0.key]) as? String == $0.value }
+            && theme.values.allSatisfy { (try? Self.value($0, in: read($0.file))) as? String == $0.value }
         return asks ? .good : .elsewhere
     }
     private func save(_ text: String, to path: String) throws -> Bool {
         let file = SettingsFile(HomeFolder.full(path))
         let old = try file.read()
+        if !old.isEmpty, old != text { try Renaming.keep(file.url) }
         try file.write(text, over: old)
         return text != old
     }
@@ -191,7 +252,7 @@ struct AppThemes {
             before.line = try SettingsFile(HomeFolder.full(line.file)).read().components(separatedBy: "\n").last { Self.replaces(line, $0) }
         }
         before.values = try theme.values.map { value in
-            let old = try Toml.parse(SettingsFile(HomeFolder.full(value.file)).read()).get(value.table + [value.key])
+            let old = try Self.value(value, in: SettingsFile(HomeFolder.full(value.file)).read())
             // Only a name can be put back exactly as it was.
             guard old == nil || old is String else {
                 throw Template.Problem(what: "Its “\(value.key)” in \(value.file) is more than a name, so it was left alone. Set it to “\(value.value)” there.")
@@ -206,12 +267,36 @@ struct AppThemes {
     }
     private func switchOn(_ theme: AppTheme) throws {
         if let line = theme.line { try SettingsFile(HomeFolder.full(line.file)).edit { Self.add(line, to: $0) } }
-        for value in theme.values { try SettingsFile(HomeFolder.full(value.file)).edit { TomlEdit.set($0, value.table, value.key, value.value) } }
+        for value in theme.values { try SettingsFile(HomeFolder.full(value.file)).edit { Self.set(value, value.value, in: $0) } }
+    }
+    /// A setting's value, in a TOML file or, at the top level, in a JSON one.
+    private static func value(_ value: AppTheme.Value, in text: String) throws -> Any? {
+        guard value.file.hasSuffix(".json") else { return try Toml.parse(text).get(value.table + [value.key]) }
+        if text.isEmpty { return nil }
+        guard let all = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? Table else {
+            throw Template.Problem(what: "\(value.file) could not be read, so it was left alone.")
+        }
+        return all[value.key]
+    }
+    /// Changes one setting and leaves the rest of the text as it was. In JSON an empty word stands for "none".
+    private static func set(_ value: AppTheme.Value, _ new: String?, in text: String) -> String {
+        guard value.file.hasSuffix(".json") else { return TomlEdit.set(text, value.table, value.key, new) }
+        let entry = "\"\(value.key)\": \"\(new ?? "")\""
+        if let found = text.range(of: "\"\(NSRegularExpression.escapedPattern(for: value.key))\"\\s*:\\s*\"[^\"]*\"", options: .regularExpression) {
+            return text.replacingCharacters(in: found, with: entry)
+        }
+        guard new != nil else { return text }
+        guard let open = text.firstIndex(of: "{") else { return "{\n  \(entry)\n}\n" }
+        let rest = text[text.index(after: open)...]
+        let comma = rest.drop { $0.isWhitespace }.first == "}" ? "" : ","
+        return text[...open] + "\n  \(entry)\(comma)" + rest
     }
     static func add(_ line: AppTheme.Line, to text: String) -> String {
         var lines = text.components(separatedBy: "\n")
         if lines.contains(line.text) { return text }
-        if let at = lines.lastIndex(where: { replaces(line, $0) }) {
+        if line.top {
+            lines.insert(line.text, at: 0)
+        } else if let at = lines.lastIndex(where: { replaces(line, $0) }) {
             lines[at] = line.text
         } else if lines.last == "" {
             lines.insert(line.text, at: lines.count - 1)
@@ -232,8 +317,8 @@ struct AppThemes {
         for (index, value) in theme.values.enumerated() {
             let file = SettingsFile(HomeFolder.full(value.file))
             let text = try file.read()
-            if try Toml.parse(text).get(value.table + [value.key]) as? String == value.value {
-                try file.write(TomlEdit.set(text, value.table, value.key, before.values.indices.contains(index) ? before.values[index] : nil), over: text)
+            if try Self.value(value, in: text) as? String == value.value {
+                try file.write(Self.set(value, before.values.indices.contains(index) ? before.values[index] : nil, in: text), over: text)
             }
         }
         for file in gone {
@@ -254,7 +339,8 @@ struct AppThemes {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments
-        process.environment = helperEnvironment.merging(isDark.map { ["KALON_MODE": $0 ? "dark" : "light"] } ?? [:]) { $1 }
+        let names = ["KALON_NAME": ThemeName.title, "KALON_FILE": ThemeName.file]
+        process.environment = helperEnvironment.merging(isDark.map { names.merging(["KALON_MODE": $0 ? "dark" : "light"]) { $1 } } ?? names) { $1 }
         if let folder { process.currentDirectoryURL = folder }
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

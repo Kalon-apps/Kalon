@@ -64,7 +64,7 @@ enum ThemeJob {
         let colors = Theme.file(config)
         if let data = try? Data(contentsOf: colors), let template = Template(config) {
             let isDark = template.isDark
-            problems += AppThemes(all: AppTheme.all(config.dir), template: template).apply(chosen(config))
+            problems += AppThemes.run(chosen(config), own: config.dir, shipped: Shelf.folder.appendingPathComponent("themes"), template: template)
             let command = config.str("theme", "command")
             let mark = folder.appendingPathComponent("theme-command")
             let now = Data((command + (isDark ? "1" : "0") + (config.flag("theme", "eink") ? "e" : "")).utf8) + data
