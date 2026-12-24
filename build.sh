@@ -24,7 +24,7 @@ P
 bar="build/Kalon.app"; app="build/Kalon Settings.app"
 mkdir -p "$bar/Contents/MacOS" "$bar/Contents/Resources" "$app/Contents/MacOS" "$app/Contents/Resources"
 for a in "$bar" "$app"; do cp $bin/kalon "$a/Contents/MacOS/kalon"; cp Resources/settings.toml Resources/launcher.toml Resources/AppIcon.icns "$a/Contents/Resources/"; done
-cp $bin/kalon-lua $bin/kalon-shrink "$bar/Contents/MacOS/"; cp Sources/kalon-lua/LUA-LICENSE.txt "$bar/Contents/Resources/"
+cp $bin/kalon-lua $bin/kalon-shrink "$bar/Contents/MacOS/"; cp Sources/kalon-lua/LUA-LICENSE.txt store/palettes/NOCTALIA-LICENSE.txt "$bar/Contents/Resources/"
 rm -rf "$app/Contents/Resources/marks"; cp -R Resources/marks "$app/Contents/Resources/marks"
 rm -rf "$app/Contents/Resources/store"; cp -R store "$app/Contents/Resources/store"
 fw="$bar/Contents/Resources/MediaRemoteAdapter.framework"

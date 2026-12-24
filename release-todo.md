@@ -12,7 +12,7 @@ Kalon is the status bar, Galene the window manager, Thyra the launcher.
 ## Icons
 - [x] Better icons for all three, made as one family
 - [x] Also for Kalon Settings
-- [x] Readable at 16, 32 and 512 points, on light and dark
+- [ ] Readable at 16, 32 and 512 points, on light and dark
 
 ## GitHub
 - [x] Galene: private repository

@@ -33,8 +33,13 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 | --- | --- |
 | Accessibility | other apps' menu bar icons, the volume and brightness keys, notifications |
 | Screen Recording | pictures of those menu bar icons |
+| Bluetooth | the devices in the bar |
+| Location | the name of the Wi-Fi network, which macOS gives only with it |
+| Audio recording | the volume of a single app; nothing is recorded |
+| Automation | logging out, restarting and shutting down |
 
-Kalon works without them; what needs one stays off.
+macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
+uses the Accessibility and Screen Recording permissions of your terminal.
 
 ## Family
 
