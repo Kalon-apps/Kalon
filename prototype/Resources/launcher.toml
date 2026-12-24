@@ -1,4 +1,4 @@
-# The launcher settings shown first, in our own words. Everything else in the launcher's file appears by itself under "Show every setting".
+# The launcher settings shown first, in our own words. Everything else in the launcher's file appears by itself, in a group of its own at the end.
 [[setting]]
 in = ["launcher.appearance"]
 key = "width"
@@ -338,7 +338,7 @@ prefix = "brew"
 [[row]]
 key = "last"
 name = "Commands at the end of the list"
-help = "They take what you typed, such as the dictionary. You choose them under Search, “Show every setting”."
+help = "They take what you typed, such as the dictionary. You choose them under Search, “More about searching”."
 section = "Answers while you type"
 on = ["show.fallbacks"]
 prefix = "fallbacks"
@@ -420,6 +420,43 @@ name = "Commands at the end of the list"
 type = "list"
 help = "Their ids, with commas between them, such as words:dictionary. They take what you typed."
 words = "fallback"
+[[setting]]
+in = ["launcher.search"]
+key = "max_depth"
+name = "How deep to look for apps"
+type = "amount"
+help = "Folders inside folders, counted from the ones above."
+[[setting]]
+in = ["launcher.search"]
+key = "agents_last"
+name = "Coding agents after everything else"
+type = "switch"
+help = "Once you type. Before that they stand on top."
+[[setting]]
+in = ["launcher.search"]
+key = "agent_folder"
+name = "Longest folder name of a coding agent"
+type = "amount"
+help = "In letters. A longer path is cut to its last folder, so that it does not push the other text away."
+[[setting]]
+in = ["launcher.appearance"]
+key = "actions_search"
+name = "Search field in the actions menu"
+type = "switch"
+help = "Typing there finds an action."
+[[setting]]
+in = ["launcher.appearance"]
+key = "terminal_fit"
+name = "Fit the text of coding agents"
+type = "switch"
+help = "Their preview fills the width. Off, the text stays small."
+[[setting]]
+in = ["launcher"]
+key = "live_reload"
+name = "Follow its settings file"
+type = "switch"
+section = "Opening"
+help = "Changes count as soon as the file is saved, also while the launcher is open."
 [[setting]]
 in = ["launcher.extensions.system_settings"]
 key = "in_search"
