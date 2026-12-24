@@ -24,6 +24,20 @@ import Testing
         defer { Bridges.current = before }
         #expect(hello.accessibilityPerformPress() && notes.said == ["bar toggle"])
     }
+    /// A press does what a click does, also while the widget names its own action, such as a running recording's "stop".
+    @Test func aPressDoesWhatAClickDoes() throws {
+        Rehearsal.unseen = true
+        let config = try Home().config("[bar]\nleft = [\"rec\"]\n[widget.rec]\ntype = \"script\"\ncommand = \"true\"\n")
+        let bar = Bar(screen: try #require(NSScreen.screens.first), config: config, theme: Theme(config: config), problem: nil)
+        defer { bar.remove() }
+        FeedSource.shared.accept(Feed(Data(#"{"text":"0:05","click":"record.stop"}"#.utf8)), for: "rec")
+        let rec = try #require(bar.widgets.first { $0.name == "rec" })
+        let notes = Notebook()
+        let before = Bridges.current
+        Bridges.current = notes
+        defer { Bridges.current = before }
+        #expect(rec.accessibilityPerformPress() && notes.said == ["bar recordStop"])
+    }
     private final class Pair: Widget {
         var pressed = "", names = ["Mail", "Music"]
         override var parts: [(name: String, box: NSRect, press: () -> Void)] {

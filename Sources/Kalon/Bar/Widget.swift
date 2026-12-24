@@ -33,7 +33,8 @@ class Widget: NSView {
     override func accessibilityLabel() -> String? { name.replacingOccurrences(of: "[-_]", with: " ", options: .regularExpression).capitalized }
     override func accessibilityValue() -> Any? { spoken }
     override func accessibilityPerformPress() -> Bool {
-        perform(action("click"))
+        // One with parts is pressed part by part; a press on the whole of it must not hit whichever is in the middle.
+        if parts.isEmpty { clicked(at: NSPoint(x: bounds.midX, y: bounds.midY)) } else { perform(action("click")) }
         return true
     }
     override func accessibilityPerformShowMenu() -> Bool {
