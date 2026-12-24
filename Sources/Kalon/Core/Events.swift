@@ -89,7 +89,9 @@ struct EventDays {
         func same(_ event: CalendarEvent) -> String? { event.uid.isEmpty ? nil : "\(event.uid) \(event.start.timeIntervalSince1970)" }
         // Answering in one calendar counts for the copy in the other.
         let no = Set(wanted.filter { $0.declined || $0.cancelled }.compactMap(same))
-        var all: [DayEvent] = [], place: [String: [Int]] = [:], uids: [Int: String] = [:]
+        var all: [DayEvent] = [], place: [String: [Int]] = [:]
+        /// For each row, what every calendar calls its copy.
+        var copies: [Int: [String: String]] = [:]
         // macOS gives them in no fixed order, and which copy stays must not depend on it.
         for event in wanted.sorted(by: { ($0.start, $0.calendar) < ($1.start, $1.calendar) })
         where !event.declined && !event.cancelled && !(same(event).map(no.contains) ?? false) {
@@ -99,17 +101,21 @@ struct EventDays {
                 id: "\(event.id) \(event.start.timeIntervalSince1970)", event: event, title: title.isEmpty ? "No title" : title, color: info.color,
                 holiday: info.holidays)
             let key = "\(title.lowercased())\n\(event.start.timeIntervalSince1970)\n\(event.end.timeIntervalSince1970)\n\(event.allDay)"
-            // Two that each say which event they are, and say two different ones, are two meetings. A holiday is one day off.
-            let at = place[key]?.first { at in
-                all[at].holiday || item.holiday || event.uid.isEmpty || uids[at].map { $0 == event.uid } ?? true
+            let alike = place[key] ?? []
+            // The same name is the same event. Another name is another one only in the same calendar, or where the ways in
+            // differ: each account names its copy in its own way. A holiday is one day off.
+            let at = alike.first { !event.uid.isEmpty && copies[$0]?.values.contains(event.uid) == true } ?? alike.first { at in
+                if all[at].holiday || item.holiday || event.uid.isEmpty { return true }
+                if copies[at]?[event.calendar] != nil { return false }
+                guard copies[at] != nil, let mine = item.link, let theirs = all[at].link else { return true }
+                return mine.url == theirs.url
             }
+            if !event.uid.isEmpty { copies[at ?? all.count, default: [:]][event.calendar] = event.uid }
             guard let at else {
                 place[key, default: []].append(all.count)
-                if !event.uid.isEmpty { uids[all.count] = event.uid }
                 all.append(item)
                 continue
             }
-            if uids[at] == nil, !event.uid.isEmpty { uids[at] = event.uid }
             // A holiday stays a holiday; otherwise the copy that can be joined is kept.
             if !all[at].holiday, item.holiday || (all[at].link == nil && item.link != nil) { all[at] = item }
         }

@@ -123,6 +123,30 @@ enum Made {
         ])
         #expect(feast.on(Made.at("2026-03-02")).count == 1)
     }
+    /// Each account names its copy in its own way, so another name alone does not make another meeting.
+    @Test func oneMeetingFromTwoAccountsIsOne() {
+        let link = "https://zoom.us/j/1"
+        func pair(_ first: String, _ second: String, in calendar: String) -> [CalendarEvent] {
+            [
+                Made.event("Review", "2026-03-02 10:00", "2026-03-02 11:00") { $0.uid = "one"; $0.url = first },
+                Made.event("Review", "2026-03-02 10:00", "2026-03-02 11:00", in: calendar) { $0.uid = "two"; $0.url = second },
+            ]
+        }
+        func rows(_ events: [CalendarEvent]) -> [String?] { days(events).on(Made.at("2026-03-02")).map { $0.link?.url.absoluteString } }
+        for events in [pair(link, link, in: "home"), pair(link, "", in: "home"), pair("", link, in: "home")] {
+            #expect(rows(events) == [link])
+            #expect(rows(events.reversed()) == [link])
+        }
+        #expect(rows(pair("", "", in: "home")).count == 1)
+        // Two ways in, or two entries in one calendar, are two meetings.
+        #expect(rows(pair(link, "https://zoom.us/j/2", in: "home")).count == 2)
+        #expect(rows(pair("", "", in: "work")).count == 2)
+        // Two in one calendar stay two when a copy of one of them comes from another.
+        let copy = Made.event("Review", "2026-03-02 10:00", "2026-03-02 11:00", in: "club") { $0.uid = "three" }
+        #expect(rows(pair("", "", in: "work") + [copy]).count == 2)
+        let birthday = ["work", "home"].map { place in Made.event("Birthday", "2026-03-02 00:00", "2026-03-02 23:59", in: place) { $0.allDay = true; $0.uid = place } }
+        #expect(days(birthday).on(Made.at("2026-03-02")).count == 1)
+    }
     @Test func aHolidayStaysOneWhateverComesFirst() {
         let pair = [Made.allDay("Feast", "2026-03-02", in: "home"), Made.allDay("Feast", "2026-03-02", in: "feasts")]
         for events in [pair, pair.reversed()] {
