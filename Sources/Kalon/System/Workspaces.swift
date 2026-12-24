@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 struct Workspace: Equatable { var number: Int, name: String, focused: Bool, windows: Int }
@@ -17,35 +18,56 @@ enum WorkspacePlace: Equatable {
 final class WorkspaceSource: Source {
     static let shared = WorkspaceSource()
     @Published private(set) var list: [Workspace] = []
+    /// The displays that one window of Galene covers entirely right now, in the workspace in front there.
+    private(set) var covered: Set<CGDirectDisplayID> = []
     private lazy var keeper: WorkspaceKeeper = WindowManager.inUse()?.command.map(ManagedWorkspaces.init) ?? Spaces()
+    /// Only Galene can cover a display inside a workspace. macOS keeps the bar out of its own full screen by itself.
+    var tellsWhatIsCovered: Bool { (keeper as? ManagedWorkspaces)?.isGalene == true }
 
     override func start() {
+        (keeper as? ManagedWorkspaces)?.covers = { [weak self] in self?.cover($0) }
         keeper.start { [weak self] new in
             guard let self, new != list else { return }
             list = new
             changed()
         }
     }
-    override func stop() { keeper.stop() }
+    override func stop() {
+        keeper.stop()
+        cover([])
+    }
+    func cover(_ displays: Set<CGDirectDisplayID>) {
+        guard displays != covered else { return }
+        covered = displays
+        changed()
+    }
     static func go(_ place: WorkspacePlace) { shared.keeper.go(place) }
 }
 
 /// Galene and OmniWM speak the same language, and report every change by themselves.
 final class ManagedWorkspaces: WorkspaceKeeper {
     private let tool: String
-    private var stream: LineProcess?, list: [Workspace] = []
+    private var stream: LineProcess?, list: [Workspace] = [], apps: AppWatch?
+    var covers: (Set<CGDirectDisplayID>) -> Void = { _ in }
     init(tool: String) { self.tool = tool }
+    var isGalene: Bool { tool.hasSuffix("/galenectl") }
 
     func start(_ heard: @escaping ([Workspace]) -> Void) {
         let channels = "workspace-bar,layout-changed,windows-changed"
         stream = LineProcess(.init(program: tool, arguments: ["subscribe", channels, "--reconnect", "--format", "ndjson"], environment: SpareMemory.environment)) { [weak self] in
-            guard let self, let new = Self.read($0, after: list) else { return }
+            guard let self else { return }
+            if let displays = Self.covered($0) { covers(displays) }
+            guard let new = Self.read($0, after: list) else { return }
             list = new
             heard(new)
         }
+        // A window manager that is gone says nothing any more, and the bar must not stay away because of it.
+        stream?.finished = { [weak self] in self?.covers([]) }
+        apps = AppWatch(ended: { [weak self] in if $0.contains(where: WindowManager.isOne) { self?.covers([]) } })
         stream?.start()
     }
     func stop() {
+        apps = nil
         stream?.stop()
         stream = nil
     }
@@ -58,6 +80,15 @@ final class ManagedWorkspaces: WorkspaceKeeper {
             case .back: ["back-and-forth"]
             }
         run(tool, ["command", "switch-workspace"] + words)
+    }
+
+    /// The displays that a window covers, when the message says so. An older version does not know the word, and then it is none.
+    static func covered(_ line: Data) -> Set<CGDirectDisplayID>? {
+        guard let json = try? JSONSerialization.jsonObject(with: line) as? Table, json.get(["result", "kind"]) as? String == "windows",
+            let windows = json.get(["result", "payload", "windows"]) as? [Table]
+        else { return nil }
+        let places = windows.filter { $0["coversDisplay"] as? Bool == true }.compactMap { $0.get(["display", "id"]) as? String }
+        return Set(places.compactMap { $0.split(separator: ":").last.flatMap { CGDirectDisplayID($0) } })
     }
 
     /// What is known after one more message. The one made for bars leaves out apps the person does not want in such a list,

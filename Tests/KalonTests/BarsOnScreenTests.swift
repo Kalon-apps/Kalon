@@ -45,6 +45,14 @@ import Testing
         defer { all.forEach { $0.remove() } }
         #expect(all.map(\.name) == ["a"])
     }
+    /// The bar on the display that a window covers goes, unless it is wanted over full screen apps too.
+    @Test func aBarMakesWayOnTheCoveredDisplay() throws {
+        let number = try #require(screen.number)
+        let all = try bars("[bar]\nleft = [\"clock\"]\n[bars.side]\nposition = \"left\"\nleft = [\"clock\"]\nfullscreen = true\n")
+        defer { all.forEach { $0.remove() } }
+        #expect(all.map { $0.makesWay(for: [number]) } == [true, false])
+        #expect(all.allSatisfy { !$0.makesWay(for: []) && !$0.makesWay(for: [number + 1]) })
+    }
     /// Changing one leaves the window of the other, and its own, where they are.
     @Test func aChangeKeepsTheWindows() throws {
         let first = try bars(Self.two)

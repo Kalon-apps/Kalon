@@ -17,7 +17,8 @@ enum MenuBarPeek {
         guard !Rehearsal.quiet, show != nil, AppleMenuBar.canFade, CGPreflightScreenCaptureAccess(), let screen = NSScreen.screens.first else { return false }
         let pointer = NSEvent.mouseLocation
         let near = screen.frame.contains(pointer) && pointer.y > screen.frame.maxY - 70
-        return !near && NSEvent.pressedMouseButtons == 0 && !Spaces.fullScreen && MenuBarArt.windows().isEmpty
+        let covered = Spaces.fullScreen || WorkspaceSource.shared.covered.contains(CGMainDisplayID())
+        return !near && NSEvent.pressedMouseButtons == 0 && !covered && MenuBarArt.windows().isEmpty
     }
 
     /// Pictures of all icons that are there. Takes about half a second, so never on the main queue.

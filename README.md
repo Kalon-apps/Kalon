@@ -45,6 +45,7 @@ uses the Accessibility and Screen Recording permissions of your terminal.
 
 Kalon works alone, and together with [Galene](https://github.com/Kalon-apps/Galene), the window manager,
 [Thyra](https://github.com/Kalon-apps/Thyra), the launcher, and [Theke](https://github.com/Kalon-apps/Theke), the file manager.
+While a window fills a whole display in a workspace of Galene, the bar on that display makes way, as in the full screen of macOS.
 
 ## With thanks to
 

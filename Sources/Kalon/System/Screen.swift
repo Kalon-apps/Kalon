@@ -1,5 +1,10 @@
 import AppKit
 
+extension NSScreen {
+    /// What macOS and Galene call this display.
+    var number: CGDirectDisplayID? { deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID }
+}
+
 /// Dark mode, Night Shift and True Tone.
 final class ScreenSource: Source {
     static let shared = ScreenSource()

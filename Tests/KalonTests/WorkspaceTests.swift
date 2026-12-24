@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -34,6 +35,22 @@ import Testing
         let line =
             #"{"result":{"kind":"workspaces","payload":{"workspaces":[{"number":1,"isFocused":false,"isVisible":false},{"number":9,"isFocused":false,"isVisible":true}]}}}"#
         #expect(try #require(ManagedWorkspaces.read(Data(line.utf8))).map(\.focused) == [false, true])
+    }
+    /// A window that covers a display, in the words of Galene. An older version leaves the word out.
+    @Test func whichDisplaysAreCovered() {
+        func covered(_ windows: String, kind: String = "windows") -> Set<CGDirectDisplayID>? {
+            ManagedWorkspaces.covered(Data(#"{"result":{"kind":"\#(kind)","payload":{"windows":\#(windows)}}}"#.utf8))
+        }
+        let film = #"{"coversDisplay":true,"display":{"id":"display:7","name":"Desk","isMain":false}}"#
+        let other = #"{"coversDisplay":false,"display":{"id":"display:1","name":"Built-in","isMain":true}}"#
+        #expect(covered("[\(film),\(other)]") == [7])
+        #expect(covered("[\(other)]") == [] && covered("[]") == [])
+        #expect(covered(#"[{"isFullscreen":true,"display":{"id":"display:1"}}]"#) == [], "Galene's other full screen leaves room for the bar")
+        #expect(covered(#"[{"coversDisplay":true,"display":{"id":"nonsense"}},{"coversDisplay":true}]"#) == [])
+        #expect(covered("[]", kind: "workspace-bar") == nil && ManagedWorkspaces.covered(Data("nonsense".utf8)) == nil, "says nothing about it")
+    }
+    @Test func onlyGaleneIsAskedWhatIsCovered() {
+        #expect(ManagedWorkspaces(tool: "/opt/homebrew/bin/galenectl").isGalene && !ManagedWorkspaces(tool: "/opt/homebrew/bin/anotherctl").isGalene)
     }
     /// Two screens, each with its own current Space, and a full screen app between two Spaces.
     @Test func spacesAreNumberedLikeMissionControl() {

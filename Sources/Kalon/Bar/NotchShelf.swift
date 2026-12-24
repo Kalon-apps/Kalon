@@ -62,7 +62,7 @@ final class NotchShelf {
 
     /// The thin edge under the notch that says something waits there.
     func showLip() {
-        let wanted = config?.flag("shelf", "enabled") == true && !files.paths.isEmpty && catcher == nil
+        let wanted = config?.flag("shelf", "enabled") == true && !files.paths.isEmpty && catcher == nil && !Self.isCovered
         guard wanted, let theme else {
             lip?.orderOut(nil)
             lip = nil
@@ -76,11 +76,13 @@ final class NotchShelf {
         lip?.show(files.paths.count, theme.color(theme.dark ? "primary" : "inverse_primary"))  // on black, whatever the theme
     }
 
+    private static var isCovered: Bool { screen?.number.map(WorkspaceSource.shared.covered.contains) == true }
+    private static var screen: NSScreen? { NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first }
     /// Where it hangs on a screen without a notch: from the middle of the top edge, or from the lowest bar there, whose middle it must not cover.
     static func plain(_ screen: NSRect, bar: NSRect?) -> NSRect { NSRect(x: screen.midX - 30, y: bar?.minY ?? screen.maxY, width: 60, height: 0) }
     /// The notch, or the same place on a screen without one.
     static var place: NSRect {
-        let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+        let screen = screen
         let all = screen?.frame ?? .zero
         guard let left = screen?.auxiliaryTopLeftArea, let right = screen?.auxiliaryTopRightArea, let high = screen?.safeAreaInsets.top else {
             let above = BarApp.shared.bars.filter { $0.position == "top" && $0.screen == screen }.map(\.panel.frame)

@@ -16,7 +16,7 @@ final class BrightnessSource: Source {
 
     private var watched: CGDirectDisplayID?, screens: NSObjectProtocol?
     private var screen: CGDirectDisplayID {
-        let all = NSScreen.screens.compactMap { $0.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID }
+        let all = NSScreen.screens.compactMap { $0.number }
         return all.first { CGDisplayIsBuiltin($0) != 0 } ?? CGMainDisplayID()
     }
 

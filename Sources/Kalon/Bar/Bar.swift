@@ -282,6 +282,8 @@ extension Bar {
         return bars.first { $0.name == Config.main } ?? bars.first
     }
     var standing: Standing { Standing(frame: home, edge: position) }
+    /// Like in the full screen of macOS: a bar that the person wants to see there stays.
+    func makesWay(for covered: Set<CGDirectDisplayID>) -> Bool { !look.config.flag("bar", "fullscreen") && screen.number.map(covered.contains) == true }
     /// How much of each edge the bars keep for themselves, on the screen where it is most. One that hides needs none.
     static func room(_ bars: [Bar]) -> WindowRoom.Edges {
         bars.filter { !$0.hidesItself }.reduce(into: [:]) {

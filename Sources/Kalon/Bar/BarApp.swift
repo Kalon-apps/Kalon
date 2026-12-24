@@ -24,6 +24,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
             PopUps.shared.heard(source)
             Feeders.shared.heard(source)
             if source === NoteSource.shared { self?.panels.notes() }
+            if source === WorkspaceSource.shared { self?.makeWay() }
             if source === HeldFiles.shared {
                 self?.panels.held()
                 self?.shelf.showLip()
@@ -138,7 +139,16 @@ final class BarApp: NSObject, NSApplicationDelegate {
     var standing: [Standing] { bars.filter(isInSight).map(\.standing) }
     /// The one a panel belongs to that no click asked for: where its widget is, or else the main one.
     func bar(opening kind: String, _ widget: String?) -> Bar? { Bar.opening(kind, widget, in: bars.filter(isInSight)) ?? Bar.opening(kind, widget, in: bars) }
-    private func isInSight(_ bar: Bar) -> Bool { !hidden.names.contains(bar.name) }
+    private func isInSight(_ bar: Bar) -> Bool { !hidden.names.contains(bar.name) && !bar.makesWay(for: covered) }
+    /// The displays that a window covered when the bars were last put in or out of sight.
+    private var covered: Set<CGDirectDisplayID> = []
+    /// A window that covers a whole display has nothing of Kalon over it, and the bars are back at once when it is gone.
+    private func makeWay() {
+        guard covered != WorkspaceSource.shared.covered else { return }
+        covered = WorkspaceSource.shared.covered
+        bars.forEach { isInSight($0) ? $0.panel.orderFrontRegardless() : $0.panel.orderOut(nil) }
+        shelf.showLip()
+    }
     /// Hides or shows all bars, or one.
     private func turn(_ name: String?) {
         hidden.turn(name, of: config.barsOn.map(\.name))
@@ -152,7 +162,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private func listen() {
         let needed =
             config.inUse.flatMap { WidgetKinds.find(config.type($0)).needs($0, config) } + PopUps.shared.needs + Feeders.needs(config)
-            + (LidSource.shared.on ? [BatterySource.shared] : [])
+            + (LidSource.shared.on ? [BatterySource.shared] : []) + (WorkspaceSource.shared.tellsWhatIsCovered ? [WorkspaceSource.shared] : [])
         for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
         running = needed
         running.forEach { $0.turn(on: true) }
