@@ -22,15 +22,27 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
     var began: (URL) -> Void = { _ in }
     private var watch: DispatchSourceTimer?
 
+    /// A little more often than wanted. Asked for exactly, a picture that comes a hair early is dropped, the next one is a
+    /// screen refresh late, and the film stutters.
+    static func interval(_ frames: Int) -> CMTime { CMTime(value: 10, timescale: CMTimeScale(frames * 11)) }
+
     func start(_ target: Target, _ plan: Plan) async throws {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         let filter: SCContentFilter
+        // This program's own frames and words are never filmed, so nothing has to be waited for until they are gone.
+        // The menu the recording was started from is still closing: its program's windows stay out for the first second.
+        func windows(of programs: [pid_t]) -> [SCWindow] {
+            content.windows.filter { window in window.owningApplication.map { programs.contains($0.processID) } ?? false }
+        }
+        let own = [getpid()], first = own + [plan.without].compactMap { $0 }
+        var later: SCContentFilter?
         var part: CGRect?
         var window: CGWindowID?
         switch target {
         case .display(let id), .region(let id, _):
             guard let display = content.displays.first(where: { $0.displayID == id }) else { throw Problem("The display is gone.") }
-            filter = SCContentFilter(display: display, excludingWindows: [])
+            filter = SCContentFilter(display: display, excludingWindows: windows(of: first))
+            if first != own { later = SCContentFilter(display: display, excludingWindows: windows(of: own)) }
             if case .region(_, let box) = target { part = box.intersection(CGRect(origin: .zero, size: filter.contentRect.size)) }
         case .window(let id):
             guard let one = content.windows.first(where: { $0.windowID == id }) else { throw Problem("The window is gone.") }
@@ -45,7 +57,7 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         let setup = SCStreamConfiguration()
         (setup.width, setup.height) = size  // macOS scales before the pictures get here
         if let part { setup.sourceRect = part }
-        setup.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(plan.frames))
+        setup.minimumFrameInterval = Self.interval(plan.frames)
         setup.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange  // what the encoder takes as it is
         setup.colorSpaceName = CGColorSpace.sRGB
         setup.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
@@ -81,6 +93,8 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
             // A long meeting is watched without a touch: neither the screen nor the Mac may doze off meanwhile.
             self.awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Recording the screen")
             self.look(after: window)
+            guard let later else { return }
+            self.queue.asyncAfter(deadline: .now() + 1) { if !self.ending { stream.updateContentFilter(later) { _ in } } }
         }
     }
 

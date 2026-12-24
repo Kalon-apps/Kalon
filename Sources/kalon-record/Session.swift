@@ -4,7 +4,7 @@ import AppKit
 /// One run of the program, from the choosing to the finished film.
 final class Session {
     private let plan: Plan
-    private let recording = Recording(), picker = Picker()
+    private let recording = Recording(), picker = Picker(), notice = Notice()
     private var stopped = false, started = false
     private var signals: [DispatchSourceSignal] = []
     init(_ plan: Plan) { self.plan = plan }
@@ -79,17 +79,20 @@ final class Session {
     }
 
     private func count(_ seconds: Int, _ target: Target) {
-        guard seconds > 0 else {
-            // What was just clicked away (the menu, the frame) gets a moment to be gone from the screen.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self.record(target) }
-            return
-        }
+        guard seconds > 0 else { return record(target) }
         Self.say("count \(seconds)")
+        if plan.announce == "outside" {
+            notice.say("Another program started a screen recording. It begins in \(seconds). Click here to cancel.") { [weak self] in self?.stop() }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.count(seconds - 1, target) }
     }
 
     private func record(_ target: Target) {
         started = true
+        if plan.announce != nil {
+            notice.say("The screen is being recorded.")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { self.notice.hide() }
+        }
         recording.began = { Self.say("recording \($0.path)") }
         recording.ended = { [weak self] file, problem in
             DispatchQueue.main.async {

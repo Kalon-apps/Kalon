@@ -47,8 +47,12 @@ uses the Accessibility and Screen Recording permissions of your terminal.
 Switch on **Screen recorder** in Kalon Settings, Extensions. Its button records the whole screen, a part of it or one window;
 a red dot and the time show while it does, and a click on them stops. Films go to the Desktop unless you choose another folder.
 Everything on the screen is in them, notifications too. With sound **both**, your Mac and your voice are two tracks in the film;
-some web players play only the first, and **Make smaller** mixes them into one. While the recorder is on, the launcher's command
-and `kalon do record.screen` start it, and so can any program on your Mac that runs that.
+some web players play only the first, and **Make smaller** mixes them into one. A smaller resolution makes a smaller file but
+does not spare the Mac, which then has to scale every picture.
+
+While the recorder is on, any program on your Mac can start it with `kalon do record.screen` (the launcher's command does).
+Such a start never goes unnoticed: it counts down for at least three seconds with words on the screen, and a click on them
+cancels it. When no bar is in sight (hidden, or behind a full screen), a start of your own says so on the screen for a moment.
 
 ## App colours
 

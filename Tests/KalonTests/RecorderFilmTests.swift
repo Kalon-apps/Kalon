@@ -15,6 +15,18 @@ import Testing
         #expect(Plan(["sound=none"]).macSound == false && Plan(["sound=microphone"]).macSound == false && Plan(["sound=microphone"]).microphone)
         #expect(Plan(["bitrate=nan", "countdown=inf", "quality=huge"]).megabits == 0 && Plan(["countdown=inf"]).countdown == 0)
     }
+    @Test func aStartFromOutsideAlwaysCountsDown() {
+        #expect(Plan(["announce=outside"]).countdown == 3)
+        #expect(Plan(["countdown=0", "announce=outside", "countdown=1"]).countdown == 3)
+        #expect(Plan(["announce=outside", "countdown=5"]).countdown == 5)
+        #expect(Plan(["announce=unseen"]).countdown == 0 && Plan(["announce=unseen"]).announce == "unseen" && Plan([]).announce == nil)
+        #expect(Plan(["without=4321"]).without == 4321 && Plan(["without=x"]).without == nil)
+    }
+    /// Asked for exactly as often as wanted, a picture that comes a hair early is dropped and the next is a screen refresh late.
+    @Test(arguments: [30, 60]) func picturesMayComeAHairEarly(_ frames: Int) {
+        let gap = Recording.interval(frames).seconds
+        #expect(gap < 1 / Double(frames) - 0.001 && gap > 1 / (Double(frames) * 1.2))
+    }
     @Test func neverLargerAndTheShapeStays() {
         let screen = CGSize(width: 3024, height: 1964)
         #expect(Plan([]).size(of: screen) == (3024, 1964))

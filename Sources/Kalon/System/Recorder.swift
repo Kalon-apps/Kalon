@@ -12,6 +12,16 @@ final class Recorder: Source {
     private var child: Child?, buffer = Data(), shrinking = false
     /// Panels and menus get out of the picture first.
     var willStart: () -> Void = {}
+    /// The program the closing menu belongs to, and whether a bar with this widget can be seen.
+    var panels: () -> pid_t? = { nil }
+    var seen: (String) -> Bool = { _ in true }
+    private var outside = false
+    /// What another program asks for is started with a countdown and words on the screen.
+    func fromOutside(_ ask: () -> Void) {
+        outside = true
+        defer { outside = false }
+        ask()
+    }
     var told: (String) -> Void = { Notifications.shared.deliver(Note(app: "Kalon", title: "Screen recording", body: $0)) }
 
     /// What an extension with the "recording" permission hears.
@@ -72,11 +82,13 @@ final class Recorder: Source {
         }
         try? FileManager.default.createDirectory(at: ext.data, withIntermediateDirectories: true)
         let settings = ext.settings.compactMap { s in (config.own(ext.id, s.key) ?? s.fallback).map { "\(s.key)=\($0)" } }
+        var more = panels().map { ["without=\($0)"] } ?? []
+        if outside { more.append("announce=outside") } else if !seen(ext.id) { more.append("announce=unseen") }
         willStart()
         (buffer, problem, count, began) = (Data(), nil, nil, nil)
         phase = "starting"
         child = Child(
-            .init(program: Self.program.path, arguments: [what] + settings + ["remember=" + ext.data.appendingPathComponent("region").path]),
+            .init(program: Self.program.path, arguments: [what] + settings + more + ["remember=" + ext.data.appendingPathComponent("region").path]),
             heard: { [weak self] in self?.hear($0) }
         ) { [weak self] in self?.ended($0) }
         if child == nil { ended(127) } else { changed() }

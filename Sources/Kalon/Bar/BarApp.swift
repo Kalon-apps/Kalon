@@ -220,7 +220,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     /// Anyone on this Mac can send these, so they count as a stranger's.
     private func obey(_ command: Command) {
         switch command {
-        case .act(let action): Actions.perform(action, by: .stranger)
+        case .act(let action): Recorder.shared.fromOutside { Actions.perform(action, by: .stranger) }
         case .notify(let title, let text): Notifications.shared.deliver(Note(app: "Kalon", title: title, body: text))
         case .push(let widget, let text):
             let new = FeedSource.shared.feeds[widget] == nil
@@ -284,6 +284,8 @@ extension BarApp: Bridge {
         case .awake: AwakeSource.toggle()
         case .recordToggle, .recordScreen, .recordRegion, .recordWindow, .recordStop, .recordOpen, .recordShow, .recordCopy, .recordShrink:
             Recorder.shared.willStart = { [weak self] in self?.panels.close() }
+            Recorder.shared.panels = { [weak self] in self?.panels.id }
+            Recorder.shared.seen = { [weak self] name in self.map { $0.bars.filter($0.isInSight).contains { $0.widget(name) != nil } } ?? true }
             Recorder.shared.obey(String(order.rawValue.dropFirst("record".count)).lowercased(), config)
         case .lid:
             LidSource.shared.toggle()

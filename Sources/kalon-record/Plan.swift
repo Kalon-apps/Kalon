@@ -13,6 +13,10 @@ struct Plan {
     var folder = "~/Desktop", pointer = true, countdown = 0
     /// Where the last region is kept.
     var remember: String?
+    /// Says on the screen that a recording starts: "outside" (another program asked) or "unseen" (no bar shows it).
+    var announce: String?
+    /// The program whose windows, the menu that is closing, stay out of the film's first second.
+    var without: pid_t?
 
     init(_ words: [String]) {
         for word in words {
@@ -36,9 +40,13 @@ struct Plan {
             case "pointer": pointer = value != "false"
             case "countdown": countdown = Int(min(max(number ?? 0, 0), 60))
             case "remember": remember = value
+            case "announce" where ["outside", "unseen"].contains(value): announce = value
+            case "without": without = pid_t(value)
             default: break
             }
         }
+        // Whoever asked from outside cannot make it start unnoticed.
+        if announce == "outside" { countdown = max(countdown, 3) }
     }
 
     /// The size of the film for a picture of this many dots: never larger, shape kept, sides even.

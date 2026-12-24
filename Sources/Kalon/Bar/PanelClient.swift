@@ -11,6 +11,7 @@ final class PanelClient {
     private var last: PanelRequest?
     private var here: Bar? { last.flatMap { last in BarApp.shared.bars.first { $0.name == last.name && $0.screen.frame.intersects(last.bar) } } }
     var isRunning: Bool { program.isRunning }
+    var id: pid_t? { program.id }
     private lazy var program = makeProgram()
     private let recipe: () -> Child.Recipe
     /// Tests start something else.

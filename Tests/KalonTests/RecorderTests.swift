@@ -51,6 +51,33 @@ import Testing
         #expect(home.text("heard") == "stop\n" && recorder.last?.path == "/tmp/a b.mov" && home.text("asked") == asked)
         #expect(told == ["Saved a b.mov in /tmp."])
     }
+    /// What the recorder was started with.
+    private func start(_ config: Config, _ how: (() -> Void) -> Void = { $0() }) async -> String {
+        try? FileManager.default.removeItem(at: home.folder.appendingPathComponent("asked"))
+        how { recorder.obey("screen", config) }
+        #expect(await wait { recorder.phase == "recording" })
+        let asked = home.text("asked") ?? ""
+        recorder.obey("stop", config)
+        #expect(await wait { recorder.phase == "idle" })
+        return asked
+    }
+    @Test func whatNobodyWouldSeeIsAnnounced() async throws {
+        let config = try install()
+        defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+        recorder.told = { _ in }
+        let outside = await start(config) { recorder.fromOutside($0) }
+        #expect(outside.contains(" announce=outside ") && !outside.contains("without="))
+        let own = await start(config)
+        #expect(own.hasPrefix("screen ") && !own.contains("announce="))  // the start after it is its own again
+        recorder.panels = { 4321 }
+        var asked: [String] = []
+        recorder.seen = {
+            asked.append($0)
+            return false
+        }
+        let hidden = await start(config)
+        #expect(hidden.contains(" announce=unseen ") && hidden.contains(" without=4321 ") && asked == ["test-recorder"])
+    }
     @Test func takingItOffTheBarStopsTheRecording() async throws {
         let config = try install()
         defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }

@@ -7,7 +7,7 @@ permissions = ["recording"]
 
 [[setting]]
 key = "resolution"
-name = "Resolution"
+name = "Resolution (original is lightest, smaller makes smaller files)"
 type = "choice"
 options = ["original", "1440p", "1080p", "720p"]
 default = "original"
@@ -21,14 +21,14 @@ default = "good"
 
 [[setting]]
 key = "frames"
-name = "Frames each second"
+name = "Frames each second (30 is lighter)"
 type = "choice"
 options = ["30", "60"]
 default = "30"
 
 [[setting]]
 key = "sound"
-name = "Sound"
+name = "Sound (none is lightest)"
 type = "choice"
 options = ["none", "Mac", "microphone", "both"]
 default = "Mac"
