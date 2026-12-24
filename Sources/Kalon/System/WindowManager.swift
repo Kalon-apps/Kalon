@@ -22,5 +22,7 @@ struct WindowManager: Equatable {
     static func inUse(running: [String] = running, isHere: (WindowManager) -> Bool = \.isHere) -> WindowManager? {
         known.flatMap { [$0, $0.testCopy] }.first { running.contains($0.app) } ?? known.first(where: isHere)
     }
+    /// Whether an app is Galene, or the test copy of it.
+    static func isGalene(_ app: String?) -> Bool { inUse(running: [app ?? ""], isHere: { _ in false })?.tool == "galenectl" }
     static func isOne(_ app: NSRunningApplication) -> Bool { inUse(running: [app.bundleIdentifier ?? ""], isHere: { _ in false }) != nil }
 }

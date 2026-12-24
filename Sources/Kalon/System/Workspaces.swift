@@ -21,8 +21,8 @@ final class WorkspaceSource: Source {
     /// The displays that one window of Galene covers entirely right now, in the workspace in front there.
     private(set) var covered: Set<CGDirectDisplayID> = []
     private lazy var keeper: WorkspaceKeeper = WindowManager.inUse()?.command.map(ManagedWorkspaces.init) ?? Spaces()
-    /// Only Galene can cover a display inside a workspace. macOS keeps the bar out of its own full screen by itself.
-    var tellsWhatIsCovered: Bool { (keeper as? ManagedWorkspaces)?.isGalene == true }
+    /// Only Galene can cover a display inside a workspace, and only while it runs. macOS keeps the bar out of its own full screen by itself.
+    var tellsWhatIsCovered: Bool { (keeper as? ManagedWorkspaces)?.isGalene == true && WindowManager.running.contains(where: WindowManager.isGalene) }
 
     override func start() {
         (keeper as? ManagedWorkspaces)?.covers = { [weak self] in self?.cover($0) }
@@ -35,6 +35,12 @@ final class WorkspaceSource: Source {
     override func stop() {
         keeper.stop()
         cover([])
+    }
+    /// Galene has just started, so there is somebody to listen to again without waiting for the next try.
+    func listenAgain() {
+        guard running else { return }
+        stop()
+        start()
     }
     func cover(_ displays: Set<CGDirectDisplayID>) {
         guard displays != covered else { return }

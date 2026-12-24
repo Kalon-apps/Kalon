@@ -33,6 +33,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         Notifications.shared.show = { [weak self] in self?.panels.toast($0) }
         FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
         reload()
+        watchGalene()
         if !Rehearsal.quiet {
             LidSource.tidy()
             // Notifications, the volume keys and the icons of the menu bar all need it.
@@ -145,7 +146,9 @@ final class BarApp: NSObject, NSApplicationDelegate {
     /// A window that covers a whole display has nothing of Kalon over it, and the bars are back at once when it is gone.
     private func makeWay() {
         guard covered != WorkspaceSource.shared.covered else { return }
+        let before = bars.filter(isInSight).count
         covered = WorkspaceSource.shared.covered
+        if bars.filter(isInSight).count < before { panels.close() }
         bars.forEach { isInSight($0) ? $0.panel.orderFrontRegardless() : $0.panel.orderOut(nil) }
         shelf.showLip()
     }
@@ -156,6 +159,18 @@ final class BarApp: NSObject, NSApplicationDelegate {
         if problem != nil { showBars() }  // another bar may have to say it now
         bars.forEach { if !isInSight($0) { $0.panel.orderOut(nil) } }
         bars.filter(isInSight).forEach { $0.panel.orderFrontRegardless() }
+    }
+    /// Galene is only listened to while it runs, when no widget asks for its workspaces.
+    private var galene: AppWatch?
+    private func watchGalene() {
+        guard WindowManager.known.contains(where: { WindowManager.isGalene($0.app) && $0.isHere }) else { return }
+        galene = AppWatch(
+            started: { [weak self] in
+                guard $0.contains(where: { WindowManager.isGalene($0.bundleIdentifier) }) else { return }
+                WorkspaceSource.shared.listenAgain()
+                self?.listen()
+            },
+            ended: { [weak self] in if $0.contains(where: { WindowManager.isGalene($0.bundleIdentifier) }) { self?.listen() } })
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []

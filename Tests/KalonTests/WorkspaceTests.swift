@@ -50,6 +50,8 @@ import Testing
         #expect(covered("[]", kind: "workspace-bar") == nil && ManagedWorkspaces.covered(Data("nonsense".utf8)) == nil, "says nothing about it")
     }
     @Test func onlyGaleneIsAskedWhatIsCovered() {
+        #expect(WindowManager.isGalene("dev.galene.Galene") && WindowManager.isGalene("dev.galene.Galene.dev"))
+        #expect(!WindowManager.isGalene("com.apple.finder") && !WindowManager.isGalene(nil) && !WindowManager.isGalene(""))
         #expect(ManagedWorkspaces(tool: "/opt/homebrew/bin/galenectl").isGalene && !ManagedWorkspaces(tool: "/opt/homebrew/bin/anotherctl").isGalene)
     }
     /// Two screens, each with its own current Space, and a full screen app between two Spaces.
