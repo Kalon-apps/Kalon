@@ -7,8 +7,10 @@
 #   values   the same for a settings file in TOML, or JSON
 #   signal   the running program and the signal that makes it look again; run: a command that does the same
 #   tip      what you have to do once yourself
-#   was      how this app's theme was called before: files (old = new), names (old = new), settings (the files
-#            and lines that choose a theme), take (programs that replace older ones), carry (files that come along)
+#   was      how this app's theme was called before; it is moved once: files (old = new), names (old = new),
+#            theirs (a name that is somebody else's, = what our file must say for it to be moved), settings (the files
+#            and lines that choose a theme, * for any folder), take (programs that replace older ones), carry (files
+#            that come along)
 #
 # {name} is the name in a file name, {Name} the one people read. In a template: {{name_file}}, {{name}}, {{Mode}}.
 # {obsidian}, {firefox} and {zen} stand for the vaults and the profile in use.
@@ -51,7 +53,7 @@ tip = 'Add this to alacritty.toml, under [general]: import = ["~/.config/alacrit
 [wezterm]
 name = "WezTerm"
 needs = "~/.config/wezterm"
-files = [{ from = "wezterm.toml", to = "~/.config/wezterm/colors/kalon.toml" }]
+files = [{ from = "wezterm.toml", to = "~/.config/wezterm/colors/{name}.toml" }]
 tip = 'Add this to wezterm.lua: config.color_scheme = "{name}"'
 
 [btop]
@@ -87,6 +89,7 @@ tip = "In Zed, choose the themes {Name} Light and {Name} Dark."
 [zed.was]
 files = { "*/zed/themes/matugen.json" = "*/zed/themes/{name}.json" }
 names = { '"Matugen"' = '"{Name}"', '"Matugen Light"' = '"{Name} Light"', '"Matugen Dark"' = '"{Name} Dark"', '"Noctalia Light"' = '"{Name} Light"', '"Noctalia Dark"' = '"{Name} Dark"' }
+theirs = { '"Noctalia Light"' = '"Noctalia Light"', '"Noctalia Dark"' = '"Noctalia Dark"' }
 settings = [{ file = "~/.config/zed/settings.json", line = '"(theme|light|dark)"\s*:' }]
 
 [zellij]
@@ -96,7 +99,8 @@ files = [{ from = "zellij.kdl", to = "~/.config/zellij/themes/{name}.kdl" }]
 line = { file = "~/.config/zellij/config.kdl", text = 'theme "{name}"', instead = "theme" }
 [zellij.was]
 files = { "*/zellij/themes/matugen.kdl" = "*/zellij/themes/{name}.kdl" }
-names = { "matugen {" = "{name} {", '"matugen"' = '"{name}"', '"noctalia"' = '"{name}"' }
+names = { "matugen {" = "{name} {", "noctalia {" = "{name} {", '"matugen"' = '"{name}"', '"noctalia"' = '"{name}"' }
+theirs = { "noctalia {" = "noctalia {", '"noctalia"' = "noctalia {" }
 settings = [{ file = "~/.config/zellij/config.kdl", line = '^\s*theme\s' }]
 
 [yazi]
@@ -297,4 +301,8 @@ settings = [{ file = "~/.hermes/config.yaml", line = '^\s*skin\s*:' }]
 [vaultdraw.was]
 files = { "*/vaultdraw/themes/Wallpaper.json" = "*/vaultdraw/themes/{Name}.json" }
 names = { '"Wallpaper"' = '"{Name}"' }
-settings = [{ file = "~/.config/vaultdraw/config.toml", line = '^\s*(theme|light|dark)\s*=' }]
+settings = [
+  { file = "~/.config/vaultdraw/config.toml", line = '^\s*(theme|light|dark)\s*=' },
+  { file = "~/.config/vaultdraw/profiles/*/overrides.toml", line = '^\s*(theme|light|dark)\s*=' },
+  { file = "~/.config/vaultdraw/profiles/*/config.toml", line = '^\s*(theme|light|dark)\s*=' },
+]

@@ -4,9 +4,9 @@
     syntax-theme = ansi
     minus-style = syntax "{{colors.error_container.default.hex | auto_lightness: -12}}"
     plus-style = syntax "{{colors.green_container.default.hex | auto_lightness: -12}}"
-    minus-emph-style = syntax "{{colors.red_container.default.hex | auto_lightness: -12}}" bold
-    plus-emph-style = syntax "{{colors.green_container.default.hex | auto_lightness: -12}}" bold
-    file-style = "{{colors.primary.default.hex}}" bold
+    minus-emph-style = syntax "{{colors.red_container.default.hex | auto_lightness: -12}}"
+    plus-emph-style = syntax "{{colors.green_container.default.hex | auto_lightness: -12}}"
+    file-style = "{{colors.primary.default.hex}}"
     hunk-header-style = "{{colors.on_surface_variant.default.hex}}"
     line-numbers-minus-style = "{{colors.red.default.hex}}"
     line-numbers-plus-style = "{{colors.green.default.hex}}"

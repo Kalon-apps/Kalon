@@ -52,7 +52,8 @@ extension UsingTheHomeFolder {
             oldZed(ours)
             #expect(run(["zed"]) == [])
             #expect(home.text(".config/zed/themes/kalon.json")?.contains("\"Kalon Light\"") == true)
-            #expect(home.text(".config/zed/themes/matugen.json") == nil)
+            // Another line of the settings still says an old name, so the old file stays.
+            #expect(home.text(".config/zed/themes/matugen.json") == "old colours")
             let settings = try #require(home.text(".config/zed/settings.json"))
             #expect(settings.contains("\"light\": \"Kalon Light\"") && settings.contains("\"dark\": \"Kalon Dark\"") && settings.contains("// mine"))
             #expect(settings.contains("\"tab\": \"Matugen Dark\""), "only the lines that choose the theme")
@@ -62,6 +63,202 @@ extension UsingTheHomeFolder {
             let files = ["themes/zed/app.toml", "themes/zed/zed.json", ".config/zed/settings.json", ".config/zed/themes/kalon.json"]
             let first = files.map { home.text($0) }
             #expect(run(["zed"]) == [] && files.map { home.text($0) } == first)
+        }
+        private let kalon = "Library/Application Support/Kalon/"
+        private func wasOn(_ id: String) { home.write("{\"\(id)\":{\"values\":[]}}", to: kalon + "themed-apps.json") }
+        private func run(_ chosen: [String], telling tell: @escaping (AppTheme) -> Bool) -> [String] {
+            AppThemes.run(chosen, own: home.folder, shipped: store, template: template, tell: tell)
+        }
+        private func mode(_ path: String) -> Int {
+            (try? FileManager.default.attributesOfItem(atPath: home.folder.appendingPathComponent(path).path))?[.posixPermissions] as? Int ?? 0
+        }
+        /// The move happens once. What is chosen later is the person's own choice, whatever it is called.
+        @Test func afterTheMoveEveryChoiceStays() throws {
+            defer { finish() }
+            oldZed(ours)
+            #expect(run(["zed"]) == [])
+            home.write(ours, to: ".config/zed/settings.json")
+            home.write("old again", to: ".config/zed/themes/matugen.json")
+            #expect(run(["zed"]) == [] && home.text(".config/zed/settings.json") == ours && home.text(".config/zed/themes/matugen.json") == "old again")
+        }
+        /// Somebody else's name is only ours where Kalon wrote the file that carries it.
+        @Test(arguments: [(#"{"name":"Noctalia Dark"}"#, "Kalon Dark"), ("nothing", "Noctalia Dark")])
+        func anotherProjectsNameMovesOnlyFromOurFile(_ file: String, _ after: String) throws {
+            defer { finish() }
+            home.write(file, to: ".config/zed/themes/kalon.json")
+            home.write("{\n  \"theme\": {\n    \"dark\": \"Noctalia Dark\"\n  }\n}\n", to: ".config/zed/settings.json")
+            wasOn("zed")
+            #expect(run(["zed"]) == [] && home.text(".config/zed/settings.json")?.contains("\"\(after)\"") == true)
+        }
+        @Test func copiesAreForTheOwnerAloneAndOthersKeepTheirMode() throws {
+            defer { finish() }
+            oldZed(ours)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: home.folder.appendingPathComponent(".config/zed/settings.json").path)
+            #expect(run(["zed"]) == [] && mode(".config/zed/settings.json") == 0o600)
+            #expect(mode(kalon + "before-names/.config/zed/settings.json") == 0o600 && mode(kalon + "before-names/.config/zed/themes/matugen.json") == 0o600)
+            #expect(mode(kalon + "before-names") == 0o700)
+        }
+        /// Settings first, then the app is told, and the old file goes last.
+        @Test func theAppIsToldAfterItsSettingAndBeforeTheOldFileGoes() throws {
+            defer { finish() }
+            let ours = ours.replacingOccurrences(of: ",\n  \"tab\": \"Matugen Dark\"", with: "")
+            oldZed(ours)
+            var seen: [Bool] = []
+            #expect(
+                run(["zed"]) { _ in
+                    seen = [
+                        home.text(kalon + "before-names/.config/zed/settings.json") == ours, home.text(".config/zed/themes/kalon.json") != nil,
+                        home.text(".config/zed/settings.json")?.contains("Kalon Dark") == true, home.text(".config/zed/themes/matugen.json") != nil,
+                    ]
+                    return true
+                } == [])
+            #expect(seen == [true, true, true, true] && home.text(".config/zed/themes/matugen.json") == nil)
+        }
+        @Test func whatFailsLeavesTheAppAsItWas() throws {
+            defer { finish() }
+            oldZed(ours)
+            let folder = home.folder.appendingPathComponent(".config/zed").path
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)  // its settings cannot be replaced
+            let format = home.text("themes/zed/app.toml")
+            #expect(!run(["zed"]).isEmpty)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+            #expect(home.text(".config/zed/settings.json") == ours && home.text("themes/zed/app.toml") == format)
+            #expect(home.text(".config/zed/themes/matugen.json")?.contains("Matugen") == true, "coloured as before")
+            #expect(home.text(".config/zed/themes/kalon.json") == nil)
+            #expect(run(["zed"]) == [] && home.text(".config/zed/settings.json")?.contains("Kalon Dark") == true)
+        }
+        /// A profile that names the theme counts, and is moved like the rest.
+        @Test func aProfileThatNamesTheThemeIsFound() throws {
+            defer { finish() }
+            home.write(
+                "[vaultdraw]\nneeds = \"~/.config/vaultdraw\"\nfiles = [{ from = \"v.json\", to = \"~/.config/vaultdraw/themes/Wallpaper.json\" }]\n",
+                to: "themes/vaultdraw/app.toml")
+            home.write(##"{"name": "Wallpaper"}"##, to: "themes/vaultdraw/v.json")
+            home.write("old", to: ".config/vaultdraw/themes/Wallpaper.json")
+            home.write("theme = \"One\"\n", to: ".config/vaultdraw/config.toml")
+            home.write("theme = \"Wallpaper\"\n", to: ".config/vaultdraw/profiles/work/overrides.toml")
+            wasOn("vaultdraw")
+            #expect(run(["vaultdraw"]) == [])
+            #expect(home.text(".config/vaultdraw/profiles/work/overrides.toml") == "theme = \"Kalon\"\n")
+            #expect(home.text(".config/vaultdraw/config.toml") == "theme = \"One\"\n" && home.text(".config/vaultdraw/themes/Wallpaper.json") == nil)
+        }
+        @Test func whileSomethingStillNamesItTheOldFileStays() throws {
+            defer { finish() }
+            oldZed("{\n  \"theme\": {\n    \"dark\": \"Matugen Dark\"\n  },\n  \"tab\": \"Matugen Dark\"\n}\n")
+            #expect(run(["zed"]) == [] && home.text(".config/zed/themes/matugen.json") == "old colours")
+        }
+        private func oldSpotify() {
+            home.write(
+                "[spicetify]\nname = \"Spotify\"\nneeds = \"~/.config/spicetify/Themes/Wallpaper\"\nfiles = [{ from = \"c.ini\", to = \"~/.config/spicetify/Themes/Wallpaper/color.ini\" }]\nrun = 'sh apply.sh'\n",
+                to: "themes/spicetify/app.toml")
+            home.write("c = 1\n", to: "themes/spicetify/c.ini")
+            home.write("spicetify config current_theme Wallpaper\n", to: "themes/spicetify/apply.sh")
+            home.write("mine", to: ".config/spicetify/Themes/Wallpaper/user.css")
+            home.write("old", to: ".config/spicetify/Themes/Wallpaper/color.ini")
+            home.write("current_theme          = Wallpaper\n", to: ".config/spicetify/config-xpui.ini")
+            wasOn("spicetify")
+        }
+        @Test func spotifyStaysColouredThroughTheMove() throws {
+            defer { finish() }
+            oldSpotify()
+            var carried = false
+            #expect(
+                run(["spicetify"]) { _ in
+                    carried = home.text(".config/spicetify/Themes/Kalon/user.css") == "mine"
+                    return true
+                } == [])
+            #expect(carried && home.text(".config/spicetify/Themes/Kalon/color.ini") == "c = 1\n")
+            #expect(home.text(".config/spicetify/config-xpui.ini") == "current_theme          = Kalon\n")
+            #expect(home.text(".config/spicetify/Themes/Wallpaper/color.ini") == nil && home.text("themes/spicetify/apply.sh")?.contains("$KALON_NAME") == true)
+            #expect(AppTheme.all(home.folder, shipped: store).first { $0.id == "spicetify" }?.present == true)
+            home.write("edited $KALON_NAME wallpaper", to: "themes/spicetify/apply.sh")
+            #expect(run(["spicetify"]) == [] && home.text("themes/spicetify/apply.sh") == "edited $KALON_NAME wallpaper")
+        }
+        /// Rex keeps what it shows in itself: only its program can move it, and until that worked the old files stay.
+        @Test(arguments: [true, false]) func oldRexThemesGoOnlyAfterRexWasTold(_ told: Bool) throws {
+            defer { finish() }
+            home.write("x", to: ".config/rex/themes/Wallpaper Light")
+            home.write(
+                "[rex]\nneeds = \"~/.config/rex\"\nfiles = [{ from = \"t\", to = \"~/.config/rex/themes/Wallpaper Light\" }]\nrun = 'sh apply.sh'\n",
+                to: "themes/rex/app.toml")
+            home.write("c", to: "themes/rex/t")
+            wasOn("rex")
+            #expect(run(["rex"]) { _ in told } == [] && (home.text(".config/rex/themes/Wallpaper Light") == nil) == told)
+        }
+        /// Switching off leaves no setting that names a theme which is gone.
+        @Test func switchingAMovedAppOffKeepsWhatItsSettingNames() throws {
+            defer { finish() }
+            oldZed(ours)
+            #expect(run(["zed"]) == [] && run([]) == [])
+            #expect(home.text(".config/zed/themes/kalon.json")?.contains("Kalon Dark") == true)
+            #expect(run(["zed"]) == [] && home.text(".config/zed/themes/kalon.json.before-kalon") == nil)
+        }
+        @Test func switchingOffGivesBackWhatWasThereBeforeUnderTheNewName() throws {
+            defer { finish() }
+            oldZed(ours)
+            home.write(##"{"themes":[{"name":"Matugen Dark"}]}"##, to: ".config/zed/themes/matugen.json.before-kalon")
+            #expect(run(["zed"]) == [] && run([]) == [])
+            #expect(home.text(".config/zed/themes/kalon.json") == ##"{"themes":[{"name":"Kalon Dark"}]}"##)
+        }
+        @Test func eachVaultGetsItsOwnThemeBack() throws {
+            defer { finish() }
+            func vaults(_ names: [String]) {
+                let list = names.map { "\"\($0)\":{\"path\":\"\(home.folder.path)/\($0)\"}" }.joined(separator: ",")
+                home.write("{\"vaults\":{\(list)}}", to: "Library/Application Support/obsidian/obsidian.json")
+                for name in names where home.text(name + "/.obsidian/appearance.json") == nil {
+                    home.write("{\"cssTheme\":\"of \(name)\"}", to: name + "/.obsidian/appearance.json")
+                }
+            }
+            vaults(["b", "c"])
+            #expect(run(["obsidian"]) == [])
+            vaults(["a", "b", "c"])
+            #expect(run(["obsidian"]) == [] && run([]) == [])
+            #expect(["a", "b", "c"].map { home.text($0 + "/.obsidian/appearance.json")?.filter { $0 != " " } } == ["a", "b", "c"].map { "{\"cssTheme\":\"of\($0)\"}" })
+        }
+        @Test func onlyWholeNamesAreRenamed() {
+            defer { finish() }
+            #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")
+        }
+        /// A template only gives colours: no letters, sizes, spaces, corners or hidden parts.
+        @Test func templatesOnlyColour() throws {
+            defer { finish() }
+            let shape = try Regex(#"(?i)\b(font|radius|padding|margin|spacing|opacity|bold|italic|underline|modifiers|display|visibility|height|width)\b"#)
+            // Noctalia's Helix and WezTerm templates also set bold and italic. They came so and are left so.
+            for name in try FileManager.default.contentsOfDirectory(atPath: store.path) {
+                guard !["apps.toml", "helix.toml", "wezterm.toml"].contains(name), !name.hasSuffix(".sh"), !name.hasSuffix(".txt") else { continue }
+                let text = try String(contentsOf: store.appendingPathComponent(name), encoding: .utf8)
+                for line in text.components(separatedBy: "\n") {
+                    // A colour's own name may say such a word: "--bold-color" is the colour of bold words.
+                    let plain = line.replacing(#/[A-Za-z]*[-_.][-_.A-Za-z]*/#, with: "")
+                    #expect(!plain.contains(shape), "\(name): \(line)")
+                }
+            }
+        }
+        /// Red stays red in a terminal, and so on: only its shade follows the palette.
+        @Test func terminalsKeepTheirColoursByName() throws {
+            defer { finish() }
+            var side = ["primary": "#777777", "surface": "#101010", "on_surface": "#eeeeee"]
+            side = Palette.complete(side, dark: true)
+            let names = ["red", "green", "yellow", "blue", "magenta", "cyan"]
+            for (i, name) in names.enumerated() {
+                for kind in ["terminal_normal_", "terminal_bright_", ""] { side[kind + name] = "#0000\(i + 1)\(i + 1)" }
+            }
+            let template = Template(dark: side, light: side, isDark: true)
+            let places: [(String, (Int, String) -> String)] = [
+                ("ghostty", { i, _ in "(?m)^palette = \(i + 1)=#0000(\\d\\d)" }),
+                ("kitty.conf", { i, _ in "(?m)^color\(i + 1)\\s+#0000(\\d\\d)" }),
+                ("zed.json", { _, n in "\"terminal\\.ansi\\.\(n)\": \"#0000(\\d\\d)\"" }),
+                ("vscode.json", { _, n in "\"terminal\\.ansi\(n.capitalized)\": \"#0000(\\d\\d)\"" }),
+                ("nvim.lua", { i, _ in "terminal_color_\(i + 1) = \"#0000(\\d\\d)\"" }),
+                ("zellij.kdl", { _, n in "(?m)^\\s*\(n) \"#0000(\\d\\d)\"" }),
+            ]
+            for (file, pattern) in places {
+                let filled = try template.fill(String(contentsOf: store.appendingPathComponent(file), encoding: .utf8))
+                for (i, name) in names.enumerated() {
+                    let match = try Regex(pattern(i, name)).firstMatch(in: filled)
+                    #expect(match.map { String($0.output[1].substring!) } == "\(i + 1)\(i + 1)", "\(file) \(name)")
+                }
+            }
         }
         @Test func aThemeChosenByThePersonStays() throws {
             defer { finish() }

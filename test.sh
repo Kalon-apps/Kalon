@@ -12,5 +12,6 @@ run() { swift test --skip-build ${flags[@]+"${flags[@]}"} "$@"; }
 noisy='DraggingOnThePage|ThePickerItself'
 quiet='(version 1)(allow default)(deny mach-lookup (global-name "com.apple.audio.SystemSoundServer-OSX"))'
 run --skip "$noisy" "$@"; first=$?
+[ $# -gt 0 ] && exit $first  # a chosen part runs as asked, without those two
 sandbox-exec -p "$quiet" swift test --skip-build --disable-sandbox ${flags[@]+"${flags[@]}"} --filter "$noisy" "$@"; second=$?
 exit $((first || second))

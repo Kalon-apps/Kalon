@@ -114,7 +114,7 @@ struct AppsPage: View {
             }.padding(14)
         }
         Text(
-            "An app that is switched off here looks the way it did before."
+            "An app that is switched off here gets no new colours. What Kalon set in it is put back; a theme you chose in it yourself stays."
         ).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4)
             .onAppear { apps.look(m) }.onReceive(m.objectWillChange.debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { apps.look(m) }
     }

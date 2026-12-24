@@ -116,9 +116,14 @@ struct AppTheme: Identifiable {
 /// Puts the colours into the chosen apps, and takes them out of the ones no longer chosen.
 /// What an app's settings said before is written down first, so switching it off gives that back.
 struct AppThemes {
-    let all: [AppTheme], template: Template
+    var all: [AppTheme], template: Template
+    var tell: ((AppTheme) -> Bool)?
     /// What was there before, for each app that is on.
-    private struct Before: Codable { var line: String?, values: [String?] = [] }
+    private struct Before: Codable {
+        var line: String?, values: [String?] = []
+        /// The same, by the file each stands in: a list of vaults changes.
+        var named: [String: String]?
+    }
     private static var notes: URL { HomeFolder.full("~/Library/Application Support/Kalon/themed-apps.json") }
     private static func read() -> [String: Before] {
         (try? Data(contentsOf: notes)).flatMap { try? JSONDecoder().decode([String: Before].self, from: $0) } ?? [:]
@@ -129,53 +134,109 @@ struct AppThemes {
     }
     static var active: Set<String> { Set(read().keys) }
 
+    /// The apps whose move from their old names is done. It is never done twice: what is chosen later is the person's own.
+    private static var movedList: URL { HomeFolder.full("~/Library/Application Support/Kalon/moved-names.json") }
+    private static func moved() -> Set<String> {
+        Set((try? Data(contentsOf: movedList)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? [])
+    }
+
     /// Everything one change of colours does: old names move, then the colours are written. Tells what went wrong, by app.
-    static func run(_ chosen: [String], own: URL, shipped: URL, template: Template) -> [String] {
-        var problems: [String] = []
-        var old: [(Renaming, [String])] = []
-        for renaming in Renaming.all(shipped) where chosen.contains(renaming.id) {
-            do {
-                var files = try renaming.format(in: own, shipped: shipped)
-                // Files Kalon wrote under another name, for an app that is on.
-                files += renaming.was.files.compactMap { $0.value.isEmpty && !$0.key.hasPrefix("*") ? $0.key : nil }
-                old.append((renaming, files))
-            } catch { problems.append("\(renaming.id): \(error.localizedDescription)") }
+    /// `tell` makes a running app look again; without it the app's signal and command do.
+    static func run(_ chosen: [String], own: URL, shipped: URL, template: Template, tell: ((AppTheme) -> Bool)? = nil) -> [String] {
+        let done = moved()
+        let pending = Renaming.all(shipped).filter { chosen.contains($0.id) && !done.contains($0.id) }.sorted { $0.id < $1.id }
+        var themes = AppThemes(all: AppTheme.all(own, shipped: shipped), template: template)
+        themes.tell = tell
+        var problems = themes.apply(chosen.filter { id in !pending.contains { $0.id == id } }, keeping: chosen)
+        for renaming in pending {
+            do { try themes.move(renaming, own: own, shipped: shipped) } catch {
+                problems.append("\(themes.all.first { $0.id == renaming.id }?.name ?? renaming.id): \(error.localizedDescription)")
+                // As it was, and coloured as before.
+                problems += themes.apply([renaming.id], keeping: chosen).filter { !problems.contains($0) }
+            }
         }
-        let on = active
-        let themes = AppThemes(all: AppTheme.all(own, shipped: shipped), template: template)
-        let wrong = themes.apply(chosen)
-        for (renaming, files) in old where on.contains(renaming.id) {
-            guard let theme = themes.all.first(where: { $0.id == renaming.id }), theme.present,
-                !wrong.contains(where: { $0.hasPrefix(theme.name + ":") })
-            else { continue }
-            do {
-                try forget(renaming)
-                try renaming.finish(files)
-            } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
+        return problems
+    }
+    /// One app to its new names, in this order: copies, the new theme, the app's settings, telling the app, and the
+    /// old files last. Whatever fails before the app is told, every file gets back what it held.
+    private func move(_ renaming: Renaming, own: URL, shipped: URL) throws {
+        let id = renaming.id
+        let wasOn = Self.active.contains(id)
+        let now = all.first { $0.id == id }
+        let written = wasOn ? (now?.files ?? []).map { HomeFolder.full($0.to) } : []
+        var names = renaming.names(ours: written)
+        let format = renaming.formatFiles(in: own)
+        let personal = format.contains { $0.lastPathComponent == "app.toml" }
+        // Old files of Kalon's own list count only where no format of the person's own stood in its place.
+        let listed = personal ? [] : renaming.was.files.compactMap { $0.value.isEmpty && !$0.key.hasPrefix("*") ? $0.key : nil }
+
+        let settings = renaming.settingsFiles.map(\.url)
+        for url in format + settings + written + listed.map(HomeFolder.full) { try Renaming.keep(url) }
+        var before = Snapshot(format + settings + [Self.notes])
+        var made = Snapshot([])
+        do {
+            let old = try renaming.format(in: own, shipped: shipped, names: names) + listed
+            var next = self
+            next.all = AppTheme.all(own, shipped: shipped)
+            guard let theme = next.all.first(where: { $0.id == id }), theme.present else {
+                before.restore()
+                return
+            }
+            let targets = theme.files.map { HomeFolder.full($0.to) }
+            let others = [theme.line?.file].compactMap { $0 }.map(HomeFolder.full) + theme.values.map { HomeFolder.full($0.file) }
+            let carried = renaming.carried(old).map(\.to)
+            for url in old.map(HomeFolder.full) + targets + others { try Renaming.keep(url) }
+            made = Snapshot(targets + targets.map(Self.spare) + others + carried)
+            let trouble = next.apply([id], keeping: [id], telling: false)
+            if let first = trouble.first { throw Template.Problem(what: String(first.drop { $0 != ":" }.dropFirst(2))) }
+            if wasOn {
+                try renaming.follow(old, names)
+                try Self.forget(id, names)
+            } else {
+                names = [:]
+            }
+            try Self.note(moved: id)
+            // The app looks again only now, when its files and settings agree. Its own program changes settings by itself,
+            // so those are copied above.
+            let told = next.told(theme)
+            // Where only the app's program knows the theme in use, the old files wait until it has said yes.
+            if wasOn, told || !renaming.was.settings.isEmpty || theme.run == nil {
+                let new = Set(targets.map(\.path))
+                try renaming.remove(old.filter { path in !new.contains(HomeFolder.full(path).path) }, names)
+            }
+        } catch {
+            made.restore()
+            before.restore()
+            throw error
         }
-        return problems + wrong
+    }
+    private static func note(moved id: String) throws {
+        try FileManager.default.createDirectory(at: movedList.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(moved().union([id]).sorted()).write(to: movedList, options: .atomic)
     }
     /// What would be given back on switching off must not be a theme that is gone.
-    private static func forget(_ renaming: Renaming) throws {
+    private static func forget(_ id: String, _ names: [String: String]) throws {
         var all = read()
-        guard var before = all[renaming.id] else { return }
-        func gone(_ text: String?) -> Bool { text.map { Renaming.rename($0, renaming.was.names) != $0 } ?? false }
+        guard var before = all[id] else { return }
+        func gone(_ text: String?) -> Bool { text.map { Renaming.rename($0, names) != $0 } ?? false }
         if gone(before.line) { before.line = nil }
         before.values = before.values.map { gone($0) ? nil : $0 }
-        all[renaming.id] = before
+        before.named = before.named?.filter { !gone($0.value) }
+        all[id] = before
         try write(all)
     }
 
     /// Tells what went wrong, by app.
-    func apply(_ chosen: [String]) -> [String] {
+    /// `keeping` are all the apps that are chosen, where `chosen` are the ones to write now.
+    func apply(_ chosen: [String], keeping: [String]? = nil, telling: Bool = true) -> [String] {
         var problems: [String] = []
         var before = Self.read()
-        for theme in all where before[theme.id] != nil && !chosen.contains(theme.id) {
+        for theme in all where before[theme.id] != nil && !(keeping ?? chosen).contains(theme.id) {
             do {
-                try takeOut(theme, before[theme.id]!, files: theme.files)
+                try takeOut(theme, before[theme.id]!, files: theme.files, switchingOff: true)
                 before[theme.id] = nil
                 try Self.write(before)
-                refresh(theme)
+                _ = told(theme)
             } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
         }
         for theme in all where chosen.contains(theme.id) && theme.present {
@@ -186,9 +247,9 @@ struct AppThemes {
                         before[theme.id] = note
                         try Self.write(before)
                     }
-                    refresh(theme)
-                } else if try zip(theme.files, texts).map({ try save($1, to: $0.to) }).contains(true) {
-                    refresh(theme)
+                    if telling { _ = told(theme) }
+                } else if try zip(theme.files, texts).map({ try save($1, to: $0.to) }).contains(true), telling {
+                    _ = told(theme)
                 }
             } catch { problems.append("\(theme.name): \(error.localizedDescription)") }
         }
@@ -227,7 +288,7 @@ struct AppThemes {
             try switchOn(theme)
             return before
         } catch {
-            try? takeOut(theme, before, files: done)
+            try? takeOut(theme, before, files: done, switchingOff: false)
             try? note(nil)
             throw error
         }
@@ -238,10 +299,15 @@ struct AppThemes {
         let spare = Self.spare(place)
         let files = FileManager.default
         let isThere = (try? files.attributesOfItem(atPath: place.path)) != nil
-        if isThere, !files.fileExists(atPath: spare.path) { try files.moveItem(at: place, to: spare) }
+        if isThere, !Self.left().contains(place.path), !files.fileExists(atPath: spare.path) { try files.moveItem(at: place, to: spare) }
         if (try? files.destinationOfSymbolicLink(atPath: place.path)) != nil {
             throw Template.Problem(what: "\(spare.lastPathComponent) is in the way. Move it somewhere else first.")
         }
+    }
+    /// Themes of ours that stayed behind when an app was switched off. They are not somebody's own to set aside.
+    private static var leftList: URL { HomeFolder.full("~/Library/Application Support/Kalon/left-themes.json") }
+    private static func left() -> Set<String> {
+        Set((try? Data(contentsOf: leftList)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? [])
     }
     private static func spare(_ place: URL) -> URL { place.deletingLastPathComponent().appendingPathComponent(place.lastPathComponent + ".before-kalon") }
 
@@ -251,14 +317,17 @@ struct AppThemes {
         if let line = theme.line {
             before.line = try SettingsFile(HomeFolder.full(line.file)).read().components(separatedBy: "\n").last { Self.replaces(line, $0) }
         }
+        var named: [String: String] = [:]
         before.values = try theme.values.map { value in
             let old = try Self.value(value, in: SettingsFile(HomeFolder.full(value.file)).read())
             // Only a name can be put back exactly as it was.
             guard old == nil || old is String else {
                 throw Template.Problem(what: "Its “\(value.key)” in \(value.file) is more than a name, so it was left alone. Set it to “\(value.value)” there.")
             }
+            named[value.file + "#" + value.key] = old as? String
             return old as? String
         }
+        before.named = named
         return before
     }
     private static func replaces(_ line: AppTheme.Line, _ text: String) -> Bool {
@@ -312,30 +381,44 @@ struct AppThemes {
         return lines.joined(separator: "\n")
     }
     /// Only what Kalon put there is changed back: a choice made since then stays.
-    private func takeOut(_ theme: AppTheme, _ before: Before, files gone: [AppTheme.File]) throws {
+    private func takeOut(_ theme: AppTheme, _ before: Before, files gone: [AppTheme.File], switchingOff: Bool) throws {
         if let line = theme.line { try SettingsFile(HomeFolder.full(line.file)).edit { Self.remove(line, from: $0, before: before.line) } }
         for (index, value) in theme.values.enumerated() {
             let file = SettingsFile(HomeFolder.full(value.file))
             let text = try file.read()
             if try Self.value(value, in: text) as? String == value.value {
-                try file.write(Self.set(value, before.values.indices.contains(index) ? before.values[index] : nil, in: text), over: text)
+                let old = before.named.map { $0[value.file + "#" + value.key] } ?? (before.values.indices.contains(index) ? before.values[index] : nil)
+                try file.write(Self.set(value, old, in: text), over: text)
             }
         }
+        var stay = Self.left()
         for file in gone {
             let place = HomeFolder.full(file.to)
             let spare = Self.spare(place)
             let files = FileManager.default
+            let givesBack = files.fileExists(atPath: spare.path)
+            // Where Kalon set no line or value, the person chose the theme by hand, or a program did. It stays, so that
+            // no setting names a theme that is gone.
+            if switchingOff, !givesBack, theme.line == nil, theme.values.isEmpty {
+                stay.insert(place.path)
+                continue
+            }
+            stay.remove(place.path)
             try? files.removeItem(at: place)
-            if files.fileExists(atPath: spare.path) { try files.moveItem(at: spare, to: place) } else { rmdir(place.deletingLastPathComponent().path) }  // only an empty folder goes
+            if givesBack { try files.moveItem(at: spare, to: place) } else { rmdir(place.deletingLastPathComponent().path) }  // only an empty folder goes
         }
+        if stay != Self.left() { try JSONEncoder().encode(stay.sorted()).write(to: Self.leftList, options: .atomic) }
     }
     /// Tells a running app to look again. Never while another home folder is being checked.
-    private func refresh(_ theme: AppTheme) {
-        guard HomeFolder.path == HomeFolder.real else { return }
+    /// Whether the app's own program, where it has one, said that all is well.
+    private func told(_ theme: AppTheme) -> Bool {
+        if let tell { return tell(theme) }
+        guard HomeFolder.path == HomeFolder.real else { return true }
         if theme.signal.count == 2 { Self.start("/usr/bin/pkill", ["-" + theme.signal[1], "-U", "\(getuid())", "-x", theme.signal[0]]) }
-        if let command = theme.run { Self.start("/bin/sh", ["-c", command], in: theme.folder, isDark: template.isDark) }
+        return theme.run.map { Self.start("/bin/sh", ["-c", $0], in: theme.folder, isDark: template.isDark) } ?? true
     }
-    static func start(_ program: String, _ arguments: [String], in folder: URL? = nil, isDark: Bool? = nil) {
+    @discardableResult
+    static func start(_ program: String, _ arguments: [String], in folder: URL? = nil, isDark: Bool? = nil) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments
@@ -344,8 +427,9 @@ struct AppThemes {
         if let folder { process.currentDirectoryURL = folder }
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return }
+        guard (try? process.run()) != nil else { return false }
         DispatchQueue.global().asyncAfter(deadline: .now() + 20) { if process.isRunning { process.terminate() } }
         process.waitUntilExit()
+        return process.terminationStatus == 0
     }
 }
