@@ -421,6 +421,8 @@ struct AppThemes {
             }
         }
         var stay = Self.left()
+        // A theme with our name can be chosen inside the app. A file without it is the setting itself.
+        let chosenByName = gone.contains { Self.carriesName($0.to) }
         for file in gone {
             let place = HomeFolder.full(file.to)
             let spare = Self.spare(place)
@@ -428,7 +430,7 @@ struct AppThemes {
             let givesBack = files.fileExists(atPath: spare.path)
             // Where Kalon set no line or value, or a setting still says the name, the person or a program chose the
             // theme. It stays, so that no setting names a theme that is gone.
-            if switchingOff, !givesBack, (theme.line == nil && theme.values.isEmpty) || Self.stillNamed(theme) {
+            if switchingOff, !givesBack, (theme.line == nil && theme.values.isEmpty && chosenByName) || Self.stillNamed(theme) {
                 stay[place.path] = Self.mark(place)
                 continue
             }
@@ -437,6 +439,10 @@ struct AppThemes {
             if givesBack { try files.moveItem(at: spare, to: place) } else { rmdir(place.deletingLastPathComponent().path) }  // only an empty folder goes
         }
         if stay != Self.left() { try JSONEncoder().encode(stay).write(to: Self.leftList, options: .atomic) }
+    }
+    private static func carriesName(_ path: String) -> Bool {
+        let url = URL(fileURLWithPath: path)
+        return url.lastPathComponent.localizedCaseInsensitiveContains(ThemeName.file) || url.deletingLastPathComponent().lastPathComponent == ThemeName.title
     }
     /// Whether a line about themes in the app's settings still says Kalon's name. The home folder's own path does not count.
     private static func stillNamed(_ theme: AppTheme) -> Bool {

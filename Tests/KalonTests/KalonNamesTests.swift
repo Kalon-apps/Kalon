@@ -242,11 +242,11 @@ extension UsingTheHomeFolder {
         /// A file written by hand where Kalon's stayed behind is the person's own again.
         @Test func aFileWrittenAfterSwitchingOffIsSetAside() throws {
             defer { finish() }
-            home.write("x", to: ".config/theke/config.toml")
-            #expect(run(["theke"]) == [] && run([]) == [])
-            home.write("by hand", to: ".config/theke/colors.toml")
-            #expect(run(["theke"]) == [] && run([]) == [])
-            #expect(home.text(".config/theke/colors.toml") == "by hand")
+            home.write("{}", to: ".config/zed/settings.json")
+            #expect(run(["zed"]) == [] && run([]) == [])
+            home.write("by hand", to: ".config/zed/themes/kalon.json")
+            #expect(run(["zed"]) == [] && run([]) == [])
+            #expect(home.text(".config/zed/themes/kalon.json") == "by hand")
         }
         /// Also where the line Kalon set was changed: what a setting still names stays.
         @Test(arguments: ["theme = Kalon Dark\n", "theme = dark:Kalon Dark,light:Other\n"]) func aThemeStillNamedStaysWhenSwitchedOff(_ line: String) throws {
@@ -385,6 +385,16 @@ extension UsingTheHomeFolder {
             home.write("{\"theme\":\"matugen\"}", to: ".local/state/opencode/kv.json")
             wasOn("opencode")
             #expect(run(["opencode"]) == [] && home.text(".local/state/opencode/kv.json") == "{\"theme\":\"kalon\"}")
+        }
+        /// Where the theme file is the setting itself, switching off takes away what Kalon alone made.
+        @Test func switchingOffRemovesAFileThatIsTheSetting() throws {
+            defer { finish() }
+            home.write("x", to: ".config/theke/config.toml")
+            home.write("[yazi]\nneeds = \"~/.config/yazi\"\nfiles = [{ from = \"y\", to = \"~/.config/yazi/theme.toml\" }]\n", to: "themes/yazi/app.toml")
+            home.write("c = 1\n", to: "themes/yazi/y")
+            home.write("x", to: ".config/yazi/yazi.toml")
+            #expect(run(["theke", "yazi"]) == [] && run([]) == [])
+            #expect(home.text(".config/theke/colors.toml") == nil && home.text(".config/yazi/theme.toml") == nil)
         }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
