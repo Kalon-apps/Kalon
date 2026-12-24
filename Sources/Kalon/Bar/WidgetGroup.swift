@@ -56,7 +56,9 @@ final class WidgetGroup: NSView {
     private var visible: [Widget] {
         if name != nil, look.config.box(name, "enabled") as? Bool == false { return [] }
         let shown = widgets.filter { $0.style.option("enabled", true) && $0.length > 0 && !$0.crowded }
-        return fold == "never" || open ? shown : Array(fold == "last" ? shown.suffix(1) : shown.prefix(1))
+        if fold == "never" || open { return shown }
+        let first = fold == "last" ? shown.last : shown.first
+        return shown.filter { $0 === first || $0.stays }
     }
 
     // MARK: layout

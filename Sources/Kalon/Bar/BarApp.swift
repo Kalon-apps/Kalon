@@ -306,7 +306,7 @@ extension BarApp: Bridge {
         case .recordToggle, .recordScreen, .recordRegion, .recordWindow, .recordStop, .recordOpen, .recordShow, .recordCopy, .recordShrink:
             Recorder.shared.willStart = { [weak self] in self?.panels.close() }
             Recorder.shared.panels = { [weak self] in self?.panels.id }
-            Recorder.shared.seen = { [weak self] name in self.map { $0.bars.filter($0.isInSight).contains { $0.widget(name) != nil } } ?? true }
+            Recorder.shared.seen = { [weak self] name in self.map { $0.bars.filter($0.isInSight).contains { $0.shows(name) } } ?? true }
             Recorder.shared.obey(String(order.rawValue.dropFirst("record".count)).lowercased(), config)
         case .lid:
             LidSource.shared.toggle()

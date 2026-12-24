@@ -118,7 +118,7 @@ final class Bar: NSView, NSWindowDelegate {
         for widget in widgets where widget.kind.needs(widget.name, look.config).contains(where: { $0 === source }) {
             let before = widget.length
             widget.refresh()
-            moved = moved || widget.length != before
+            moved = moved || widget.length != before || widget.crowded && widget.stays
         }
         if moved { place(animated: true) }
     }
@@ -151,6 +151,10 @@ final class Bar: NSView, NSWindowDelegate {
             let sizes = lane.map(\.size).filter { $0 > 0 }
             return sizes.reduce(0, +) + gap * CGFloat(max(0, sizes.count - 1))
         }
+        /// The room that those which have to be seen need in any case.
+        func held(_ lane: [WidgetGroup]) -> CGFloat {
+            lane.flatMap(\.widgets).filter { $0.stays && $0.length > 0 }.reduce(0) { $0 + $1.length + gap }
+        }
         func squeeze(_ lane: [WidgetGroup], into room: CGFloat, fromEnd: Bool = false) {
             let widgets = lane.flatMap(\.widgets)
             let workspaces = widgets.compactMap { $0 as? WorkspacesWidget }
@@ -166,7 +170,7 @@ final class Bar: NSView, NSWindowDelegate {
             if span(lane) > room { workspaces.forEach { $0.compact = true } }
             // Still too much: those furthest from where the lane begins are left out, which beats lying on top of each other.
             for widget in fromEnd ? widgets : widgets.reversed() where span(lane) > room {
-                widget.crowded = widget.length > 0 && widget.kind != ProblemKind.self  // the one thing that must be seen
+                widget.crowded = widget.length > 0 && !widget.stays
             }
         }
         func row(_ lane: [WidgetGroup], from start: CGFloat) -> [(WidgetGroup, CGFloat)] {
@@ -177,7 +181,7 @@ final class Bar: NSView, NSWindowDelegate {
             }
         }
         // Beside a notch the middle shares its half with the right side, which comes first.
-        if let notch { squeeze(lanes.right, into: total - pad - notch.upperBound, fromEnd: true) }
+        if let notch { squeeze(lanes.right, into: total - pad - notch.upperBound - held(lanes.center), fromEnd: true) }
         squeeze(lanes.center, into: notch.map { max(0, min(total / 3, total - pad - gap - $0.upperBound - span(lanes.right))) } ?? total / 3)
         let middle = span(lanes.center)
         let start: CGFloat
@@ -249,6 +253,8 @@ final class Bar: NSView, NSWindowDelegate {
     override func rightMouseDown(with event: NSEvent) { BarApp.shared.panels.openOwnMenu(in: self, at: convert(event.locationInWindow, from: nil)) }
 
     func widget(_ name: String) -> Widget? { widgets.first { $0.name == name && !$0.isHidden } }
+    /// Whether somebody looking at the screen can see this widget here.
+    func shows(_ name: String) -> Bool { !(hidesItself && panel.frame != home) && widget(name) != nil }
     /// Opens another app's menu by name, for example from a shortcut.
     func openMenu(of app: String) -> Bool { widgets.contains { ($0 as? MenuBarIconsWidget)?.open(app: app) == true } }
 }

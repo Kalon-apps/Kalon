@@ -10,6 +10,8 @@ final class Recorder: Source {
     private(set) var last: URL?
     private var count: Int?, began: Date?, problem: String?
     private var child: Child?, buffer = Data(), shrinking = false
+    /// The widgets with the red dot, which no crowded bar may leave out while this runs.
+    private var dots: Set<String> = []
     /// Panels and menus get out of the picture first.
     var willStart: () -> Void = {}
     /// The program the closing menu belongs to, and whether a bar with this widget can be seen.
@@ -87,6 +89,8 @@ final class Recorder: Source {
         willStart()
         (buffer, problem, count, began) = (Data(), nil, nil, nil)
         phase = "starting"
+        dots = Set(config.inUse.filter { Extension.installed($0, config.dir)?.permissions.contains("recording") == true })
+        Widget.mustShow.formUnion(dots)
         child = Child(
             .init(program: Self.program.path, arguments: [what] + settings + more + ["remember=" + ext.data.appendingPathComponent("region").path]),
             heard: { [weak self] in self?.hear($0) }
@@ -129,6 +133,7 @@ final class Recorder: Source {
             told(problem!)
         }
         (phase, began, count) = ("idle", nil, nil)
+        Widget.mustShow.subtract(dots)
         changed()
     }
 }

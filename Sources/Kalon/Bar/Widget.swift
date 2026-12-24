@@ -7,6 +7,10 @@ class Widget: NSView {
     var limit: CGFloat?
     /// Left out because the bar is full.
     var crowded = false
+    /// The names of those that have to be seen for now.
+    static var mustShow: Set<String> = []
+    /// Never left out for want of room: a mistake in the settings, and what has to be seen for now.
+    var stays: Bool { kind == ProblemKind.self || Self.mustShow.contains(name) }
     private(set) var pointed = false
     private let box = CALayer(), restColor: CGColor
     private var scrolled: CGFloat = 0, hoverTimer: Timer?

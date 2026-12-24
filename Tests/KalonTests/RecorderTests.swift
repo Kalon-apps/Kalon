@@ -43,13 +43,14 @@ import Testing
         let asked = try #require(home.text("asked"))
         #expect(asked.hasPrefix("screen ") && asked.contains("resolution=720p") && asked.contains("pointer=true") && asked.contains("remember="))
         #expect(recorder.message["phase"] as? String == "recording" && recorder.message["file"] == nil)
+        #expect(Widget.mustShow == ["test-recorder"])
         #expect((recorder.message["seconds"] as? Double ?? -1) >= 0)
         recorder.obey("window", config)  // one at a time
         recorder.obey("toggle", config)
         #expect(await wait { recorder.phase == "idle" })
         #expect(recorder.message["file"] as? String == "a b.mov")
         #expect(home.text("heard") == "stop\n" && recorder.last?.path == "/tmp/a b.mov" && home.text("asked") == asked)
-        #expect(told == ["Saved a b.mov in /tmp."])
+        #expect(told == ["Saved a b.mov in /tmp."] && Widget.mustShow.isEmpty)
     }
     /// What the recorder was started with.
     private func start(_ config: Config, _ how: (() -> Void) -> Void = { $0() }) async -> String {
