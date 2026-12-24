@@ -133,6 +133,7 @@ final class PanelClient {
         case .star(let name): app.star(wallpaper: name)
         case .pickerLook(let name): app.use(pickerLook: name)
         case .put(let widget, let key, let literal): app.put(key, literal, of: widget)
+        case .calendar(let change): app.calendar(change)
         case .volume(let name, let level): app.set(volume: level, of: name)
         }
     }

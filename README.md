@@ -37,9 +37,16 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 | Location | the name of the Wi-Fi network, which macOS gives only with it |
 | Audio recording | the volume of a single app; nothing is recorded |
 | Automation | logging out, restarting and shutting down |
+| Calendars | meetings and holidays in the calendar; only once you switch them on, and only reading |
 
 macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
 uses the Accessibility and Screen Recording permissions of your terminal.
+
+## Meetings and holidays
+
+Click the clock and choose **Show my events**. Kalon reads the calendars macOS has, so add Google, iCloud or Exchange under System
+Settings, Internet Accounts, with Calendars switched on. For holidays, choose Calendar, Settings, General, **Show Holidays
+calendar**, or File, **New Holiday Calendar** for another country. The next meeting beside the clock is off until you switch it on.
 
 ## App colours
 

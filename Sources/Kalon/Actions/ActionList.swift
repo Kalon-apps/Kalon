@@ -60,6 +60,7 @@ extension Actions {
         Action(name: "bluetooth.toggle", title: "Bluetooth on or off", symbol: "antenna.radiowaves.left.and.right", words: "wireless") {
             BluetoothSource.shared.fresh { $0.toggle() }
         },
+        page("calendar.access", "Choose who may read your calendars", "com.apple.settings.PrivacySecurity.extension?Privacy_Calendars"),
         page("microphone.access", "Choose who may use the microphone", "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"),
         page("camera.access", "Choose who may use the camera", "com.apple.settings.PrivacySecurity.extension?Privacy_Camera"),
         page("app_volume.access", "Allow a volume for each app", "com.apple.settings.PrivacySecurity.extension?Privacy_AudioCapture"),

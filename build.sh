@@ -41,7 +41,8 @@ plist "$bar" dev.kalon.Kalon Kalon '<key>LSUIElement</key><true/>
 <key>NSLocationWhenInUseUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>
 <key>NSAudioCaptureUsageDescription</key><string>macOS counts changing the volume of one app as recording it. Kalon keeps and sends nothing.</string>
 <key>NSAppleEventsUsageDescription</key><string>Lets the session menu ask macOS to log out, restart or shut down.</string>
-<key>NSLocationUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>'
+<key>NSLocationUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Shows your meetings and holidays in the calendar of the bar. Kalon only reads them.</string>'
 plist "$app" dev.kalon.Settings "Kalon Settings" ''
 codesign -s - -f --deep "$bar" 2>/dev/null; codesign -s - -f --deep "$app" 2>/dev/null
 "$bar/Contents/MacOS/kalon" settings-list > build/all-settings.toml

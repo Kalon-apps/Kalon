@@ -25,6 +25,7 @@ final class Notebook: Bridge {
     func use(pickerLook name: String) { said.append("picker \(name)") }
     func put(_ key: String, _ literal: String, of widget: String) { said.append("put \(widget).\(key) = \(literal)") }
     func set(volume: Float, of app: String) { said.append("volume \(volume) of \(app)") }
+    func calendar(_ change: CalendarChange) { said.append("calendar \(change)") }
 }
 
 @MainActor @Suite(.serialized) struct Permissions {

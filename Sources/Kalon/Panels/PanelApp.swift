@@ -169,4 +169,5 @@ extension PanelApp: Bridge {
     func star(wallpaper name: String) { reply(.star(wallpaper: name)) }
     func use(pickerLook name: String) { reply(.pickerLook(name)) }
     func put(_ key: String, _ literal: String, of widget: String) { reply(.put(widget: widget, key: key, literal: literal)) }
+    func calendar(_ change: CalendarChange) { reply(.calendar(change)) }
 }

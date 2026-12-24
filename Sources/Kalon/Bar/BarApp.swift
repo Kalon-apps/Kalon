@@ -91,8 +91,13 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
         let state = files.map { (try? Data(contentsOf: $0)) ?? Data() }.reduce(into: Data(problem?.utf8 ?? "".utf8)) { $0 += $1 + [0] }
         guard force || restart || state != shown else { return }
+        let had = shown.isEmpty ? nil : config.flag("calendar", "events")
         shown = state
         config = next
+        // Switched on in the settings or in the file, by the person, just now: the moment to ask macOS.
+        if Events.shouldAsk(wasOn: had, isOn: next.flag("calendar", "events"), access: Events.provider.access, byPanel: panelAsks) {
+            Events.provider.ask { NextMeetingSource.shared.reload() }
+        }
         theme = Theme(config: next)
         panels.preview.use(config, theme)
         show(restart: restart)
@@ -184,6 +189,8 @@ final class BarApp: NSObject, NSApplicationDelegate {
     }
     /// While a switch in the bar's menu is pressed, that menu stays open.
     private var switching = false
+    /// While the calendar panel switches events on, it asks macOS itself.
+    private var panelAsks = false
     private func switching(_ change: () -> Void) {
         switching = true
         change()
@@ -202,6 +209,17 @@ final class BarApp: NSObject, NSApplicationDelegate {
             problem = error.localizedDescription
             show(restart: false)
         }
+    }
+
+    /// What was chosen in the calendar panel, which stays open.
+    func calendar(_ change: CalendarChange) {
+        panelAsks = true
+        switch change {
+        case .on: switching { write("calendar", "events", true) }
+        case .leftOut(let ids): switching { write("calendar", "left_out", ids as [Any]) }
+        case .answered: NextMeetingSource.shared.reload()
+        }
+        panelAsks = false
     }
 
     /// Shows or hides one of other apps' icons.

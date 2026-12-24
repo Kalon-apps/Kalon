@@ -35,6 +35,7 @@ enum PanelReply: Codable {
     case pickerLook(String)
     /// A setting of one widget, written as it stands in the file.
     case put(widget: String, key: String, literal: String)
+    case calendar(CalendarChange)
 }
 
 /// Which panel, and where it belongs.

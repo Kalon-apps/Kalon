@@ -165,6 +165,8 @@ protocol Bridge {
     func use(pickerLook name: String)
     /// Changes one setting of one widget in the person's file.
     func put(_ key: String, _ literal: String, of widget: String)
+    /// Switches events on, or keeps which calendars are left out.
+    func calendar(_ change: CalendarChange)
 }
 /// What goes with a message to an extension: where a slider stands, or what was typed.
 enum SentValue: Codable, Equatable {
@@ -190,4 +192,5 @@ struct NoBridge: Bridge {
     func star(wallpaper _: String) {}
     func use(pickerLook _: String) {}
     func put(_: String, _: String, of _: String) {}
+    func calendar(_: CalendarChange) {}
 }
