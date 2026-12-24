@@ -167,7 +167,7 @@ extension UsingTheHomeFolder {
                 ("fzf.sh", #"fg:(#\w{6})"#, #"bg:(#\w{6})"#),
                 ("theke.toml", #"(?m)^text = "(#\w{6})"#, #"(?m)^panel = "(#\w{6})"#),
                 ("herdr.json", #""foreground": "(#\w{6})"#, #""background": "(#\w{6})"#),
-                ("firefox.css", #"--toolbar-color: (#\w{6})"#, #"--toolbar-bgcolor: (#\w{6})"#),
+                ("firefox.css", #"--toolbar-text-color: (#\w{6})"#, #"--toolbar-background-color: (#\w{6})"#),
                 ("cmdr.css", #"--color-text-primary: (#\w{6})"#, #"--color-bg-primary: (#\w{6})"#),
                 ("zellij.kdl", ##"fg "(#\w{6})"##, ##"bg "(#\w{6})"##),
                 ("spicetify.ini", #"(?m)^text\s*= (\w{6})"#, #"(?m)^main\s*= (\w{6})"#),

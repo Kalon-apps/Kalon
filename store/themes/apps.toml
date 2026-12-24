@@ -245,7 +245,7 @@ name = "delta"
 needs = "~/.config/delta"
 program = "delta"
 files = [{ from = "delta.gitconfig", to = "~/.config/delta/{name}.gitconfig" }]
-tip = "Once: git config --global include.path ~/.config/delta/{name}.gitconfig, then git config --global delta.features {name}"
+tip = "Once: git config --global --add include.path ~/.config/delta/{name}.gitconfig, then add {name} to delta.features"
 
 [fzf]
 name = "fzf"

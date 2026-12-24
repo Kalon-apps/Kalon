@@ -33,6 +33,18 @@ extension UsingTheHomeFolder {
             #expect(AppThemes(all: [app], template: template).apply(["foo"]) == [])
             #expect(home.text("foo/kalon.conf") == "c=#ff8000" && home.text("foo/config") == "x = 1\ninclude kalon.conf\n")
         }
+        /// A file that always shows one side keeps saying so after it was added.
+        @Test func aSideStaysASide() throws {
+            defer { finish() }
+            let one = try #require(
+                try read(
+                    "[foo]\nneeds = \"~/foo\"\nfiles = [{ from = \"t.conf\", to = \"~/foo/light\", side = \"light\" }]\n",
+                    template: "{{mode}}"
+                ).first)
+            try one.add(to: home.folder, template)
+            let kept = try #require(own().first)
+            #expect(try kept.filled(kept.files[0], template) == "light")
+        }
         @Test func theFormOfNoctaliaAndMatugen() throws {
             defer { finish() }
             let shared =

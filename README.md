@@ -59,7 +59,7 @@ Switch an app on in **Kalon Settings**, page **Apps**. Everywhere the theme has 
 | Herdr | choose Kalon Light or Dark in the theme menu |
 | OBS | choose Yami and Kalon Light or Dark; new colours show after OBS starts again |
 | Firefox, Zen | set `toolkit.legacyUserProfileCustomizations.stylesheets` to true; new colours show after a restart |
-| delta | `git config --global include.path ~/.config/delta/kalon.gitconfig` and `git config --global delta.features kalon` |
+| delta | `git config --global --add include.path ~/.config/delta/kalon.gitconfig` and `git config --global delta.features kalon` (if you use other features, name them there too) |
 | fzf | `source ~/.config/fzf/kalon.sh` in your shell settings; new shells get new colours |
 | bat, Sublime Text, OpenCode, WezTerm, Alacritty, cava | the Apps page says it |
 | Spotify (Spicetify) | `spicetify config current_theme Kalon`, if another theme is set |
