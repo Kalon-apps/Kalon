@@ -135,9 +135,7 @@ struct Renaming {
         if var values = table["values"] as? [Any] {
             for (index, value) in values.enumerated() {
                 guard var one = value as? Table, let text = one["value"] as? String else { continue }
-                // In a file the value stands in quotes, and some old names are known with them.
-                let quoted = Self.rename("\"\(text)\"", names)
-                let new = quoted == "\"\(text)\"" ? Self.rename(text, names) : String(quoted.dropFirst().dropLast())
+                let new = Self.renamed(value: text, names)
                 guard new != text else { continue }
                 one["value"] = new
                 values[index] = one
@@ -234,6 +232,11 @@ struct Renaming {
     }
 
     // MARK: words
+    /// A value by itself. In a file it stands in quotes, and some old names are known with them.
+    static func renamed(value: String, _ names: [String: String]) -> String {
+        let quoted = rename("\"\(value)\"", names)
+        return quoted == "\"\(value)\"" ? rename(value, names) : String(quoted.dropFirst().dropLast())
+    }
     private static func matches(_ path: String, _ old: String) -> Bool { old.hasPrefix("*/") ? path.hasSuffix(String(old.dropFirst())) : path == old }
     private static func moved(_ path: String, _ old: String, _ new: String) -> String {
         old.hasPrefix("*/") ? String(path.dropLast(old.count - 1)) + String(new.dropFirst()) : new

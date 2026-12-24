@@ -215,6 +215,7 @@ struct AppThemes {
             if let first = trouble.first { throw Template.Problem(what: String(first.drop { $0 != ":" }.dropFirst(2))) }
             if wasOn {
                 try renaming.follow(old, names)
+                try Self.point(theme, names)
                 try Self.forget(id, names)
             }
             // The app looks again only now, when its files and settings agree. Its own program changes settings by itself,
@@ -233,6 +234,22 @@ struct AppThemes {
             made.restore()
             before.restore()
             throw error
+        }
+    }
+    /// The line and the values of the app's format, where they still say an old name.
+    private static func point(_ theme: AppTheme, _ names: [String: String]) throws {
+        if let line = theme.line {
+            try SettingsFile(HomeFolder.full(line.file)).edit { text in
+                text.components(separatedBy: "\n").map { $0 != line.text && Renaming.rename($0, names) == line.text ? line.text : $0 }.joined(separator: "\n")
+            }
+        }
+        for value in theme.values {
+            let file = SettingsFile(HomeFolder.full(value.file))
+            let text = try file.read()
+            guard let now = try Self.value(value, in: text) as? String, now != value.value,
+                Renaming.renamed(value: now, names) == value.value
+            else { continue }
+            try file.write(Self.set(value, value.value, in: text), over: text)
         }
     }
     private static func note(moved id: String) throws {
