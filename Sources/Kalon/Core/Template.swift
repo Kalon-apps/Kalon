@@ -25,6 +25,9 @@ struct Template {
             dark: eink ? EInk.side(plain.dark, dark: true) : plain.dark, light: eink ? EInk.side(plain.light, dark: false) : plain.light, isDark: plain.isDark)
     }
 
+    /// The same colours, with this side as the one in use.
+    func side(_ name: String) -> Template { Template(dark: dark, light: light, isDark: name == "dark") }
+
     func fill(_ text: String) throws -> String {
         if text.contains("<*") { throw Problem(what: "This template uses blocks (<* … *>), which Kalon does not know.") }
         return try text.replacing(#/\{\{\s*([^{}\n]+?)\s*\}\}/#) { try value(String($0.1)) }
@@ -33,6 +36,9 @@ struct Template {
         let steps = expression.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
         let path = steps[0].components(separatedBy: ".")
         if path == ["mode"] { return isDark ? "dark" : "light" }
+        if path == ["Mode"] { return isDark ? "Dark" : "Light" }
+        if path == ["name"] { return ThemeName.title }
+        if path == ["name_file"] { return ThemeName.file }
         guard path.count == 4, path[0] == "colors", let side = ["dark": dark, "light": light, "default": isDark ? dark : light][path[2]],
             let hex = side[path[1]] ?? side["terminal_normal_" + path[1]], var color = Ink(hex)
         else { throw Problem(what: "“\(expression)” is not a colour.") }

@@ -60,7 +60,9 @@ struct AppFormat: Identifiable {
             guard Self.isInHome(file.to) else { throw wrong("it wants to write \(file.to), which is not in your home folder.") }
             let name = first.files.count == 1 ? from.lastPathComponent : "\(number + 1)-\(from.lastPathComponent)"
             templates.append((name, data))
-            files.append(["from": name, "to": file.to] as Table)
+            var entry: Table = ["from": name, "to": file.to]
+            if let side = file.side { entry["side"] = side }
+            files.append(entry)
         }
         for path in [first.line?.file].compactMap({ $0 }) + first.values.map(\.file) where !Self.isInHome(path) {
             throw wrong("it wants to change \(path), which is not in your home folder.")

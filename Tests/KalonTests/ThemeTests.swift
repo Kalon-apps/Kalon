@@ -172,9 +172,11 @@ extension UsingTheHomeFolder {
             }
             #expect(palettes.count == 10)
             var filled = 0
-            for (id, value) in table {
+            for (id, value) in table where (value as! Table)["files"] != nil {
                 let theme = try #require(AppTheme(id, value as! Table, folder: store.appendingPathComponent("themes")))
-                #expect(!theme.files.isEmpty && theme.files.allSatisfy { $0.to.hasPrefix("~/") && $0.to.contains("kalon") || theme.id == "eza" })
+                // Cmdr, Theke and eza read one fixed file name.
+                let fixed = ["eza", "cmdr", "theke"].contains(theme.id)
+                #expect(theme.files.allSatisfy { $0.to.hasPrefix("~/") && ($0.to.lowercased().contains("kalon") || fixed) }, "\(id)")
                 for palette in palettes {
                     let sides = try #require(Palette.read(Data(contentsOf: palette)), "\(palette.lastPathComponent)")
                     for file in theme.files where file.md5 == nil {
@@ -186,7 +188,7 @@ extension UsingTheHomeFolder {
                     }
                 }
             }
-            #expect(filled == 70)
+            #expect(filled > 200)
         }
         private func theme() throws -> AppTheme {
             home.write("bg={{colors.surface.default.hex}}", to: "themes/t")

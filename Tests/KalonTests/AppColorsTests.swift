@@ -11,6 +11,12 @@ import Testing
         #expect(ColoredApp.colors([text]) == ["#000001", "#000004", "#000005", "#000006", "#000007", "#000008"])
         #expect(ColoredApp.colors([""]) == [])
     }
+    @Test func anotherThemeChosenThereIsSaidCalmly() {
+        let tip = "If Obsidian shows another theme, choose Kalon under Settings, Appearance."
+        #expect(ColoredApp.state(.elsewhere, tip: tip, trouble: nil) == .yours(tip))
+        #expect(ColoredApp.state(.elsewhere, tip: nil, trouble: nil) == .behind("Its own settings choose another theme now"))
+        #expect(ColoredApp.state(.older, tip: tip, trouble: "No room") == .behind("No room") && ColoredApp.state(.good, tip: tip, trouble: nil) == .good)
+    }
     @Test func aColourModeGoesWhereItBelongs() {
         let home = Home("[theme]\nstyle = \"muted\"\n")
         let model = SettingsModel(file: home.file)

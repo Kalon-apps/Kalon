@@ -41,6 +41,47 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
 uses the Accessibility and Screen Recording permissions of your terminal.
 
+## App colours
+
+Switch an app on in **Kalon Settings**, page **Apps**. Everywhere the theme has one name: **Kalon Light** and **Kalon Dark**
+(where an app has one theme with both sides, **Kalon**). Apps that are not on your Mac are not listed.
+
+| App | What you do once |
+| --- | --- |
+| Ghostty, kitty, btop, zellij, Helix, Yazi, superfile, Codex, eza, Theke | nothing |
+| Zed | choose Kalon Light and Kalon Dark |
+| Obsidian | choose Kalon under Settings, Appearance, if it shows another theme |
+| Claude Code | `/theme`, choose Kalon; light and dark then follow |
+| Rex | switch on Remote Control |
+| Neovim | `vim.cmd.colorscheme('kalon')` in your settings |
+| Visual Studio Code | "Developer: Install Extension from Location…", `~/Library/Application Support/Kalon/vscode-theme`, then choose the theme |
+| Pi | set the theme to `Kalon Light/Kalon Dark` |
+| Herdr | choose Kalon Light or Dark in the theme menu |
+| OBS | choose Yami and Kalon Light or Dark; new colours show after OBS starts again |
+| Firefox, Zen | set `toolkit.legacyUserProfileCustomizations.stylesheets` to true; new colours show after a restart |
+| delta | `git config --global --add include.path ~/.config/delta/kalon.gitconfig` and `git config --global delta.features kalon` (if you use other features, name them there too) |
+| fzf | `source ~/.config/fzf/kalon.sh` in your shell settings; new shells get new colours |
+| bat, Sublime Text, OpenCode, WezTerm, Alacritty, cava | the Apps page says it |
+| Spotify (Spicetify) | `spicetify config current_theme Kalon`, if another theme is set |
+| Cmdr | only a Cmdr built to read `~/.config/cmdr/theme.css` shows it |
+
+Kalon cannot colour these: Chrome and Helium (a theme is an extension that is loaded by hand), Discord (only through changed
+clients, which its terms forbid), Claude desktop, ChatGPT, WhatsApp, Teams, Office and Zoom (no theme files), Telegram (a theme
+file is applied by hand), Raycast (themes are a paid feature imported by hand), LM Studio, Readest and IINA (no theme file
+another program can write).
+
+### Adding an app
+
+An app is data, not code: a table in `themes/apps.toml` and a template beside it, or a folder of your own with an `app.toml`
+(button **Make your own…**). The head of `store/themes/apps.toml` explains every word. In a template, `{{colors.surface.default.hex}}`
+is a colour, `{{name}}` and `{{name_file}}` are Kalon and kalon, `{{mode}}` is light or dark. If the app's theme had another name
+before, its `was` table says so, and Kalon moves it, once: files it changes are first copied to
+`~/Library/Application Support/Kalon/before-names/` (readable by your account only; some of them may hold keys, so delete
+the folder when you no longer want it). The old theme goes last, and stays where a settings file still names it.
+
+Switching an app off puts back what Kalon set there. A theme you chose inside the app yourself stays, and so does the file.
+Rex keeps its choice to itself, so while Rex is switched on, every change of colours selects Kalon's theme there.
+
 ## Family
 
 Kalon works alone, and together with [Galene](https://github.com/Kalon-apps/Galene), the window manager,

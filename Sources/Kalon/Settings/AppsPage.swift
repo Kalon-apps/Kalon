@@ -6,6 +6,16 @@ struct ColoredApp: Identifiable, Equatable {
         case off, good
         /// On, but the app does not have today's colours. Says why.
         case behind(String)
+        /// On, and another theme is chosen in the app by the person. Says what to choose and where, nothing is wrong.
+        case yours(String)
+    }
+    static func state(_ fit: AppThemes.Fit?, tip: String?, trouble: String?) -> State {
+        switch fit {
+        case .good: .good
+        // An app with a step to do by hand keeps the person's choice: the page says the step, and nothing to try again.
+        case .elsewhere: tip.map(State.yours) ?? .behind("Its own settings choose another theme now")
+        default: .behind(trouble ?? "It does not have today’s colours yet")
+        }
     }
     let id: String, name: String, state: State, colors: [String]
     /// What is left to do by hand, once.
@@ -47,11 +57,7 @@ final class ColoredApps: ObservableObject {
             let found = ours.map { theme, on in
                 var state = ColoredApp.State.off
                 if on {
-                    switch themes?.fit(theme) {
-                    case .good: state = .good
-                    case .elsewhere: state = .behind("Its own settings choose another theme now")
-                    default: state = .behind(troubles[theme.name] ?? "It does not have today’s colours yet")
-                    }
+                    state = ColoredApp.state(themes?.fit(theme), tip: theme.tip, trouble: troubles[theme.name])
                 }
                 return ColoredApp(
                     id: theme.id, name: theme.name, state: state, colors: on ? ColoredApp.colors(theme.files.map { read(HomeFolder.full($0.to)) }) : [],
@@ -72,7 +78,7 @@ struct AppsPage: View {
     @StateObject private var apps = ColoredApps()
     var body: some View {
         let on = apps.all.filter { $0.state != .off }
-        let behind = on.filter { $0.state != .good }
+        let behind = on.filter { if case .behind = $0.state { true } else { false } }
         Card {
             HStack(spacing: 10) {
                 Symbol(name: behind.isEmpty ? "checkmark.circle.fill" : "exclamationmark.circle.fill", size: 18).foregroundStyle(
@@ -114,7 +120,7 @@ struct AppsPage: View {
             }.padding(14)
         }
         Text(
-            "An app that is switched off here looks the way it did before."
+            "An app that is switched off here gets no new colours. What Kalon set in it is put back; a theme you chose in it yourself stays."
         ).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).padding(.leading, 4)
             .onAppear { apps.look(m) }.onReceive(m.objectWillChange.debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { apps.look(m) }
     }
@@ -164,6 +170,7 @@ struct AppsPage: View {
                 case .off: small("Off")
                 case .good: small(app.tip.map { "One step for you: \($0)" } ?? "Has today’s colours")
                 case .behind(let why): small(why + ".", "error")
+                case .yours(let what): small(what)
                 }
             }
             Spacer(minLength: 10)
