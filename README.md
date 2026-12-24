@@ -7,7 +7,7 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 - **The bar** sits at any edge of the screen, and there can be several. What is on it, and how it looks, is up to you.
 - **Panels** open from it: sound, network, Bluetooth, battery, calendar, notifications, wallpapers and more.
 - **Colours** come from the wallpaper or from a palette. Your terminal, editor and other apps can follow them.
-- **Extensions** add to it: weather, a timer, a to-do list, lyrics, world clock. You can write your own in Lua.
+- **Extensions** add to it: weather, a timer, a screen recorder, a to-do list, lyrics, world clock. You can write your own in Lua.
 
 ## Build and install
 
@@ -32,7 +32,8 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 | Permission | What for |
 | --- | --- |
 | Accessibility | other apps' menu bar icons, the volume and brightness keys, notifications |
-| Screen Recording | pictures of those menu bar icons |
+| Screen Recording | pictures of those menu bar icons, and screen recordings |
+| Microphone | your voice in a screen recording, only when you choose it |
 | Bluetooth | the devices in the bar |
 | Location | the name of the Wi-Fi network, which macOS gives only with it |
 | Audio recording | the volume of a single app; nothing is recorded |
