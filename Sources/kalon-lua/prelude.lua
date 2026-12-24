@@ -69,6 +69,7 @@ kalon = { version = 1, json = json, settings = json.decode(os.getenv("KALON_SETT
 --- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"note"|"button"|"check"|"switch"|"input"|"progress"|"slider", ...} } }
 --- seconds= is how long the text will be there: one too long for the bar glides to its end in that time. wave=true shows dancing bars
 --- in place of the text on a bar at the side of the screen, and wave=false bars that stand still.
+--- click="..." is what a click on the widget does for now, instead of opening the panel: a name as for a button.
 --- A "text" or "note" with align="center" stands in the middle. A "progress" can have a detail= in place of its percent, and a color=.
 function kalon.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
 --- Runs f now, then every so many seconds.
@@ -78,6 +79,8 @@ function kalon.after(seconds, f) local t = { at = __now() + seconds, f = f }; ti
 function kalon.cancel(t) t.off = true end
 --- Runs f when a panel button, a slider, a text field or a click sends this name. With the "music" or "system" permission,
 --- those names come by themselves: f gets the song, or how busy the Mac is.
+--- With the "recording" permission, "recording" tells { phase="idle"|"starting"|"recording"|"saving", seconds=, count=, file=, problem= },
+--- and buttons may use record.screen, record.region, record.window, record.stop, record.open, record.show, record.copy and record.shrink.
 function kalon.on(name, f) handlers[name] = f end
 --- Runs a command and returns what it printed. Needs the "commands" permission.
 function kalon.run(command) local p = assert(io.popen(command)); local out = p:read("a"); p:close(); return out end

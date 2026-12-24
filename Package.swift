@@ -10,6 +10,7 @@ let package = Package(
             name: "kalon-lua", exclude: ["LUA-LICENSE.txt", "prelude.lua"],  // runs one extension
             cSettings: [.define("LUA_USE_POSIX")]),
         .executableTarget(name: "kalon-shrink"),  // makes one picture or video smaller, then ends
-        .testTarget(name: "KalonTests", dependencies: ["Kalon"]),
+        .executableTarget(name: "kalon-record"),  // records the screen, and runs only while it does
+        .testTarget(name: "KalonTests", dependencies: ["Kalon", "kalon-record"]),
     ],
     swiftLanguageModes: [.v5])

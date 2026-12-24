@@ -30,7 +30,7 @@ enum Actions {
     /// Who asks decides what is allowed. Only the person's own settings may run commands or press keys.
     enum Origin { case person, stranger }
 
-    static let all: [Action] = music + levels + workspaces + connections + screen + notes + session + system
+    static let all: [Action] = music + levels + workspaces + connections + screen + recording + notes + session + system
     private static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
 
     /// Earlier names of actions, as they may still stand in a settings file.
@@ -63,6 +63,14 @@ enum Actions {
     static func perform(_ given: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
         let action = current(given)
         if action.isEmpty || action == "none" { return true }
+        // A click in an extension's panel: only one that was allowed to record may do anything with recordings. Another
+        // program (the launcher's command is one) may only start and stop, never copy or open a film. Anyone may stop.
+        if action.hasPrefix("record."), action != "record.stop", origin == .stranger,
+            !(widget.map(Extension.mayRecord) ?? ["record.screen", "record.region", "record.window", "record.toggle"].contains(action))
+        {
+            NSLog("Kalon: refused “\(action)” from \(widget ?? "another program")")
+            return false
+        }
         if let known = byName[action] {
             if known.personal, origin != .person {
                 NSLog("Kalon: refused “\(action)”, which only you may do")
@@ -173,7 +181,10 @@ enum SentValue: Codable, Equatable {
     case number(Double)
     case text(String)
 }
-enum BarOrder: String { case toggle, reload, config, quit, awake, lid, appleMenu, wmRoom, next, wallpaper }
+enum BarOrder: String {
+    case toggle, reload, config, quit, awake, lid, appleMenu, wmRoom, next, wallpaper
+    case recordToggle, recordScreen, recordRegion, recordWindow, recordStop, recordOpen, recordShow, recordCopy, recordShrink
+}
 enum Bridges { static var current: Bridge = NoBridge() }
 
 /// Used by the settings app, which only lists actions.

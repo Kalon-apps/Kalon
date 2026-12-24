@@ -26,11 +26,11 @@ struct Extension: Identifiable {
     static func explain(_ p: String) -> String {
         [
             "network": "Use the internet", "commands": "Run other programs on your Mac", "files": "Read your files", "music": "See which song is playing",
-            "system": "See how busy your Mac is",
+            "system": "See how busy your Mac is", "recording": "Record your screen when you click",
         ][p] ?? p
     }
     static func symbol(_ permission: String) -> String {
-        ["network": "globe", "commands": "terminal", "files": "folder", "music": "music.note", "system": "cpu"][permission] ?? "questionmark"
+        ["network": "globe", "commands": "terminal", "files": "folder", "music": "music.note", "system": "cpu", "recording": "record.circle"][permission] ?? "questionmark"
     }
     var data: URL { HomeFolder.full("~/Library/Application Support/Kalon/\(id)") }
     /// Written by the bar, so not where the extension could put a link in its place.
@@ -45,12 +45,13 @@ struct Extension: Identifiable {
     }
 
     // MARK: what it may do
-    static let knownPermissions = ["network", "commands", "files", "music", "system"]
+    static let knownPermissions = ["network", "commands", "files", "music", "system", "recording"]
     private static let approvals = UserDefaults(suiteName: "dev.kalon.extensions")
     /// What the person agreed to. An update that asks for more has to ask again.
     var approved: Set<String> { Set(Self.approvals?.stringArray(forKey: id) ?? []) }
     func approve() { Self.approvals?.set(permissions, forKey: id) }
     func forgetApproval() { Self.approvals?.removeObject(forKey: id) }
+    static func mayRecord(_ id: String) -> Bool { approvals?.stringArray(forKey: id)?.contains("recording") == true }
 
     /// What it says instead of running, when it may not or cannot run yet.
     var missing: Feed? {

@@ -17,6 +17,7 @@ final class Child {
     }
     private let process = Process(), output = Pipe(), errors = Pipe(), input = Pipe()
     private(set) var began = Date()
+    var id: pid_t { process.processIdentifier }
     private var over = false, reading = 0, status: Int32?, ended: ((Int32) -> Void)?
 
     /// `heard` and `complained` get what it prints, and `ended` its exit status, all on the main queue. `nil` when it cannot start.
@@ -181,6 +182,7 @@ final class LineProcess {
 
     private let recipe: Child.Recipe, log: LogFile?, restarts: Bool, heard: (Data) -> Void
     var isRunning: Bool { child != nil }
+    var id: pid_t? { child?.id }
     private var child: Child?, buffer = Data(), failures = 0, wanted = false, flood = (since: Date(), bytes: 0)
     private static let longestLine = 4 << 20  // a cover picture fits
     private static let mostInTenSeconds = 24 << 20

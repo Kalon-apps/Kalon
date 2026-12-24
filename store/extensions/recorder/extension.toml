@@ -1,0 +1,76 @@
+name = "Screen recorder"
+version = "1.0.0"
+author = "Kalon"
+description = "Record the whole screen, a part of it or one window. A red dot and the time while it runs."
+icon = "record.circle"
+permissions = ["recording"]
+
+[[setting]]
+key = "resolution"
+name = "Resolution (original is lightest, smaller makes smaller files)"
+type = "choice"
+options = ["original", "1440p", "1080p", "720p"]
+default = "original"
+
+[[setting]]
+key = "quality"
+name = "Quality"
+type = "choice"
+options = ["small", "good", "best"]
+default = "good"
+
+[[setting]]
+key = "frames"
+name = "Frames each second (30 is lighter)"
+type = "choice"
+options = ["30", "60"]
+default = "30"
+
+[[setting]]
+key = "sound"
+name = "Sound (none is lightest)"
+type = "choice"
+options = ["none", "Mac", "microphone", "both"]
+default = "Mac"
+
+[[setting]]
+key = "format"
+name = "Format (H.264 plays everywhere, HEVC is smaller)"
+type = "choice"
+options = ["H.264", "HEVC"]
+default = "H.264"
+advanced = true
+
+[[setting]]
+key = "bitrate"
+name = "Exact bitrate in Mbit/s (0: by quality)"
+type = "number"
+min = 0
+max = 100
+step = 1
+default = 0
+advanced = true
+
+[[setting]]
+key = "folder"
+name = "Folder for recordings"
+type = "text"
+default = "~/Desktop"
+advanced = true
+
+[[setting]]
+key = "pointer"
+name = "Show the mouse pointer"
+type = "switch"
+default = true
+advanced = true
+
+[[setting]]
+key = "countdown"
+name = "Countdown in seconds"
+type = "number"
+min = 0
+max = 10
+step = 1
+default = 0
+advanced = true

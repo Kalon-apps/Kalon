@@ -138,7 +138,17 @@ class Widget: NSView {
         tint(1)
         clicked(at: spot)
     }
-    func clicked(at spot: NSPoint) { perform(action("click")) }
+    func clicked(at spot: NSPoint) {
+        // A script or an extension may name it for the moment, such as "stop". What the person set comes first.
+        if ["script", "extension"].contains(kind.name), style.option("click") as String? == nil, let feed = FeedSource.shared.feeds[name],
+            let click = feed.click
+        {
+            // By name only, never a command for the shell: nothing on the widget says what a click will do.
+            Actions.perform(click, by: .stranger, from: self, widget: name)
+        } else {
+            perform(action("click"))
+        }
+    }
     /// The person's own, from the widget, its group or [style]. Otherwise the widget's own menu.
     var rightClick: String { style.config.style(name, "right_click") as? String ?? "panel.widget" }
     override func rightMouseDown(with _: NSEvent) { perform(rightClick) }

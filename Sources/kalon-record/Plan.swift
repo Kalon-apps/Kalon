@@ -1,0 +1,94 @@
+import CoreGraphics
+import Foundation
+
+/// What was asked for: `kalon-record screen|region|window key=value …`. A word it does not know counts as the usual.
+struct Plan {
+    enum What: String { case screen, region, window }
+    var what = What.screen
+    /// Lines of the shorter side, or nil for the size it has.
+    var lines: Int?
+    var quality = "good", frames = 30, macSound = true, microphone = false, hevc = false
+    /// Megabits each second. 0: by quality.
+    var megabits = 0.0
+    var folder = "~/Desktop", pointer = true, countdown = 0
+    /// Where the last region is kept.
+    var remember: String?
+    /// Says on the screen that a recording starts: "outside" (another program asked) or "unseen" (no bar shows it).
+    var announce: String?
+    /// The program whose windows, the menu that is closing, stay out of the film's first second.
+    var without: pid_t?
+
+    init(_ words: [String]) {
+        for word in words {
+            let parts = word.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else {
+                what = What(rawValue: word) ?? what
+                continue
+            }
+            let value = parts[1]
+            let number = Double(value).flatMap { $0.isFinite ? $0 : nil }
+            switch parts[0] {
+            case "resolution": lines = ["1440p": 1440, "1080p": 1080, "720p": 720][value]
+            case "quality" where ["small", "good", "best"].contains(value): quality = value
+            case "frames": frames = value == "60" ? 60 : 30
+            case "sound":
+                macSound = value == "Mac" || value == "both"
+                microphone = value == "microphone" || value == "both"
+            case "format": hevc = value == "HEVC"
+            case "bitrate": megabits = min(max(number ?? 0, 0), 200)
+            case "folder" where !value.isEmpty: folder = value
+            case "pointer": pointer = value != "false"
+            case "countdown": countdown = Int(min(max(number ?? 0, 0), 60))
+            case "remember": remember = value
+            case "announce" where ["outside", "unseen"].contains(value): announce = value
+            case "without": without = pid_t(value)
+            default: break
+            }
+        }
+        // Whoever asked from outside cannot make it start unnoticed.
+        if announce == "outside" { countdown = max(countdown, 3) }
+    }
+
+    /// The size of the film for a picture of this many dots: never larger, shape kept, sides even.
+    /// H.264 takes at most 4096 a side, so a larger picture is made to fit.
+    func size(of source: CGSize) -> (width: Int, height: Int) {
+        var share = 1.0
+        if let lines { share = min(share, Double(lines) / min(source.width, source.height)) }
+        share = min(share, (hevc ? 8192 : 4096) / max(source.width, source.height))
+        func even(_ side: CGFloat) -> Int { max(2, Int(side * share / 2 + 0.001) * 2) }
+        return (even(source.width), even(source.height))
+    }
+
+    /// Bits each second. A screen stands still much of the time, and then far less is used than this allows.
+    func bits(_ width: Int, _ height: Int) -> Int {
+        if megabits > 0 { return Int(megabits * 1_000_000) }
+        let each = ["small": 0.03, "good": 0.07, "best": 0.15][quality] ?? 0.07
+        // Twice the frames do not need twice the room: each differs less from the one before.
+        let rate = frames == 60 ? 45.0 : 30
+        return max(500_000, Int(Double(width * height) * rate * each * (hevc ? 0.65 : 1)))
+    }
+
+    /// "Recording 2026-12-25 at 02.40.11.mov" in the folder. Never one that is already there.
+    func newFile(at date: Date = Date()) throws -> URL {
+        let directory = URL(fileURLWithPath: (folder as NSString).expandingTildeInPath, isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isFolder), isFolder.boolValue,
+            FileManager.default.isWritableFile(atPath: directory.path)
+        else { throw Problem("The film cannot be saved in \(folder).") }
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let name = "Recording \(stamp.string(from: date))"
+        for number in 1...99 {
+            let file = directory.appendingPathComponent("\(name)\(number == 1 ? "" : " \(number)").mov")
+            if !FileManager.default.fileExists(atPath: file.path) { return file }
+        }
+        throw Problem("There are too many films of this moment already.")
+    }
+}
+
+struct Problem: LocalizedError {
+    let errorDescription: String?
+    init(_ what: String) { errorDescription = what }
+}

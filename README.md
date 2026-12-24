@@ -7,7 +7,7 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 - **The bar** sits at any edge of the screen, and there can be several. What is on it, and how it looks, is up to you.
 - **Panels** open from it: sound, network, Bluetooth, battery, calendar, notifications, wallpapers and more.
 - **Colours** come from the wallpaper or from a palette. Your terminal, editor and other apps can follow them.
-- **Extensions** add to it: weather, a timer, a to-do list, lyrics, world clock. You can write your own in Lua.
+- **Extensions** add to it: weather, a timer, a screen recorder, a to-do list, lyrics, world clock. You can write your own in Lua.
 
 ## Build and install
 
@@ -32,7 +32,8 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 | Permission | What for |
 | --- | --- |
 | Accessibility | other apps' menu bar icons, the volume and brightness keys, notifications |
-| Screen Recording | pictures of those menu bar icons |
+| Screen Recording | pictures of those menu bar icons, and screen recordings |
+| Microphone | your voice in a screen recording, only when you choose it |
 | Bluetooth | the devices in the bar |
 | Location | the name of the Wi-Fi network, which macOS gives only with it |
 | Audio recording | the volume of a single app; nothing is recorded |
@@ -49,6 +50,18 @@ Settings, Internet Accounts, with Calendars switched on. For holidays, choose Ca
 calendar**, or File, **New Holiday Calendar** for another country. The next meeting beside the clock is off until you switch it on.
 macOS gives the permission to the program that started Kalon: open it from Applications, or switch on **Start when you log in**,
 rather than with `run.sh`, where your terminal would be the one asking.
+
+## Screen recording
+
+Switch on **Screen recorder** in Kalon Settings, Extensions. Its button records the whole screen, a part of it or one window;
+a red dot and the time show while it does, and a click on them stops. Films go to the Desktop unless you choose another folder.
+Everything on the screen is in them, notifications too. With sound **both**, your Mac and your voice are two tracks in the film;
+some web players play only the first, and **Make smaller** mixes them into one. A smaller resolution makes a smaller file but
+does not spare the Mac, which then has to scale every picture.
+
+While the recorder is on, any program on your Mac can start it with `kalon do record.screen` (the launcher's command does).
+Such a start never goes unnoticed: it counts down for at least three seconds with words on the screen, and a click on them
+cancels it. When no bar is in sight (hidden, or behind a full screen), a start of your own says so on the screen for a moment.
 
 ## App colours
 
