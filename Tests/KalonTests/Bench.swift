@@ -9,6 +9,7 @@ enum Project {
     static let store = folder.appendingPathComponent("store")
     /// The tests run outside the app, so they say where the lists of settings are. Whoever comes first reads them for all.
     static let ready: Bool = {
+        signal(SIGPIPE, SIG_IGN)  // as in the app: a helper that stops listening must not end the tests
         HomeFolder.path = UsingTheHomeFolder.nowhere
         LauncherApp.home = URL(fileURLWithPath: UsingTheHomeFolder.nowhere + "/launcher")
         if FileManager.default.fileExists(atPath: builtLauncher.path) { LauncherApp.app = builtLauncher }
