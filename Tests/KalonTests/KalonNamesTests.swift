@@ -339,6 +339,18 @@ extension UsingTheHomeFolder {
             #expect(home.text(".config/zed/themes/kalon.json") == "{\"name\":\"Noctalia Dark\"}")
             #expect(run(["zed"]) == [] && home.text(".config/zed/settings.json")?.contains("\"Kalon Dark\"") == true)
         }
+        @Test func aTemplateOfOnesOwnIsNotReplaced() throws {
+            defer { finish() }
+            home.write(##"{"vaults":{"a":{"path":"\##(home.folder.path)/v"}}}"##, to: "Library/Application Support/obsidian/obsidian.json")
+            home.write("{}", to: "v/.obsidian/appearance.json")
+            home.write(
+                "[obsidian]\nname = \"Obsidian\"\nneeds = \"~/v/.obsidian\"\nfiles = [{ from = \"obsidian.css\", to = \"~/v/.obsidian/snippets/matugen.css\" }]\n",
+                to: "themes/obsidian/app.toml")
+            home.write("mine {}", to: "themes/obsidian/obsidian.css")
+            #expect(run(["obsidian"]) == [])
+            #expect(home.text("themes/obsidian/obsidian.css") == "mine {}")
+            #expect(home.text("v/.obsidian/themes/Kalon/theme.css")?.contains("--") == true)
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")

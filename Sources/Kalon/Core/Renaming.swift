@@ -115,10 +115,7 @@ struct Renaming {
         if !added.isEmpty {
             for var one in (ours["files"] as? [Any] ?? []).compactMap({ $0 as? Table }) {
                 guard let from = one["from"] as? String else { continue }
-                // A template that is still in use keeps its name.
-                let name = kept.contains { ($0 as? Table)?["from"] as? String == from } ? "\(ThemeName.file)-\(from)" : from
-                one["from"] = name
-                try Data(contentsOf: shipped.appendingPathComponent(from)).write(to: folder.appendingPathComponent(name), options: .atomic)
+                one["from"] = try Self.place(from, of: shipped, in: folder)
                 kept.append(one)
             }
             for key in ["needs", "values", "tip"] { table[key] = ours[key] }
@@ -140,6 +137,16 @@ struct Renaming {
             try file.write("[\(TomlEdit.name(id))]\n" + table.keys.sorted().map { "\(TomlEdit.name($0)) = \(TomlEdit.literal(table[$0]!))\n" }.joined(), over: text)
         }
         return old
+    }
+
+    /// A shipped file beside the person's format. A file of the same name that says something else is theirs and
+    /// stays as it is: the shipped one then takes another name. Returns the name.
+    private static func place(_ file: String, of shipped: URL, in folder: URL) throws -> String {
+        let data = try Data(contentsOf: shipped.appendingPathComponent(file))
+        let there = try? Data(contentsOf: folder.appendingPathComponent(file))
+        let name = there == nil || there == data ? file : "\(ThemeName.file)-\(file)"
+        try data.write(to: folder.appendingPathComponent(name), options: .atomic)
+        return name
     }
 
     // MARK: after they are written
