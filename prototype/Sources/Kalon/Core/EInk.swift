@@ -28,11 +28,14 @@ enum EInk {
     /// How bright the eye finds a colour, on a curve like that of an e-ink screen, between charcoal and cream.
     static func ink(_ hex: String) -> String {
         guard let c = Theme.hex(hex) else { return hex }
-        let bright = 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent
+        let page = ink(bright: 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent)
+        return "#" + page.map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined()
+    }
+    /// Red, green and blue, each from 0 to 1.
+    static func ink(bright: Double) -> [Double] {
         let curved = smooth(0.08, 0.92, pow(bright, 1.2))
         let lifted = min(1, curved + smooth(0.3, 0.5, curved) * (1 - smooth(0.5, 0.7, curved)) * 0.1)
-        return "#"
-            + zip([0.10, 0.10, 0.12], [0.94, 0.92, 0.86]).map { String(format: "%02x", Int((($0 + ($1 - $0) * lifted) * 255).rounded())) }.joined()
+        return zip([0.10, 0.10, 0.12], [0.94, 0.92, 0.86]).map { $0 + ($1 - $0) * lifted }
     }
     private static func smooth(_ from: Double, _ to: Double, _ x: Double) -> Double {
         let t = min(1, max(0, (x - from) / (to - from)))

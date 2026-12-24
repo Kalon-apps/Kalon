@@ -120,7 +120,7 @@ struct NoteRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
             Group {
-                if let path = note.path {
+                if let path = note.path ?? OwnPicture.path(of: note.app) {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable()
                 } else {
                     Symbol(name: "bell.fill", size: 15).frame(maxWidth: .infinity, maxHeight: .infinity).background(

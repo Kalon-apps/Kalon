@@ -7,6 +7,7 @@ log=$(mktemp); if ! swift build -c release > "$log" 2>&1; then grep error: "$log
 bin=.build/release; v=vendor/mediaremote-adapter
 # Reads what is playing. BSD licence, always this exact version.
 [ -d $v ] || { git clone -q https://github.com/ungive/mediaremote-adapter $v && git -C $v checkout -q ca788dc4375c50433e64c7891a8002eda2018a3d; } || { echo "Could not download mediaremote-adapter"; exit 1; }
+number=$(git rev-list --count HEAD 2>/dev/null || echo 1); commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
 plist() { # folder, identifier, name, extra
   cat > "$1/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -14,14 +15,17 @@ plist() { # folder, identifier, name, extra
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$3</string>
 <key>CFBundleExecutable</key><string>kalon</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.0.3</string><key>NSHighResolutionCapable</key><true/>$4
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleShortVersionString</key><string>0.0.3</string><key>CFBundleVersion</key><string>$number</string><key>KalonCommit</key><string>$commit</string>
+<key>NSHighResolutionCapable</key><true/>$4
 </dict></plist>
 P
 }
 bar="build/Kalon.app"; app="build/Kalon Settings.app"
 mkdir -p "$bar/Contents/MacOS" "$bar/Contents/Resources" "$app/Contents/MacOS" "$app/Contents/Resources"
-for a in "$bar" "$app"; do cp $bin/kalon "$a/Contents/MacOS/kalon"; cp Resources/settings.toml Resources/launcher.toml "$a/Contents/Resources/"; done
-cp $bin/kalon-lua $bin/kalon-shrink "$bar/Contents/MacOS/"
+for a in "$bar" "$app"; do cp $bin/kalon "$a/Contents/MacOS/kalon"; cp Resources/settings.toml Resources/launcher.toml Resources/AppIcon.icns "$a/Contents/Resources/"; done
+cp $bin/kalon-lua $bin/kalon-shrink "$bar/Contents/MacOS/"; cp Sources/kalon-lua/LUA-LICENSE.txt "$bar/Contents/Resources/"
+rm -rf "$app/Contents/Resources/marks"; cp -R Resources/marks "$app/Contents/Resources/marks"
 rm -rf "$app/Contents/Resources/store"; cp -R store "$app/Contents/Resources/store"
 fw="$bar/Contents/Resources/MediaRemoteAdapter.framework"
 if [ ! -e "$fw/MediaRemoteAdapter" ]; then
