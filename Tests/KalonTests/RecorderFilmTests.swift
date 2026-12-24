@@ -238,6 +238,35 @@ import Testing
         view.keyDown(with: key(53))
         #expect(got == [CGRect(x: 100, y: 200, width: 200, height: 400)] && left == 1)
     }
+    /// A display can be smaller than when the frame was drawn on it, and nothing may be left of the frame.
+    @Test func aFrameThatNoLongerFitsIsDropped() {
+        let view = PickView(.region, frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        for gone in [CGRect(x: 900, y: 100, width: 300, height: 200), CGRect(x: 100, y: 700, width: 300, height: 200), CGRect(x: 790, y: 100, width: 300, height: 200)] {
+            view.restore(gone)
+            #expect(view.box == nil, "\(gone)")
+        }
+        view.restore(CGRect(x: 700, y: 100, width: 300, height: 200))  // counted from the top
+        #expect(view.box == CGRect(x: 700, y: 300, width: 100, height: 200))
+    }
+    @Test func returnTakesNoFrameTooSmallToSee() {
+        let view = PickView(.region, frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        var got = 0
+        view.picked = { _, _ in got += 1 }
+        view.drag(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 105, y: 300))  // the button is still down
+        view.keyDown(with: key(36))
+        #expect(got == 0)
+    }
+    /// The words that cancel a recording are clicked while another program is in front, so the first click must count.
+    @Test func theFirstClickOnTheWordsCounts() throws {
+        var clicked = 0
+        let words = Notice.pill("Click here to cancel.") { clicked += 1 }
+        let inside = try #require(words.hitTest(NSPoint(x: 6, y: 19)))  // beside the letters too
+        #expect(inside.acceptsFirstMouse(for: nil))
+        let press = NSEvent.mouseEvent(
+            with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        inside.mouseDown(with: press)
+        #expect(clicked == 1)
+    }
     @Test func pointingTakesTheWindowUnderThePointer() {
         let view = PickView(.window, frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         view.under = { $0.x < 400 ? (7, CGRect(x: 10, y: 10, width: 300, height: 200)) : nil }

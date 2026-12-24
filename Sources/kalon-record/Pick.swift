@@ -27,6 +27,11 @@ final class PickView: NSView {
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways], owner: self))
     }
 
+    /// The last region, given as the display counts. Where the display has since become smaller there may be nothing of it left.
+    func restore(_ part: CGRect) { box = Self.usable(flipped(part, in: bounds.height).intersection(bounds)) }
+    /// A frame too small to see is none.
+    private static func usable(_ box: CGRect) -> CGRect? { !box.isNull && box.width >= 16 && box.height >= 16 ? box : nil }
+
     override func mouseMoved(with event: NSEvent) { point(at: convert(event.locationInWindow, from: nil)) }
     override func mouseExited(with _: NSEvent) { if mode == .window { box = nil } }
     func point(at spot: CGPoint) {
@@ -54,12 +59,12 @@ final class PickView: NSView {
     override func mouseUp(with _: NSEvent) {
         from = nil
         if mode == .window, let window_ { picked(box, window_) }
-        if let box, mode == .region, box.width < 16 || box.height < 16 { self.box = nil }  // a click, not a frame
+        if mode == .region { box = box.flatMap(Self.usable) }  // a click, not a frame
     }
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
         case 53: left()  // Esc
-        case 36, 76: if mode == .region, let box { picked(box, nil) }  // Return
+        case 36, 76: if mode == .region, let box = box.flatMap(Self.usable) { picked(box, nil) }  // Return
         default: break
         }
     }
@@ -142,7 +147,7 @@ final class Picker {
         for screen in NSScreen.screens {
             guard let display = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID else { continue }
             let view = PickView(mode, frame: CGRect(origin: .zero, size: screen.frame.size))
-            if mode == .region, let last, last.0 == display { view.box = flipped(last.1, in: screen.frame.height).intersection(view.bounds) }
+            if mode == .region, let last, last.0 == display { view.restore(last.1) }
             view.under = { Self.window(at: $0, on: display, height: screen.frame.height) }
             view.began = { views.forEach { $0.box = nil } }
             view.left = { [weak self] in self?.close(nil) }
