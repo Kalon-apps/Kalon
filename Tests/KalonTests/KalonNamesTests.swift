@@ -218,9 +218,9 @@ extension UsingTheHomeFolder {
         /// Moving one app leaves the other chosen ones on.
         @Test func oneAppMovingSwitchesNoOtherOff() throws {
             defer { finish() }
+            oldZed(ours)
             home.write("theme = old\n", to: ".config/ghostty/config")
             #expect(run(["ghostty"]) == [])
-            oldZed(ours)
             var told: [String] = []
             #expect(
                 run(["ghostty", "zed"]) {
