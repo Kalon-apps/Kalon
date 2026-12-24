@@ -89,7 +89,7 @@ struct EventDays {
         func same(_ event: CalendarEvent) -> String? { event.uid.isEmpty ? nil : "\(event.uid) \(event.start.timeIntervalSince1970)" }
         // Answering in one calendar counts for the copy in the other.
         let no = Set(wanted.filter { $0.declined || $0.cancelled }.compactMap(same))
-        var all: [DayEvent] = [], place: [String: Int] = [:]
+        var all: [DayEvent] = [], place: [String: [Int]] = [:], uids: [Int: String] = [:]
         // macOS gives them in no fixed order, and which copy stays must not depend on it.
         for event in wanted.sorted(by: { ($0.start, $0.calendar) < ($1.start, $1.calendar) })
         where !event.declined && !event.cancelled && !(same(event).map(no.contains) ?? false) {
@@ -99,11 +99,17 @@ struct EventDays {
                 id: "\(event.id) \(event.start.timeIntervalSince1970)", event: event, title: title.isEmpty ? "No title" : title, color: info.color,
                 holiday: info.holidays)
             let key = "\(title.lowercased())\n\(event.start.timeIntervalSince1970)\n\(event.end.timeIntervalSince1970)\n\(event.allDay)"
-            guard let at = place[key] else {
-                place[key] = all.count
+            // Two that each say which event they are, and say two different ones, are two meetings. A holiday is one day off.
+            let at = place[key]?.first { at in
+                all[at].holiday || item.holiday || event.uid.isEmpty || uids[at].map { $0 == event.uid } ?? true
+            }
+            guard let at else {
+                place[key, default: []].append(all.count)
+                if !event.uid.isEmpty { uids[all.count] = event.uid }
                 all.append(item)
                 continue
             }
+            if uids[at] == nil, !event.uid.isEmpty { uids[at] = event.uid }
             // A holiday stays a holiday; otherwise the copy that can be joined is kept.
             if !all[at].holiday, item.holiday || (all[at].link == nil && item.link != nil) { all[at] = item }
         }

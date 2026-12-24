@@ -108,6 +108,21 @@ enum Made {
         ])
         #expect(titles(found, "2026-03-02") == ["Interview"])
     }
+    /// Two meetings that only look alike keep their two ways in. A holiday from two calendars is still one day off.
+    @Test func twoMeetingsOfOneNameAreTwo() {
+        let found = days([
+            Made.event("Sync", "2026-03-02 10:00", "2026-03-02 11:00") { $0.uid = "one"; $0.url = "https://zoom.us/j/1" },
+            Made.event("Sync", "2026-03-02 10:00", "2026-03-02 11:00", in: "home") { $0.uid = "two"; $0.url = "https://zoom.us/j/2" },
+            Made.event("Sync", "2026-03-02 10:00", "2026-03-02 11:00", in: "more"),  // says nothing about which it is
+            Made.event("Sync", "2026-03-02 10:00", "2026-03-02 11:00", in: "club") { $0.uid = "two" },
+        ])
+        #expect(found.on(Made.at("2026-03-02")).map { $0.link?.url.lastPathComponent }.sorted { ($0 ?? "") < ($1 ?? "") } == ["1", "2"])
+        let feast = days([
+            Made.event("Feast", "2026-03-02 00:00", "2026-03-02 23:59", in: "feasts") { $0.allDay = true; $0.uid = "a" },
+            Made.event("Feast", "2026-03-02 00:00", "2026-03-02 23:59", in: "home") { $0.allDay = true; $0.uid = "b" },
+        ])
+        #expect(feast.on(Made.at("2026-03-02")).count == 1)
+    }
     @Test func aHolidayStaysOneWhateverComesFirst() {
         let pair = [Made.allDay("Feast", "2026-03-02", in: "home"), Made.allDay("Feast", "2026-03-02", in: "feasts")]
         for events in [pair, pair.reversed()] {
