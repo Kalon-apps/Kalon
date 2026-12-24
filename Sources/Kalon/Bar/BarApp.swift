@@ -281,6 +281,9 @@ extension BarApp: Bridge {
         case .next: if let name = SavedBars(file).next { change(.use(name)) }
         case .wallpaper: wallpapers.next()
         case .awake: AwakeSource.toggle()
+        case .recordToggle, .recordScreen, .recordRegion, .recordWindow, .recordStop, .recordOpen, .recordShow, .recordCopy, .recordShrink:
+            Recorder.shared.willStart = { [weak self] in self?.panels.close() }
+            Recorder.shared.obey(String(order.rawValue.dropFirst("record".count)).lowercased(), config)
         case .lid:
             LidSource.shared.toggle()
             listen()  // it has to know the battery

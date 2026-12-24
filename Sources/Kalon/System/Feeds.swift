@@ -14,6 +14,8 @@ struct Feed {
     var seconds: Double?
     /// Moving bars in place of the text, on a bar at the side of the screen, and as the icon named "wave". false: they stand still.
     var wave: Bool?
+    /// What a click on the widget does, in place of opening its panel.
+    var click: String?
     /// Only a command the person wrote into their own settings may have buttons that run commands.
     var trusted = false
 
@@ -23,7 +25,7 @@ struct Feed {
         self.color = color
         self.panel = panel
     }
-    /// Plain text, or JSON: { "text", "icon", "color", "seconds", "wave", "panel": [{ "type": "text | note | button | check | switch | input | slider | progress", ... }] }
+    /// Plain text, or JSON: { "text", "icon", "color", "click", "seconds", "wave", "panel": [{ "type": "text | note | button | check | switch | input | slider | progress", ... }] }
     init(_ data: Data, trusted: Bool = false, links: Bool = true) {
         self.trusted = trusted
         let whole = try? JSONSerialization.jsonObject(with: data)
@@ -37,6 +39,7 @@ struct Feed {
         icon = json["icon"] as? String
         seconds = (json["seconds"] as? Double).flatMap { $0 > 0 && $0 < 3600 ? $0 : nil }
         wave = json["wave"] as? Bool
+        click = (json["click"] as? String).flatMap { $0.isEmpty || $0.count > 200 || (!links && $0.hasPrefix("link.")) ? nil : $0 }
         color = (json["color"] as? String).flatMap { Theme.isColor($0) ? $0 : nil }
         panel = Array((json["panel"] as? [Table] ?? []).prefix(60)).filter(JSONSerialization.isValidJSONObject)
         if !links { panel.removeAll { ($0["action"] as? String)?.hasPrefix("link.") == true } }

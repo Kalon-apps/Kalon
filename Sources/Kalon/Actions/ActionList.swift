@@ -95,6 +95,18 @@ extension Actions {
         },
     ]
 
+    static let recording = [
+        record(.recordToggle, "record.toggle", "Record the screen, or stop", "record.circle", "screen recording video", launcher: false),
+        record(.recordScreen, "record.screen", "Record the whole screen", "record.circle", "screen recording video", launcher: false),
+        record(.recordRegion, "record.region", "Record a part of the screen", "rectangle.dashed.badge.record", "screen recording video region area"),
+        record(.recordWindow, "record.window", "Record a window", "macwindow.badge.plus", "screen recording video"),
+        record(.recordStop, "record.stop", "Stop recording", "stop.circle", "screen recording video finish"),
+        record(.recordOpen, "record.open", "Open the last recording", listed: false, launcher: false),
+        record(.recordShow, "record.show", "Show the last recording in its folder", listed: false, launcher: false),
+        record(.recordCopy, "record.copy", "Copy the last recording", listed: false, launcher: false),
+        record(.recordShrink, "record.shrink", "Make the last recording smaller", listed: false, launcher: false),
+    ]
+
     static let notes = [
         Action(name: "notifications.quiet", title: "Do not disturb on or off", symbol: "bell.slash", words: "dnd focus mode silence mute notifications") {
             Bridges.current.note(.quiet(!NoteSource.shared.quiet), nil)
@@ -218,6 +230,12 @@ extension Actions {
         Action(name: "panel." + name, title: title, symbol: symbol, words: words, launcher: launcher) {
             Bridges.current.openPanel(name, from: nil, widget: nil)
         }
+    }
+    private static func record(
+        _ order: BarOrder, _ name: String, _ title: String, _ symbol: String = "record.circle", _ words: String = "", listed: Bool = true,
+        launcher: Bool = true
+    ) -> Action {
+        Action(name: name, title: title, symbol: symbol, words: words, listed: listed, launcher: launcher) { Bridges.current.bar(order) }
     }
     /// The launcher finds the pages of System Settings by itself.
     private static func page(_ name: String, _ title: String, _ id: String) -> Action {

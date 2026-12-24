@@ -24,7 +24,7 @@ P
 bar="build/Kalon.app"; app="build/Kalon Settings.app"
 mkdir -p "$bar/Contents/MacOS" "$bar/Contents/Resources" "$app/Contents/MacOS" "$app/Contents/Resources"
 for a in "$bar" "$app"; do cp $bin/kalon "$a/Contents/MacOS/kalon"; cp Resources/settings.toml Resources/launcher.toml Resources/AppIcon.icns "$a/Contents/Resources/"; done
-cp $bin/kalon-lua $bin/kalon-shrink "$bar/Contents/MacOS/"; cp Sources/kalon-lua/LUA-LICENSE.txt store/palettes/NOCTALIA-LICENSE.txt "$bar/Contents/Resources/"
+cp $bin/kalon-lua $bin/kalon-shrink $bin/kalon-record "$bar/Contents/MacOS/"; cp Sources/kalon-lua/LUA-LICENSE.txt store/palettes/NOCTALIA-LICENSE.txt "$bar/Contents/Resources/"
 rm -rf "$app/Contents/Resources/marks"; cp -R Resources/marks "$app/Contents/Resources/marks"
 rm -rf "$app/Contents/Resources/store"; cp -R store "$app/Contents/Resources/store"
 fw="$bar/Contents/Resources/MediaRemoteAdapter.framework"
@@ -40,6 +40,7 @@ plist "$bar" dev.kalon.Kalon Kalon '<key>LSUIElement</key><true/>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Shows your Bluetooth devices in the bar.</string>
 <key>NSLocationWhenInUseUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>
 <key>NSAudioCaptureUsageDescription</key><string>macOS counts changing the volume of one app as recording it. Kalon keeps and sends nothing.</string>
+<key>NSMicrophoneUsageDescription</key><string>Only for screen recordings with your voice, when you choose that.</string>
 <key>NSAppleEventsUsageDescription</key><string>Lets the session menu ask macOS to log out, restart or shut down.</string>
 <key>NSLocationUsageDescription</key><string>macOS needs this to reveal the Wi-Fi network name.</string>'
 plist "$app" dev.kalon.Settings "Kalon Settings" ''

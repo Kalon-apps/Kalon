@@ -140,7 +140,7 @@ final class ExtensionFeeder: Feeder {
     }
     func stop() { process.stop() }
     /// Facts an extension can ask to be told, by the permission it needs for them.
-    static let sources: [String: Source] = ["music": MusicSource.shared, "system": SystemSource.shared]
+    static let sources: [String: Source] = ["music": MusicSource.shared, "system": SystemSource.shared, "recording": Recorder.shared]
     func heard(_ source: Source) { for name in ext.permissions where Self.sources[name] === source { tell(name) } }
     private func tell(_ name: String) {
         guard ext.missing == nil else { return }
@@ -162,6 +162,7 @@ final class ExtensionFeeder: Feeder {
                     "processor": now.processor, "memory": now.memory, "memory_used": Double(now.memoryUsed), "memory_total": Double(SystemSource.memory),
                     "disk": now.disk, "disk_free": Double(now.diskFree), "down": now.down, "up": now.up,
                 ] as Table)
+        case "recording": send("recording", Recorder.shared.message)
         default: break
         }
     }
