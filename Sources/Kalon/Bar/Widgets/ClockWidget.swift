@@ -2,7 +2,10 @@ import Foundation
 
 enum ClockKind: WidgetKind {
     static let name = "clock", needs: [Source] = [ClockSource.shared], clicks = ["click": "panel.calendar"]
-    static func needs(_: String, _ config: Config) -> [Source] { CalendarSettings(config).next ? needs + [NextMeetingSource.shared] : needs }
+    /// Asked at every change of every source, so it looks at the two switches only.
+    static func needs(_: String, _ config: Config) -> [Source] {
+        config.flag("calendar", "next") && config.flag("calendar", "events") ? needs + [NextMeetingSource.shared] : needs
+    }
 
     static func content(_ style: Style) -> WidgetContent? {
         let now = DateFormatter()
