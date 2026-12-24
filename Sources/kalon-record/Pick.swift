@@ -97,7 +97,7 @@ final class PickView: NSView {
             string: words, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white])
         let size = text.size()
         let pill = CGSize(width: size.width + 24, height: size.height + 12)
-        var spot = CGPoint(x: bounds.midX - pill.width / 2, y: bounds.maxY - pill.height - 80)
+        var spot = CGPoint(x: bounds.midX - pill.width / 2, y: bounds.maxY - pill.height - 44)  // near the top, clear of most windows
         if mode == .region, let box {
             spot = CGPoint(x: box.midX - pill.width / 2, y: box.minY - pill.height - 10)
             if spot.y < 8 { spot.y = box.minY + 10 }
