@@ -31,6 +31,12 @@ import Testing
         #expect(bits("bitrate=7.5") == 7_500_000 && bits("bitrate=7.5", "quality=small") == 7_500_000)
         #expect(Plan([]).bits(16, 16) == 500_000)
     }
+    /// On any drive but the Mac's own, macOS answers 0 to how much room there is for important things.
+    @Test func anExternalDriveIsNotFull() {
+        #expect(Recording.room(important: 0, plain: 400_000_000_000) == 400_000_000_000)
+        #expect(Recording.room(important: 500, plain: 100) == 500, "what macOS would clear away counts")
+        #expect(Recording.room(important: nil, plain: nil) == .max, "unknown is not full")
+    }
     @Test func aFilmNeverWritesOverAnother() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-film-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

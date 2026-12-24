@@ -92,8 +92,14 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
         watch = timer
     }
     static func room(beside file: URL) -> Int64 {
-        let values = try? file.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage ?? .max
+        let values = try? file.deletingLastPathComponent().resourceValues(forKeys: [
+            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
+        ])
+        return room(important: values?.volumeAvailableCapacityForImportantUsage, plain: values?.volumeAvailableCapacity)
+    }
+    /// Whichever says more: macOS answers 0 for important things on other drives, and on its own counts what it can clear away.
+    static func room(important: Int64?, plain: Int?) -> Int64 {
+        [important, plain.map(Int64.init)].compactMap { $0 }.max() ?? .max
     }
 
     func stream(_: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
