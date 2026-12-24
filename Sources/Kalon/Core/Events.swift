@@ -1,0 +1,179 @@
+import Foundation
+
+/// Meetings and holidays as Kalon sees them, whoever they come from. Nothing of an event is ever written to a log or a file.
+struct CalendarInfo: Equatable, Identifiable {
+    let id: String, title: String, account: String
+    /// "#rrggbb"
+    let color: String
+    var holidays = false
+
+    /// macOS does not say which calendars hold holidays. They are recognised by their name, and nobody can write into them.
+    static func holidays(title: String, writable: Bool) -> Bool {
+        let words = ["holiday", "feiertag", "jours fériés", "festiv", "vacances", "dias feriados", "feriados", "helgdag", "helligdag", "feestdagen", "祝日"]
+        return !writable && words.contains { title.lowercased().contains($0) }
+    }
+}
+
+struct CalendarEvent: Equatable {
+    var id: String, calendar: String, title: String
+    var start: Date, end: Date
+    var allDay = false
+    var place = "", notes = "", url = ""
+    var declined = false, cancelled = false
+    /// The address that shows it in the calendar app. Empty when there is none.
+    var opens = ""
+}
+
+/// Whether macOS lets Kalon read the calendars.
+enum EventAccess: Equatable { case allowed, notAsked, refused }
+
+/// Titles and places come from strangers: one line, nothing that turns the text around, and not without end.
+func calmText(_ text: String, most: Int = 200) -> String {
+    let marks = CharacterSet.controlCharacters.union(.newlines).union(CharacterSet(charactersIn: "\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}"))
+    let plain = String(String.UnicodeScalarView(text.unicodeScalars.prefix(most * 2).map { marks.contains($0) ? " " : $0 }))
+    return String(plain.split(separator: " ").joined(separator: " ").prefix(most))
+}
+
+/// One event as it is shown.
+struct DayEvent: Identifiable {
+    let id: String
+    var event: CalendarEvent
+    let title: String, color: String, holiday: Bool
+    let link: MeetingLink?
+}
+
+/// The events of a stretch of days, sorted once, so that looking at a day costs nothing.
+struct EventDays {
+    private var days: [Date: [DayEvent]] = [:]
+    let calendar: Calendar
+
+    init(
+        _ events: [CalendarEvent], _ calendars: [CalendarInfo], leftOut: Set<String>, holidays: Bool, from: Date, count: Int, calendar: Calendar
+    ) {
+        self.calendar = calendar
+        let first = calendar.startOfDay(for: from)
+        guard let last = calendar.date(byAdding: .day, value: count, to: first) else { return }
+        for item in Self.shown(events, calendars, leftOut: leftOut, holidays: holidays) where item.event.start < last && item.event.end >= first {
+            var day = calendar.startOfDay(for: max(item.event.start, first))
+            while day < last && (day < item.event.end || day == calendar.startOfDay(for: item.event.start)) {
+                days[day, default: []].append(item)
+                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                day = next
+            }
+        }
+        for (day, list) in days {
+            days[day] = list.sorted { a, b in
+                let whole = (covers(a.event, day), covers(b.event, day))
+                if a.holiday != b.holiday { return a.holiday }
+                if whole.0 != whole.1 { return whole.0 }
+                if !whole.0, a.event.start != b.event.start { return a.event.start < b.event.start }
+                return a.title.localizedStandardCompare(b.title) == .orderedAscending
+            }
+        }
+    }
+
+    /// What is to be seen: from calendars that are there and wanted, each thing once, without what was declined or called off.
+    static func shown(_ events: [CalendarEvent], _ calendars: [CalendarInfo], leftOut: Set<String>, holidays: Bool) -> [DayEvent] {
+        let known = Dictionary(calendars.map { ($0.id, $0) }) { first, _ in first }
+        var all: [DayEvent] = [], place: [String: Int] = [:]
+        for var event in events {
+            guard let info = known[event.calendar], !leftOut.contains(info.id), holidays || !info.holidays else { continue }
+            let title = calmText(event.title)
+            let key = "\(title.lowercased())\n\(event.start.timeIntervalSince1970)\n\(event.end.timeIntervalSince1970)\n\(event.allDay)"
+            let link = MeetingLink.find(url: event.url, place: event.place, notes: event.notes)
+            if let at = place[key] {
+                // Answering in one calendar counts for the copy in the other.
+                event.declined = event.declined || all[at].event.declined
+                event.cancelled = event.cancelled || all[at].event.cancelled
+                if all[at].link == nil, link != nil {
+                    all[at] = DayEvent(id: all[at].id, event: event, title: all[at].title, color: all[at].color, holiday: all[at].holiday, link: link)
+                } else {
+                    all[at].event.declined = event.declined
+                    all[at].event.cancelled = event.cancelled
+                }
+                continue
+            }
+            place[key] = all.count
+            all.append(
+                DayEvent(
+                    id: "\(event.id) \(event.start.timeIntervalSince1970)", event: event, title: title.isEmpty ? "No title" : title, color: info.color,
+                    holiday: info.holidays, link: link))
+        }
+        return all.filter { !$0.event.declined && !$0.event.cancelled }
+    }
+
+    func on(_ day: Date) -> [DayEvent] { days[calendar.startOfDay(for: day)] ?? [] }
+    func holiday(_ day: Date) -> String? {
+        let names = on(day).filter(\.holiday).map(\.title)
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+    /// The colours of the calendars that have something on this day, three at most.
+    func dots(_ day: Date) -> [String] {
+        var found: [String] = []
+        for item in on(day) where !item.holiday && !found.contains(item.color) {
+            found.append(item.color)
+            if found.count == 3 { break }
+        }
+        return found
+    }
+
+    private func covers(_ event: CalendarEvent, _ day: Date) -> Bool {
+        let start = calendar.startOfDay(for: day)
+        guard let next = calendar.date(byAdding: .day, value: 1, to: start) else { return event.allDay }
+        return event.allDay || (event.start <= start && event.end >= next)
+    }
+    private func clock(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = calendar.timeZone
+        style.locale = calendar.locale ?? .current
+        return parts.hour == nil ? "" : date.formatted(style)
+    }
+    /// When it is, as far as this day is concerned.
+    func when(_ item: DayEvent, on day: Date) -> String {
+        let event = item.event
+        if covers(event, day) { return "All day" }
+        let start = calendar.startOfDay(for: day)
+        let next = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        if event.start < start { return "until " + clock(event.end) }
+        if event.end > next { return "from " + clock(event.start) }
+        return event.end > event.start ? clock(event.start) + " – " + clock(event.end) : clock(event.start)
+    }
+    /// "now" for what is going on, "next" for the first that is still to come. All-day ones are neither.
+    func marks(_ now: Date) -> [String: String] {
+        var marks: [String: String] = [:], next: Date?
+        for item in on(now) where !item.holiday && !covers(item.event, now) {
+            if item.event.start <= now {
+                if item.event.end > now { marks[item.id] = "now" }
+            } else if next == nil || item.event.start == next {
+                next = item.event.start
+                marks[item.id] = "next"
+            }
+        }
+        return marks
+    }
+}
+
+/// The meeting that the bar says beside the clock.
+struct NextMeeting: Equatable {
+    let title: String, start: Date
+    /// It stays this long after it began.
+    static let stays = 5.0 * 60
+
+    static func of(_ events: [CalendarEvent], _ calendars: [CalendarInfo], leftOut: Set<String>, now: Date, lead: Int) -> NextMeeting? {
+        let meetings = EventDays.shown(events, calendars, leftOut: leftOut, holidays: false).filter {
+            let event = $0.event
+            return !event.allDay && event.end.timeIntervalSince(event.start) < 86400 && event.start > now.addingTimeInterval(-stays)
+                && event.start.timeIntervalSince(now) <= Double(lead) * 60 && (event.end > now || event.start > now)
+        }.sorted { ($0.event.start, $0.title) < ($1.event.start, $1.title) }
+        let found = meetings.first { $0.event.start > now } ?? meetings.last
+        return found.map { NextMeeting(title: $0.title, start: $0.event.start) }
+    }
+    func words(_ now: Date, length: Int) -> String {
+        let short = title.count > length ? title.prefix(max(1, length - 1)).trimmingCharacters(in: .whitespaces) + "…" : title
+        let minutes = Int((start.timeIntervalSince(now) / 60).rounded(.up))
+        if minutes <= 0 { return short + " now" }
+        let hours = minutes / 60, rest = minutes % 60
+        return short + " in " + (hours == 0 ? "\(minutes) min" : rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min")
+    }
+}
