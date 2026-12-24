@@ -184,6 +184,8 @@ values = [{ file = "{obsidian}/appearance.json", key = "cssTheme", value = "{Nam
 tip = "If Obsidian shows another theme, choose {Name} under Settings, Appearance."
 [obsidian.was]
 files = { "*/snippets/matugen.css" = "" }
+# Only asked whether it still switches the old snippet on: nothing in it is renamed.
+settings = [{ file = "{obsidian}/appearance.json", line = '(?!)' }]
 
 [rex]
 name = "Rex"

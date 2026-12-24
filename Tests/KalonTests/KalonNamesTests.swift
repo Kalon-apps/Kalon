@@ -229,6 +229,102 @@ extension UsingTheHomeFolder {
                 } == [])
             #expect(home.text(".config/ghostty/config") == "theme = light:Kalon Light,dark:Kalon Dark\n" && told == ["zed"])
         }
+        /// Only the theme file Kalon wrote goes. Whatever else lies in the old folder stays.
+        @Test func whatElseIsInAnOldFolderStays() throws {
+            defer { finish() }
+            oldSpotify()
+            let folder = ".config/spicetify/Themes/Wallpaper/"
+            let others = ["theme.js", "assets/a.svg", "color.ini.before-kalon", "user.css"]
+            for name in others { home.write("mine \(name)", to: folder + name) }
+            #expect(run(["spicetify"]) { _ in true } == [])
+            #expect(others.map { home.text(folder + $0) } == others.map { "mine \($0)" } && home.text(folder + "color.ini") == nil)
+        }
+        /// A file written by hand where Kalon's stayed behind is the person's own again.
+        @Test func aFileWrittenAfterSwitchingOffIsSetAside() throws {
+            defer { finish() }
+            home.write("x", to: ".config/theke/config.toml")
+            #expect(run(["theke"]) == [] && run([]) == [])
+            home.write("by hand", to: ".config/theke/colors.toml")
+            #expect(run(["theke"]) == [] && run([]) == [])
+            #expect(home.text(".config/theke/colors.toml") == "by hand")
+        }
+        /// Also where the line Kalon set was changed: what a setting still names stays.
+        @Test(arguments: ["theme = Kalon Dark\n", "theme = dark:Kalon Dark,light:Other\n"]) func aThemeStillNamedStaysWhenSwitchedOff(_ line: String) throws {
+            defer { finish() }
+            home.write("theme = old\n", to: ".config/ghostty/config")
+            #expect(run(["ghostty"]) == [])
+            home.write(line, to: ".config/ghostty/config")
+            #expect(run([]) == [] && home.text(".config/ghostty/themes/Kalon Dark") != nil && home.text(".config/ghostty/config") == line)
+        }
+        /// Somebody who uses matugen themselves keeps it: without a format of before, those names were never Kalon's.
+        @Test func somebodyElsesMatugenStays() throws {
+            defer { finish() }
+            let zed = "{\n  \"theme\": {\n    \"dark\": \"Matugen Dark\"\n  }\n}\n"
+            home.write(zed, to: ".config/zed/settings.json")
+            home.write("theirs", to: ".config/zed/themes/matugen.json")
+            home.write("color_theme = \"matugen\"\n", to: ".config/btop/btop.conf")
+            home.write("theirs", to: ".config/btop/themes/matugen.theme")
+            home.write("include matugen.conf\n", to: ".config/kitty/kitty.conf")
+            home.write("theirs", to: ".config/kitty/matugen.conf")
+            wasOn("zed")
+            #expect(run(["zed"]) == [])
+            home.write(##"{"btop":{"values":[]},"kitty":{"values":[]}}"##, to: kalon + "themed-apps.json")
+            #expect(run(["btop", "kitty"]) == [])
+            #expect(home.text(".config/zed/settings.json") == zed && home.text(".config/zed/themes/matugen.json") == "theirs")
+            #expect(home.text(".config/kitty/kitty.conf")?.contains("include matugen.conf") == true && home.text(".config/kitty/matugen.conf") == "theirs")
+            #expect(home.text(".config/btop/themes/matugen.theme") == "theirs")
+        }
+        @Test func anotherBrokenAppStopsNoMove() throws {
+            defer { finish() }
+            home.write("theme = old\n", to: ".config/ghostty/config")
+            oldZed(ours)
+            #expect(run(["ghostty"]) == [])
+            oldZed(ours)
+            try FileManager.default.removeItem(at: home.folder.appendingPathComponent(".config/ghostty/config"))
+            try FileManager.default.createDirectory(at: home.folder.appendingPathComponent(".config/ghostty/config"), withIntermediateDirectories: true)
+            home.write(##"{"zed":{"values":[]},"ghostty":{"line":"theme = old","values":[]}}"##, to: kalon + "themed-apps.json")
+            _ = run(["zed"])
+            #expect(home.text(".config/zed/settings.json")?.contains("Kalon Dark") == true)
+        }
+        /// Stopped after the format was rewritten: the next run still knows the old files, and finishes.
+        @Test func aMoveThatWasStoppedIsFinished() throws {
+            defer { finish() }
+            oldSpotify()
+            let format = try #require(home.text("themes/spicetify/app.toml")).replacingOccurrences(of: "needs = \"~/.config/spicetify/Themes/Wallpaper\"", with: "needs = \"~/.config/spicetify\"")
+                .replacingOccurrences(of: "Themes/Wallpaper", with: "Themes/Kalon")
+            home.write(format, to: "themes/spicetify/app.toml")
+            home.write(
+                ##"{"spicetify":{"old":["~/.config/spicetify/Themes/Wallpaper/color.ini"],"names":{"Wallpaper":"Kalon"}}}"##, to: kalon + "moving-names.json")
+            #expect(run(["spicetify"]) { _ in true } == [])
+            #expect(home.text(".config/spicetify/Themes/Kalon/user.css") == "mine" && home.text(".config/spicetify/Themes/Wallpaper/color.ini") == nil)
+            #expect(home.text(".config/spicetify/config-xpui.ini") == "current_theme          = Kalon\n" && home.text(kalon + "moving-names.json") == "{}")
+        }
+        @Test func oldRexThemesGoOnceRexCanBeTold() throws {
+            defer { finish() }
+            home.write("x", to: ".config/rex/themes/Wallpaper Light")
+            home.write(
+                "[rex]\nneeds = \"~/.config/rex\"\nfiles = [{ from = \"t\", to = \"~/.config/rex/themes/Wallpaper Light\" }]\nrun = 'sh apply.sh'\n",
+                to: "themes/rex/app.toml")
+            home.write("c", to: "themes/rex/t")
+            wasOn("rex")
+            #expect(run(["rex"]) { _ in false } == [] && home.text(".config/rex/themes/Wallpaper Light") != nil)
+            #expect(run(["rex"]) { _ in true } == [] && home.text(".config/rex/themes/Wallpaper Light") == nil)
+        }
+        /// A snippet that is switched on colours whatever theme is chosen, so it stays and stays coloured.
+        @Test func aSnippetStillSwitchedOnStays() throws {
+            defer { finish() }
+            home.write(##"{"vaults":{"a":{"path":"\##(home.folder.path)/v"}}}"##, to: "Library/Application Support/obsidian/obsidian.json")
+            let chosen = "{\"cssTheme\":\"Other\",\"enabledCssSnippets\":[\n  \"matugen\"\n]}"
+            home.write(chosen, to: "v/.obsidian/appearance.json")
+            home.write(
+                "[obsidian]\nname = \"Obsidian\"\nneeds = \"~/v/.obsidian\"\nfiles = [{ from = \"a.css\", to = \"~/v/.obsidian/snippets/matugen.css\" }]\n",
+                to: "themes/obsidian/app.toml")
+            home.write("a { c: {{colors.primary.default.hex}} }", to: "themes/obsidian/a.css")
+            home.write("old", to: "v/.obsidian/snippets/matugen.css")
+            wasOn("obsidian")
+            #expect(run(["obsidian"]) == [])
+            #expect(home.text("v/.obsidian/snippets/matugen.css")?.hasPrefix("a { c: #") == true && home.text("v/.obsidian/appearance.json") == chosen)
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")
@@ -333,7 +429,7 @@ extension UsingTheHomeFolder {
             #expect(try shipped("fzf").present)
         }
         /// Claude Code's program changes its setting only from a theme of ours.
-        @Test(arguments: [("custom:wallpaper-light", "custom:kalon-dark"), ("custom:kalon", "custom:kalon-dark"), ("light-daltonized", "light-daltonized"), ("custom:kalon-mine", "custom:kalon-mine"), ("custom:wallpaper-x", "custom:wallpaper-x")])
+        @Test(arguments: [("custom:kalon-light", "custom:kalon-dark"), ("custom:kalon", "custom:kalon-dark"), ("custom:wallpaper-light", "custom:kalon-dark"), ("light-daltonized", "light-daltonized"), ("custom:kalon-mine", "custom:kalon-mine"), ("custom:wallpaper-x", "custom:wallpaper-x")])
         func claudeCodeFollowsOnlyFromOurs(_ before: String, _ after: String) throws {
             defer { finish() }
             home.write("{\n  \"theme\": \"\(before)\"\n}\n", to: ".claude/settings.json")

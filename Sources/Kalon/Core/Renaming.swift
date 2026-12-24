@@ -61,6 +61,23 @@ struct Renaming {
     }
 
     // MARK: before the new files are written
+    /// Whether a format of the person's own writes an old path: the proof that the old names were Kalon's here.
+    func wroteOld(in own: URL) -> Bool {
+        let text = (try? SettingsFile(own.appendingPathComponent("themes/\(id)/app.toml")).read()) ?? ""
+        let files = ((try? Toml.parse(text))?[id] as? Table)?["files"] as? [Any] ?? []
+        return files.compactMap { ($0 as? Table)?["to"] as? String }.contains { to in
+            was.files.keys.contains { Self.matches(to, $0) || (!$0.hasPrefix("*") && to.hasPrefix($0 + "/")) }
+        }
+    }
+    /// Whether a settings file still says this file's name, once the names that move have moved.
+    private func named(_ path: String, _ names: [String: String]) -> Bool {
+        let stem = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+        return settingsFiles.contains { url, _ in
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else { return true }
+            let after = Self.rename(text, names)
+            return Self.rename(after, [stem: ""]) != after
+        }
+    }
     /// A format of the person's own, from before, gets the new paths and names. Returns the old files it wrote.
     func format(in own: URL, shipped: URL, names: [String: String]) throws -> [String] {
         let folder = own.appendingPathComponent("themes/\(id)")
@@ -75,17 +92,19 @@ struct Renaming {
         for var one in files.compactMap({ $0 as? Table }) {
             guard let to = one["to"] as? String else { continue }
             if let match = was.files.first(where: { Self.matches(to, $0.key) }) {
-                old.append(to)
                 changed = true
                 if match.value.isEmpty {
                     added = ["replaced"]
+                    // One that is still switched on stays, and stays coloured.
+                    if named(to, names) { kept.append(one) } else { old.append(to) }
                     continue
                 }
+                old.append(to)
                 one["to"] = Self.moved(to, match.key, match.value)
             }
             // A whole folder that was renamed: the entry names it, and the files are inside.
             for (before, after) in was.files where !before.hasPrefix("*") && to.hasPrefix(before + "/") {
-                if !old.contains(before) { old.append(before) }
+                old.append(to)
                 one["to"] = after + to.dropFirst(before.count)
                 // It says which folder the app is found by. That one is not there yet, so the app's own stands for it.
                 if (table["needs"] as? String)?.hasPrefix(before) == true { table["needs"] = ours["needs"] }
@@ -94,9 +113,12 @@ struct Renaming {
             kept.append(one)
         }
         if !added.isEmpty {
-            for one in (ours["files"] as? [Any] ?? []).compactMap({ $0 as? Table }) {
+            for var one in (ours["files"] as? [Any] ?? []).compactMap({ $0 as? Table }) {
                 guard let from = one["from"] as? String else { continue }
-                try Data(contentsOf: shipped.appendingPathComponent(from)).write(to: folder.appendingPathComponent(from), options: .atomic)
+                // A template that is still in use keeps its name.
+                let name = kept.contains { ($0 as? Table)?["from"] as? String == from } ? "\(ThemeName.file)-\(from)" : from
+                one["from"] = name
+                try Data(contentsOf: shipped.appendingPathComponent(from)).write(to: folder.appendingPathComponent(name), options: .atomic)
                 kept.append(one)
             }
             for key in ["needs", "values", "tip"] { table[key] = ours[key] }
@@ -143,25 +165,40 @@ struct Renaming {
     /// What `follow` brings from an old place to the new one.
     func carried(_ old: [String]) -> [(from: URL, to: URL)] {
         old.flatMap { path -> [(URL, URL)] in
-            guard let match = was.files.first(where: { !$0.value.isEmpty && Self.matches(path, $0.key) }) else { return [] }
-            let place = HomeFolder.full(path)
-            let new = HomeFolder.full(Self.moved(path, match.key, match.value))
-            return (was.carry.map { (place.appendingPathComponent($0), new.appendingPathComponent($0)) }
-                + [(URL(fileURLWithPath: place.path + ".before-kalon"), URL(fileURLWithPath: new.path + ".before-kalon"))])
+            let new: String, folders: (URL, URL)
+            if let match = was.files.first(where: { !$0.value.isEmpty && Self.matches(path, $0.key) }) {
+                new = Self.moved(path, match.key, match.value)
+                folders = (HomeFolder.full(path), HomeFolder.full(new))
+            } else if let match = was.files.first(where: { !$0.value.isEmpty && path.hasPrefix($0.key + "/") }) {
+                new = match.value + path.dropFirst(match.key.count)
+                folders = (HomeFolder.full(match.key), HomeFolder.full(match.value))
+            } else {
+                return []
+            }
+            let spare = (URL(fileURLWithPath: HomeFolder.full(path).path + ".before-kalon"), URL(fileURLWithPath: HomeFolder.full(new).path + ".before-kalon"))
+            return (was.carry.map { (folders.0.appendingPathComponent($0), folders.1.appendingPathComponent($0)) } + [spare])
                 .filter { FileManager.default.fileExists(atPath: $0.0.path) }
         }
     }
-    /// The old files go, unless a settings file still says one of their names somewhere. Then all of them stay.
+    /// The old theme files go, and nothing else that lies beside them, unless a settings file still says one of their names somewhere. Then all of them stay.
     func remove(_ old: [String], _ names: [String: String]) throws {
         let places = old.map(HomeFolder.full)
-        let said = Dictionary(places.flatMap { [($0.lastPathComponent, ""), ($0.deletingPathExtension().lastPathComponent, "")] }) { $1 }
+        // A file inside a renamed folder goes by the folder's name, which is among the names that move.
+        let themes = zip(old, places).filter { path, _ in was.files.keys.contains { Self.matches(path, $0) } }.map(\.1)
+        var said = Dictionary(themes.flatMap { [($0.lastPathComponent, ""), ($0.deletingPathExtension().lastPathComponent, "")] }) { $1 }
+        // Where a new name is "kalon" itself, the word cannot tell old from new.
+        if names.values.contains(where: { Self.rename($0, [ThemeName.file: ""]) != $0 }) { said[ThemeName.file] = nil }
         let referred = settingsFiles.contains { url, _ in
             guard let text = try? String(contentsOf: url, encoding: .utf8) else { return true }
-            // "kalon" alone is what the new name is called too.
-            return Self.rename(text, names) != text || Self.rename(text, said.filter { $0.key != ThemeName.file }) != text
+            return Self.rename(text, names) != text || Self.rename(text, said) != text
         }
         guard !referred else { return }
-        for place in places where FileManager.default.fileExists(atPath: place.path) { try FileManager.default.removeItem(at: place) }
+        for place in places {
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: place.path, isDirectory: &isFolder), !isFolder.boolValue else { continue }
+            try FileManager.default.removeItem(at: place)
+            rmdir(place.deletingLastPathComponent().path)  // only an empty folder goes
+        }
     }
 
     // MARK: words
@@ -201,16 +238,16 @@ struct Renaming {
         let path = url.standardizedFileURL.path
         let kept = HomeFolder.full("~/Library/Application Support/Kalon/before-names")
         let copy = kept.appendingPathComponent(path.hasPrefix(home) ? String(path.dropFirst(home.count)) : String(path.drop { $0 == "/" }))
-        guard !files.fileExists(atPath: copy.path) else { return }
+        var isFolder: ObjCBool = false
+        _ = files.fileExists(atPath: url.path, isDirectory: &isFolder)
+        guard !isFolder.boolValue, !files.fileExists(atPath: copy.path) else { return }
         try files.createDirectory(at: kept, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: kept.path)
         try files.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
         // What a link leads to, so that the copy holds the text and not the link.
         let from = url.real
         try files.copyItem(at: from, to: copy)
-        var isFolder: ObjCBool = false
-        _ = files.fileExists(atPath: copy.path, isDirectory: &isFolder)
-        try files.setAttributes([.posixPermissions: isFolder.boolValue ? 0o700 : 0o600], ofItemAtPath: copy.path)
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copy.path)
         guard files.contentsEqual(atPath: from.path, andPath: copy.path) else {
             try? files.removeItem(at: copy)
             throw Template.Problem(what: "\(url.lastPathComponent) could not be copied first, so nothing was changed.")
