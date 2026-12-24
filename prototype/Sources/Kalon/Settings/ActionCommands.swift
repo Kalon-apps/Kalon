@@ -24,7 +24,8 @@ extension SettingsModel {
             for bar in on { add("bar.toggle." + bar, "Hide or show the " + Bars.fullTitle(bar).lowercased(), "menubar.rectangle", words: "one") }
         }
         for one in Actions.typed { add(one.name, one.title, one.symbol, words: one.words, hint: one.hint) }
-        for page in Page.all { add("settings." + page.id, "Bar settings: " + page.name, page.icon, about: page.about) }
+        for page in Page.all where page.id != "about" { add("settings." + page.id, "Bar settings: " + page.name, page.icon, about: page.about) }
+        add("settings.about", "About Kalon", "info.circle", words: "version licence credits", about: "The version, the licence and the credits.")
         for ext in config.inUse.compactMap({ Extension.installed($0, dir) }) { add("panel." + ext.id, "Open " + ext.name, ext.icon, about: ext.about) }
         return all
     }

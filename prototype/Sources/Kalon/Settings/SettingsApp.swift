@@ -92,6 +92,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         m.query = ""
         if let page = Page.all.first(where: { $0.name == item.title }) { m.open(page.id) }
     }
+    @objc private func about() { m.open("about") }
     private func menus() {
         let bar = NSMenu()
         func add(_ title: String, _ items: [(String, Selector?, String, AnyObject?)]) {
@@ -105,7 +106,12 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             i.submenu = s
             bar.addItem(i)
         }
-        add("Kalon Settings", [("Close", #selector(NSWindow.performClose(_:)), "w", nil), ("Quit", #selector(NSApplication.terminate(_:)), "q", nil)])
+        add(
+            "Kalon Settings",
+            [
+                ("About Kalon", #selector(about), "", self), ("Close", #selector(NSWindow.performClose(_:)), "w", nil),
+                ("Quit", #selector(NSApplication.terminate(_:)), "q", nil),
+            ])
         add(
             "Edit",
             [

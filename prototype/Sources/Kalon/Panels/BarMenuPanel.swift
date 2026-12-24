@@ -53,6 +53,7 @@ enum BarMenuPanel: PanelKind {
                 entry("Settings…", "settings.bar." + config.name)
                 entry("Edit the settings file", "bar.config")
                 entry("Reload", "bar.reload")
+                entry("About Kalon", "settings.about")
                 entry("Quit Kalon", "bar.quit")
             }
             .scrollsWhenTall().padding(-6)

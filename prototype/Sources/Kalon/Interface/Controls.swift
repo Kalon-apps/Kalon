@@ -36,6 +36,8 @@ struct Symbol: View {
     var body: some View {
         if name == "bluetooth" {
             Image(nsImage: Icons.bluetooth(size, .black)).renderingMode(.template)
+        } else if name == OwnPicture.word, let mark = OwnPicture.mark(name) {
+            Image(nsImage: mark).resizable().renderingMode(.template).frame(width: size * 1.3, height: size * 1.3)
         } else {
             Image(systemName: name).font(.system(size: size, weight: .medium))
         }
