@@ -151,8 +151,9 @@ struct AppThemes {
         for renaming in pending {
             do { try themes.move(renaming, own: own, shipped: shipped) } catch {
                 problems.append("\(themes.all.first { $0.id == renaming.id }?.name ?? renaming.id): \(error.localizedDescription)")
-                // As it was, and coloured as before.
-                problems += themes.apply([renaming.id], keeping: chosen).filter { !problems.contains($0) }
+                // As it was. A format of the person's own still writes the old names, so it goes on colouring. The shipped
+                // one would write the new names over the old, which the next try needs to read.
+                if renaming.wroteOld(in: own) { problems += themes.apply([renaming.id], keeping: chosen).filter { !problems.contains($0) } }
             }
         }
         return problems

@@ -325,6 +325,20 @@ extension UsingTheHomeFolder {
             #expect(run(["obsidian"]) == [])
             #expect(home.text("v/.obsidian/snippets/matugen.css")?.hasPrefix("a { c: #") == true && home.text("v/.obsidian/appearance.json") == chosen)
         }
+        /// A first try that fails leaves the proof that the names were ours, so that the next one moves them.
+        @Test func aFailedFirstTryIsFinishedByTheNext() throws {
+            defer { finish() }
+            let settings = "{\n  \"theme\": {\n    \"dark\": \"Noctalia Dark\"\n  }\n}\n"
+            home.write(settings, to: ".config/zed/settings.json")
+            home.write("{\"name\":\"Noctalia Dark\"}", to: ".config/zed/themes/kalon.json")
+            wasOn("zed")
+            let folder = home.folder.appendingPathComponent(".config/zed").path
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+            #expect(!run(["zed"]).isEmpty)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+            #expect(home.text(".config/zed/themes/kalon.json") == "{\"name\":\"Noctalia Dark\"}")
+            #expect(run(["zed"]) == [] && home.text(".config/zed/settings.json")?.contains("\"Kalon Dark\"") == true)
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")
