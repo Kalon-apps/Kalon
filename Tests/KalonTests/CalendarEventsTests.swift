@@ -157,6 +157,24 @@ enum Made {
         #expect(when("2026-03-08") == "until 2:00")
         #expect(when("2026-03-09") == "9:00 – 10:30")
     }
+    /// A Mac set to am and pm, and a bar that counts to 24: the meetings go with the bar, and the other way round.
+    @Test func theHoursAreWrittenAsInTheBar() {
+        var india = Made.zone("Asia/Kolkata")
+        india.locale = Locale(identifier: "en_IN")
+        let talk = Made.event("Talk", "2026-03-09 13:00", "2026-03-09 18:30") {
+            $0.start = Made.at("2026-03-09 13:00", india)
+            $0.end = Made.at("2026-03-09 18:30", india)
+        }
+        func when(_ hours: Locale.HourCycle?, _ calendar: Calendar) -> String {
+            let day = Made.at("2026-03-09", calendar)
+            let days = EventDays([talk], Made.all, leftOut: [], holidays: true, from: day, count: 1, calendar: calendar, hours: hours)
+            return days.on(day).first.map { days.when($0, on: day) }?.replacingOccurrences(of: "\u{202F}", with: " ") ?? ""
+        }
+        #expect(when(.zeroToTwentyThree, india) == "13:00 – 18:30")
+        #expect(when(nil, india).lowercased() == "1:00 pm – 6:30 pm")
+        india.locale = Locale(identifier: "en_GB")
+        #expect(when(.oneToTwelve, india).lowercased() == "1:00 pm – 6:30 pm")
+    }
     @Test func nowAndNextAreMarked() {
         let found = days([
             Made.event("Done", "2026-03-02 08:00", "2026-03-02 09:00"), Made.event("Running", "2026-03-02 09:30", "2026-03-02 11:00"),

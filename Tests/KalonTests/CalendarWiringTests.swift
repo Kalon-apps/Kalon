@@ -47,6 +47,10 @@ final class MadeEvents: EventProvider {
         let settings = CalendarSettings(try home.config(""))
         #expect(!settings.on && !settings.next && !settings.refused && settings.holidays && settings.lead == 15 && settings.length == 24)
         #expect(CalendarSettings(try home.config("[calendar]\nevents = false")).refused)
+        #expect(settings.hours == .zeroToTwentyThree)  // the clock shows HH:mm from the start
+        func hours(_ format: String) throws -> Locale.HourCycle? { CalendarSettings(try home.config("[widget.clock]\nformat = \"\(format)\"")).hours }
+        #expect(try hours("EEE d|h:mm a") == .oneToTwelve)
+        #expect(try hours("EEE 'the' d") == nil)
         #expect(!CalendarSettings(try home.config("[calendar]\nnext = true")).next)  // nothing to show without events
         #expect(try home.config("[calendar]\nevents = true\nleft_out = [\"a\"]").problems.isEmpty)
     }

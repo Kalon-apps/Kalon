@@ -50,7 +50,8 @@ enum CalendarPanel: PanelKind {
             if let key = sorted.key, key.0 == stretch, key.1 == settings { return sorted.days }
             let count = calendar.dateComponents([.day], from: stretch.from, to: stretch.to).day ?? 42
             sorted.days = EventDays(
-                stretch.events, stretch.calendars, leftOut: settings.leftOut, holidays: settings.holidays, from: stretch.from, count: count, calendar: calendar)
+                stretch.events, stretch.calendars, leftOut: settings.leftOut, holidays: settings.holidays, from: stretch.from, count: count, calendar: calendar,
+                hours: settings.hours)
             sorted.key = (stretch, settings)
             return sorted.days
         }

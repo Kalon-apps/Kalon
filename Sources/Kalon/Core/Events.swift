@@ -51,11 +51,14 @@ struct DayEvent: Identifiable {
 struct EventDays {
     private var days: [Date: [DayEvent]] = [:]
     let calendar: Calendar
+    /// As the clock in the bar writes the hour; nil is as the Mac does.
+    private let hours: Locale.HourCycle?
 
     init(
-        _ events: [CalendarEvent], _ calendars: [CalendarInfo], leftOut: Set<String>, holidays: Bool, from: Date, count: Int, calendar: Calendar
+        _ events: [CalendarEvent], _ calendars: [CalendarInfo], leftOut: Set<String>, holidays: Bool, from: Date, count: Int, calendar: Calendar,
+        hours: Locale.HourCycle? = nil
     ) {
-        self.calendar = calendar
+        (self.calendar, self.hours) = (calendar, hours)
         let first = calendar.startOfDay(for: from)
         guard let last = calendar.date(byAdding: .day, value: count, to: first) else { return }
         for item in Self.shown(events, calendars, leftOut: leftOut, holidays: holidays) where item.event.start < last && item.event.end >= first {
@@ -131,7 +134,9 @@ struct EventDays {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
         style.timeZone = calendar.timeZone
-        style.locale = calendar.locale ?? .current
+        var place = Locale.Components(locale: calendar.locale ?? .current)
+        if let hours { place.hourCycle = hours }
+        style.locale = Locale(components: place)
         return parts.hour == nil ? "" : date.formatted(style)
     }
     /// When it is, as far as this day is concerned.
