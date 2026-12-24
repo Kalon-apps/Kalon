@@ -396,6 +396,54 @@ extension UsingTheHomeFolder {
             #expect(run(["theke", "yazi"]) == [] && run([]) == [])
             #expect(home.text(".config/theke/colors.toml") == nil && home.text(".config/yazi/theme.toml") == nil)
         }
+        /// The job is ended after a minute, and the programs it starts are what takes long. The disk as it is while
+        /// each of them runs is what a run cut off there leaves behind.
+        @Test func aRunCutOffAtAnyAppIsFinishedByTheNext() throws {
+            defer { finish() }
+            let files = FileManager.default
+            let start = home.folder.appendingPathComponent("start")
+            HomeFolder.path = start.path
+            func write(_ text: String, _ path: String) { home.write(text, to: "start/" + path) }
+            func format(_ id: String, _ needs: String, _ to: String) {
+                write("[\(id)]\nneeds = \"\(needs)\"\nfiles = [{ from = \"t\", to = \"\(to)\" }]\nrun = 'sh apply.sh'\n", "themes/\(id)/app.toml")
+                write("c = 1\n", "themes/\(id)/t")
+            }
+            format("rex", "~/.config/rex", "~/.config/rex/themes/Wallpaper Dark")
+            format("spicetify", "~/.config/spicetify/Themes/Wallpaper", "~/.config/spicetify/Themes/Wallpaper/color.ini")
+            write("old rex", ".config/rex/themes/Wallpaper Dark")
+            write("old", ".config/spicetify/Themes/Wallpaper/color.ini")
+            write("mine", ".config/spicetify/Themes/Wallpaper/user.css")
+            write("current_theme          = Wallpaper\n", ".config/spicetify/config-xpui.ini")
+            write("{\n  \"theme\": {\n    \"dark\": \"Noctalia Dark\"\n  }\n}\n", ".config/zed/settings.json")
+            write("{\"name\":\"Noctalia Dark\"}", ".config/zed/themes/kalon.json")
+            write("theme = kalon\n", ".config/ghostty/config")
+            write("g", ".config/ghostty/themes/kalon")
+            write(#"{"ghostty":{"values":[]},"rex":{"values":[]},"spicetify":{"values":[]},"zed":{"values":[]}}"#, kalon + "themed-apps.json")
+            let chosen = ["ghostty", "rex", "spicetify", "zed"]
+            func go(_ at: URL, _ tell: @escaping (AppTheme) -> Bool) -> [String] {
+                HomeFolder.path = at.path
+                return AppThemes.run(chosen, own: at, shipped: store, template: template, tell: tell)
+            }
+            /// Every file but Kalon's own notes.
+            func disk(_ at: URL) -> [String: String] {
+                let all = (files.enumerator(atPath: at.path)?.allObjects as? [String] ?? []).filter { !$0.hasPrefix("Library") }
+                return Dictionary(uniqueKeysWithValues: all.compactMap { path in (try? String(contentsOf: at.appendingPathComponent(path), encoding: .utf8)).map { (path, $0) } })
+            }
+            var cuts: [(id: String, at: URL)] = []
+            #expect(
+                go(start) { app in
+                    let at = home.folder.appendingPathComponent("cut-\(cuts.count)")
+                    try? files.copyItem(at: start, to: at)
+                    cuts.append((app.id, at))
+                    return true
+                } == [])
+            let whole = disk(start)
+            #expect(Set(cuts.map(\.id)) == Set(chosen))
+            for cut in cuts {
+                #expect(go(cut.at) { _ in true } == [], "cut at \(cut.id)")
+                #expect(disk(cut.at) == whole, "cut at \(cut.id)")
+            }
+        }
         @Test func onlyWholeNamesAreRenamed() {
             defer { finish() }
             #expect(Renaming.rename("custom:kalon-dark custom:kalon.", ["custom:kalon": "x"]) == "custom:kalon-dark x.")
