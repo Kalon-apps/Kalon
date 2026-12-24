@@ -48,6 +48,38 @@ import Testing
             #expect(try #require(file.resourceValues(forKeys: [.fileSizeKey]).fileSize) < 10_000)
         }
     }
+    /// The words once stayed dark when the window behind them turned dark.
+    @Test func anOpenPageTakesTheColoursOfANewTheme() throws {
+        final class Theme: ObservableObject { @Published var times = 0 }
+        struct Window: View {
+            @ObservedObject var theme: Theme
+            var body: some View { AboutPage(eink: false, skin: Skin.version).tag(theme.times) }
+        }
+        func brightest(_ view: NSView) throws -> CGFloat {
+            view.layoutSubtreeIfNeeded()
+            let map = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: map)
+            var most: CGFloat = 0
+            // The rows below the picture: nothing there but words.
+            for x in stride(from: 0, to: map.pixelsWide, by: 2) {
+                for y in stride(from: map.pixelsHigh / 2, to: map.pixelsHigh, by: 2) {
+                    guard let c = map.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), c.alphaComponent > 0.9 else { continue }
+                    most = max(most, min(c.redComponent, c.greenComponent, c.blueComponent))
+                }
+            }
+            return most
+        }
+        let before = Skin.config
+        defer { if let before { Skin.use(before) } }
+        Skin.use(try Home().config("[theme]\nmode = \"light\"\n"))
+        let theme = Theme()
+        let view = NSHostingView(rootView: Window(theme: theme).frame(width: 760, height: 640))
+        view.frame = NSRect(x: 0, y: 0, width: 760, height: 640)
+        #expect(try brightest(view) < 0.5)
+        Skin.use(try Home().config("[theme]\nmode = \"dark\"\n"))
+        theme.times += 1
+        #expect(try brightest(view) > 0.65)
+    }
     /// With e-ink on, the picture has no more colour than the page around it.
     @Test func onAPageOfInkThePictureIsInkToo() throws {
         func colour(_ picture: NSImage) throws -> CGFloat {
@@ -61,7 +93,7 @@ import Testing
             }
             return most
         }
-        #expect(try colour(#require(OwnPicture.printed(100))) < 0.12)
+        #expect(try colour(#require(OwnPicture.printed)) < 0.12)
         #expect(try colour(#require(OwnPicture.app)) > 0.4)
     }
     /// Both apps are packed with the icon, and the settings app also with the marks.

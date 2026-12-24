@@ -5,10 +5,20 @@ enum OwnPicture {
     /// The name of the mark where symbols have names.
     static let word = "kalon"
     static var folder = Bundle.main.resourceURL!
-    static var app: NSImage? { NSImage(contentsOf: folder.appendingPathComponent("AppIcon.icns")) }
+    static var app: NSImage? { shown(&colour) { NSImage(contentsOf: folder.appendingPathComponent("AppIcon.icns")) } }
+    /// Only as long as a page shows them: drawing that page again takes the same picture, and nothing is kept after it.
+    private static weak var colour: NSImage?
+    private static weak var ink: NSImage?
+    private static func shown(_ kept: inout NSImage?, _ make: () -> NSImage?) -> NSImage? {
+        if let kept { return kept }
+        let made = make()
+        kept = made
+        return made
+    }
 
-    /// The icon as the page of an e-ink screen would show it, for a place this many points wide.
-    static func printed(_ points: CGFloat) -> NSImage? {
+    /// The icon as the page of an e-ink screen would show it, for the 232 points it is wide there.
+    static var printed: NSImage? { shown(&ink) { inInk(232) } }
+    private static func inInk(_ points: CGFloat) -> NSImage? {
         let side = Int(points * 2)
         guard let app,
             let page = NSBitmapImageRep(

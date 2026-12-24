@@ -92,7 +92,7 @@ struct SettingsWindow: View {
                     case "notifications": scroll { NotificationSettingsPage(m: m) }
                     case "extensions": scroll { ExtensionsPage(m: m) }.id(m.addOn)
                     case "launcher": scroll { LauncherPage(m: m) }.id(m.launcherPart)
-                    case "about": scroll { AboutPage(eink: m.config.flag("theme", "eink")) }
+                    case "about": scroll { AboutPage(eink: m.config.flag("theme", "eink"), skin: Skin.version) }
                     default: if let widget = m.widget { scroll { WidgetPage(m: m, pick: widget) }.id(widget) } else { scroll { BarPage(m: m) } }
                     }
                 }

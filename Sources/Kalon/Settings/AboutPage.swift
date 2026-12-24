@@ -4,6 +4,8 @@ import SwiftUI
 struct AboutPage: View {
     /// On a page of ink the picture is printed in ink as well.
     let eink: Bool
+    /// Another number when the colours change. Without it SwiftUI sees nothing new here and leaves the old ones.
+    let skin: Int
 
     static let credits = [
         (name: "Lua", by: "Lua.org, PUC-Rio", licence: "MIT"),
@@ -25,14 +27,14 @@ struct AboutPage: View {
 
     var body: some View {
         HStack(spacing: 30) {
-            if let picture = eink ? OwnPicture.printed(232) : OwnPicture.app {
+            if let picture = eink ? OwnPicture.printed : OwnPicture.app {
                 Image(nsImage: picture).resizable().interpolation(.high).frame(width: 232, height: 232).padding(-20).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 10) {
                 Text("Kalon").font(.system(size: 34, weight: .bold))
                 Text("Καλόν, Greek for beautiful, noble and good.").font(.system(size: 15, weight: .medium))
                 Text(
-                    "A hand holds a mirror so near that the face fills it, and beside it stands the word the painters of Athenian oil flasks wrote next to handsome people: ΚΑΛΟΝ, beautiful."
+                    "A hand holds a mirror so near that the face fills it, and beside it stands ΚΑΛΟΝ, the way the painters of Athenian oil flasks wrote “beautiful” next to people."
                 ).foregroundStyle(ink("on_surface_variant")).lineSpacing(3)
                 Text("A status bar that takes its colours from your wallpaper.").foregroundStyle(ink("on_surface_variant"))
             }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: 400, alignment: .leading)
