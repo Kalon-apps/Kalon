@@ -8,8 +8,8 @@ enum LauncherApp {
     /// Its settings folder, its program, the first line of its command files, and what its Lua calls it.
     static let word = "thyra"
     static let bundle = "dev.thyra.Thyra"
-    /// The page of the project. It has no public address yet. With one, the settings app shows a button for it.
-    static let link: URL? = nil
+    /// The page of the project. The settings app shows a button for it where the launcher is not installed.
+    static let link: URL? = URL(string: "https://github.com/Kalon-apps/Thyra")
     /// What opens it when its file does not say.
     static let usualHotkey = "alt+space"
 
