@@ -88,15 +88,16 @@ import Testing
         return sample!
     }
     /// A tenth of a second of silence, as macOS hands it over.
-    private func silence(_ seconds: Double) -> CMSampleBuffer {
-        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800)!
-        buffer.frameLength = 4800
-        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 48_000), presentationTimeStamp: time(seconds), decodeTimeStamp: .invalid)
+    private func silence(_ seconds: Double, rate: Double = 48_000, channels: AVAudioChannelCount = 2) -> CMSampleBuffer {
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!
+        let count = AVAudioFrameCount(rate / 10)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count)!
+        buffer.frameLength = count
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: CMTimeScale(rate)), presentationTimeStamp: time(seconds), decodeTimeStamp: .invalid)
         var sample: CMSampleBuffer?
         CMSampleBufferCreate(
             allocator: nil, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil, formatDescription: format.formatDescription,
-            sampleCount: 4800, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &sample)
+            sampleCount: CMItemCount(count), sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &sample)
         CMSampleBufferSetDataBufferFromAudioBufferList(
             sample!, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: 0, bufferList: buffer.audioBufferList)
         return sample!
@@ -180,6 +181,31 @@ import Testing
         #expect(await close(film, at: 8))
         let sound = try #require(try await AVURLAsset(url: file).loadTracks(withMediaType: .audio).first)
         #expect(try await sound.load(.timeRange).duration.seconds > 7.5)
+    }
+    /// A sound that stops coming, or never comes, must not keep the rest of a cut-off film from the disk. One that comes
+    /// late, as a microphone may, goes on where the silence ends.
+    @Test(arguments: ["voice stops", "voice never", "no sound at all", "voice late"])
+    func aCutFilmReachesItsEndWithASoundMissing(_ how: String) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("a.mov"), cut = folder.appendingPathComponent("cut.mov")
+        let film = try Film(file, width: 320, height: 240, plan: Plan(["sound=both"]))
+        for number in 0..<100 {
+            let at = Double(number) / 10
+            film.picture(picture(at, number))
+            if how != "no sound at all" { film.sound(silence(at), voice: false) }
+            if how == "voice stops" && number < 50 { film.sound(silence(at), voice: true) }
+            if how == "voice late" && number >= 60 { film.sound(silence(at, rate: 24_000, channels: 1), voice: true) }
+            if number % 10 == 9 { film.still(at: time(at)) }
+            try await Task.sleep(for: .milliseconds(12))
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        try FileManager.default.copyItem(at: file, to: cut)
+        let early = try await facts(cut)
+        #expect(early.seconds > 7.5 && early.sounds == 2, "cut off: \(early)")
+        #expect(film.problem == nil)
+        #expect(await close(film, at: 10))
+        let made = try await facts(file)
+        #expect(made.seconds > 9.8 && made.seconds < 10.3 && made.sounds == 2, "\(made)")
     }
     /// A picture taken just before the last one was shown again arrives after it. The film must go on.
     @Test func aPictureThatComesLateDoesNoHarm() async throws {

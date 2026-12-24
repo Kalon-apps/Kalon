@@ -8,7 +8,16 @@ final class Film {
     private let writer: AVAssetWriter
     private let video: AVAssetWriterInput
     private let one: CMTime
-    private var macSound: AVAssetWriterInput?, voice: AVAssetWriterInput?
+    /// One track of sound, how far it has got, and how far silence had to be put in for it.
+    private final class Sound {
+        let input: AVAssetWriterInput
+        var end = CMTime.invalid, filled = CMTime.invalid
+        /// Every track keeps to the form of what was first put in it: the writer gives up at a change.
+        var format: AVAudioFormat?
+        var converter: AVAudioConverter?
+        init(_ input: AVAssetWriterInput) { self.input = input }
+    }
+    private var macSound: Sound?, voice: Sound?
     private var last: CMSampleBuffer?, first = CMTime.invalid
     private(set) var frames = 0, dropped = 0
 
@@ -42,8 +51,8 @@ final class Film {
             writer.add(input)
             return input
         }
-        if plan.macSound { macSound = sound() }
-        if plan.microphone { voice = sound() }
+        if plan.macSound { macSound = Sound(sound()) }
+        if plan.microphone { voice = Sound(sound()) }
         guard writer.startWriting() else { throw writer.error ?? Problem("The film could not be begun.") }
     }
 
@@ -68,7 +77,9 @@ final class Film {
     /// A screen that stands still sends no pictures, and without one the file is not closed off, so it would not play
     /// when it is cut off. The last picture is shown again, which costs next to nothing.
     func still(at now: CMTime) {
-        guard writer.status == .writing, let last, now - last.presentationTimeStamp >= CMTime(value: 9, timescale: 10),
+        guard writer.status == .writing else { return }
+        if last != nil { [macSound, voice].compactMap { $0 }.forEach { fill($0, at: now) } }
+        guard let last, now - last.presentationTimeStamp >= CMTime(value: 9, timescale: 10),
             video.isReadyForMoreMediaData, let again = again(last, at: now)
         else { return }
         video.append(again)
@@ -83,10 +94,79 @@ final class Film {
     }
     /// What is heard before the first picture is left out.
     @discardableResult func sound(_ sample: CMSampleBuffer, voice isVoice: Bool) -> Bool {
-        guard writer.status == .writing, last != nil, sample.presentationTimeStamp >= first, let input = isVoice ? voice : macSound,
-            input.isReadyForMoreMediaData
+        let time = sample.presentationTimeStamp
+        guard writer.status == .writing, last != nil, time >= first, let sound = isVoice ? voice : macSound,
+            !sound.filled.isValid || time >= sound.filled, sound.input.isReadyForMoreMediaData, let description = sample.formatDescription
         else { return false }
-        return input.append(sample)
+        let format = AVAudioFormat(cmAudioFormatDescription: description)
+        var sample = sample
+        if let kept = sound.format, kept != format {
+            guard let other = Self.fit(sample, format, to: kept, with: &sound.converter) else { return false }
+            sample = other
+        }
+        guard sound.input.append(sample) else { return false }
+        sound.format = sound.format ?? format
+        sound.end = time + sample.duration
+        return true
+    }
+    /// A film that is cut off plays only as far as every track has reached the disk. So a sound that stops coming, or never
+    /// comes (a microphone taken out), is made up for with silence, a second behind, where one that is only late still fits.
+    private func fill(_ sound: Sound, at now: CMTime) {
+        let second = CMTime(value: 1, timescale: 1)
+        var from = sound.end.isValid ? sound.end : first
+        guard now - from >= second + second else { return }
+        while from < now - second, sound.input.isReadyForMoreMediaData {
+            let length = min(now - second - from, CMTime(value: 1, timescale: 2))
+            let format = sound.format ?? AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+            guard let quiet = Self.silence(format, at: from, for: length), sound.input.append(quiet) else { return }
+            sound.format = format
+            from = from + quiet.duration
+            (sound.end, sound.filled) = (from, from)
+        }
+    }
+    private static func silence(_ format: AVAudioFormat, at time: CMTime, for length: CMTime) -> CMSampleBuffer? {
+        let count = AVAudioFrameCount(length.seconds * format.sampleRate)
+        guard count > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count) else { return nil }
+        buffer.frameLength = count
+        for part in UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList) { memset(part.mData, 0, Int(part.mDataByteSize)) }
+        return packed(buffer, at: time)
+    }
+    /// Another microphone, another form: it is turned into the track's.
+    private static func fit(
+        _ sample: CMSampleBuffer, _ format: AVAudioFormat, to kept: AVAudioFormat, with converter: inout AVAudioConverter?
+    ) -> CMSampleBuffer? {
+        if converter?.inputFormat != format { converter = AVAudioConverter(from: format, to: kept) }
+        let count = CMSampleBufferGetNumSamples(sample)
+        let room = AVAudioFrameCount(Double(count) * kept.sampleRate / format.sampleRate) + 32
+        guard let converter, let given = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+            let made = AVAudioPCMBuffer(pcmFormat: kept, frameCapacity: room)
+        else { return nil }
+        given.frameLength = AVAudioFrameCount(count)
+        guard CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(count), into: given.mutableAudioBufferList) == noErr
+        else { return nil }
+        nonisolated(unsafe) var next: AVAudioPCMBuffer? = given
+        var failure: NSError?
+        converter.convert(to: made, error: &failure) { _, status in
+            defer { next = nil }
+            status.pointee = next == nil ? .noDataNow : .haveData
+            return next
+        }
+        return failure == nil && made.frameLength > 0 ? packed(made, at: sample.presentationTimeStamp) : nil
+    }
+    private static func packed(_ buffer: AVAudioPCMBuffer, at time: CMTime) -> CMSampleBuffer? {
+        let format = buffer.format, count = buffer.frameLength
+        var timing = CMSampleTimingInfo(
+            duration: CMTime(value: 1, timescale: CMTimeScale(format.sampleRate)), presentationTimeStamp: time, decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        CMSampleBufferCreate(
+            allocator: nil, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil,
+            formatDescription: format.formatDescription, sampleCount: CMItemCount(count), sampleTimingEntryCount: 1,
+            sampleTimingArray: &timing, sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &sample)
+        guard let sample,
+            CMSampleBufferSetDataBufferFromAudioBufferList(
+                sample, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: 0, bufferList: buffer.audioBufferList) == noErr
+        else { return nil }
+        return sample
     }
 
     /// Closes the film. A screen that stood still sent no pictures, so the last one is shown again at the end.
