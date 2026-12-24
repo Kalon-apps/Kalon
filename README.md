@@ -75,8 +75,12 @@ another program can write).
 An app is data, not code: a table in `themes/apps.toml` and a template beside it, or a folder of your own with an `app.toml`
 (button **Make your own…**). The head of `store/themes/apps.toml` explains every word. In a template, `{{colors.surface.default.hex}}`
 is a colour, `{{name}}` and `{{name_file}}` are Kalon and kalon, `{{mode}}` is light or dark. If the app's theme had another name
-before, its `was` table says so, and Kalon moves it: files it changes are first copied to
-`~/Library/Application Support/Kalon/before-names/`.
+before, its `was` table says so, and Kalon moves it, once: files it changes are first copied to
+`~/Library/Application Support/Kalon/before-names/` (readable by your account only; some of them may hold keys, so delete
+the folder when you no longer want it). The old theme goes last, and stays where a settings file still names it.
+
+Switching an app off puts back what Kalon set there. A theme you chose inside the app yourself stays, and so does the file.
+Rex keeps its choice to itself, so while Rex is switched on, every change of colours selects Kalon's theme there.
 
 ## Family
 
