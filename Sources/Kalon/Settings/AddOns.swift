@@ -46,13 +46,13 @@ extension SettingsModel {
         if LauncherApp.installed {
             list.append(
                 AddOn(
-                    id: "bar-commands", kind: .barCommands, name: "Bar commands", icon: "menubar.rectangle",
-                    about: "What the bar can do, as commands: Night Shift, sound, panels, look and more.", words: "kalon control"))
+                    id: "bar-commands", kind: .barCommands, name: "Kalon commands", icon: "menubar.rectangle",
+                    about: "What Kalon can do, as commands: Night Shift, sound, panels, look and more.", words: "bar control"))
             list.append(
                 AddOn(
-                    id: "bar-settings", kind: .barSettings, name: "Bar settings as commands", icon: "slider.horizontal.3",
-                    about: "A command of its own for every setting of the bar. That makes the launcher's list long. "
-                        + "The command “Kalon” changes any setting without this.", words: "kalon options search"))
+                    id: "bar-settings", kind: .barSettings, name: "Kalon settings as commands", icon: "slider.horizontal.3",
+                    about: "A command of its own for every setting of Kalon. That makes the launcher's list long. "
+                        + "The command “Kalon” changes any setting without this.", words: "bar options search"))
             list += launcher.features.map { id in
                 let about = launcher.about(id)
                 return AddOn(id: "launcher." + id, kind: .launcher(id), name: about.name, icon: about.icon, about: about.about, words: about.words)

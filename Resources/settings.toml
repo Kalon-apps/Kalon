@@ -1486,7 +1486,7 @@ default = false
 [[setting]]
 in = ["launcher"]
 key = "bar_settings"
-name = "A command for every setting of the bar"
+name = "A command for every setting of Kalon"
 type = "switch"
 default = false
 hidden = true

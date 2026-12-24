@@ -49,7 +49,7 @@ struct HomePage: View {
                 }
                 Spacer(minLength: 0)
                 IconButton("lock.fill", "Lock the screen") { Actions.perform("session.lock") }
-                IconButton("gearshape.fill", "Settings of the bar") { Actions.perform("settings.control") }
+                IconButton("gearshape.fill", "Kalon Settings") { Actions.perform("settings.control") }
                 IconButton("power", "Sleep, restart, shut down") { Actions.perform("panel.session") }
             }
         }

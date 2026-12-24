@@ -229,7 +229,7 @@ extension Actions {
         var list: [(name: String, title: String)] = [("none", "Nothing")]
         list += panels.map { ($0.name, $0.title) }
         list += all.filter(\.listed).map { ($0.name, $0.title) }
-        return list + [("settings.open", "Open bar settings")]
+        return list + [("settings.open", "Open Kalon Settings")]
     }()
     /// The choice behind a name in the settings file.
     static func choice(_ name: String) -> (name: String, title: String)? { choices.first { $0.name == current(name) } }
