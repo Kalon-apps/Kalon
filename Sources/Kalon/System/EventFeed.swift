@@ -126,6 +126,19 @@ final class MacEvents: EventProvider {
     }
 }
 
+/// A sync sends a notice for every event it touches. They are gathered, and answered once, half a second after the first.
+private func gathered(_ answer: @escaping () -> Void) -> () -> Void {
+    var due = false
+    return {
+        guard !due else { return }
+        due = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            due = false
+            answer()
+        }
+    }
+}
+
 /// The events of the stretch of days that a calendar on screen shows. Read in the background, and let go with the panel.
 final class CalendarSource: Source {
     static let shared = CalendarSource()
@@ -140,7 +153,7 @@ final class CalendarSource: Source {
     private let queue = DispatchQueue(label: "calendar", qos: .userInitiated)
 
     override func start() {
-        watch = Events.provider.watch { [weak self] in self?.reload() }
+        watch = Events.provider.watch(gathered { [weak self] in if self?.running == true { self?.reload() } })
         reload()
     }
     override func stop() {
@@ -208,7 +221,7 @@ final class NextMeetingSource: Source {
     private let queue = DispatchQueue(label: "next meeting", qos: .utility)
 
     override func start() {
-        watch = Events.provider.watch { [weak self] in self?.reload() }
+        watch = Events.provider.watch(gathered { [weak self] in if self?.running == true { self?.reload() } })
         wake = WorkspaceWatch(NSWorkspace.didWakeNotification) { [weak self] _ in self?.reload() }
         moved = [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange].map {
             NotificationCenter.default.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in self?.reload() }

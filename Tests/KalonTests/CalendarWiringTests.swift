@@ -113,6 +113,37 @@ final class MadeEvents: EventProvider {
             #expect(await wait { made.forgot == 1 })
         }
     }
+    /// A sync sends one notice for each event it touches.
+    @Test func manyNoticesAtOnceAreReadOnce() async {
+        let made = MadeEvents()
+        await with(made) {
+            let source = CalendarSource.shared
+            source.turn(on: true)
+            source.show(from: Made.at("2026-03-01"), to: Made.at("2026-04-12"))
+            #expect(await wait { source.stretch != nil })
+            let before = made.reads
+            made.events = [Made.event("New", "2026-03-02 09:00", "2026-03-02 10:00")]
+            for _ in 0..<50 { made.changed?() }
+            #expect(await wait { source.stretch?.events.count == 1 })
+            try? await Task.sleep(for: .milliseconds(700))
+            #expect(made.reads - before == 1)
+            made.changed?()
+            source.turn(on: false)  // closed while a read is still waiting
+            try? await Task.sleep(for: .milliseconds(700))
+            #expect(made.reads - before == 1 && source.stretch == nil && source.access == nil)
+        }
+        let other = MadeEvents()
+        await with(other) {
+            var keep: Keep? = Keep([NextMeetingSource.shared])
+            #expect(await wait { other.reads == 1 })
+            for _ in 0..<50 { other.changed?() }
+            try? await Task.sleep(for: .milliseconds(900))
+            #expect(other.reads == 2)
+            keep = nil
+            _ = keep
+            #expect(await wait { !NextMeetingSource.shared.running })
+        }
+    }
     @Test func withoutPermissionNothingIsRead() async {
         let made = MadeEvents()
         made.access = .refused
