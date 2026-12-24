@@ -47,6 +47,8 @@ uses the Accessibility and Screen Recording permissions of your terminal.
 Click the clock and choose **Show my events**. Kalon reads the calendars macOS has, so add Google, iCloud or Exchange under System
 Settings, Internet Accounts, with Calendars switched on. For holidays, choose Calendar, Settings, General, **Show Holidays
 calendar**, or File, **New Holiday Calendar** for another country. The next meeting beside the clock is off until you switch it on.
+macOS gives the permission to the program that started Kalon: open it from Applications, or switch on **Start when you log in**,
+rather than with `run.sh`, where your terminal would be the one asking.
 
 ## App colours
 

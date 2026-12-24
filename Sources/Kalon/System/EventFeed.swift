@@ -29,8 +29,9 @@ enum Events {
     static var provider: EventProvider = mayUseTheMac(bundle: Bundle.main.bundleIdentifier, rehearsal: Rehearsal.quiet) ? MacEvents() : NoEvents()
 
     /// Whether switching events on is the moment to ask macOS. It is not when Kalon starts, and not when the panel does the asking.
-    static func shouldAsk(wasOn: Bool?, isOn: Bool, access: EventAccess, byPanel: Bool) -> Bool {
-        wasOn == false && isOn && access == .notAsked && !byPanel
+    static func shouldAsk(wasOn: Bool?, isOn: Bool, access: @autoclosure () -> EventAccess, byPanel: Bool) -> Bool {
+        // macOS is not even asked how things stand unless events were just switched on.
+        wasOn == false && isOn && !byPanel && access() == .notAsked
     }
 
     /// Shows one event in the calendar app.
@@ -94,6 +95,7 @@ final class MacEvents: EventProvider {
         made.notes = String((event.notes ?? "").prefix(40_000))
         made.url = event.url?.absoluteString ?? ""
         made.cancelled = event.status == .canceled
+        made.uid = event.calendarItemExternalIdentifier ?? ""
         made.declined = event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } ?? false
         var day = ""
         if event.hasRecurrenceRules {
@@ -151,6 +153,24 @@ final class CalendarSource: Source {
         wanted = (from, to)
         reload()
     }
+    /// What was chosen in the panel that is open. The panel's copy of the settings is from when it opened, and the control
+    /// center makes the month anew at every change of page.
+    @Published var choice: CalendarSettings?
+    func switchOn(_ read: CalendarSettings) {
+        var new = choice ?? read
+        if !new.on {
+            new.on = true
+            choice = new
+            Bridges.current.calendar(.on)
+        }
+        ask()
+    }
+    func leaveOut(_ id: String, of read: CalendarSettings) {
+        var new = choice ?? read
+        if new.leftOut.remove(id) == nil { new.leftOut.insert(id) }
+        choice = new
+        Bridges.current.calendar(.leftOut(new.leftOut.sorted()))
+    }
     func ask() {
         Events.provider.ask { [weak self] in
             self?.reload()
@@ -183,6 +203,8 @@ final class NextMeetingSource: Source {
     static let shared = NextMeetingSource()
     private(set) var calendars: [CalendarInfo] = [], events: [CalendarEvent] = []
     private var watch: AnyObject?, wake: WorkspaceWatch?, moved: [NSObjectProtocol] = [], turn = 0
+    /// Whether it has, or is about to have, what there is.
+    private var reading = false
     private let queue = DispatchQueue(label: "next meeting", qos: .utility)
 
     override func start() {
@@ -194,16 +216,21 @@ final class NextMeetingSource: Source {
         reload()
     }
     override func stop() {
-        (watch, wake, calendars, events) = (nil, nil, [], [])
+        (watch, wake, calendars, events, reading) = (nil, nil, [], [], false)
         moved.forEach(NotificationCenter.default.removeObserver)
         moved = []
         turn += 1
         queue.async { Events.provider.forget() }
     }
+    /// Nothing tells when the permission is given in System Settings, so the clock has a look at each tick.
+    func look() {
+        if running, !reading, Events.provider.access == .allowed { reload() }
+    }
     func reload() {
         turn += 1
         let now = turn, provider = Events.provider
-        guard running, provider.access == .allowed else {
+        reading = running && provider.access == .allowed
+        guard reading else {
             (calendars, events) = ([], [])
             changed()
             return

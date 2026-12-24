@@ -17,7 +17,7 @@ enum CalendarPanel: PanelKind {
         @State var choosing = false
         @State private var offset = 0
         @State var picked: Date?
-        @State private var settings = CalendarSettings(Skin.config)
+        @State private var read = CalendarSettings(Skin.config)
         @State private var sorted = Sorted()
         @ObservedObject private var source = CalendarSource.shared
         private let calendar = Calendar.current
@@ -31,6 +31,7 @@ enum CalendarPanel: PanelKind {
             var key: (CalendarSource.Stretch, CalendarSettings)?, days: EventDays?
         }
         private var today: Date { clock() }
+        private var settings: CalendarSettings { source.choice ?? read }
         private var first: Date { calendar.date(byAdding: .month, value: offset, to: calendar.dateInterval(of: .month, for: today)!.start)! }
         private var days: [Date] {
             let before = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
@@ -98,9 +99,9 @@ enum CalendarPanel: PanelKind {
 
         @ViewBuilder private func under(_ events: EventDays?) -> some View {
             if !settings.on {
-                offer("Your meetings and holidays can show here.", "Show my events") { showEvents() }
+                offer("Your meetings and holidays can show here.", "Show my events") { source.switchOn(settings) }
             } else if access == .notAsked {
-                offer("macOS has not let Kalon read your calendars yet.", "Show my events") { showEvents() }
+                offer("macOS has not let Kalon read your calendars yet.", "Show my events") { source.switchOn(settings) }
             } else if access == .refused {
                 offer("Kalon may not read your calendars.", "Open System Settings…") { Actions.perform("calendar.access") }
             } else {
@@ -112,7 +113,7 @@ enum CalendarPanel: PanelKind {
                         step(choosing ? "xmark" : "line.3.horizontal.decrease", 11, choosing ? "Back to the day" : "Which calendars show") { choosing.toggle() }
                     }
                     if choosing {
-                        CalendarChoosing(calendars: source.stretch?.calendars ?? [], holidays: settings.holidays, leftOut: settings.leftOut, turn: leaveOut)
+                        CalendarChoosing(calendars: source.stretch?.calendars ?? [], holidays: settings.holidays, leftOut: settings.leftOut, turn: { source.leaveOut($0, of: settings) })
                     } else if let events {
                         TimelineView(.everyMinute) { _ in DayList(days: events, day: chosen, now: clock()).id(chosen) }
                     } else {
@@ -127,18 +128,6 @@ enum CalendarPanel: PanelKind {
                 LinkRow(button, icon: "calendar.badge.clock", press)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        private func showEvents() {
-            if !settings.on {
-                settings.on = true
-                Bridges.current.calendar(.on)
-            }
-            source.ask()
-        }
-        private func leaveOut(_ id: String) {
-            if settings.leftOut.remove(id) == nil { settings.leftOut.insert(id) }
-            Bridges.current.calendar(.leftOut(settings.leftOut.sorted()))
-        }
-
         @ViewBuilder private func day(_ day: Date, _ events: EventDays?) -> some View {
             let isToday = calendar.isDate(day, inSameDayAs: today)
             let inside = calendar.isDate(day, equalTo: first, toGranularity: .month)

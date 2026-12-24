@@ -107,7 +107,8 @@ extension CalendarWiring {
         let made = made()
         Events.provider = made
         defer { Events.provider = before }
-        for theme in ["light", "dark", "eink"] {
+        // All three only when pictures are wanted: the other tests wait for this one's windows.
+        for theme in Self.folder == nil ? ["light"] : ["light", "dark", "eink"] {
             var shown = try config(theme)
             let full = try await show(shown, month(), "full-day-\(theme)")
             let empty = try await show(shown, month(on: 11), "empty-day-\(theme)")

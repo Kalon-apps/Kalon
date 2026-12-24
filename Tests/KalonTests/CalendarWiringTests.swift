@@ -79,7 +79,8 @@ final class MadeEvents: EventProvider {
             #expect(await wait { !NextMeetingSource.shared.events.isEmpty })
             let content = ClockKind.content(Style(name: "clock", look: Look(config: config, theme: Theme(config: config), vertical: false, thickness: 32)))
             #expect(content?.text.hasSuffix(" · Standup in 10 min") == true, "\(content?.text ?? "")")
-            #expect(content?.hint == "Standup")
+            // What is read aloud: the time, and what the bar says, with the title in full.
+            #expect(content?.hint?.contains("Standup in 10 min") == true && content?.hint != "Standup", "\(content?.hint ?? "")")
             keep = nil
             _ = keep
             #expect(await wait { !NextMeetingSource.shared.running && made.changed == nil })
@@ -122,6 +123,39 @@ final class MadeEvents: EventProvider {
             #expect(await wait { source.stretch != nil })
             source.turn(on: false)
         }
+    }
+    /// The control center makes the month anew at every change of page. What was chosen must still be there.
+    @Test func choicesStayWhileThePanelIsOpen() throws {
+        let source = CalendarSource.shared
+        defer { source.choice = nil }
+        let read = CalendarSettings(try home.config("[calendar]\nevents = true"))
+        source.leaveOut("a", of: read)
+        source.leaveOut("b", of: read)
+        #expect(source.choice?.leftOut == ["a", "b"])
+        source.leaveOut("a", of: read)
+        #expect(source.choice?.leftOut == ["b"])
+        source.choice = nil
+        source.switchOn(CalendarSettings(try home.config("")))
+        #expect(source.choice?.on == true)
+    }
+    @Test func aPermissionGivenElsewhereIsNoticedAtTheNextTick() async {
+        let made = MadeEvents()
+        made.access = .refused
+        made.events = [CalendarEvent(id: "1", calendar: "work", title: "Standup", start: Date().addingTimeInterval(300), end: Date().addingTimeInterval(900))]
+        await with(made) {
+            let keep = Keep([NextMeetingSource.shared])
+            #expect(made.reads == 0)
+            made.access = .allowed  // in System Settings, of which nothing tells
+            NextMeetingSource.shared.look()
+            NextMeetingSource.shared.look()
+            #expect(await wait { !NextMeetingSource.shared.events.isEmpty })
+            #expect(made.reads == 1)
+            NextMeetingSource.shared.look()
+            try? await Task.sleep(for: .milliseconds(100))
+            #expect(made.reads == 1, "read again at every tick")
+            withExtendedLifetime(keep) {}
+        }
+        #expect(await wait { !NextMeetingSource.shared.running })
     }
     @Test func theChoiceMadeInThePanelReachesTheBar() {
         for change in [CalendarChange.on, .answered, .leftOut(["a", "b"])] {

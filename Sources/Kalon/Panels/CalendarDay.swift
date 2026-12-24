@@ -37,7 +37,7 @@ struct DayList: View {
         }.padding(.vertical, 4)
     }
     private func row(_ item: DayEvent, mark: String?) -> some View {
-        let past = days.calendar.isDate(day, inSameDayAs: now) && !item.event.allDay && item.event.end <= now
+        let past = item.isOver(now), link = item.link
         let place = calmText(item.event.place, most: 80)
         // An address is what the button is for.
         let detail = [days.when(item, on: day), place.hasPrefix("http") ? "" : place].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -60,7 +60,7 @@ struct DayList: View {
                     Spacer(minLength: 0)
                 }.fixedSize(horizontal: false, vertical: true).contentShape(Rectangle())
             }.buttonStyle(.plain).opacity(past ? 0.55 : 1).help(item.title).accessibilityHint("Opens it in the calendar app")
-            if let link = item.link, !past {
+            if let link, !past {
                 Button {
                     Events.join(link)
                 } label: {

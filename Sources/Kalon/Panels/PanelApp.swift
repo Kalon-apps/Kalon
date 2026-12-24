@@ -68,6 +68,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     private var settings: Config { (try? Config(file: file)) ?? Skin.config ?? Config(user: [:], dir: file.url.deletingLastPathComponent()) }
 
     private func use(_ config: Config) {
+        CalendarSource.shared.choice = nil  // the file says it now
         MusicSource.shared.player = config.player
         PrivacySource.shared.watchesScreen = config.watchesScreen
         WeatherSource.shared.use(town: config.str("weather", "town"), fahrenheit: config.str("weather", "units") == "fahrenheit")

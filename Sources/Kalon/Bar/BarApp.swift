@@ -91,7 +91,9 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
         let state = files.map { (try? Data(contentsOf: $0)) ?? Data() }.reduce(into: Data(problem?.utf8 ?? "".utf8)) { $0 += $1 + [0] }
         guard force || restart || state != shown else { return }
-        let had = shown.isEmpty ? nil : config.flag("calendar", "events")
+        // Until the file has been read once without a mistake, "off" says nothing about what the person had.
+        let had = read ? config.flag("calendar", "events") : nil
+        read = read || problem == nil
         shown = state
         config = next
         // Switched on in the settings or in the file, by the person, just now: the moment to ask macOS.
@@ -191,6 +193,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     private var switching = false
     /// While the calendar panel switches events on, it asks macOS itself.
     private var panelAsks = false
+    private var read = false
     private func switching(_ change: () -> Void) {
         switching = true
         change()
