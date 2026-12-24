@@ -7,7 +7,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
     var bars: [Bar] = []
     private(set) var problem: String?
     private(set) var config: Config, theme: Theme
-    private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = OutOfSight(), shown = Data()
+    private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = OutOfSight(), shown = Data(), permission: PermissionWait?
 
     init(file: URL) {
         self.file = SettingsFile(file)
@@ -32,7 +32,14 @@ final class BarApp: NSObject, NSApplicationDelegate {
         Notifications.shared.show = { [weak self] in self?.panels.toast($0) }
         FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
         reload()
-        if !Rehearsal.quiet { LidSource.tidy() }
+        if !Rehearsal.quiet {
+            LidSource.tidy()
+            // Notifications, the volume keys and the icons of the menu bar all need it.
+            permission = PermissionWait(given: { AXIsProcessTrusted() }) { [weak self] in
+                self?.reload(force: true)
+                MenuBarIconsSource.shared.look()
+            }
+        }
         AppVolumes.shared.start()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             self?.reload(force: true)
