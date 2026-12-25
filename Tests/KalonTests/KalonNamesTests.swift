@@ -200,6 +200,41 @@ extension UsingTheHomeFolder {
             #expect(run(["zed"]) == [] && run([]) == [])
             #expect(home.text(".config/zed/themes/kalon.json") == ##"{"themes":[{"name":"Kalon Dark"}]}"##)
         }
+        private func names(in folder: String) -> [String] {
+            ((try? FileManager.default.contentsOfDirectory(atPath: home.folder.appendingPathComponent(folder).path)) ?? []).sorted()
+        }
+        /// Zed reads every file in its themes folder, whatever it is called. A copy beside Kalon's theme, with the same
+        /// names in it, won over the new colours.
+        @Test func nothingSetAsideLiesInTheAppsThemesFolder() throws {
+            defer { finish() }
+            home.write("{}", to: ".config/zed/settings.json")
+            home.write("by hand", to: ".config/zed/themes/kalon.json")
+            #expect(run(["zed"]) == [] && names(in: ".config/zed/themes") == ["kalon.json"])
+            #expect(home.text(".config/zed/themes/kalon.json")?.contains("Kalon Light") == true)
+            #expect(run([]) == [] && home.text(".config/zed/themes/kalon.json") == "by hand" && names(in: ".config/zed/themes") == ["kalon.json"])
+        }
+        /// Version 0.0.1 left it beside the theme. The next change of colours takes it out of there.
+        @Test(arguments: [true, false]) func whatAnEarlierVersionSetAsideLeavesTheThemesFolder(_ coloursChangeFirst: Bool) throws {
+            defer { finish() }
+            home.write("{}", to: ".config/zed/settings.json")
+            #expect(run(["zed"]) == [])
+            home.write("by hand", to: ".config/zed/themes/kalon.json.before-kalon")
+            if coloursChangeFirst { #expect(run(["zed"]) == [] && names(in: ".config/zed/themes") == ["kalon.json"]) }
+            #expect(run([]) == [] && home.text(".config/zed/themes/kalon.json") == "by hand" && names(in: ".config/zed/themes") == ["kalon.json"])
+        }
+        /// A link is set aside as it is, also one that leads nowhere from Kalon's folder.
+        @Test func aLinkSetAsideComesBackAsALink() throws {
+            defer { finish() }
+            home.write("{}", to: ".config/zed/settings.json")
+            home.write("mine", to: ".config/zed/mine.json")
+            let themes = home.folder.appendingPathComponent(".config/zed/themes")
+            try FileManager.default.createDirectory(at: themes, withIntermediateDirectories: true)
+            let link = themes.appendingPathComponent("kalon.json").path
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "../mine.json")
+            #expect(run(["zed"]) == [] && run(["zed"]) == [] && home.text(".config/zed/mine.json") == "mine")
+            #expect(names(in: ".config/zed/themes") == ["kalon.json"] && (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == nil)
+            #expect(run([]) == [] && (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == "../mine.json")
+        }
         @Test func eachVaultGetsItsOwnThemeBack() throws {
             defer { finish() }
             func vaults(_ names: [String]) {
@@ -234,10 +269,12 @@ extension UsingTheHomeFolder {
             defer { finish() }
             oldSpotify()
             let folder = ".config/spicetify/Themes/Wallpaper/"
-            let others = ["theme.js", "assets/a.svg", "color.ini.before-kalon", "user.css"]
+            let others = ["theme.js", "assets/a.svg", "user.css"]
             for name in others { home.write("mine \(name)", to: folder + name) }
+            home.write("set aside", to: folder + "color.ini.before-kalon")
             #expect(run(["spicetify"]) { _ in true } == [])
             #expect(others.map { home.text(folder + $0) } == others.map { "mine \($0)" } && home.text(folder + "color.ini") == nil)
+            #expect(home.text(folder + "color.ini.before-kalon") == nil && home.text(kalon + "before-themes/" + folder + "color.ini") == "set aside")
         }
         /// A file written by hand where Kalon's stayed behind is the person's own again.
         @Test func aFileWrittenAfterSwitchingOffIsSetAside() throws {

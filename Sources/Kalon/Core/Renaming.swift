@@ -183,9 +183,9 @@ struct Renaming {
             try file.write(text.components(separatedBy: "\n").map { $0.contains(chooses) ? Self.rename($0, names) : $0 }.joined(separator: "\n"), over: text)
         }
         let files = FileManager.default
-        for (from, to) in carried(old) where !files.fileExists(atPath: to.path) {
+        for (from, to) in carried(old) where !SetAside.isThere(to) {
             try files.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-            guard from.lastPathComponent.hasSuffix(".before-kalon"), let text = try? String(contentsOf: from, encoding: .utf8) else {
+            guard old.contains(where: { SetAside.found(HomeFolder.full($0)) == from }), let text = try? String(contentsOf: from, encoding: .utf8) else {
                 try files.copyItem(at: from, to: to)
                 continue
             }
@@ -205,9 +205,9 @@ struct Renaming {
             } else {
                 return []
             }
-            let spare = (URL(fileURLWithPath: HomeFolder.full(path).path + ".before-kalon"), URL(fileURLWithPath: HomeFolder.full(new).path + ".before-kalon"))
-            return (was.carry.map { (folders.0.appendingPathComponent($0), folders.1.appendingPathComponent($0)) } + [spare])
-                .filter { FileManager.default.fileExists(atPath: $0.0.path) }
+            let spare = SetAside.found(HomeFolder.full(path)).map { [($0, SetAside.place(HomeFolder.full(new)))] } ?? []
+            return was.carry.map { (folders.0.appendingPathComponent($0), folders.1.appendingPathComponent($0)) }
+                .filter { FileManager.default.fileExists(atPath: $0.0.path) } + spare
         }
     }
     /// The old theme files go, and nothing else that lies beside them, unless a settings file still says one of their names somewhere. Then all of them stay.
@@ -269,10 +269,8 @@ struct Renaming {
     static func keep(_ url: URL) throws {
         let files = FileManager.default
         guard files.fileExists(atPath: url.path) else { return }
-        let home = HomeFolder.full("~").standardizedFileURL.path + "/"
-        let path = url.standardizedFileURL.path
         let kept = HomeFolder.full("~/Library/Application Support/Kalon/before-names")
-        let copy = kept.appendingPathComponent(path.hasPrefix(home) ? String(path.dropFirst(home.count)) : String(path.drop { $0 == "/" }))
+        let copy = HomeFolder.copy(of: url, in: kept.lastPathComponent)
         var isFolder: ObjCBool = false
         _ = files.fileExists(atPath: url.path, isDirectory: &isFolder)
         guard !isFolder.boolValue, !files.fileExists(atPath: copy.path) else { return }

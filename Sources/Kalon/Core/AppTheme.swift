@@ -147,6 +147,8 @@ struct AppThemes {
         let pending = Renaming.all(shipped).filter { chosen.contains($0.id) && !done.contains($0.id) }.sorted { $0.id < $1.id }
         var themes = AppThemes(all: AppTheme.all(own, shipped: shipped), template: template)
         themes.tell = tell
+        // Where this fails, it is still found beside the theme when the app is switched off.
+        for theme in themes.all where active.contains(theme.id) { for file in theme.files { try? SetAside.collect(HomeFolder.full(file.to)) } }
         var problems = themes.apply(chosen.filter { id in !pending.contains { $0.id == id } }, keeping: chosen)
         for renaming in pending {
             do { try themes.move(renaming, own: own, shipped: shipped) } catch {
@@ -209,7 +211,7 @@ struct AppThemes {
             let others = [theme.line?.file].compactMap { $0 }.map(HomeFolder.full) + theme.values.map { HomeFolder.full($0.file) }
             let carried = renaming.carried(old).map(\.to)
             for url in old.map(HomeFolder.full) + targets + others { try Renaming.keep(url) }
-            made = Snapshot(targets + targets.map(Self.spare) + others + carried)
+            made = Snapshot(targets + targets.map(SetAside.place) + others + carried)
             // Only this app is written: whatever another app has wrong is not this move's trouble.
             let trouble = next.apply([id], keeping: next.all.map(\.id), telling: false)
             if let first = trouble.first { throw Template.Problem(what: String(first.drop { $0 != ":" }.dropFirst(2))) }
@@ -335,15 +337,13 @@ struct AppThemes {
             throw error
         }
     }
-    /// A theme of the person's own that is already in that place waits beside it. A link is moved as it is, so what it leads to is never written.
+    /// A theme of the person's own that is already in that place is set aside. A link is moved as it is, so what it leads to is never written.
     private func keep(_ file: AppTheme.File) throws {
         let place = HomeFolder.full(file.to)
-        let spare = Self.spare(place)
-        let files = FileManager.default
-        let isThere = (try? files.attributesOfItem(atPath: place.path)) != nil
-        if isThere, Self.left()[place.path] != Self.mark(place) || Self.left()[place.path] == nil, !files.fileExists(atPath: spare.path) { try files.moveItem(at: place, to: spare) }
-        if (try? files.destinationOfSymbolicLink(atPath: place.path)) != nil {
-            throw Template.Problem(what: "\(spare.lastPathComponent) is in the way. Move it somewhere else first.")
+        let spare = SetAside.found(place)
+        if SetAside.isThere(place), Self.left()[place.path] != Self.mark(place) || Self.left()[place.path] == nil, spare == nil { try SetAside.put(place) }
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: place.path)) != nil {
+            throw Template.Problem(what: "\((spare ?? place).path) is in the way. Move it somewhere else first.")
         }
     }
     /// Themes of ours that stayed behind when an app was switched off, by what they held then. As long as one holds
@@ -355,7 +355,6 @@ struct AppThemes {
     private static func mark(_ place: URL) -> String? {
         (try? Data(contentsOf: place)).map { Insecure.MD5.hash(data: $0).map { String(format: "%02x", $0) }.joined() }
     }
-    private static func spare(_ place: URL) -> URL { place.deletingLastPathComponent().appendingPathComponent(place.lastPathComponent + ".before-kalon") }
 
     // MARK: the app's own settings
     private func remember(_ theme: AppTheme) throws -> Before {
@@ -442,9 +441,7 @@ struct AppThemes {
         let chosenByName = gone.contains { Self.carriesName($0.to) }
         for file in gone {
             let place = HomeFolder.full(file.to)
-            let spare = Self.spare(place)
-            let files = FileManager.default
-            let givesBack = files.fileExists(atPath: spare.path)
+            let givesBack = SetAside.found(place) != nil
             // Where Kalon set no line or value, or a setting still says the name, the person or a program chose the
             // theme. It stays, so that no setting names a theme that is gone.
             if switchingOff, !givesBack, (theme.line == nil && theme.values.isEmpty && chosenByName) || Self.stillNamed(theme) {
@@ -452,8 +449,8 @@ struct AppThemes {
                 continue
             }
             stay[place.path] = nil
-            try? files.removeItem(at: place)
-            if givesBack { try files.moveItem(at: spare, to: place) } else { rmdir(place.deletingLastPathComponent().path) }  // only an empty folder goes
+            try? FileManager.default.removeItem(at: place)
+            if givesBack { try SetAside.giveBack(place) } else { rmdir(place.deletingLastPathComponent().path) }  // only an empty folder goes
         }
         if stay != Self.left() { try JSONEncoder().encode(stay).write(to: Self.leftList, options: .atomic) }
     }
