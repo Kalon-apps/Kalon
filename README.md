@@ -35,7 +35,9 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 You need a Mac with Apple Silicon and macOS 15 or later.
 
 ```sh
-brew install --cask kalon-apps/tap/kalon
+brew tap kalon-apps/tap
+brew trust kalon-apps/tap
+brew install --cask kalon
 ```
 
 Or take the disk image from the [releases](https://github.com/Kalon-apps/Kalon/releases) and drag the app into Applications.
