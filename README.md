@@ -11,16 +11,24 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 
 ## Features
 
-- Every widget is yours to change: what it shows, its font, size, colours and what a click does
-- Drag widgets to the left, the middle or the right, or into another bar
-- Any margin, any thickness, any corner, any space between things
-- Any edge of the screen, and several bars at once
-- Make your own widget in a few lines of Lua, or turn on a ready one: weather, timer, to-do list, lyrics, AI usage
-- Colours come from your wallpaper, and your terminal, editor and other apps can follow
-- Hides Apple's menu bar and shows its icons in the bar
-- The bar can hide too, until the pointer touches the edge
-- Smooth animations, as fast as you like, or none
-- One control center for sound, network, Bluetooth, calendar and notifications, and a shelf for files at the notch
+- **Widgets:** workspaces, music, clock, volume, brightness, Wi-Fi, Bluetooth, battery, privacy dots, menu bar icons
+- **Fully customizable:** font, size, color, margin, padding, corner radius, opacity and click action for each widget
+- **Drag and drop layout:** left, center, right, or another bar
+- **Multiple bars** on any edge, with saved bars to switch between
+- **Dynamic theming** from the wallpaper, or palettes such as Catppuccin, Gruvbox, Nord, Tokyo Night and Rosé Pine
+- **App theming:** Ghostty, kitty, Neovim, VS Code, Zed, Obsidian, Firefox, Spotify and more
+- **Wallpaper picker** with four layouts
+- **Control center:** Wi-Fi, Bluetooth, Night Shift, Do Not Disturb, sound output, per-app volume, media controls
+- **Calendar** with your events and holidays
+- **Notifications** with reply and actions
+- **Notch shelf** for drag and drop
+- **Extensions:** AI usage, GitHub, lyrics, weather, focus timer, to-do, screen recorder, system monitor, network speed, VPN, world clock, exchange rates and more
+- **Lua API** for your own widgets
+- **Auto-hide**, and hides the macOS menu bar
+- **Animations** with adjustable speed
+- **Keep awake**, also with the lid closed
+- **Window manager integration** with Galene, and gaps that follow the bar
+- **Settings app**, plus one TOML file with live reload
 
 ## Install
 
