@@ -16,7 +16,7 @@ plist() { # folder, identifier, name, extra
 <key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$3</string>
 <key>CFBundleExecutable</key><string>kalon</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleShortVersionString</key><string>0.0.3</string><key>CFBundleVersion</key><string>$number</string><key>KalonCommit</key><string>$commit</string>
+<key>CFBundleShortVersionString</key><string>0.0.1</string><key>CFBundleVersion</key><string>$number</string><key>KalonCommit</key><string>$commit</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/>$4
 </dict></plist>
 P
