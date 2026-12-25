@@ -84,7 +84,7 @@ Switch an app on in **Kalon Settings**, page **Apps**. Everywhere the theme has 
 | delta | `git config --global --add include.path ~/.config/delta/kalon.gitconfig` and `git config --global delta.features kalon` (if you use other features, name them there too) |
 | fzf | `source ~/.config/fzf/kalon.sh` in your shell settings; new shells get new colours |
 | bat, Sublime Text, OpenCode, WezTerm, Alacritty, cava | the Apps page says it |
-| Spotify (Spicetify) | `spicetify config current_theme Kalon`, if another theme is set |
+| Spotify (Spicetify) | `spicetify config current_theme Kalon`, if another theme is set; start Spotify again once, then new colours show at once |
 | Cmdr | only a Cmdr built to read `~/.config/cmdr/theme.css` shows it |
 
 Kalon cannot colour these: Chrome and Helium (a theme is an extension that is loaded by hand), Discord (only through changed

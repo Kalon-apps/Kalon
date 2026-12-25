@@ -530,6 +530,15 @@ extension UsingTheHomeFolder {
             #expect(home.text("v/.obsidian/themes/Kalon/theme.css") != nil && home.text("v/.obsidian/snippets/paper.css") == "a {}")
             #expect(home.text("v/.obsidian/snippets/matugen.css") == nil && home.text("v/.obsidian/appearance.json") == chosen)
         }
+        /// Spicetify puts a theme's theme.js into Spotify. This one wears new colours while Spotify runs.
+        @Test func spotifyGetsTheScriptThatLooksForNewColours() throws {
+            defer { finish() }
+            home.write("", to: ".config/spicetify/config-xpui.ini")
+            #expect(run(["spicetify"]) { _ in true } == [])
+            let script = try #require(home.text(".config/spicetify/Themes/Kalon/theme.js"))
+            #expect(script == (try String(contentsOf: store.appendingPathComponent("spicetify-theme.js"), encoding: .utf8)) && script.contains("/colors.css"))
+            #expect(home.text(".config/spicetify/Themes/Kalon/color.ini") != nil)
+        }
         @Test func firefoxFindsItsProfile() throws {
             defer { finish() }
             home.write(

@@ -203,7 +203,10 @@ take = { "apply.sh" = "rex-apply.sh" }
 [spicetify]
 name = "Spotify (Spicetify)"
 needs = "~/.config/spicetify"
-files = [{ from = "spicetify.ini", to = "~/.config/spicetify/Themes/{Name}/color.ini" }]
+files = [
+  { from = "spicetify.ini", to = "~/.config/spicetify/Themes/{Name}/color.ini" },
+  { from = "spicetify-theme.js", to = "~/.config/spicetify/Themes/{Name}/theme.js" },
+]
 run = "sh spicetify-apply.sh"
 [spicetify.was]
 files = { "~/.config/spicetify/Themes/Wallpaper" = "~/.config/spicetify/Themes/{Name}" }
