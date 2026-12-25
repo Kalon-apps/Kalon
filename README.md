@@ -59,3 +59,7 @@ Thanks also to [mediaremote-adapter](https://github.com/ungive/mediaremote-adapt
 Works alone. Better together.
 
 <table><tr><td align="center"><a href="https://github.com/Kalon-apps/Kalon"><img src="docs/family/kalon.png" width="56" alt=""><br>Kalon</a><br><sub>the bar</sub></td><td align="center"><a href="https://github.com/Kalon-apps/Thyra"><img src="docs/family/thyra.png" width="56" alt=""><br>Thyra</a><br><sub>the launcher</sub></td><td align="center"><a href="https://github.com/Kalon-apps/Theke"><img src="docs/family/theke.png" width="56" alt=""><br>Theke</a><br><sub>the file manager</sub></td><td align="center"><a href="https://github.com/Kalon-apps/Galene"><img src="docs/family/galene.png" width="56" alt=""><br>Galene</a><br><sub>the window manager</sub></td></tr></table>
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use Kalon, change it and share it for free, but not sell it or use it commercially. The parts that come from others keep their own licences.
