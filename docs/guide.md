@@ -1,0 +1,115 @@
+# Kalon, the whole guide
+
+A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (καλόν) is Greek for beautiful, noble and good.
+
+- **The bar** sits at any edge of the screen, and there can be several. What is on it, and how it looks, is up to you.
+- **Panels** open from it: sound, network, Bluetooth, battery, calendar, notifications, wallpapers and more.
+- **Colours** come from the wallpaper or from a palette. Your terminal, editor and other apps can follow them.
+- **Extensions** add to it: weather, a timer, a screen recorder, a to-do list, lyrics, world clock. You can write your own in Lua.
+
+## Build and install
+
+You need macOS 15 or later and Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed.
+
+```sh
+git clone https://github.com/Kalon-apps/Kalon.git
+cd Kalon
+./build.sh      # makes Kalon.app and Kalon Settings.app in build/
+./install.sh    # puts both into /Applications
+./run.sh        # starts the bar
+```
+
+The first build downloads [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter), which reads what is playing.
+The apps are signed on your own Mac without a certificate, so macOS can ask for the permissions again after a new build.
+
+## Settings
+
+Open **Kalon Settings**, or click the bar with the right button. Everything is kept in `~/.config/kalon/kalon.toml`, which you can
+also edit by hand: it is applied when you save it. `all-settings.toml` beside it explains every setting.
+
+| Permission | What for |
+| --- | --- |
+| Accessibility | other apps' menu bar icons, the volume and brightness keys, notifications |
+| Screen Recording | pictures of those menu bar icons, and screen recordings |
+| Microphone | your voice in a screen recording, only when you choose it |
+| Bluetooth | the devices in the bar |
+| Location | the name of the Wi-Fi network, which macOS gives only with it |
+| Audio recording | the volume of a single app; nothing is recorded |
+| Automation | logging out, restarting and shutting down |
+| Calendars | meetings and holidays in the calendar; only once you switch them on, and only reading |
+
+macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
+uses the Accessibility and Screen Recording permissions of your terminal.
+
+## Meetings and holidays
+
+Click the clock and choose **Show my events**. Kalon reads the calendars macOS has, so add Google, iCloud or Exchange under System
+Settings, Internet Accounts, with Calendars switched on. For holidays, choose Calendar, Settings, General, **Show Holidays
+calendar**, or File, **New Holiday Calendar** for another country. The next meeting beside the clock is off until you switch it on.
+macOS gives the permission to the program that started Kalon: open it from Applications, or switch on **Start when you log in**,
+rather than with `run.sh`, where your terminal would be the one asking.
+
+## Screen recording
+
+Switch on **Screen recorder** in Kalon Settings, Extensions. Its button records the whole screen, a part of it or one window;
+a red dot and the time show while it does, and a click on them stops. Films go to the Desktop unless you choose another folder.
+Everything on the screen is in them, notifications too. With sound **both**, your Mac and your voice are two tracks in the film;
+some web players play only the first, and **Make smaller** mixes them into one. A smaller resolution makes a smaller file but
+does not spare the Mac, which then has to scale every picture.
+
+While the recorder is on, any program on your Mac can start it with `kalon do record.screen` (the launcher's command does).
+Such a start never goes unnoticed: it counts down for at least three seconds with words on the screen, and a click on them
+cancels it. When no bar is in sight (hidden, or behind a full screen), a start of your own says so on the screen for a moment.
+
+## App colours
+
+Switch an app on in **Kalon Settings**, page **Apps**. Everywhere the theme has one name: **Kalon Light** and **Kalon Dark**
+(where an app has one theme with both sides, **Kalon**). Apps that are not on your Mac are not listed.
+
+| App | What you do once |
+| --- | --- |
+| Ghostty, kitty, btop, zellij, Helix, Yazi, superfile, Codex, eza, Theke | nothing |
+| Zed | choose Kalon Light and Kalon Dark |
+| Obsidian | choose Kalon under Settings, Appearance, if it shows another theme |
+| Claude Code | `/theme`, choose Kalon; light and dark then follow |
+| Rex | switch on Remote Control |
+| Neovim | `vim.cmd.colorscheme('kalon')` in your settings |
+| Visual Studio Code | "Developer: Install Extension from Location…", `~/Library/Application Support/Kalon/vscode-theme`, then choose the theme |
+| Pi | set the theme to `Kalon Light/Kalon Dark` |
+| Herdr | choose Kalon Light or Dark in the theme menu |
+| OBS | choose Yami and Kalon Light or Dark; new colours show after OBS starts again |
+| Firefox, Zen | set `toolkit.legacyUserProfileCustomizations.stylesheets` to true; new colours show after a restart |
+| delta | `git config --global --add include.path ~/.config/delta/kalon.gitconfig` and `git config --global delta.features kalon` (if you use other features, name them there too) |
+| fzf | `source ~/.config/fzf/kalon.sh` in your shell settings; new shells get new colours |
+| bat, Sublime Text, OpenCode, WezTerm, Alacritty, cava | the Apps page says it |
+| Spotify (Spicetify) | `spicetify config current_theme Kalon`, if another theme is set; start Spotify again once, then new colours show at once |
+| Cmdr | only a Cmdr built to read `~/.config/cmdr/theme.css` shows it |
+
+Kalon cannot colour these: Chrome and Helium (a theme is an extension that is loaded by hand), Discord (only through changed
+clients, which its terms forbid), Claude desktop, ChatGPT, WhatsApp, Teams, Office and Zoom (no theme files), Telegram (a theme
+file is applied by hand), Raycast (themes are a paid feature imported by hand), LM Studio, Readest and IINA (no theme file
+another program can write).
+
+### Adding an app
+
+An app is data, not code: a table in `themes/apps.toml` and a template beside it, or a folder of your own with an `app.toml`
+(button **Make your own…**). The head of `store/themes/apps.toml` explains every word. In a template, `{{colors.surface.default.hex}}`
+is a colour, `{{name}}` and `{{name_file}}` are Kalon and kalon, `{{mode}}` is light or dark. If the app's theme had another name
+before, its `was` table says so, and Kalon moves it, once: files it changes are first copied to
+`~/Library/Application Support/Kalon/before-names/` (readable by your account only; some of them may hold keys, so delete
+the folder when you no longer want it). The old theme goes last, and stays where a settings file still names it.
+
+Switching an app off puts back what Kalon set there. A theme you chose inside the app yourself stays, and so does the file.
+Rex keeps its choice to itself, so while Rex is switched on, every change of colours selects Kalon's theme there.
+
+## Family
+
+Kalon works alone, and together with [Galene](https://github.com/Kalon-apps/Galene), the window manager,
+[Thyra](https://github.com/Kalon-apps/Thyra), the launcher, and [Theke](https://github.com/Kalon-apps/Theke), the file manager.
+While a window fills a whole display in a workspace of Galene, the bar on that display makes way, as in the full screen of macOS.
+
+## With thanks to
+
+[Lua](https://www.lua.org), [Noctalia](https://github.com/noctalia-dev) for palettes and app themes,
+[mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) by Jonas van den Berg, and LobeHub for the logos of AI usage.
+Their licences lie beside the parts they belong to.
