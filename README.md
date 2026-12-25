@@ -4,22 +4,23 @@
 
 A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (καλόν) is Greek for beautiful.
 
-<img src="docs/screenshot.jpg" width="820" alt="The bar with its control centre open, in the colours of an old painting">
-
-- Change the wallpaper and the bar changes with it. Your terminal, editor and other apps can follow
-- Any edge of the screen, any shape, more than one bar if you like
-- Drop a file at the notch and it waits there until you need it
-- Weather, timer, lyrics, screen recorder. If something is missing, write it: twenty lines of Lua are enough
-
-## What it looks like
-
 <table>
-<tr><td width="50%"><img src="docs/pictures/colours.jpg" alt="One bar, four wallpapers"><br>One bar, four wallpapers</td><td width="50%"><img src="docs/pictures/pick.jpg" alt="Pick a wallpaper with the arrow keys"><br>Pick a wallpaper with the arrow keys</td></tr>
-<tr><td width="50%"><img src="docs/pictures/edges.jpg" alt="Any edge, and as many bars as you like"><br>Any edge, and as many bars as you like</td><td width="50%"><img src="docs/pictures/shelf.jpg" alt="Files wait at the notch"><br>Files wait at the notch</td></tr>
-<tr><td width="50%"><img src="docs/pictures/calendar.jpg" alt="Calendar, weather, sound and battery in one place"><br>Calendar, weather, sound and battery in one place</td><td width="50%"><img src="docs/pictures/message.jpg" alt="Notifications you can answer"><br>Notifications you can answer</td></tr>
-<tr><td width="50%"><img src="docs/pictures/timer.jpg" alt="A focus timer, a to-do list, a cat"><br>A focus timer, a to-do list, a cat</td><td width="50%"><img src="docs/pictures/coffee.jpg" alt="Or count your cups"><br>Or count your cups</td></tr>
-<tr><td width="50%"><img src="docs/pictures/extensions.jpg" alt="Turn on only what you need"><br>Turn on only what you need</td><td width="50%"><img src="docs/pictures/settings.jpg" alt="Every size, space and corner is yours"><br>Every size, space and corner is yours</td></tr>
+<tr><td width="50%"><img src="docs/pictures/screenshot.jpg" alt="The control center"><br>The control center</td><td width="50%"><img src="docs/pictures/colours.jpg" alt="One bar, four wallpapers"><br>One bar, four wallpapers</td></tr>
+<tr><td width="50%"><img src="docs/pictures/pick.jpg" alt="The wallpaper picker"><br>The wallpaper picker</td><td width="50%"><img src="docs/pictures/settings.jpg" alt="Every size, space and corner"><br>Every size, space and corner</td></tr>
 </table>
+
+## Features
+
+- Every widget is yours to change: what it shows, its font, size, colours and what a click does
+- Drag widgets to the left, the middle or the right, or into another bar
+- Any margin, any thickness, any corner, any space between things
+- Any edge of the screen, and several bars at once
+- Make your own widget in a few lines of Lua, or turn on a ready one: weather, timer, to-do list, lyrics, AI usage
+- Colours come from your wallpaper, and your terminal, editor and other apps can follow
+- Hides Apple's menu bar and shows its icons in the bar
+- The bar can hide too, until the pointer touches the edge
+- Smooth animations, as fast as you like, or none
+- One control center for sound, network, Bluetooth, calendar and notifications, and a shelf for files at the notch
 
 ## Install
 
