@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Runs whatever keeps one custom widget up to date.
 protocol Feeder: AnyObject {
@@ -9,17 +9,30 @@ protocol Feeder: AnyObject {
     func refresh()
     func send(_ name: String, _ value: Any?)
     func heard(_ source: Source)
+    /// The Mac was asleep, and timers do not count that time.
+    func wake()
 }
 extension Feeder {
     func refresh() {}
     func send(_: String, _: Any?) {}
     func heard(_: Source) {}
+    func wake() { refresh() }
 }
 
 /// All running feeders. Only what changed is restarted.
 final class Feeders {
     static let shared = Feeders()
     private var active: [String: Feeder] = [:]
+    /// How long after waking they are told: the network takes a moment to come back.
+    var afterSleep = 5.0
+    private var woke: NSObjectProtocol?
+
+    init() {
+        woke = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + (self?.afterSleep ?? 0)) { self?.active.values.forEach { $0.wake() } }
+        }
+    }
+    deinit { woke.map(NSWorkspace.shared.notificationCenter.removeObserver) }
 
     func use(_ config: Config, restart: Bool = false) {
         var old = active
@@ -139,6 +152,8 @@ final class ExtensionFeeder: Feeder {
         ext.permissions.forEach(tell)  // what is so already
     }
     func stop() { process.stop() }
+    /// Any line ends its waiting, and then it runs what is overdue by a clock that did go on.
+    func wake() { if ext.missing == nil { send("woke", nil) } }
     /// Facts an extension can ask to be told, by the permission it needs for them.
     static let sources: [String: Source] = ["music": MusicSource.shared, "system": SystemSource.shared, "recording": Recorder.shared]
     func heard(_ source: Source) { for name in ext.permissions where Self.sources[name] === source { tell(name) } }

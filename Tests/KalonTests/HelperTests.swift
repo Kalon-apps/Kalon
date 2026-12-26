@@ -352,6 +352,26 @@ private func running(_ mark: String) -> Int {
         }
         #expect(found.text == "First")
     }
+    /// A timer waits on a clock that stands still while the Mac sleeps, so after waking each one is told.
+    @Test func afterSleepTheyAreTold() async throws {
+        let home = Home()
+        let id = "test-\(UUID().uuidString.prefix(8))", count = home.folder.appendingPathComponent("count").path
+        home.write("name = \"Test\"\npermissions = []\n", to: "extensions/\(id)/extension.toml")
+        home.write("kalon.on('woke', function() kalon.show { text = 'awake' } end)\nkalon.show { text = 'ready' }", to: "extensions/\(id)/main.lua")
+        let config = try home.config("[bar]\nleft = [\"tick\", \"\(id)\"]\n[widget.tick]\nrun = \"echo x >> '\(count)'\"\nevery = \"1h\"\n")
+        func runs() -> Int { (try? String(contentsOfFile: count, encoding: .utf8))?.count ?? 0 }
+        let feeders = Feeders()
+        feeders.afterSleep = 0.1
+        feeders.use(config)
+        defer {
+            feeders.stop()
+            FeedSource.shared.forget(id)
+            try? FileManager.default.removeItem(at: Extension.installed(id, home.folder)!.data)
+        }
+        #expect(await wait { runs() == 2 && FeedSource.shared.feeds[id]?.text == "ready" })
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        #expect(await wait { runs() == 4 && FeedSource.shared.feeds[id]?.text == "awake" }, "\(runs()) \(FeedSource.shared.feeds[id]?.text ?? "")")
+    }
     /// The next news waits while an extension is busy, for example with the internet. The song plays on meanwhile.
     @Test func aSongThatWaitedIsNotBehind() async throws {
         let slow = """
