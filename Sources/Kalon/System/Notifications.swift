@@ -63,6 +63,9 @@ final class Notifications {
     private var config: Config?, live: [String: AppleBanners.Banner] = [:]
     /// Hands a note to whatever draws it.
     var show: (Note) -> Void = { _ in }
+    var open: (String) -> Void = { NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: $0), configuration: .init()) }
+    /// Whether the banner of macOS behind a note is still known.
+    func waits(_ id: String) -> Bool { live[id] != nil }
 
     func use(_ config: Config) {
         self.config = config
@@ -74,14 +77,15 @@ final class Notifications {
         }
     }
     func stop() { banners.stop() }
-    private func take(_ banner: AppleBanners.Banner) {
+    func take(_ banner: AppleBanners.Banner) {
         if Rehearsal.banners {
             print("heard", banner.note)
             fflush(stdout)
         }
         live[banner.note.id] = banner
-        live = live.filter { Date().timeIntervalSince($0.value.note.at) < 600 }
         deliver(banner.note)
+        let listed = Set(source.notes.map(\.id))
+        live = live.filter { listed.contains($0.key) }
     }
     func deliver(_ note: Note) {
         source.add(note)
@@ -93,14 +97,14 @@ final class Notifications {
     func perform(_ act: NoteAct, on id: String?) {
         let note = source.notes.first { $0.id == id }
         switch act {
-        case .open:
-            if let banner = id.flatMap({ live[$0] }), banner.press(nil) {
+        case .open, .press:
+            var button: String?
+            if case .press(let name) = act { button = name }
+            // A banner macOS has taken away can do nothing any more, so the app opens instead.
+            if let banner = id.flatMap({ live[$0] }), banner.press(button) {
             } else if let path = note?.path {
-                NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: .init())
+                open(path)
             }
-            source.remove(id)
-        case .press(let button):
-            _ = id.flatMap { live[$0] }?.press(button)
             source.remove(id)
         case .remove:
             close(id.flatMap { live[$0] }.map { [$0] } ?? [])

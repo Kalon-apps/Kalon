@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 
 @testable import Kalon
@@ -18,6 +18,26 @@ import Testing
         let center = ["AXNotificationListItems", "title", "body", "widget-editor-button", "xmark", "widgets-overlay-view"]
         #expect(!(banner + ["AXNotificationListItems"]).contains(where: AppleBanners.marksTheCenter))  // two at once stand in a list
         #expect(!banner.contains(where: AppleBanners.marksTheCenter) && center.contains(where: AppleBanners.marksTheCenter))
+    }
+    /// The button of a banner long gone opens the app, as a click on the note does. While a note is listed its banner is kept.
+    @Test func anOldNoteStillDoesSomething() {
+        let notifications = Notifications.shared, usual = notifications.open
+        defer { notifications.open = usual }
+        var opened: [String] = []
+        notifications.open = { opened.append($0) }
+        func banner(_ title: String, age: TimeInterval) -> AppleBanners.Banner {
+            var note = note(title)
+            (note.at, note.path, note.buttons) = (Date() - age, "/made-up/\(title).app", ["Reply"])
+            return .init(note: note, element: AXUIElementCreateApplication(-1))  // macOS has taken it away
+        }
+        let old = banner("old", age: 3600)
+        notifications.take(old)
+        notifications.take(banner("new", age: 0))
+        #expect(notifications.waits(old.note.id))
+        notifications.perform(.press("Reply"), on: old.note.id)
+        #expect(opened == ["/made-up/old.app"] && !source.notes.contains { $0.id == old.note.id })
+        notifications.perform(.clear, on: nil)
+        #expect(!notifications.waits(old.note.id))
     }
     @Test func newOnesComeFirstAndOldOnesFallOut() {
         for number in 1...70 { source.add(note("\(number)")) }
