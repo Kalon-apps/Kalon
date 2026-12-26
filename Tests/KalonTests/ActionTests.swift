@@ -177,3 +177,13 @@ final class Notebook: Bridge {
         }
     }
 }
+
+@MainActor @Suite struct KeysOfOtherLayouts {
+    @Test func aLetterIsWhereTheKeyboardHasIt() {
+        let french: [CGKeyCode: String] = [0: "q", 12: "a", 18: "&", 41: "m", 46: ","]
+        let typed = { Keys.code($0, typed: { french[$0] }) }
+        #expect(typed("a") == 12 && typed("q") == 0 && typed("m") == 41)
+        #expect(typed("1") == 18 && typed("space") == 49)  // not typed by one key alone, or no letter: the American place
+        #expect(Keys.code("a", typed: { _ in nil }) == 0)
+    }
+}

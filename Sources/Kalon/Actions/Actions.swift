@@ -102,7 +102,7 @@ enum Actions {
                 return false
             }
         case "tray": Bridges.current.openMenu(of: rest)
-        case "keys" where origin == .person: Keys.press(rest)
+        case "keys" where origin == .person: Keys.press(rest, byLetter: true)
         case _ where origin == .person: Bridges.current.runCommand(action, for: widget)
         default:
             NSLog("Kalon: refused “\(action)”, which came from an extension or another program")

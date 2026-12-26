@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 
 /// Presses a shortcut such as "alt+d", to reach any launcher or app that listens for one.
@@ -16,9 +17,30 @@ enum Keys {
         "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
     ]
 
-    static func press(_ shortcut: String) {
+    /// The key that types this letter on the keyboard in use. `codes` has the places of the American one, which is right
+    /// for the other keys and for a letter the keyboard cannot type.
+    static func code(_ key: String, typed: (CGKeyCode) -> String?) -> CGKeyCode? {
+        (key.count == 1 ? (0..<51).first { typed($0) == key } : nil) ?? codes[key]
+    }
+    /// What a key types on its own, with the current layout.
+    private static func typed(_ code: CGKeyCode) -> String? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+            let found = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+        else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(found).takeUnretainedValue() as Data
+        var dead: UInt32 = 0, length = 0, letters = [UniChar](repeating: 0, count: 4)
+        let result = data.withUnsafeBytes {
+            UCKeyTranslate(
+                $0.bindMemory(to: UCKeyboardLayout.self).baseAddress, code, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, letters.count, &length, &letters)
+        }
+        return result == noErr && length > 0 ? String(decoding: letters[0..<length], as: UTF16.self).lowercased() : nil
+    }
+
+    /// `byLetter`: by what the keys type, for an app that listens for the letter. The launcher reads the American places itself.
+    static func press(_ shortcut: String, byLetter: Bool = false) {
         let parts = shortcut.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let key = parts.last, let code = codes[key] else { return }
+        guard let key = parts.last, let code = byLetter ? code(key, typed: typed) : codes[key] else { return }
         let flags = parts.dropLast().compactMap { modifiers[$0] }.reduce(into: CGEventFlags()) { $0.insert($1) }
         post(code, flags)
     }
