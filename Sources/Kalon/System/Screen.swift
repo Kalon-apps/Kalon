@@ -14,6 +14,8 @@ final class ScreenSource: Source {
     @Published private(set) var warmth: Float = 0.5
     @Published private(set) var trueTone: Bool?
     private var theme: NSObjectProtocol?
+    /// Turns macOS.
+    var setDark: (Bool) -> Void = { ScreenSource.turn?($0) }
 
     override func start() {
         theme = DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) {
@@ -28,8 +30,11 @@ final class ScreenSource: Source {
         NightShift.listen(nil)
     }
 
+    /// macOS and Kalon together, also where Kalon has a side of its own.
     func toggleDark() {
-        Self.setDark?(!(Self.getDark?() ?? false))
+        let new = !(Self.getDark?() ?? false)
+        Bridges.current.change(.mode(new ? "dark" : "light"))
+        setDark(new)
         soon()
     }
     func toggleWarm() {
@@ -63,7 +68,7 @@ final class ScreenSource: Source {
 
     private static let windows = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
     private static let getDark = PrivateCall.function(windows, "SLSGetAppearanceThemeLegacy", as: (@convention(c) () -> Bool).self)
-    private static let setDark = PrivateCall.function(windows, "SLSSetAppearanceThemeLegacy", as: (@convention(c) (Bool) -> Void).self)
+    private static let turn = PrivateCall.function(windows, "SLSSetAppearanceThemeLegacy", as: (@convention(c) (Bool) -> Void).self)
 }
 
 private let coreBrightness = "/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness"

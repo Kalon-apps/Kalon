@@ -151,12 +151,12 @@ final class Notebook: Bridge {
     @Test(arguments: [
         ("position.left", BarChange.position("left", of: "main")), ("position.side.top", .position("top", of: "side")),
         ("position.left.top", .position("top", of: "left")), ("position.my bar 2.0.right", .position("right", of: "my bar 2.0")), ("toggle.side", .toggle("side")),
-        ("toggle.My bar 2.0", .toggle("My bar 2.0")),
+        ("toggle.My bar 2.0", .toggle("My bar 2.0")), ("mode.light", .mode("light")),
     ])
     func theWordsSayWhichBar(_ words: String, _ wanted: BarChange) {
         #expect(BarChange(words) == wanted && BarChange(words)?.words == words && Actions.isNamed("bar." + words))
     }
-    @Test(arguments: ["position", "position.middle", "position.side.middle", "position..left", "position.side", "toggle", "toggle.a/b"])
+    @Test(arguments: ["position", "position.middle", "position.side.middle", "position..left", "position.side", "toggle", "toggle.a/b", "mode", "mode.auto", "mode.purple"])
     func whatMakesNoSenseIsRefused(_ words: String) { #expect(BarChange(words) == nil) }
     @Test func theirNamesInWords() {
         #expect(["main", "left-bar", "side", "My Dock"].map(Bars.title) == ["Main bar", "Left bar", "Side", "My Dock"])

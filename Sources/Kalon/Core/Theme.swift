@@ -46,6 +46,8 @@ struct Theme {
         if worn || (given == nil && file == nil), config.flag("theme", "eink") { all = EInk.side(all, dark: dark) }
         roles = all.compactMapValues(Theme.hex)
     }
+    /// False with a side of its own, which macOS does not change.
+    static func followsMac(_ config: Config) -> Bool { !["light", "dark"].contains(config.str("theme", "mode")) }
     static func isDark(_ config: Config) -> Bool {
         let mode = config.str("theme", "mode")
         return mode == "dark" || (mode != "light" && UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark")

@@ -120,6 +120,8 @@ enum BarChange: Equatable {
     case toggle(String)
     case look(String)
     case colors(String)
+    /// Light or dark, for a bar that does not follow macOS.
+    case mode(String)
     /// A bar saved under this name.
     case use(String)
     /// Keeps the bar as it is now under this name.
@@ -136,6 +138,7 @@ enum BarChange: Equatable {
         case "toggle": self = .toggle(parts[1])
         case "look": self = .look(parts[1])
         case "colors": self = .colors(parts[1])
+        case "mode" where ["light", "dark"].contains(parts[1]): self = .mode(parts[1])
         case "save" where Shelf.safe(parts[1]) != nil: self = .save(parts[1])
         case "use" where Shelf.safe(parts[1]) != nil: self = .use(parts[1])
         default: return nil
@@ -147,6 +150,7 @@ enum BarChange: Equatable {
         case .toggle(let name): "toggle.\(name)"
         case .look(let name): "look.\(name)"
         case .colors(let name): "colors.\(name)"
+        case .mode(let side): "mode.\(side)"
         case .use(let name): "use.\(name)"
         case .save(let name): "save.\(name)"
         }
