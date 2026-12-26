@@ -377,6 +377,22 @@ private func running(_ mark: String) -> Int {
         let feed = try await store("todo", full)
         #expect(words(feed).contains("The list is full"))
     }
+    /// The launcher's command finds a look of one's own, whatever its file is called.
+    @Test(arguments: ["work look", "Work Look", "work-l"])
+    func aLookWithASpaceIsFound(query: String) async throws {
+        let script = try String(contentsOf: Project.store.appendingPathComponent("launcher/kalon-look.lua"), encoding: .utf8)
+            .replacingOccurrences(of: "@LOOKS@", with: "\"Work Look\", \"flat\"").replacingOccurrences(of: "@LAUNCHER@", with: "launcher")
+        let code = """
+            local chosen
+            launcher = { query = "\(query)", exec = function(a) chosen = a[3] end }
+            local function run()
+            \(script.components(separatedBy: "]]\n").dropFirst().joined(separator: "]]\n"))
+            end
+            run()
+            kalon.show { text = chosen or 'none' }
+            """
+        #expect(await show(code)?.text == "bar.look.Work Look")
+    }
     /// The next news waits while an extension is busy, for example with the internet. The song plays on meanwhile.
     @Test func aSongThatWaitedIsNotBehind() async throws {
         let slow = """
