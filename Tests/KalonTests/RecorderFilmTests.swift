@@ -340,3 +340,15 @@ import Testing
         }
     }
 }
+
+/// With two screens, Return has to reach the one that shows the last region, wherever the pointer is.
+@MainActor @Suite struct LastRegionOnAnotherScreen {
+    @Test func theKeyboardGoesToTheScreenWithTheFrame() {
+        let views = (0..<3).map { _ in PickView(.region, frame: CGRect(x: 0, y: 0, width: 800, height: 600)) }
+        #expect(Picker.keyed(views, under: 1) == 1)
+        views[2].restore(CGRect(x: 10, y: 10, width: 200, height: 100))
+        #expect(Picker.keyed(views, under: 0) == 2)
+        #expect(Picker.keyed(views, under: nil) == 2)
+        #expect(Picker.keyed([], under: nil) == nil)
+    }
+}

@@ -174,11 +174,13 @@ final class Picker {
             panel.orderFrontRegardless()
             panels.append(panel)
         }
-        let front = panels.first { $0.frame.contains(NSEvent.mouseLocation) } ?? panels.first
+        let front = Self.keyed(views, under: panels.firstIndex { $0.frame.contains(NSEvent.mouseLocation) }).map { panels[$0] }
         front?.makeKey()
         front?.makeFirstResponder(front?.contentView)
         if panels.isEmpty { close(nil) }
     }
+    /// Which of the screens' layers gets the keys: the one that shows the last region, so that Return records it, else the one under the pointer.
+    static func keyed(_ views: [PickView], under: Int?) -> Int? { views.firstIndex { $0.box != nil } ?? under ?? (views.isEmpty ? nil : 0) }
     func close(_ chosen: Target?) {
         panels.forEach { $0.orderOut(nil) }
         panels = []
