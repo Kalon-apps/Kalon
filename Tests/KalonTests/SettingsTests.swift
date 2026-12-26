@@ -313,3 +313,13 @@ import Testing
         #expect(setting.problem(3.0) == "must be between 0 and 0")
     }
 }
+
+@MainActor @Suite struct NewGroupOfLinks {
+    @Test func everyNameGivesAGroupOfItsOwn() {
+        let taken: Set = ["work", "links"]
+        #expect(LauncherPage.groupID("Read later", taken: taken) == "read-later")
+        #expect(LauncherPage.groupID("Работа", taken: taken) == "links-2")
+        #expect(LauncherPage.groupID("仕事 ", taken: []) == "links")
+        #expect(LauncherPage.groupID("Work", taken: taken) == "work-2")  // what the group holds is not written over
+    }
+}

@@ -82,6 +82,13 @@ struct LauncherPage: View {
             missing
         }
     }
+    static func groupID(_ name: String, taken: Set<String>) -> String {
+        let plain = String(name.trimmingCharacters(in: .whitespaces).lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.filter { $0.isASCII })
+        let id = plain.contains { $0 != "-" } ? plain : "links"  // no letter left, as with a name in another script
+        var free = id, number = 1
+        while taken.contains(free) { (number, free) = (number + 1, "\(id)-\(number + 1)") }
+        return free
+    }
     private var sections: [SettingGroup] {
         let hide = m.launcherPart == "look" ? taken : m.launcherPart == "search" ? ["hotkey"] : []
         return m.launcher.sections(m.launcherPart).flatMap { path in m.groups(m.launcher.settings(path).filter { !hide.contains($0.key) }, .launcher(path)) }
@@ -164,14 +171,18 @@ struct LauncherPage: View {
                     value: "https://…")
             }
             HStack {
-                Entry(value: name, width: 180) { name = $0 }
-                Button("New group of links") {
-                    let id = String(name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.filter { $0.isASCII })
-                    guard !id.isEmpty else { return }
-                    m.setLauncher(["link_groups", id], "Example", "https://example.com")
-                    name = ""
-                }
+                // A plain field, bound as it is typed: a click on the button does not end the typing.
+                TextField("", text: $name).textFieldStyle(.plain).padding(.horizontal, 9).frame(width: 180, height: 28)
+                    .background(ink("on_surface/0.07"), in: RoundedRectangle(cornerRadius: 7)).onSubmit(add)
+                Button("New group of links", action: add).disabled(blank)
             }
+        }
+        private var blank: Bool { name.trimmingCharacters(in: .whitespaces).isEmpty }
+        private func add() {
+            guard !blank else { return }
+            let id = LauncherPage.groupID(name, taken: Set(m.launcher.section(["link_groups"]).keys))
+            m.setLauncher(["link_groups", id], "Example", "https://example.com")
+            name = ""
         }
     }
 }
