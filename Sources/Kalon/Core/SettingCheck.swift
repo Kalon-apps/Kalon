@@ -39,7 +39,10 @@ extension Setting {
     func typed(_ text: String) -> String { type == "format" ? text.replacingOccurrences(of: "\\n", with: "\n") : text }
 
     /// The sliders stay in the sensible range. The file may go well past it, but not so far that nothing can be drawn.
-    private var limit: ClosedRange<Double> { Swift.min(min, 0) * 4...(most ?? Swift.max(max * 4, 1)) }
+    private var limit: ClosedRange<Double> {
+        let least = Swift.min(min, 0) * 4
+        return least...Swift.max(least, most ?? Swift.max(max * 4, 1))  // an extension may name a `most` below it
+    }
     private var outside: String { "must be between \(TomlEdit.literal(limit.lowerBound)) and \(TomlEdit.literal(limit.upperBound))" }
     private static func fits(_ value: Any, _ limit: ClosedRange<Double>) -> Bool { (value as? Double).map { $0.isFinite && limit.contains($0) } ?? false }
 

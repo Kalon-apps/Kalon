@@ -298,3 +298,18 @@ import Testing
         #expect(model.widget == "widget.workspaces")
     }
 }
+
+/// An extension's file is a stranger's: no number in it may end the program.
+@MainActor @Suite struct OddNumbersInAnExtension {
+    @Test(arguments: [("1e20", true), ("-1e20", false), ("2", true), ("1", false)])
+    func whatItNeeds(number: String, newer: Bool) throws {
+        let home = Home()
+        home.write("needs = \(number)\n", to: "odd/extension.toml")
+        let found = try #require(Extension(home.folder.appendingPathComponent("odd")))
+        #expect((found.needs > Extension.interface) == newer)
+    }
+    @Test func aMostBelowTheLowestIsNoRange() {
+        let setting = Setting(["key": "n", "type": "number", "min": 0.0, "most": -1.0])
+        #expect(setting.problem(3.0) == "must be between 0 and 0")
+    }
+}
