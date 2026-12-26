@@ -8,6 +8,7 @@ local function show()
     kalon.on("check" .. i, function() item.done = not item.done; kalon.save { list = list }; show() end)
   end
   if left < #list then panel[#panel + 1] = { type = "button", text = "Clear what is done", action = "send.clear" } end
+  if #list >= 50 then panel[#panel + 1] = { type = "note", text = "The list is full. Clear what is done to add more." } end
   if #list == 0 then panel[#panel + 1] = { type = "note", text = "Nothing to do." } end
   if left == 0 and kalon.settings.hide then kalon.show { panel = panel } else
     kalon.show { icon = left > 0 and "checklist" or "checkmark.circle", text = left > 0 and tostring(left) or "", panel = panel }

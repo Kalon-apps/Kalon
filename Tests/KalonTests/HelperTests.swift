@@ -372,6 +372,11 @@ private func running(_ mark: String) -> Int {
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
         #expect(await wait { runs() == 4 && FeedSource.shared.feeds[id]?.text == "awake" }, "\(runs()) \(FeedSource.shared.feeds[id]?.text ?? "")")
     }
+    @Test func aFullToDoListSaysSo() async throws {
+        let full = "kalon.load = function() local l = {} for i = 1, 50 do l[i] = { text = 'n' .. i, done = false } end return { list = l } end"
+        let feed = try await store("todo", full)
+        #expect(words(feed).contains("The list is full"))
+    }
     /// The next news waits while an extension is busy, for example with the internet. The song plays on meanwhile.
     @Test func aSongThatWaitedIsNotBehind() async throws {
         let slow = """
