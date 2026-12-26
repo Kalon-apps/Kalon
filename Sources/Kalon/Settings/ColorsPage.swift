@@ -265,11 +265,15 @@ private struct MixCard: View {
         }.onChange(of: picture, initial: true) { previews.show(picture) }
     }
 }
+extension SettingsModel {
+    /// The folder Kalon takes pictures from now: light and dark may each have their own.
+    static func picturesFolder(_ config: Config) -> URL { Wallpapers(config).folder(isDark: Theme.isDark(config)) }
+}
 private struct WallpaperCard: View {
     @ObservedObject var m: SettingsModel
     @StateObject private var thumbs = Thumbs()
     var body: some View {
-        let folder = HomeFolder.full(m.config.str("wallpaper", "folder"))
+        let folder = SettingsModel.picturesFolder(m.config)
         let starred = m.favorites(.wallpaper)
         let files = Wallpapers.favoritesFirst(Wallpapers.pictures(in: folder), starred)
         let now = ThemeJob.wallpaper?.lastPathComponent

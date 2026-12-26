@@ -23,3 +23,12 @@ import Testing
         #expect(source.recording.isEmpty)
     }
 }
+
+@MainActor @Suite struct PicturesInSettings {
+    @Test(arguments: [("dark", "night"), ("light", "day")])
+    func areThoseOfTheFolderInUse(mode: String, folder: String) throws {
+        let config = try Home().config(
+            "[theme]\nmode = \"\(mode)\"\n[wallpaper]\nfolder = \"~/all\"\nlight_folder = \"~/day\"\ndark_folder = \"~/night\"\n")
+        #expect(SettingsModel.picturesFolder(config).lastPathComponent == folder)
+    }
+}
