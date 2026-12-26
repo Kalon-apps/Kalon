@@ -1,5 +1,5 @@
 -- Lyrics come from lrclib.net, a free collection that needs no account. It is sent the title, the artist and the length of the song.
-local song, lines, began, timer, known = nil, nil, 0, nil, {}
+local song, lines, began, timer, known, failed = nil, nil, 0, nil, {}, false
 
 local function parse(text)
   local out = {}
@@ -13,20 +13,22 @@ end
 
 local function find(s)
   local key = s.artist .. "\n" .. s.title
-  if known[key] then return known[key] end
+  if known[key] then return known[key], true end
   local url = string.format("https://lrclib.net/api/get?artist_name=%s&track_name=%s&album_name=%s&duration=%.0f",
     kalon.escape(s.artist), kalon.escape(s.title), kalon.escape(s.album or ""), s.length or 0)
-  local body = kalon.http(url)
+  local body, others = kalon.http(url), nil
   if not body then                                             -- another edition of the song will do
     body = kalon.http(string.format("https://lrclib.net/api/search?artist_name=%s&track_name=%s", kalon.escape(s.artist), kalon.escape((s.title:gsub("%s*[%(%-%[].*$", "")))))
-    for _, one in ipairs(kalon.json.read(body) or {}) do
+    others = kalon.json.read(body)
+    for _, one in ipairs(others or {}) do
       if one.syncedLyrics and math.abs((one.duration or 0) - s.length) < 4 then body = kalon.json.encode(one); break end
     end
   end
   local found = kalon.json.read(body)
   local list = parse(found and found.syncedLyrics)
-  if found then known[key] = list end                           -- offline is not "no lyrics": ask again next time
-  return list
+  local answered = (found or others) ~= nil
+  if answered then known[key] = list end                        -- offline is not "no lyrics": ask again next time
+  return list, answered
 end
 
 local pictures = { wave = "wave", cover = "cover", note = "music.note", bubble = "quote.bubble" }
@@ -56,9 +58,11 @@ end
 kalon.on("music", function(s)
   local new = not song or song.title ~= s.title or song.artist ~= s.artist
   song, began = s, kalon.now()
-  if s.title and (new or not lines) then
+  if s.title and (new or not lines or failed) then
     lines = {}; kalon.show { wave = s.playing }
-    lines = find(s)
+    local answered
+    lines, answered = find(s)
+    failed = not answered
   end
   step()
 end)

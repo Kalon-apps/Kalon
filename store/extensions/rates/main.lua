@@ -5,6 +5,7 @@ local function short(x)
 end
 local first = kalon.load()                                      -- the first rate of the day, to compare with
 
+local retry
 local function show()
   local today, panel, text, got = os.date("%Y-%m-%d"), {}, nil, {}
   if first.day ~= today then first = { day = today, rates = {} } end
@@ -25,7 +26,12 @@ local function show()
     end
   end
   kalon.save(first)
-  panel[#panel + 1] = { type = "note", text = "Change since this morning. " .. os.date("Read at %H:%M.") }
+  local asked, answered = false, false
+  for _, rates in pairs(got) do asked, answered = true, answered or rates ~= false end
+  if asked and not answered then                               -- offline: ask again soon
+    retry = retry or kalon.after(60, function() retry = nil; show() end)
+  end
+  panel[#panel + 1] = { type = "note", text = "Change since this morning." .. (asked and not answered and "" or os.date(" Read at %H:%M.")) }
   kalon.show { icon = "dollarsign.arrow.circlepath", text = text or "", panel = panel }
 end
 kalon.every((kalon.settings.minutes or 30) * 60, show)

@@ -317,6 +317,41 @@ private func running(_ mark: String) -> Int {
         let page = "kalon.http = function() return '<html>Please sign in</html>' end"  // what a hotel's network answers to everything
         #expect(try await store("weather", page, "kalon.settings.city = 'Paris'").text == "Offline")
     }
+    /// A bar that starts before the Wi-Fi is there asks again after a moment, and not only after the whole interval.
+    @Test(arguments: [
+        ("weather", 1, "kalon.settings.city = 'Paris'", "21°"), ("weather", 2, "kalon.settings.city = 'Paris'", "21°"),
+        ("rates", 1, "kalon.settings.pairs = { 'USD/EUR' }", "USD 0.8512"),
+    ])
+    func asksAgainSoonAfterAFailure(id: String, fails: Int, setting: String, wanted: String) async throws {
+        let answers = """
+            local asked, after = 0, kalon.after
+            kalon.after = function(_, f) return after(0.1, f) end  -- no test waits a minute
+            kalon.http = function(u)
+              asked = asked + 1
+              if asked == \(fails) then return nil end
+              if u:find('geocoding') then return '{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3}]}' end
+              if u:find('coinbase') then return '{"data":{"rates":{"EUR":"0.8512"}}}' end
+              return '{"current":{"temperature_2m":21.4,"weather_code":3},"daily":{"time":[],"weather_code":[],"temperature_2m_max":[],"temperature_2m_min":[]}}'
+            end
+            """
+        #expect(try await store(id, answers, setting, until: { $0.text == wanted }).text == wanted)
+    }
+    /// Offline is not "no lyrics": the next news of the same song asks again.
+    @Test func lyricsAskAgainForTheSameSong() async throws {
+        let answers = """
+            local asked = 0
+            kalon.http = function(u)
+              asked = asked + 1
+              if asked > 2 then return '{"syncedLyrics":"[00:01.00] First"}' end
+            end
+            """
+        let song: Table = ["title": "A", "artist": "B", "album": "C", "length": 90.0, "position": 1.5, "playing": false]
+        let found = try await store("lyrics", answers, until: { $0.text == "First" }) {
+            $0.send("music", song)
+            $0.send("music", song)
+        }
+        #expect(found.text == "First")
+    }
     /// The next news waits while an extension is busy, for example with the internet. The song plays on meanwhile.
     @Test func aSongThatWaitedIsNotBehind() async throws {
         let slow = """
