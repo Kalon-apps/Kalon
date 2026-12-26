@@ -98,11 +98,33 @@ struct PopUpKind {
             AwakeSource.shared.on
                 ? PopUpContent(icon: "cup.and.saucer.fill", words: "Staying awake") : PopUpContent(icon: "moon.zzz.fill", words: "May fall asleep")
         },
-        PopUpKind(name: "bluetooth", title: "Bluetooth", icon: "bluetooth", source: BluetoothSource.shared) {
-            let now = BluetoothSource.shared
-            return PopUpContent(icon: "bluetooth", words: !now.on ? "Bluetooth off" : now.devices.first(where: \.connected)?.name ?? "Bluetooth on")
-        },
+        bluetooth,
     ]
+    private static var bluetooth: PopUpKind {
+        var news = BluetoothNews()
+        return PopUpKind(name: "bluetooth", title: "Bluetooth", icon: "bluetooth", source: BluetoothSource.shared) {
+            PopUpContent(icon: "bluetooth", words: news.words(on: BluetoothSource.shared.on, devices: BluetoothSource.shared.devices))
+        }
+    }
+}
+
+/// Which device came or went, in words. When none did, the words stay as they were, so no sign is shown.
+struct BluetoothNews {
+    private var before: [BluetoothDevice]?, wasOn = false, said = "Bluetooth on"
+    mutating func words(on: Bool, devices: [BluetoothDevice]) -> String {
+        let now = on ? devices.filter(\.connected) : []
+        if !on {
+            said = "Bluetooth off"
+        } else if let before, let came = now.first(where: { new in !before.contains { $0.id == new.id } }) {
+            said = came.name
+        } else if let gone = before?.first(where: { old in !now.contains { $0.id == old.id } }) {
+            said = "\(gone.name) disconnected"
+        } else if !wasOn {
+            said = "Bluetooth on"
+        }
+        (before, wasOn) = (now, on)
+        return said
+    }
 }
 
 /// The small window clear of every bar. It is drawn by hand, because it must appear at once and cost nothing while it is not there.

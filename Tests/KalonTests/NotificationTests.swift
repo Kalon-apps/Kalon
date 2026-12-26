@@ -141,3 +141,22 @@ import Testing
         #expect(MusicSource.listens(to: MusicSource.any, following: false) && MusicSource.listens(to: "org.videolan.vlc", following: false))
     }
 }
+
+@MainActor @Suite struct BluetoothSign {
+    @Test func itNamesTheOneThatCameOrWent() {
+        var news = BluetoothNews()
+        func said(_ connected: [String], on: Bool = true, battery: Int? = nil) -> String {
+            news.words(
+                on: on,
+                devices: ["AirPods", "MX Master", "WH-1000XM4"].map { BluetoothDevice(id: $0, name: $0, connected: connected.contains($0), battery: battery) })
+        }
+        #expect(said(["MX Master"]) == "Bluetooth on")
+        #expect(said(["MX Master", "WH-1000XM4"]) == "WH-1000XM4")
+        #expect(said(["MX Master", "WH-1000XM4"], battery: 40) == "WH-1000XM4")  // nothing came or went, so no new sign
+        #expect(said(["AirPods", "MX Master"]) == "AirPods")
+        #expect(said(["MX Master"]) == "AirPods disconnected")
+        #expect(said([]) == "MX Master disconnected")
+        #expect(said([], on: false) == "Bluetooth off")
+        #expect(said([]) == "Bluetooth on")
+    }
+}
