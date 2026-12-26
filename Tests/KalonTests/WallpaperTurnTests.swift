@@ -68,7 +68,10 @@ import Testing
             started += 1
             return nil
         }
-        func use(_ text: String) throws { turn.use(try home.config("[wallpaper]\nfolder = \"\(home.folder.path)/all\"\n" + text), home.file) }
+        // A side of its own, so that it is the same on a Mac that is dark.
+        func use(_ text: String, _ mode: String = "light") throws {
+            turn.use(try home.config("[wallpaper]\nfolder = \"\(home.folder.path)/all\"\n\(text)\n[theme]\nmode = \"\(mode)\""), home.file)
+        }
         try use("")
         UserDefaults.standard.set(Date().addingTimeInterval(-400), forKey: key)
         try use("change = \"5 minutes\"")
@@ -78,10 +81,10 @@ import Testing
         #expect(started == 1, "and not again before its time")
         try use("change = \"never\"")
         #expect(UserDefaults.standard.object(forKey: key) == nil)
-        let folders = "dark_folder = \"\(home.folder.path)/dark\"\n[theme]\nmode = "
-        try use(folders + "\"light\"")
+        let folders = "dark_folder = \"\(home.folder.path)/dark\""
+        try use(folders)
         #expect(started == 1)
-        try use(folders + "\"dark\"")
+        try use(folders, "dark")
         #expect(started == 2)
     }
     /// The time goes on while the bar starts again, and a Mac that slept through it changes soon after it wakes.

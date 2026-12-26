@@ -228,7 +228,7 @@ import Testing
     }
     @Test func newColoursOrAnotherEdgeGetANewWindow() throws {
         let first = try bar(layout("\"a\""))
-        let other = try bar(layout("\"a\"", "position = \"bottom\""), after: first)
+        let other = try bar(layout("\"a\"", "position = \"bottom\"\n[theme]\nmode = \"light\""), after: first)
         #expect(other.panel !== first.panel)
         let dark = try bar(layout("\"a\"", "position = \"bottom\"\n[theme]\nsource = \"nord\"\nmode = \"dark\""), after: other)
         defer { dark.remove() }
