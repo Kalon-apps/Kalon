@@ -4,6 +4,10 @@ import AppKit
 enum PrivacyKind: WidgetKind {
     static let name = "privacy", needs: [Source] = [PrivacySource.shared], clicks = ["click": "panel.microphone"]
 
+    static func apps(listening: [String], watching: [String], recording: [String], watch: String, screen: Bool) -> [String] {
+        ((watch != "camera" ? listening : []) + (watch != "microphone" ? watching : []) + (screen ? recording : [])).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    }
+
     static func content(_ style: Style) -> WidgetContent? {
         let now = PrivacySource.shared
         let watch = style.option("watch", "both")
@@ -22,7 +26,7 @@ enum PrivacyKind: WidgetKind {
                 $0.icon, size: style.number("icon_size"),
                 color: style.paint($0.on ? style.option("active_color", "error") : style.option("idle_color", "on_surface_variant/0.5")), solid: true)
         }
-        let apps = (now.listening + now.watching + now.recording).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let apps = apps(listening: now.listening, watching: now.watching, recording: now.recording, watch: watch, screen: style.option("screen", false))
         return WidgetContent(
             image: Icons.row(icons, gap: style.option("gap", 5.0), vertical: style.vertical),
             text: style.vertical || !style.option("show_app", false) ? "" : apps.joined(separator: ", "),
