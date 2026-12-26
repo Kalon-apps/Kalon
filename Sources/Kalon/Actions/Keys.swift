@@ -4,7 +4,7 @@ import CoreGraphics
 /// Presses a shortcut such as "alt+d", to reach any launcher or app that listens for one.
 enum Keys {
     private static let modifiers: [String: CGEventFlags] = [
-        "cmd": .maskCommand, "command": .maskCommand, "alt": .maskAlternate, "opt": .maskAlternate, "option": .maskAlternate,
+        "cmd": .maskCommand, "command": .maskCommand, "super": .maskCommand, "alt": .maskAlternate, "opt": .maskAlternate, "option": .maskAlternate,
         "ctrl": .maskControl, "control": .maskControl, "shift": .maskShift,
     ]
     private static let codes: [String: CGKeyCode] = [
@@ -13,6 +13,7 @@ enum Keys {
         "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29,
         "=": 24, "-": 27, "]": 30, "[": 33, "'": 39, ";": 41, "\\": 42, ",": 43, "/": 44, ".": 47, "`": 50, "return": 36, "tab": 48, "space": 49, "delete": 51,
         "escape": 53,
+        "grave": 50, "enter": 36, "esc": 53, "backspace": 51, "forwarddelete": 117,  // the launcher's names for them
         "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
         "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
     ]

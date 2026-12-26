@@ -32,3 +32,18 @@ import Testing
         #expect(SettingsModel.picturesFolder(config).lastPathComponent == folder)
     }
 }
+
+/// Every key the launcher has a name for is written with that name, and pressed by it.
+@MainActor @Suite struct ShortcutNames {
+    @Test(arguments: [(UInt16(50), "grave"), (115, "home"), (116, "pageup"), (117, "forwarddelete"), (119, "end"), (121, "pagedown")])
+    func theFieldAndThePressKnowTheSameKeys(code: UInt16, name: String) throws {
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .option, timestamp: 0, windowNumber: 0, context: nil, characters: "`",
+                charactersIgnoringModifiers: "`", isARepeat: false, keyCode: code))
+        #expect(ShortcutControl.combo(event) == "alt+" + name)
+        #expect(Keys.code(name, typed: { _ in nil }) == CGKeyCode(code))
+    }
+    @Test(arguments: [("enter", CGKeyCode(36)), ("esc", 53), ("backspace", 51)])
+    func otherNamesOfTheSameKeys(name: String, code: CGKeyCode) { #expect(Keys.code(name, typed: { _ in nil }) == code) }
+}
