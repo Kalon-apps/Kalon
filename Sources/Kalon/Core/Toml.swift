@@ -2,7 +2,10 @@ import Foundation
 
 typealias Table = [String: Any]
 
-struct TomlError: Error { let line: Int, message: String }
+struct TomlError: LocalizedError {
+    let line: Int, message: String
+    var errorDescription: String? { "line \(line): \(message)" }
+}
 
 /// Reads TOML 1.0. Every number becomes a Double, and dates stay text.
 /// It also notes where each setting stands in the file, so `TomlEdit` can change one and leave the rest alone.
@@ -39,12 +42,14 @@ struct Toml {
         var list: [String] = []
         var part: [String] = []
         var lists: Set<[String]> = []
+        var inner: Set<[String]> = []  // [[a.b]] in [[a]]: a list inside the part being read
         var start = 0
         func close() {
             guard let done = item else { return }
             root.set(list, (root.get(list) as? [Any] ?? []) + [done])
             item = nil
             part = []
+            inner = []
         }
         while true {
             skip(lines: true)
@@ -60,7 +65,7 @@ struct Toml {
                 section = try keyPath()
                 try expect(Self.shut)
                 if repeats { try expect(Self.shut) }
-                let within = !repeats && item != nil && section.count > list.count && section.starts(with: list)
+                let within = item != nil && section.count > list.count && section.starts(with: list)
                 if !within { close() }
                 sections.append(Section(path: section, line: start..<at, repeats: repeats || within))
                 func named(_ path: [String]) -> String { "“" + path.joined(separator: ".") + "”" }
@@ -69,11 +74,18 @@ struct Toml {
                 }
                 if within {
                     part = Array(section.dropFirst(list.count))
-                    guard item!.get(part) == nil else { throw fail("\(named(section)) is there twice") }
-                    for depth in 1..<max(1, part.count) where !(item!.get(Array(part.prefix(depth))) is Table?) {
-                        throw fail("\(named(section)) is not a section")
+                    let old = item!.get(part, through: inner)
+                    guard old == nil || repeats && inner.contains(part) else { throw fail("\(named(section)) is there twice") }
+                    for depth in 1..<max(1, part.count) where !inner.contains(Array(part.prefix(depth))) {
+                        guard item!.get(Array(part.prefix(depth)), through: inner) is Table? else { throw fail("\(named(section)) is not a section") }
                     }
-                    item!.set(part, Table())
+                    if repeats {
+                        inner = inner.filter { !$0.starts(with: part) }
+                        inner.insert(part)
+                        item!.set(part, (old as? [Any] ?? []) + [Table()], through: inner.subtracting([part]))
+                    } else {
+                        item!.set(part, Table(), through: inner)
+                    }
                 } else if repeats {
                     guard root.get(section) == nil || lists.contains(section) else { throw fail("\(named(section)) is already a setting") }
                     lists.insert(section)
@@ -93,8 +105,8 @@ struct Toml {
                 let full = section + key
                 let value = try value(at: item == nil ? full : nil)
                 if item != nil {
-                    guard item!.get(part + key) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
-                    item!.set(part + key, value)
+                    guard item!.get(part + key, through: inner) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
+                    item!.set(part + key, value, through: inner)
                 } else {
                     guard root.get(full) == nil else { throw fail("“\(key.joined(separator: "."))” is there twice") }
                     for depth in 1..<max(1, full.count) where !(root.get(Array(full.prefix(depth))) is Table?) {
@@ -282,19 +294,30 @@ struct Toml {
 }
 
 extension Dictionary where Key == String, Value == Any {
-    func get(_ path: [String]) -> Any? {
-        guard let first = path.first else { return self }
-        return path.count == 1 ? self[first] : (self[first] as? Table)?.get(Array(path.dropFirst()))
-    }
-    mutating func set(_ path: [String], _ value: Any) {
-        guard let first = path.first else { return }
-        if path.count == 1 {
-            self[first] = value
-            return
+    /// A name in `lists` holds a list, and the way goes on in the last table of it.
+    func get(_ path: [String], through lists: Set<[String]> = []) -> Any? {
+        var here: Any = self
+        for (depth, name) in path.enumerated() {
+            if lists.contains(Array(path.prefix(depth))) { here = (here as? [Any])?.last ?? here }
+            guard let next = (here as? Table)?[name] else { return nil }
+            here = next
         }
-        var inner = self[first] as? Table ?? Table()
-        inner.set(Array(path.dropFirst()), value)
-        self[first] = inner
+        return here
+    }
+    mutating func set(_ path: [String], _ value: Any, through lists: Set<[String]> = [], depth: Int = 0) {
+        guard depth < path.count else { return }
+        let name = path[depth]
+        if depth == path.count - 1 {
+            self[name] = value
+        } else if lists.contains(Array(path.prefix(depth + 1))), var list = self[name] as? [Any], var last = list.last as? Table {
+            last.set(path, value, through: lists, depth: depth + 1)
+            list[list.count - 1] = last
+            self[name] = list
+        } else {
+            var inner = self[name] as? Table ?? Table()
+            inner.set(path, value, through: lists, depth: depth + 1)
+            self[name] = inner
+        }
     }
     func merged(over base: Table) -> Table {
         base.merging(self) { below, above in

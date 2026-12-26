@@ -42,6 +42,29 @@ import Testing
         #expect(throws: TomlError.self) { try Toml.parse("a = [1]\n[a.b]\nx = 2\n") }
         #expect(throws: TomlError.self) { try Toml.parse("a = 1\n[[a]]\nx = 2\n") }
     }
+    /// As Codex writes its hooks: a repeated section inside a repeated one.
+    @Test func repeatedSectionsInside() throws {
+        let text =
+            "[[h.pre]]\nn = 1\n[[h.pre.hooks]]\nc = 2\n[h.pre.hooks.env]\ne = 3\n[[h.pre.hooks]]\nc = 4\n[h.pre.hooks.env]\ne = 5\n"
+            + "[[h.pre]]\n[[h.pre.hooks]]\nc = 6\n[tui]\ntheme = \"old\"\n"
+        let pre = try #require(try Toml.parse(text).get(["h", "pre"]) as? [Table])
+        let hooks = try #require(pre.first?["hooks"] as? [Table])
+        #expect(pre.count == 2 && hooks.map { $0["c"] as? Double } == [2, 4] && hooks.map { $0.get(["env", "e"]) as? Double } == [3, 5])
+        #expect((pre.last?["hooks"] as? [Table])?.map { $0["c"] as? Double } == [6])
+        #expect(try Toml.parse(TomlEdit.set(text, ["tui"], "theme", "kalon")).get(["tui", "theme"]) as? String == "kalon")
+        #expect(throws: TomlError.self) { try Toml.parse("[[a]]\nb = [1]\n[[a.b]]\n") }
+        #expect(throws: TomlError.self) { try Toml.parse("[[a]]\n[a.b]\n[[a.b]]\n") }
+        #expect(throws: TomlError.self) { try Toml.parse("[[a]]\n[[a.b]]\n[a.b]\n") }
+    }
+    /// Where the words of an error are shown as they come, they say the line and the reason.
+    @Test func aMistakeSaysItself() {
+        #expect(throws: TomlError.self) {
+            do { _ = try Toml.parse("a = 1\nb = oops\n") } catch {
+                #expect(error.localizedDescription == "line 2: “oops” needs quotes")
+                throw error
+            }
+        }
+    }
     @Test func linesFromWindows() throws {
         #expect(try Toml.parse("a = \"\"\"\r\nhi\"\"\"\r\nb = 2\r\n")["a"] as? String == "hi")
     }
