@@ -40,6 +40,7 @@ final class PrivacySource: Source {
         log = nil
         watching = []
         recording = []
+        logged = nil  // at the next start the past is read again
     }
 
     private func followDevices() {
@@ -100,11 +101,11 @@ final class PrivacySource: Source {
             }
         }
     }
-    private func hear(_ now: [String: [String]]) {
+    func hear(_ now: [String: [String]]) {
         logged = now
         name()
     }
-    private func name() {
+    func name() {
         let new = (camera ? logged?["cam"] ?? [] : [], watchesScreen ? logged?["scr"] ?? [] : [])
         guard new != (watching, recording) else { return }
         (watching, recording) = new

@@ -13,4 +13,13 @@ import Testing
         #expect(named("both") == ["Voice", "Video"])
         #expect(named("both", screen: true) == ["Voice", "Video", "Film"])
     }
+    @Test func whatWasReadBeforeItStoppedIsForgotten() {
+        let source = PrivacySource()
+        source.watchesScreen = true
+        source.hear(["scr": ["Film"]])
+        #expect(source.recording == ["Film"])
+        source.stop()
+        source.name()
+        #expect(source.recording.isEmpty)
+    }
 }
