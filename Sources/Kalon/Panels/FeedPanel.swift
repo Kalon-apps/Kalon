@@ -66,6 +66,11 @@ enum FeedPanel: PanelKind {
                         action.replacingOccurrences(of: "{value}", with: String(format: "%.2f", $0)), by: origin, widget: widget, value: .number($0))
                 }
             case "input": Input(hint: text) { Actions.perform(action, by: origin, widget: widget, value: .text($0)) }
+            case "choice":
+                if !text.isEmpty { Text(text) }
+                Segments(options: row["options"] as? [String] ?? [], value: row["value"] as? String ?? "") {
+                    Actions.perform(action, by: origin, widget: widget, value: .text($0))
+                }
             case "check": Check(text: text, on: given != 0) { Actions.perform(action, by: origin, widget: widget) }
             case "switch":
                 HStack(spacing: 9) {

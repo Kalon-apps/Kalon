@@ -1,5 +1,5 @@
 name = "Screen recorder"
-version = "1.0.0"
+version = "1.1.0"
 author = "Kalon"
 description = "Record the whole screen, a part of it or one window. A red dot and the time while it runs."
 icon = "record.circle"

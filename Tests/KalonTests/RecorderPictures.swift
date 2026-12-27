@@ -27,12 +27,15 @@ import Testing
             ("recording", #"{"icon":"record.circle.fill","color":"error","text":"1:05"}"#),
         ]
         func button(_ text: String, _ word: String) -> [String: Any] { ["type": "button", "text": text, "action": "record." + word] }
-        let start = [button("Full screen", "screen"), button("Region", "region"), button("Window", "window")]
+        let sound: [String: Any] = [
+            "type": "choice", "text": "Sound", "options": ["none", "Mac", "microphone", "both"], "value": "both", "action": "setting.sound",
+        ]
+        let start = [sound, button("Full screen", "screen"), button("Region", "region"), button("Window", "window")]
         var done: [[String: Any]] = start
         done.append(["type": "text", "text": "Last recording", "strong": true, "icon": "film"])
         done.append(["type": "note", "text": "Recording 2026-12-25 at 02.40.11.mov"])
         done += [button("Open", "open"), button("Show in folder", "show"), button("Copy", "copy"), button("Make smaller", "shrink")]
-        let running: [[String: Any]] = [["type": "text", "text": "Recording", "detail": "1:05"], button("Stop", "stop")]
+        let running: [[String: Any]] = [["type": "text", "text": "Recording", "detail": "1:05"], ["type": "text", "text": "Sound", "detail": "Mac and microphone"], button("Stop", "stop")]
         let menus = [("rest", start), ("done", done), ("recording", running)]
         for mode in ["light", "dark"] {
             let home = Home()

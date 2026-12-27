@@ -143,6 +143,27 @@ import Testing
         #expect(Actions.perform("record.stop", by: .stranger, widget: "test-maynot"), "anyone may stop")
         #expect(book.said.filter { $0 == "bar recordScreen" }.count == 3 && book.said.last == "bar recordStop")
     }
+    /// An extension's panel may change the extension's own settings, and only to what its settings page offers too.
+    @Test func aPanelMayOnlyChooseAmongItsOwnOptions() throws {
+        let home = Home("[bar]\nright = [\"test-choice\"]\n")
+        let book = Notebook()
+        let (before, worn) = (Bridges.current, Skin.config)
+        Bridges.current = book
+        defer {
+            Bridges.current = before
+            if let worn { Skin.use(worn) }
+        }
+        Skin.use(try Config(file: SettingsFile(home.file)))
+        home.write(
+            "name = \"A\"\n[[setting]]\nkey = \"sound\"\ntype = \"choice\"\noptions = [\"Mac\", \"both\"]\n[[setting]]\nkey = \"folder\"\ntype = \"text\"\n",
+            to: "extensions/test-choice/extension.toml")
+        func choose(_ key: String, _ value: String, _ widget: String? = "test-choice") -> Bool {
+            Actions.perform("setting." + key, by: .stranger, widget: widget, value: .text(value))
+        }
+        #expect(choose("sound", "both") && book.said == ["put test-choice.sound = \"both\""])
+        #expect(!choose("sound", "loud") && !choose("folder", "/") && !choose("gone", "both") && !choose("sound", "both", nil) && !choose("sound", "both", "other"))
+        #expect(book.said.count == 1)
+    }
     @Test func aClickOnTheWidgetCanBeNamed() {
         let feed = Feed(Data(#"{"text":"0:05","click":"record.stop"}"#.utf8))
         #expect(feed.click == "record.stop")
@@ -166,7 +187,7 @@ import Testing
         let output = Pipe(), input = Pipe()
         process.executableURL = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
         process.arguments = [Project.store.appendingPathComponent("extensions/recorder/main.lua").path]
-        process.environment = [:]
+        process.environment = ["KALON_SETTINGS": #"{"sound":"both"}"#]
         process.standardOutput = output
         process.standardInput = input
         try process.run()
@@ -181,15 +202,21 @@ import Testing
     @Test func theButtonTheRedDotAndWhatComesAfter() throws {
         let rest = try #require(try shown([]).last)
         #expect(rest.icon == "record.circle" && rest.text.isEmpty && rest.click == nil)
-        #expect(actions(rest) == ["record.screen", "record.region", "record.window"])
+        #expect(actions(rest) == ["setting.sound", "record.screen", "record.region", "record.window"])
+        // What is recorded is chosen where the recording begins.
+        let sound = try #require(rest.panel.first)
+        #expect(sound["type"] as? String == "choice" && sound["value"] as? String == "both")
+        #expect(sound["options"] as? [String] == ["none", "Mac", "microphone", "both"])
         let running = try #require(try shown([#"{"phase":"recording","seconds":65}"#]).last)
-        #expect(running.icon == "record.circle.fill" && running.color == "error" && running.text == "1:05" && running.click == "record.stop")
-        #expect(actions(running) == ["record.stop"])
+        #expect(running.icon == "record.circle.fill" && running.color == "error" && running.text == "1:05")
+        // A click on the red dot shows the panel, so that a recording never ends by accident.
+        #expect(running.click == nil && actions(running) == ["record.stop"])
+        #expect(running.panel.contains { $0["text"] as? String == "Sound" && $0["detail"] as? String == "Mac and microphone" })
         let counting = try #require(try shown([#"{"phase":"starting","count":3}"#]).last)
         #expect(counting.text == "3" && counting.click == "record.stop")
         let done = try #require(try shown([#"{"phase":"recording","seconds":1}"#, #"{"phase":"idle","file":"a.mov"}"#]).last)
         #expect(done.click == nil && done.color == nil && done.text.isEmpty)
-        #expect(actions(done) == ["record.screen", "record.region", "record.window", "record.open", "record.show", "record.copy", "record.shrink"])
+        #expect(actions(done) == ["setting.sound", "record.screen", "record.region", "record.window", "record.open", "record.show", "record.copy", "record.shrink"])
         let wrong = try #require(try shown([#"{"phase":"idle","problem":"Allow Kalon first."}"#]).last)
         #expect(wrong.panel.contains { $0["text"] as? String == "Allow Kalon first." })
     }

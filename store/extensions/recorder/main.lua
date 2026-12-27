@@ -7,18 +7,23 @@ local function clock(seconds)
   return string.format("%d:%02d:%02d", s // 3600, s // 60 % 60, s % 60)
 end
 
+local sound = kalon.settings.sound or "Mac"
+local heard = { none = "None", Mac = "Mac", microphone = "Microphone", both = "Mac and microphone" }
+
 local function show()
   if state.phase == "recording" then
     local time = clock(kalon.now() - since)
-    kalon.show { icon = "record.circle.fill", color = "error", text = time, click = "record.stop",
-      panel = { { type = "text", text = "Recording", detail = time }, button("Stop", "record.stop") } }
+    kalon.show { icon = "record.circle.fill", color = "error", text = time,
+      panel = { { type = "text", text = "Recording", detail = time }, { type = "text", text = "Sound", detail = heard[sound] },
+        button("Stop", "record.stop") } }
   elseif state.phase == "starting" then
     kalon.show { icon = "record.circle", color = "error", text = state.count and tostring(state.count) or "", click = "record.stop",
       panel = { button("Cancel", "record.stop") } }
   elseif state.phase == "saving" then
     kalon.show { icon = "record.circle", text = "…", panel = { { type = "note", text = "Saving" } } }
   else
-    local rows = { button("Full screen", "record.screen"), button("Region", "record.region"), button("Window", "record.window") }
+    local rows = { { type = "choice", text = "Sound", options = { "none", "Mac", "microphone", "both" }, value = sound, action = "setting.sound" },
+      button("Full screen", "record.screen"), button("Region", "record.region"), button("Window", "record.window") }
     if state.problem then rows[#rows + 1] = { type = "note", text = state.problem } end
     if state.file then
       rows[#rows + 1] = { type = "text", text = "Last recording", strong = true, icon = "film" }

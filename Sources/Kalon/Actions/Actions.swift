@@ -58,6 +58,14 @@ enum Actions {
         guard let url = URL(string: address), url.scheme == "https", url.host()?.isEmpty == false else { return false }
         return Rehearsal.quiet || NSWorkspace.shared.open(url)
     }
+    /// A choice in an extension's panel: one of its own settings, and only a value that Settings offers as well.
+    private static func change(_ key: String, to value: SentValue, of widget: String) -> Bool {
+        guard case .text(let value) = value, let dir = Skin.config?.dir,
+            let setting = Extension.installed(widget, dir)?.settings.first(where: { $0.key == key }), setting.type == "choice", setting.options.contains(value)
+        else { return false }
+        Bridges.current.put(key, TomlEdit.literal(value), of: widget)
+        return true
+    }
     /// `false` when a stranger asked for something only the person may do.
     @discardableResult
     static func perform(_ given: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
@@ -95,6 +103,11 @@ enum Actions {
         case "panel": Bridges.current.openPanel(rest, from: view, widget: widget)
         case "settings": Bridges.current.openSettings(rest)
         case "send": if let widget { Bridges.current.send(rest, value, to: widget) }
+        case "setting":
+            guard let widget, let value, change(rest, to: value, of: widget) else {
+                NSLog("Kalon: refused to change “\(rest)” of \(widget ?? "another program")")
+                return false
+            }
         case "bar" where BarChange(rest) != nil: Bridges.current.change(BarChange(rest)!)
         case "link":
             if !openLink(rest) {

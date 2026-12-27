@@ -25,7 +25,7 @@ struct Feed {
         self.color = color
         self.panel = panel
     }
-    /// Plain text, or JSON: { "text", "icon", "color", "click", "seconds", "wave", "panel": [{ "type": "text | note | button | check | switch | input | slider | progress", ... }] }
+    /// Plain text, or JSON: { "text", "icon", "color", "click", "seconds", "wave", "panel": [{ "type": "text | note | button | check | switch | choice | input | slider | progress", ... }] }
     init(_ data: Data, trusted: Bool = false, links: Bool = true) {
         self.trusted = trusted
         let whole = try? JSONSerialization.jsonObject(with: data)
