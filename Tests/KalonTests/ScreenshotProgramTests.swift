@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 import Testing
 
 @testable import kalon_record
@@ -180,5 +181,44 @@ import Testing
     @Test func aSmallPictureThatFailsIsNoProblem() throws {
         try Screenshot.keep(picture(100, 100), plan("thumb=/dev/null/x.png"), on: board) { said.append($0) }
         #expect(said.count == 2)
+    }
+}
+
+/// How macOS is asked for the picture, and how a run ends. The picture itself is made up.
+@Suite final class ScreenshotProgramRun {
+    private let board = NSPasteboard(name: .init("kalon-test-\(UUID().uuidString)"))
+    private var said: [String] = []
+    deinit { board.releaseGlobally() }
+
+    @Test func everyDotIsAskedForWithoutThePointer() {
+        let whole = Screenshot.setup(CGSize(width: 3024, height: 1964), nil)
+        #expect(whole.width == 3024 && whole.height == 1964 && !whole.showsCursor && whole.sourceRect.isEmpty)
+        #expect(whole.pixelFormat == kCVPixelFormatType_32BGRA && whole.captureResolution == .best)
+        #expect(whole.ignoreShadowsSingleWindow && !whole.shouldBeOpaque, "round corners stay see-through")
+        let part = Screenshot.setup(CGSize(width: 599.6, height: 0.2), CGRect(x: 10, y: 20, width: 300, height: 200))
+        #expect(part.sourceRect == CGRect(x: 10, y: 20, width: 300, height: 200) && part.width == 600 && part.height == 1)
+    }
+    @Test func itEndsWellOrWithWords() async throws {
+        let page = try #require(
+            CGContext(
+                data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let still = Still(try #require(page.makeImage()))
+        let plan = Plan(["shot=yes", "save=no"])
+        #expect(await Screenshot.run(plan, on: board, say: { said.append($0) }) { still } == 0)
+        #expect(said == ["copied"])
+        let count = board.changeCount
+        #expect(await Screenshot.run(plan, on: board, say: { said.append($0) }) { throw Problem("The window is gone.") } == 1)
+        #expect(said == ["copied", "problem The window is gone."] && board.changeCount == count, "what was copied before stays")
+    }
+    /// Only a menu that is still closing is in the way. After a delay it may be what the screenshot is about.
+    @Test func afterADelayAnOpenMenuIsInThePicture() {
+        #expect(Plan(["shot=yes", "without=43"]).closing == 43)
+        #expect(Plan(["shot=yes", "without=43", "delay=5"]).closing == nil)
+        #expect(Plan(["without=43", "countdown=5"]).closing == 43, "a film leaves it out for its first second, as ever")
+    }
+    @Test func theWarningSaysWhatIsComing() {
+        #expect(Session.warning(Plan(["shot=yes"]), 3) == "Another program is taking a screenshot in 3. Click here to cancel.")
+        #expect(Session.warning(Plan([]), 3) == "Another program started a screen recording. It begins in 3. Click here to cancel.")
     }
 }

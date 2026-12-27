@@ -15,7 +15,7 @@ struct Plan {
     var remember: String?
     /// Says on the screen that a recording starts: "outside" (another program asked) or "unseen" (no bar shows it).
     var announce: String?
-    /// The program whose windows, the menu that is closing, stay out of the film's first second.
+    /// The program whose windows, the menu that is closing, stay out of the film's first second, or of a screenshot taken at once.
     var without: pid_t?
     /// One picture instead of a film, and what becomes of it. It is always kept somewhere.
     var shot = false, copy = true, save = true
@@ -61,6 +61,10 @@ struct Plan {
         // Whoever asked from outside cannot make it start unnoticed. A region or window for a screenshot is chosen by hand.
         if announce == "outside", !shot || what == .screen { countdown = max(countdown, 3) }
     }
+
+    /// The program of the menu that may still be on the screen. After a delay it is long gone, and a menu of that program that is
+    /// open then was opened to be in the screenshot.
+    var closing: pid_t? { shot && countdown > 0 ? nil : without }
 
     /// The size of the film for a picture of this many dots: never larger, shape kept, sides even.
     /// H.264 takes at most 4096 a side, so a larger picture is made to fit.
