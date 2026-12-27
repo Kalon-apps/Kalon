@@ -7,6 +7,15 @@ struct Wifi: Equatable { var on = false, connected = false, name: String?, signa
 struct WifiNetwork: Identifiable, Equatable {
     let name: String, signal: Int, locked: Bool, known: Bool
     var id: String { name }
+
+    /// The best eight of all that was heard: known ones first, then by strength.
+    static func list(_ heard: [WifiSender], known: Set<String>) -> [WifiNetwork] {
+        let best = heard.reduce(into: [String: WifiSender]()) { all, sender in
+            if let name = sender.name, !name.isEmpty, sender.signal > all[name]?.signal ?? -200 { all[name] = sender }
+        }
+        let all = best.map { WifiNetwork(name: $0, signal: $1.signal, locked: $1.locked, known: known.contains($0)) }
+        return Array(all.sorted { ($0.known ? 0 : 1, -$0.signal) < ($1.known ? 0 : 1, -$1.signal) }.prefix(8))
+    }
 }
 
 /// One sender the radio heard. Several may belong to the same network, and macOS may keep the name to itself.
@@ -19,7 +28,10 @@ struct WifiRadio {
     var tell: (CWEventDelegate?) -> Void = { ear in
         let client = CWWiFiClient.shared()
         client.delegate = ear
-        guard ear != nil else { return _ = try? client.stopMonitoringAllEvents() }
+        guard ear != nil else {
+            try? client.stopMonitoringAllEvents()
+            return
+        }
         for event: CWEventType in [.powerDidChange, .ssidDidChange, .linkDidChange, .linkQualityDidChange] { try? client.startMonitoringEvent(with: event) }
     }
     var now: () -> Wifi? = {
@@ -42,7 +54,7 @@ extension WifiSender {
 final class WifiSource: Source {
     static let shared = WifiSource()
     @Published private(set) var wifi = Wifi()
-    /// Networks within reach, strongest first. Empty until `look` is called, and while macOS keeps their names to itself.
+    /// The best networks within reach. Empty until `look` is called, and while macOS keeps their names to itself.
     @Published private(set) var around: [WifiNetwork] = []
     @Published private(set) var looking = false
     /// What went wrong while joining.
@@ -58,25 +70,46 @@ final class WifiSource: Source {
         radio.tell(ear)
         read()
     }
-    override func stop() { radio.tell(nil) }
+    override func stop() {
+        radio.tell(nil)
+        around = []
+    }
 
     func toggle() { if let wifi = client.interface() { try? wifi.setPower(!wifi.powerOn()) } }
+    /// Shows what macOS still knows from its last search, and searches again behind it.
     func look() {
-        guard !looking, wifi.on else { return }
-        looking = true
-        DispatchQueue.global().async { [radio] in
-            let found = radio.search() ?? []
-            let known = radio.known()
-            let best = found.reduce(into: [String: WifiSender]()) { all, sender in
-                if let name = sender.name, !name.isEmpty, sender.signal > all[name]?.signal ?? -200 { all[name] = sender }
-            }
-            let list = best.map { WifiNetwork(name: $0, signal: $1.signal, locked: $1.locked, known: known.contains($0)) }
-                .sorted { ($0.known ? 0 : 1, -$0.signal) < ($1.known ? 0 : 1, -$1.signal) }
-            DispatchQueue.main.async {
-                self.around = list
-                self.looking = false
+        guard wifi.on else { return }
+        if around.isEmpty {
+            ask {
+                $0.remembered()
+            } then: {
+                // The search may have been faster.
+                if self.around.isEmpty { self.show($0) }
             }
         }
+        guard !looking else { return }
+        looking = true
+        ask {
+            $0.search()
+        } then: {
+            self.show($0)
+            self.looking = false
+        }
+    }
+    private func ask(_ question: @escaping (WifiRadio) -> [WifiSender]?, then: @escaping ([WifiNetwork]?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async { [radio] in
+            let list = question(radio).map { WifiNetwork.list($0, known: radio.known()) }
+            DispatchQueue.main.async { then(list) }
+        }
+    }
+    /// Those already shown keep their order, so that a little more or less signal moves nothing under the pointer.
+    /// A search that failed changes nothing.
+    private func show(_ list: [WifiNetwork]?) {
+        guard running, let list else { return }
+        let stay = around.compactMap { old in list.first { $0.id == old.id } }
+        var next = stay.makeIterator()
+        let new = list.map { one in stay.contains { $0.id == one.id } ? next.next()! : one }
+        if new != around { around = new }
     }
     /// Without a password, macOS uses the one it remembers.
     func join(_ name: String, password: String?) {

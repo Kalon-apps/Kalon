@@ -17,7 +17,7 @@ struct WifiPage: View {
             PanelCard {
                 VStack(alignment: .leading, spacing: 2) {
                     if let trouble = source.trouble { Text(trouble).foregroundStyle(ink("error")).padding(.bottom, 4) }
-                    ForEach(source.around.prefix(8)) { network in
+                    ForEach(source.around) { network in
                         row(network)
                         if asking == network.name { field(network) }
                     }
