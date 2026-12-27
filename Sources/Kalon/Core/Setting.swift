@@ -14,6 +14,8 @@ struct Setting: Identifiable {
     let inMenu: Bool
     /// The setting it depends on, and after it the values of that one with which it counts. Without values, anything but "none".
     let needs: [String]
+    /// The number that decides instead of it, once that is not 0 and counts itself.
+    let yields: String
     /// The only kinds of widgets that make use of it, when it says so, and those that make none.
     let only: [String], idle: [String]
     /// What it is when nobody sets it.
@@ -25,6 +27,7 @@ struct Setting: Identifiable {
         func list(_ key: String) -> [String] { (t[key] as? [Any] ?? []).compactMap { $0 as? String } }
         without = list("not")
         needs = list("needs")
+        yields = t["yields"] as? String ?? ""
         only = list("only")
         idle = list("idle")
         name = t["name"] as? String ?? key

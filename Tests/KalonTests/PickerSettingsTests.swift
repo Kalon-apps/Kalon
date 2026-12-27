@@ -30,5 +30,16 @@ import Testing
             #expect(setting?.min == 10 && setting?.max == 100 && setting?.fallback as? Double == 100)
         }
     }
+    /// With a number of rows the pictures get the size that fits, so their own size says that it does nothing, and why.
+    @Test func aSizeThatDoesNothingSaysSo() throws {
+        func waits(_ key: String, _ picker: String) throws -> String? {
+            let home = Home("[picker]\n" + picker)
+            return SettingsModel(file: home.file).waits(try #require(SettingsList.of("picker").first { $0.key == key }), .picker)
+        }
+        #expect(try waits("tile_size", "rows = 3") == "“Rows” decides this.")
+        #expect(try waits("tile_size", "rows = 0") == nil && waits("tile_size", "columns = 4") == nil)
+        #expect(try waits("tile_size", "rows = 3\nlook = \"depth\"") == nil, "rows do nothing there")
+        #expect(try waits("rows", "look = \"depth\"")?.hasPrefix("Counts while “How it looks” is ") == true && waits("rows", "tile_size = 50") == nil)
+    }
     @Test func itIsNoExtension() { #expect(!model.addOns.contains { $0.name.lowercased().contains("wallpaper") }) }
 }

@@ -1280,12 +1280,13 @@ in = ["picker"]
 key = "tile_size"
 words = "picker tiles hexagons larger smaller big grid zoom"
 name = "Picture size"
-help = "In percent of the usual size, as far as they fit."
+help = "In percent of the usual size, as far as they fit. A number of rows decides instead of it."
 type = "number"
 min = 50
 max = 200
 step = 5
 default = 100
+yields = "rows"
 [[setting]]
 in = ["picker"]
 key = "tile_gap"

@@ -41,6 +41,11 @@ extension SettingsModel {
             let type = config.type(name)
             if s.idle.contains(type) || !(s.only.isEmpty || s.only.contains(type)) { return "This widget makes no use of it." }
         }
+        if let other = neighbours(t).first(where: { $0.key == s.yields }), !after.contains(other.key), waits(other, t, after: after + [s.key]) == nil,
+            Self.fits(own(t, other.key) ?? inherited(t, other), [])
+        {
+            return "“\(other.name)” decides this."
+        }
         guard let key = s.needs.first, !after.contains(key), let other = neighbours(t).first(where: { $0.key == key }) else { return nil }
         if let why = waits(other, t, after: after + [s.key]) { return why }
         let wanted = Array(s.needs.dropFirst())
