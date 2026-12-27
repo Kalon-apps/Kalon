@@ -305,11 +305,24 @@ private func running(_ mark: String) -> Int {
         for ext in all {
             #expect(!ext.about.isEmpty && !ext.version.isEmpty && NSImage(systemSymbolName: ext.icon, accessibilityDescription: nil) != nil, "\(ext.id)")
             #expect(Set(ext.permissions).isSubset(of: Extension.knownPermissions), "\(ext.id)")
+            let place = try Toml.parse(String(contentsOf: ext.dir.appendingPathComponent("extension.toml"), encoding: .utf8))["place"] as? String
+            #expect(place == nil || Extension.Place(rawValue: place!) != nil, "\(ext.id)")
             for s in ext.settings { #expect(s.fallback != nil && s.problem(s.fallback!) == nil, "\(ext.id).\(s.key)") }
         }
     }
     @Test func timerAndWeather() async throws {
-        #expect(try await store("timer", "").panel.first?["text"] as? String == "25:00")
+        let timer = try await store("timer", "")
+        #expect(timer.panel.first?["text"] as? String == "25:00" && !timer.running && !timer.active)
+        // Begun, it goes on without the control center, and also waits or is over in sight.
+        let runs = try await store("timer", "", until: { $0.running }) { $0.send("toggle", nil) }
+        #expect(runs.active && runs.text == "25:00")
+        let waits = try await store("timer", "", until: { $0.running && !$0.active }) { feeder in
+            feeder.send("toggle", nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { feeder.send("toggle", nil) }
+        }
+        #expect(waits.text == "24:59")
+        let over = try await store("timer", "", "kalon.settings.minutes = 1 / 60", until: { $0.color == "error" }) { $0.send("toggle", nil) }
+        #expect(over.running && !over.active && over.text == "0:00")
         #expect(try await store("weather", "").text == "Set a city")
         let answers =
             #"kalon.http = function(u) if u:find('geocoding') then return '{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3}]}' end return '{"current":{"temperature_2m":21.4,"weather_code":3},"daily":{"time":["2026-06-01","2026-06-02"],"weather_code":[0,61],"temperature_2m_max":[25,20],"temperature_2m_min":[12,11]}}' end"#

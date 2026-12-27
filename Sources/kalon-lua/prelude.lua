@@ -70,6 +70,11 @@ kalon = { version = 1, json = json, settings = json.decode(os.getenv("KALON_SETT
 --- seconds= is how long the text will be there: one too long for the bar glides to its end in that time. wave=true shows dancing bars
 --- in place of the text on a bar at the side of the screen, and wave=false bars that stand still.
 --- click="..." is what a click on the widget does for now, instead of opening the panel: a name as for a button.
+--- The person can also put it among the buttons of the control center, where the panel is a page. Its name there is the one in
+--- extension.toml, with this icon= and text=. place="control" in extension.toml suggests that place to those who switch it on.
+--- active=true lights its button there. With only that button it runs while the control center is open, and is ended about 45 seconds
+--- after. running=true says that it is in the middle of something, such as counting down: it goes on until it says so no more, and
+--- shows in the bar for as long. For screen recordings Kalon does that by itself.
 --- A "choice" is one of a few: { items={ {text=, icon=, choice=}, ... }, value=CHOICE, action= }. Without a text= of its own it fills the
 --- width, as tabs do. A press sends the choice with the action, five items at most.
 --- A "picture" is a PNG from the extension's own data folder: { name="last.png", text= what VoiceOver says, action= }. Without an action

@@ -167,6 +167,7 @@ extension Feed {
             }
             #expect(rows as NSArray == was.panel as NSArray, "\(told)")
             #expect(now.text == was.text && now.color == was.color && now.click == was.click && now.icon == (rests ? "camera.viewfinder" : was.icon))
+            #expect(now.active == told.contains("recording") && !now.running, "its button is lit, and whether it records is Kalon's to say")
         }
     }
     @Test func aRecordingShowsWhateverTheTab() throws {

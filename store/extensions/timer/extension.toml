@@ -1,5 +1,5 @@
 name = "Focus timer"
-version = "1.0.0"
+version = "1.1.0"
 author = "Kalon"
 description = "Counts down a focus session in the bar."
 icon = "timer"

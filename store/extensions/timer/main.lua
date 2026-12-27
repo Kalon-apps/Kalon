@@ -3,8 +3,10 @@ local left, tick = full, nil
 
 local function show()
   local clock = string.format("%d:%02d", left // 60, left % 60)
+  local begun = tick ~= nil or left < full                 -- also when it waits, or is done and nobody has seen that yet
   kalon.show {
-    icon = tick and "timer" or "pause.circle", text = (tick or left < full) and clock or "", color = left == 0 and "error" or nil,
+    icon = tick and "timer" or "pause.circle", text = begun and clock or "", color = left == 0 and "error" or nil,
+    active = tick ~= nil, running = begun,                 -- with only a button in the control center, it is in the bar for as long
     panel = {
       { type = "progress", text = left == 0 and "Done" or clock, value = 1 - left / full },
       { type = "button", text = tick and "Pause" or "Start", action = "send.toggle" },

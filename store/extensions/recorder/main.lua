@@ -73,7 +73,7 @@ end
 local function show()
   if state.phase == "recording" then
     local time = clock(kalon.now() - since)
-    kalon.show { icon = "record.circle.fill", color = "error", text = time,
+    kalon.show { icon = "record.circle.fill", color = "error", text = time, active = true,
       panel = { { type = "text", text = "Recording", detail = time, strong = true },
         { type = "text", text = "Picture", detail = pictures[state.what] or "" }, { type = "text", text = "Sound", detail = heard[sound] },
         { type = "buttons", items = { item("Stop", "stop.fill", "record.stop", "error") } } } }
