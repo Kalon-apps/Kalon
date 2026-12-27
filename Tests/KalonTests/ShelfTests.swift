@@ -85,6 +85,10 @@ extension UsingTheHomeFolder {
             got = []
             #expect(take(board { $0.setString("https://example.com/a", forType: .URL) }) && got[0].hasSuffix("example com.webloc"))
             got = []
+            // Text of signs only has nothing to be named after.
+            #expect(take(board { $0.setString("-> (!)", forType: .string) }))
+            #expect(got.first.map { URL(fileURLWithPath: $0).lastPathComponent } == "Text.txt")
+            got = []
             let picture = NSImage(size: NSSize(width: 4, height: 4), flipped: false) {
                 NSColor.red.setFill()
                 $0.fill()
