@@ -46,6 +46,11 @@ uses the Accessibility and Screen Recording permissions of your terminal.
 The button with the two switches in the bar opens it: a first page with buttons, volume, brightness and music, and a page each for
 sound, network, battery and more. The arrow on a button, or a right click on it, opens its page.
 
+**Arrange the buttons.** Click the pencil at the top. Now drag a button to move it, click it to switch between **Medium** (with words)
+and **Small** (only the icon), and click the minus to remove it. The buttons that are not used are below, under **Add**. **Done** or
+Escape ends it. With the keyboard: Tab and the arrow keys choose a button, Cmd + an arrow key moves it, Return changes its size or adds
+it, and Delete removes it. "Edit the buttons of the control center" in the launcher, or `kalon do panel.control.edit`, opens it that way.
+
 **Extensions** can be there too. Each has two switches in Kalon Settings, Extensions, under **Show in**: **Bar** and **Control
 Center**. Use one or both. A right click on an extension in the bar has **Move to Control Center**. Its button opens the
 extension's page inside the control center. In the file, a button of Kalon's own and an extension are both a name in one list; the
@@ -57,6 +62,7 @@ right = ["volume", "control", "battery", "clock"]
 
 [control]
 shortcuts = ["wifi", "bluetooth", "dark_mode", "recorder", "timer"]
+small = ["dark_mode"]     # those of them with only their icon
 ```
 
 An extension that is only in the control center does not run while that is closed, apart from the 45 seconds after. One that is in

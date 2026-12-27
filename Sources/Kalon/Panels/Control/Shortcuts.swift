@@ -11,6 +11,8 @@ struct Shortcut: Identifiable {
     let state: () -> (icon: String, detail: String, on: Bool)
     /// Of its icon, and of all of it while it is on.
     var color: () -> String? = { nil }
+    /// What stands on it while it is on. A colour of an extension's choice is as strong as the main one, or as "error".
+    var front: String { color() == nil ? "on_primary" : "surface" }
     /// In place of the action.
     var press: ((ControlPage.Go) -> Void)?
 
@@ -67,12 +69,71 @@ struct Shortcut: Identifiable {
     }
 }
 
+/// The buttons beside each other, six small ones in a row or three with words.
 struct Shortcuts: View {
-    let list: [Shortcut], labels: Bool, go: ControlPage.Go
+    @ObservedObject var buttons = ControlButtons.shared
+    let go: ControlPage.Go
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Measure.gap), count: labels ? 3 : 6), spacing: Measure.gap) {
-            ForEach(list) { item in Live(item.needs) { ShortcutButton(item: item, labels: labels, go: go) } }
+        ButtonGrid(spacing: Measure.gap) {
+            ForEach(buttons.order.list.compactMap { Shortcut.find($0, in: buttons.folder) }) { item in
+                let small = buttons.order.isSmall(item.id)
+                Live(item.needs) { ShortcutButton(item: item, labels: !small, go: go) }.buttonWidth(small: small)
+            }
         }
+    }
+}
+/// Rows of six columns. A button with words takes two of them.
+struct ButtonGrid: SwiftUI.Layout {
+    static let columns = 6
+    let spacing: CGFloat
+    fileprivate struct Width: LayoutValueKey { static let defaultValue = 2 }
+    /// The row and the column of each.
+    static func places(_ widths: [Int]) -> [(row: Int, column: Int)] {
+        var row = 0, column = 0
+        return widths.map { width in
+            if column + width > columns { (row, column) = (row + 1, 0) }
+            defer { column += width }
+            return (row, column)
+        }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 440, height: 0)).width
+        let rows = (Self.places(subviews.map { $0[Width.self] }).last?.row ?? -1) + 1
+        return CGSize(width: width, height: max(0, CGFloat(rows) * (ShortcutTile.height + spacing) - spacing))
+    }
+    func placeSubviews(in box: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let step = (box.width + spacing) / CGFloat(Self.columns)
+        for (view, place) in zip(subviews, Self.places(subviews.map { $0[Width.self] })) {
+            view.place(
+                at: CGPoint(x: box.minX + CGFloat(place.column) * step, y: box.minY + CGFloat(place.row) * (ShortcutTile.height + spacing)),
+                proposal: .init(width: CGFloat(view[Width.self]) * step - spacing, height: ShortcutTile.height))
+        }
+    }
+}
+extension View {
+    func buttonWidth(small: Bool) -> some View { layoutValue(key: ButtonGrid.Width.self, value: small ? 1 : 2) }
+}
+/// How a button looks, with its words or as an icon only.
+struct ShortcutTile: View {
+    static let height: CGFloat = 58
+    let item: Shortcut, now: (icon: String, detail: String, on: Bool), words: Bool
+    var over = false
+    var body: some View {
+        HStack(spacing: 9) {
+            FeedPanel.Picture(name: now.icon, widget: item.id, size: 16).frame(width: words ? 22 : nil)
+                .foregroundStyle(ink(now.on ? item.front : item.color() ?? "on_surface"))
+            if words {
+                VStack(alignment: .leading, spacing: 1) {
+                    // An extension may have a longer name than any of Kalon's own.
+                    Text(item.title).fontWeight(.semibold).lineLimit(item.press == nil ? 1 : 2).minimumScaleFactor(0.85)
+                    if !now.detail.isEmpty { Text(now.detail).font(face(11)).monospacedDigit().opacity(0.88).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+            }
+        }.padding(.horizontal, words ? 11 : 0).frame(maxWidth: .infinity).frame(height: Self.height).contentShape(Rectangle())
+            .foregroundStyle(ink(now.on ? item.front : "on_surface"))
+            .background(
+                ink(now.on ? item.color() ?? "primary" : over ? "on_surface/0.12" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: Measure.card))
     }
 }
 private struct ShortcutButton: View {
@@ -95,38 +156,22 @@ private struct ShortcutButton: View {
         Button {
             press()
         } label: {
-            HStack(spacing: 9) {
-                FeedPanel.Picture(name: now.icon, widget: item.id, size: 16).frame(width: labels ? 22 : nil)
-                    .foregroundStyle(ink(now.on ? front : item.color() ?? "on_surface"))
-                if labels {
-                    VStack(alignment: .leading, spacing: 1) {
-                        // An extension may have a longer name than any of Kalon's own.
-                        Text(item.title).fontWeight(.semibold).lineLimit(item.press == nil ? 1 : 2).minimumScaleFactor(0.85)
-                        if !now.detail.isEmpty { Text(now.detail).font(face(11)).monospacedDigit().opacity(0.88).lineLimit(1) }
-                    }
-                    Spacer(minLength: 0)
-                }
-            }.padding(.horizontal, labels ? 11 : 0).frame(maxWidth: .infinity).frame(height: 58).contentShape(Rectangle())
-                .foregroundStyle(ink(now.on ? front : "on_surface"))
-                .background(
-                    ink(now.on ? item.color() ?? "primary" : over ? "on_surface/0.12" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: Measure.card))
+            ShortcutTile(item: item, now: now, words: labels, over: over)
         }.buttonStyle(Pressed()).onHover { over = $0 }.animation(Animation(.fade), value: over).animation(Animation(.fade), value: now.on)
             .overlay { if let page = item.page { RightClick { go(page) } } }
             .overlay(alignment: .topTrailing) { if labels, let page = item.page { more(page, now.on) } }
             .help(labels ? "" : now.detail.isEmpty ? item.title : "\(item.title): \(now.detail)").accessibilityLabel(item.title).accessibilityValue(now.detail).accessibilityAddTraits(
                 now.on ? .isSelected : [])
     }
-    /// What is on it while it is on. A colour of an extension's choice is as strong as the main one, or as "error".
-    private var front: String { item.color() == nil ? "on_primary" : "surface" }
     /// The way to the tile's own page, for those who do not know about the right click.
     private func more(_ page: String, _ on: Bool) -> some View {
         Button {
             go(page)
         } label: {
             Symbol(name: "chevron.right", size: 9).frame(width: 22, height: 22).background(
-                ink(overMore ? (on ? front + "/0.2" : "on_surface/0.12") : "none"), in: Circle()
+                ink(overMore ? (on ? item.front + "/0.2" : "on_surface/0.12") : "none"), in: Circle()
             )
-            .foregroundStyle(ink(on ? front : "on_surface")).opacity(overMore ? 1 : over ? 0.8 : 0.45).contentShape(Circle())
+            .foregroundStyle(ink(on ? item.front : "on_surface")).opacity(overMore ? 1 : over ? 0.8 : 0.45).contentShape(Circle())
         }.buttonStyle(Pressed(depth: 0.85)).padding(4).onHover { overMore = $0 }.help("More about \(item.title)").accessibilityLabel("More about \(item.title)")
     }
 }

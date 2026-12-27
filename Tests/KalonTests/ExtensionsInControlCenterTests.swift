@@ -324,10 +324,10 @@ extension UsingTheHomeFolder.TheBarAndTheRecorder {
         #expect(notes.said.count == 1 && pages.count == 1)
     }
     @Test func itsPageHasNoOtherPagesName() throws {
-        let config = try config()
-        #expect(ControlPage.find("extension.test-button", in: config)?.title == "Test Button")
-        #expect(ControlPage.find("weather", in: config)?.title == "Weather" && ControlPage.find("extension.weather", in: config) == nil, "it has no button")
-        #expect(ControlPage.find("extension.test-button", in: config)?.options == "settings.extensions.bar.test-button")
+        #expect(ControlPage.find("extension.test-button", in: home.folder)?.title == "Test Button")
+        #expect(ControlPage.find("weather", in: home.folder)?.title == "Weather" && ControlPage.find("extension.weather", in: home.folder)?.title == "My weather")
+        #expect(["extension.gone", "extension.", "extension.../test-button", "test-button"].allSatisfy { ControlPage.find($0, in: home.folder) == nil })
+        #expect(ControlPage.find("extension.test-button", in: home.folder)?.options == "settings.extensions.bar.test-button")
         #expect(PanelKinds.find("control.extension.test-button")?.name == "control")
         #expect(PanelRequest(kind: "control.extension.test-button", anchor: .zero, bar: .zero, edge: "top").page == "extension.test-button")
     }

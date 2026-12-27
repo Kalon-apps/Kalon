@@ -95,12 +95,9 @@ extension SettingsModel {
                 let bars = inBar ? [config.barsOn.first ?? config].compactMap { $0 } : config.bars.filter { $0.widgets.contains(id) }
                 for bar in bars { if let new = Self.arranged(lanes(of: bar), "w:" + id, to: inBar ? .end("right") : .out) { text = Self.text(text, with: new, in: bar) } }
             }
-            if inControl != isInControl(id) {
-                let list = config.list("control", "shortcuts").filter { $0 != id } + (inControl ? [id] : [])
-                let usual = SettingsList.of("control").first { $0.key == "shortcuts" }?.fallback as? [Any] ?? []
-                text = TomlEdit.set(text, ["control"], "shortcuts", list == usual.compactMap { $0 as? String } ? nil : list as [Any])
-            }
-            return text
+            var buttons = ButtonOrder(config)
+            inControl ? buttons.add(id) : buttons.remove(id)
+            return buttons.text(text, instead: config)
         }
     }
 

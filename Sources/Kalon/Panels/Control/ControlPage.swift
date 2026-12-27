@@ -15,10 +15,8 @@ struct ControlPage: Identifiable {
     func view(_ choice: ControlPanel.Choice, _ go: @escaping Go) -> some View { Live(needs) { content(choice, go) } }
 
     static func find(_ name: String) -> ControlPage? { all.first { $0.id == name } }
-    /// One of Kalon's own, or that of an extension with a button.
-    static func find(_ name: String, in config: Config) -> ControlPage? {
-        find(name) ?? config.inControl.first { ControlExtension.page($0.id) == name }.map(ControlPage.init)
-    }
+    /// One of Kalon's own, or that of an extension.
+    static func find(_ name: String, in folder: URL) -> ControlPage? { find(name) ?? ControlExtension.id(of: name).flatMap { Extension.installed($0, folder) }.map(ControlPage.init) }
     private init(_ ext: Extension) {
         self.init(id: ControlExtension.page(ext.id), title: ext.name, icon: ext.icon, options: "settings.extensions.bar.\(ext.id)") { _, _ in
             AnyView(ExtensionPage(id: ext.id, rows: ControlExtension.of(ext.id).rows))

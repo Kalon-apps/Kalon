@@ -5,37 +5,45 @@ enum ControlPanel: PanelKind {
     static let name = "control", width: CGFloat? = nil
     /// The graphs go on while other pages are open, so they have no gap when somebody comes back.
     static var needs: [Source] { LoadTrail.wanted(Skin.config) ? [SystemSource.shared] : [] }
-    static func view(_ request: PanelRequest) -> some View { Center(page: request.page ?? "home") }
+    static func view(_ request: PanelRequest) -> some View {
+        let editing = request.page == "edit"
+        ControlButtons.shared.load(Skin.config, editing: editing)
+        return Center(page: editing ? "home" : request.page ?? "home")
+    }
 
     /// What the person chose in [control], with only things that exist.
     struct Choice {
-        let pages: [ControlPage], shortcuts: [Shortcut], cards: [HomeCard], sidebar: String, width: CGFloat, labels: Bool
+        let pages: [ControlPage], cards: [HomeCard], sidebar: String, width: CGFloat
         init(_ config: Config) {
-            func list(_ key: String) -> [String] { (config.root.get(["control", key]) as? [Any] ?? []).compactMap { $0 as? String } }
-            pages = list("pages").compactMap(ControlPage.find).filter { $0.exists() }
-            shortcuts = list("shortcuts").compactMap { Shortcut.find($0, in: config.dir) }
-            cards = list("cards").compactMap(HomeCard.init)
+            pages = config.list("control", "pages").compactMap(ControlPage.find).filter { $0.exists() }
+            cards = config.list("control", "cards").compactMap(HomeCard.init)
             sidebar = config.str("control", "sidebar")
             width = config.num("control", "width")
-            labels = config.flag("control", "labels")
         }
     }
 
     private struct Center: View {
         @State var page: String
+        @ObservedObject private var buttons = ControlButtons.shared
         private let choice = Choice(Skin.config)
         var body: some View {
             let pages = [ControlPage.home] + choice.pages
-            let now = pages.first { $0.id == page } ?? ControlPage.find(page, in: Skin.config) ?? pages[0]
+            let now = pages.first { $0.id == page } ?? ControlPage.find(page, in: Skin.config.dir) ?? pages[0]
             let listed = choice.sidebar != "none" && pages.contains { $0.id == now.id }
             HStack(alignment: .top, spacing: Measure.gap + 2) {
                 if choice.sidebar != "none" { column(pages, now) }
                 VStack(alignment: .leading, spacing: Measure.gap) {
                     if now.id != "home" { title(now, back: !listed) }
-                    now.view(self.choice) { page = $0 }.id(now.id).modifier(Arriving())
+                    if now.id == "home", buttons.editing {
+                        EditButtons().modifier(Arriving())
+                    } else {
+                        now.view(self.choice) { page = $0 }.id(now.id).modifier(Arriving())
+                    }
                 }.frame(width: choice.width, alignment: .topLeading)
             }
             .fixedSize(horizontal: false, vertical: true)
+            .onChange(of: page) { buttons.editing = false }
+            .onChange(of: buttons.editing, initial: true) { if buttons.editing { (NSApp.delegate as? PanelApp)?.takeKeyboard() } }
         }
         private func column(_ pages: [ControlPage], _ now: ControlPage) -> some View {
             let row = CGFloat(32)

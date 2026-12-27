@@ -28,6 +28,7 @@ final class Notebook: Bridge {
     func icon(_: String, shown _: Bool) {}
     func star(wallpaper name: String) { said.append("star \(name)") }
     func use(pickerLook name: String) { said.append("picker \(name)") }
+    func arrange(_ buttons: ButtonOrder) { said.append("buttons " + buttons.list.map { $0 + (buttons.isSmall($0) ? "-" : "") }.joined(separator: " ")) }
     func put(_ key: String, _ literal: String, of widget: String) { said.append("put \(widget).\(key) = \(literal)") }
     func set(volume: Float, of app: String) { said.append("volume \(volume) of \(app)") }
     func calendar(_ change: CalendarChange) { said.append("calendar \(change)") }

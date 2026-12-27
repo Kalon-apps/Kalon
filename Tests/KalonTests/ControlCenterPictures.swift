@@ -70,6 +70,14 @@ import Testing
             try await center("control", "icons-only")
             try await center("control.extension.timer", "page-without-column")
 
+            config = try use("small = [\"awake\", \"lock\", \"todo\"]\n")
+            for (id, feed) in [("recorder", resting), ("timer", Feed(icon: "pause.circle"))] { ControlExtension.load(ExtensionNews(id, feed)) }
+            try await center("control", "two-sizes")
+            try await center("control.edit", "edit")
+            home.write(start + "[control]\nshortcuts = []\n")
+            Skin.use(try Config(file: SettingsFile(home.file)))
+            try await center("control.edit", "edit-empty")
+
             // The bar with a recording and a countdown as guests.
             config = try use().hosting(["recorder", "timer"])
             for (id, feed) in [("recorder", recording), ("timer", timer)] { FeedSource.shared.accept(feed, for: id) }

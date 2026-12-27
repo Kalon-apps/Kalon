@@ -1557,8 +1557,21 @@ default = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone
 [[setting]]
 in = ["control"]
 section = "First page"
+key = "small"
+words = "size icon"
+name = "Buttons with only their icon"
+help = "Those of the list above that are small. Change it with Edit in the control center."
+type = "arrange"
+options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "lid", "microphone", "sound", "music", "quiet", "screenshot", "lock", "session", "launcher", "settings"]
+extensions = true
+default = []
+hidden = true
+[[setting]]
+in = ["control"]
+section = "First page"
 key = "labels"
 name = "Words on the buttons"
+help = "Off, all of them are small."
 type = "switch"
 default = true
 advanced = true

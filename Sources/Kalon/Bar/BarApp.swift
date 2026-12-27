@@ -331,6 +331,7 @@ extension BarApp: Bridge {
     func held(_ act: HeldAct) { HeldFiles.shared.perform(act) }
     func star(wallpaper name: String) { switching { write("wallpaper", "favorites", config.favorites("wallpaper", turning: name) as [Any]) } }
     func use(pickerLook name: String) { switching { write("picker", "look", name) } }
+    func arrange(_ buttons: ButtonOrder) { switching { attempt { try file.edit { buttons.text($0, instead: config) } } } }
     func note(_ act: NoteAct, _ id: String?) { Notifications.shared.perform(act, on: id) }
     func set(volume: Float, of app: String) { AppVolumes.shared.set(app, volume) }
     func bar(_ order: BarOrder) {

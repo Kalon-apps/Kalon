@@ -13,6 +13,7 @@ struct ControlCenterPage: View {
         SettingGroups(m: m, groups: m.groups(SettingsList.of("weather"), .weather))
         HStack {
             Button("Show it") { Command.send(["do", "panel.control"]) }
+            Button("Edit the buttons there") { Command.send(["do", "panel.control.edit"]) }
             Text("Opens the control center below your bar.").font(.system(size: 11)).foregroundStyle(ink("on_surface_variant"))
         }
     }

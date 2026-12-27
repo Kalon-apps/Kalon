@@ -10,7 +10,7 @@ import Testing
 
     @Test func theSettingsListAndTheCodeNameTheSameThings() {
         #expect(Set(setting("pages").options) == Set(ControlPage.all.map(\.id)).subtracting(["home"]))
-        #expect(Set(setting("shortcuts").options) == Set(Shortcut.all.map(\.id)))
+        #expect(Set(setting("shortcuts").options) == Set(Shortcut.all.map(\.id)) && setting("small").options == setting("shortcuts").options)
         #expect(setting("cards").options.allSatisfy { HomeCard(rawValue: $0) != nil })
         for shortcut in Shortcut.all {
             #expect(Actions.isNamed(shortcut.action))

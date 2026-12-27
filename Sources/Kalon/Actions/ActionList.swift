@@ -14,6 +14,7 @@ extension Actions {
         panel("battery", "Open the battery panel", "battery.75percent", "charge power"),
         panel("session", "Open the session menu", "power", "log out logout lock sleep restart shut down"),
         panel("shelf", "Open the file shelf", "tray", "notch held files"),
+        panel("control.edit", "Edit the buttons of the control center", "pencil", "arrange add remove resize shortcuts"),
         panel("control.sound", "Open the sound page", "slider.vertical.3", "mixer app volume"),
         panel("control.screen", "Open the screen page", "display", "display"),
         panel("control.notifications", "Open the notifications", "bell", "notification center notification centre messages"),

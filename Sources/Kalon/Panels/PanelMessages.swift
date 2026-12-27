@@ -35,6 +35,8 @@ enum PanelReply: Codable {
     case star(wallpaper: String)
     /// How the wallpaper picker lays out its tiles from now on.
     case pickerLook(String)
+    /// The buttons of the control center, as they were just arranged there.
+    case buttons(ButtonOrder)
     /// A setting of one widget, written as it stands in the file.
     case put(widget: String, key: String, literal: String)
     case calendar(CalendarChange)

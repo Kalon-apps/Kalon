@@ -17,10 +17,14 @@ enum HomeCard: String {
 struct HomePage: View {
     let choice: ControlPanel.Choice, go: ControlPage.Go
     var body: some View { ForEach(choice.cards, id: \.self) { card($0) } }
+    private var hasButtons: Bool { choice.cards.contains(.shortcuts) }
     @ViewBuilder private func card(_ card: HomeCard) -> some View {
         switch card {
-        case .me: Me()
-        case .shortcuts: Shortcuts(list: choice.shortcuts, labels: choice.labels, go: go)
+        case .me: Me(canEdit: hasButtons)
+        case .shortcuts:
+            Shortcuts(go: go)
+            // Otherwise it is beside the other ways out.
+            if !choice.cards.contains(.me) { IconButton("pencil", "Edit Buttons") { ControlButtons.shared.editing = true }.frame(maxWidth: .infinity, alignment: .trailing) }
         case .levels: Live([SoundSource.output, BrightnessSource.shared]) { Levels() }
         case .music: Live([MusicSource.shared]) { NowPlaying(go: go) }
         case .day: Live([WeatherSource.shared]) { Day(go: go) }
@@ -29,6 +33,7 @@ struct HomePage: View {
 
     /// Who is using this Mac, and the ways out.
     private struct Me: View {
+        let canEdit: Bool
         @ObservedObject private var person = Person.shared
         var body: some View {
             HStack(spacing: 12) {
@@ -48,6 +53,7 @@ struct HomePage: View {
                     Text("On for " + SystemSource.started.spokenUptime).font(face(11)).foregroundStyle(ink("on_surface_variant")).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if canEdit { IconButton("pencil", "Edit Buttons") { ControlButtons.shared.editing = true } }
                 IconButton("lock.fill", "Lock the screen") { Actions.perform("session.lock") }
                 IconButton("gearshape.fill", "Kalon Settings") { Actions.perform("settings.control") }
                 IconButton("power", "Sleep, restart, shut down") { Actions.perform("panel.session") }

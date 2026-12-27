@@ -24,6 +24,7 @@ final class ControlExtension: Source {
     static func load(_ news: ExtensionNews) { of(news.id).load(news) }
     /// The address of its page. Kalon's own pages have names without a dot, so an extension called "weather" has a page of its own.
     static func page(_ id: String) -> String { "extension.\(id)" }
+    static func id(of page: String) -> String? { page.hasPrefix("extension.") ? String(page.dropFirst("extension.".count)) : nil }
 
     @Published private(set) var news: ExtensionNews?
     let rows = FeedModel()

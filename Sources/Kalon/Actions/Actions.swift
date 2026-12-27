@@ -193,6 +193,7 @@ protocol Bridge {
     func star(wallpaper name: String)
     /// Keeps the way the wallpaper picker lays out its tiles.
     func use(pickerLook name: String)
+    func arrange(_ buttons: ButtonOrder)
     /// Changes one setting of one widget in the person's file.
     func put(_ key: String, _ literal: String, of widget: String)
     /// Switches events on, or keeps which calendars are left out.
@@ -225,6 +226,7 @@ struct NoBridge: Bridge {
     func held(_: HeldAct) {}
     func star(wallpaper _: String) {}
     func use(pickerLook _: String) {}
+    func arrange(_: ButtonOrder) {}
     func put(_: String, _: String, of _: String) {}
     func calendar(_: CalendarChange) {}
 }

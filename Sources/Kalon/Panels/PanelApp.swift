@@ -107,8 +107,12 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         if request.kind == PanelRequest.wallpapers { openPicker(request, config) } else { openPanel(request, config) }
     }
     private func listenForEscape() {
-        escape = EscapeKey { [weak self] in if let picker = self?.picker { picker.back() } else { self?.close() } }
+        escape = EscapeKey { [weak self] in
+            if let picker = self?.picker { picker.back() } else if ControlButtons.shared.editing { ControlButtons.shared.editing = false } else { self?.close() }
+        }
     }
+    /// For what is done with keys and not in a text field. A copy that is being checked leaves the keyboard where it is.
+    func takeKeyboard() { DispatchQueue.main.async { if !Rehearsal.quiet { self.window?.makeKey() } } }  // when it is there
     private func openPicker(_ request: PanelRequest, _ config: Config) {
         window?.leave()
         window = nil
@@ -150,6 +154,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         clicks = nil
         escape = nil
         keep = nil
+        ControlButtons.shared.editing = false
         if tell { reply(.closed) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }  // a panel's worth of memory goes back to macOS
         restSoon(patience)
@@ -183,6 +188,7 @@ extension PanelApp: Bridge {
     func held(_ act: HeldAct) { reply(.held(act)) }
     func star(wallpaper name: String) { reply(.star(wallpaper: name)) }
     func use(pickerLook name: String) { reply(.pickerLook(name)) }
+    func arrange(_ buttons: ButtonOrder) { reply(.buttons(buttons)) }
     func put(_ key: String, _ literal: String, of widget: String) { reply(.put(widget: widget, key: key, literal: literal)) }
     func calendar(_ change: CalendarChange) { reply(.calendar(change)) }
 }
