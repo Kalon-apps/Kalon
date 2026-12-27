@@ -518,6 +518,19 @@ import Testing
             #expect(source.icons[0].statusFrom == nil)
         }
     }
+    /// It quits, its icon goes, and it comes back signed in, maybe with another status.
+    @Test func anAppThatStartsAgainIsAReasonToLook() throws {
+        try with(.status) { source, wishes in
+            try copy(teams(), age: 120)
+            source.take([teams()])
+            #expect(source.icons[0].statusFrom != nil && wishes() == 0)
+            source.take([])
+            source.take([teams(pid: 6, started: Date())])
+            #expect(source.icons[0].statusFrom == nil && wishes() == 1)
+            source.take([teams(pid: 6, said: "Teams", started: Date())])
+            #expect(wishes() == 1)
+        }
+    }
     @Test func aNewWordEndsItAndIsAReasonToLook() throws {
         try with(.status) { source, wishes in
             source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, called: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
@@ -542,8 +555,9 @@ import Testing
                 source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, called: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
                 try copy(teams(), age: 7200)
                 source.take([teams()])
+                let before = wishes()
                 source.look()
-                #expect(wishes() == expected, "\(colors) \(hidden)")
+                #expect(before == expected && wishes() == 2 * expected, "\(colors) \(hidden)")
             }
         }
     }

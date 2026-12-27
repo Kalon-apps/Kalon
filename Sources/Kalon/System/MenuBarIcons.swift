@@ -282,13 +282,14 @@ final class MenuBarIconsSource: Source {
     private func renewIfNeeded(after old: [MenuBarIcon]) {
         guard colors != .one else { return }
         let changed = lasting.filter { icon in
-            guard !icon.isHidden(by: hidden), let before = old.first(where: { $0.id == icon.id }) else { return false }
-            if icon.hasStatus, before.pid != icon.pid { return true }
+            guard !icon.isHidden(by: hidden) else { return false }
+            guard let before = old.first(where: { $0.id == icon.id }), before.pid == icon.pid else { return icon.hasStatus && icon.statusFrom == nil }
             guard before.said != icon.said else { return false }
             turns[icon.id, default: 0] += 1
             return turns[icon.id]! <= 3
         }
-        if !changed.isEmpty { renew(1.5, 60) }
+        // One that only just started may still be signing in.
+        if !changed.isEmpty { renew(old.count < icons.count ? 10 : 1.5, 60) }
     }
     /// Copies the icons anew after so many seconds, unless the last copies are younger than the second number says. Tests only count.
     lazy var renew: (Double, Double) -> Void = { [weak self] in self?.peek(after: $0, rest: $1) }
