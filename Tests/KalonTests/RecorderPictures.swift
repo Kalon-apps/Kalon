@@ -75,12 +75,12 @@ import Testing
     }
 
     // MARK: drawing
-    private static func picture(_ view: some View, on ground: NSColor) -> NSImage {
+    static func picture(_ view: some View, on ground: NSColor) -> NSImage {
         let view = NSHostingView(rootView: view)
         view.frame = NSRect(origin: .zero, size: view.fittingSize)
         return picture(view as NSView, on: ground)
     }
-    private static func picture(_ view: NSView, on ground: NSColor) -> NSImage {
+    static func picture(_ view: NSView, on ground: NSColor) -> NSImage {
         view.layoutSubtreeIfNeeded()
         return draw(view.bounds.size) { map in
             ground.setFill()
@@ -89,7 +89,7 @@ import Testing
         }
     }
     /// With two dots for each point.
-    private static func draw(_ size: NSSize, _ draw: (NSBitmapImageRep) -> Void) -> NSImage {
+    static func draw(_ size: NSSize, _ draw: (NSBitmapImageRep) -> Void) -> NSImage {
         let map = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
             isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -102,7 +102,7 @@ import Testing
         image.addRepresentation(map)
         return image
     }
-    private static func save(_ image: NSImage, _ folder: URL, _ name: String) throws {
+    static func save(_ image: NSImage, _ folder: URL, _ name: String) throws {
         let map = try #require(image.representations.first as? NSBitmapImageRep)
         try #require(map.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent(name + ".png"))
     }
@@ -130,7 +130,7 @@ import Testing
         }
     }
     /// A screen that never was: hills under a sky, and a window with a few lines.
-    private static func madeUp(_ size: NSSize, evening: Bool) throws -> Data {
+    static func madeUp(_ size: NSSize, evening: Bool) throws -> Data {
         let image = draw(NSSize(width: size.width / 2, height: size.height / 2)) { map in
             let (w, h) = (map.size.width, map.size.height)
             let sky: [NSColor] = evening ? [.init(red: 0.98, green: 0.62, blue: 0.4, alpha: 1), .init(red: 0.32, green: 0.24, blue: 0.5, alpha: 1)]

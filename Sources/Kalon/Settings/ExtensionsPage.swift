@@ -161,7 +161,7 @@ private struct AddOnPage: View {
             Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14)
             place(
                 SettingsModel.inControl,
-                ext.permissions.contains("recording") ? "A button that opens it. While the screen is recorded, the red dot is in the bar in any case." : "A button that opens it.",
+                "A button that opens it." + (ext.permissions.contains("recording") ? " While you record, the red dot shows in the bar by itself." : ""),
                 inControl
             ) { m.show(ext.id, inBar: inBar, inControl: !inControl) }
         }

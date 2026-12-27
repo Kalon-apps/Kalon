@@ -100,7 +100,8 @@ private struct ShortcutButton: View {
                     .foregroundStyle(ink(now.on ? front : item.color() ?? "on_surface"))
                 if labels {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title).fontWeight(.semibold).lineLimit(now.detail.isEmpty ? 2 : 1).minimumScaleFactor(0.85)
+                        // An extension may have a longer name than any of Kalon's own.
+                        Text(item.title).fontWeight(.semibold).lineLimit(item.press == nil ? 1 : 2).minimumScaleFactor(0.85)
                         if !now.detail.isEmpty { Text(now.detail).font(face(11)).monospacedDigit().opacity(0.88).lineLimit(1) }
                     }
                     Spacer(minLength: 0)

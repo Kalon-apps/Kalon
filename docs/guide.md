@@ -41,6 +41,28 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
 uses the Accessibility and Screen Recording permissions of your terminal.
 
+## Control center
+
+The button with the two switches in the bar opens it: a first page with buttons, volume, brightness and music, and a page each for
+sound, network, battery and more. The arrow on a button, or a right click on it, opens its page.
+
+**Extensions** can be there too. Each has two switches in Kalon Settings, Extensions, under **Show in**: **Bar** and **Control
+Center**. Use one or both. A right click on an extension in the bar has **Move to Control Center**. Its button opens the
+extension's page inside the control center. In the file, a button of Kalon's own and an extension are both a name in one list; the
+name of an extension is that of its folder:
+
+```toml
+[bar]
+right = ["volume", "control", "battery", "clock"]
+
+[control]
+shortcuts = ["wifi", "bluetooth", "dark_mode", "recorder", "timer"]
+```
+
+An extension that is only in the control center does not run while that is closed, apart from the 45 seconds after. One that is in
+the middle of something goes on, and shows in the bar until it is done: the red dot while you record, or a timer that counts. The
+settings stay as they are.
+
 ## Wallpaper picker
 
 **Pick a wallpaper** in the launcher, or `kalon do wallpaper.pick`, shows your wallpapers to choose from. Its settings are in Kalon
@@ -86,8 +108,8 @@ rather than with `run.sh`, where your terminal would be the one asking.
 
 ## Screen capture
 
-Switch on **Screen Capture** in Kalon Settings, Extensions. Its button in the bar opens a panel with two tabs, **Screenshot** and
-**Record**. Both take the full screen, one window or a region.
+Switch on **Screen Capture** in Kalon Settings, Extensions. It is a button in the control center then, and can be in the bar as well
+or instead. The button opens two tabs, **Screenshot** and **Record**. Both take the full screen, one window or a region.
 
 **Screenshot.** A screenshot is copied to the clipboard and saved to a folder, or only one of the two: the switches **Copy to
 Clipboard** and **Save to Folder** say which. **Delay** waits 5 or 10 seconds first, for example to open a menu. The panel shows the
@@ -98,8 +120,8 @@ mouse pointer.
 gives a copy of the real file, and the file stays where it is. The panel stays open. A screenshot that is not saved to a folder is
 kept in `~/Library/Application Support/Kalon/recorder` for this, until you take the next one.
 
-**Record.** Two switches say whether your microphone and the sound of your Mac are recorded. A red dot and the time show while it
-records; a click on them opens a panel with **Stop**. Everything on the screen is in the recording, notifications too. Your voice
+**Record.** Two switches say whether your microphone and the sound of your Mac are recorded. A red dot and the time show in the bar
+while it records, wherever the extension is otherwise; a click on them opens a panel with **Stop**. Everything on the screen is in the recording, notifications too. Your voice
 and your Mac are one track of sound, so every player plays both. A smaller resolution makes a smaller file but does not spare the
 Mac, which then has to scale every picture.
 
