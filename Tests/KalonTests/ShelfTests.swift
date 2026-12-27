@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 import Testing
 
 @testable import Kalon
@@ -42,6 +42,37 @@ extension UsingTheHomeFolder {
             #expect(held.paths == [one])  // gone from disk, gone from the shelf
             held.perform(.remove([one]))
             #expect(held.paths.isEmpty && FileManager.default.fileExists(atPath: one))  // the file itself is never touched
+        }
+        /// All of them at once, or one. What arrived leaves the shelf, unless it is set to keep them.
+        @Test func filesAreDraggedOffIt() throws {
+            defer { done() }
+            let notes = Notebook(), before = (Skin.config, Bridges.current)
+            defer {
+                Bridges.current = before.1
+                if let config = before.0 { Skin.use(config) }
+            }
+            Bridges.current = notes
+            Skin.use(try home.config("[shelf]\nkeep = false\n"))
+            home.write("2", to: "two")
+            let paths = [home.file.path, home.folder.appendingPathComponent("two").path]
+            held.load(paths)
+            let request = PanelRequest(kind: "shelf", anchor: .zero, bar: .zero, edge: "top")
+            let view = NSHostingView(rootView: ShelfPanel.view(request))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: .borderless, backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            view.frame = NSRect(origin: .zero, size: view.fittingSize)
+            view.layoutSubtreeIfNeeded()
+            func areas(_ view: NSView) -> [DragArea.Area] { (view as? DragArea.Area).map { [$0] } ?? view.subviews.flatMap(areas) }
+            let all = areas(view)
+            #expect(all.map { $0.look.paths().count }.sorted() == [1, 1, 2])
+            let one = try #require(all.first { $0.look.paths() == [paths[1]] })
+            #expect(one.bounds.size == CGSize(width: 88, height: 96) && one.look.allowed.contains(.move) && one.look.picture == nil)
+            #expect(view.hitTest(view.convert(NSPoint(x: one.bounds.midX, y: one.bounds.midY), from: one)) === one, "it hears the pointer")
+            one.ended([])
+            #expect(notes.said.isEmpty, "let go nowhere")
+            one.ended(.copy)
+            #expect(notes.said == ["held remove([\"\(paths[1])\"])"])
         }
         @Test func whatCanBeDropped() {
             defer { done() }
