@@ -52,6 +52,8 @@ final class ControlButtons: ObservableObject {
     @Published var editing = false
     @Published private(set) var order = ButtonOrder(Config(user: [:], dir: Shelf.folder))
     private(set) var folder = Shelf.folder
+    /// The bar writes it down.
+    var put: (ButtonOrder) -> Void = { Bridges.current.arrange($0) }
     /// What the panel opens with.
     func load(_ config: Config, editing: Bool = false) {
         folder = config.dir
@@ -65,7 +67,7 @@ final class ControlButtons: ObservableObject {
         change(&new)
         guard new != order else { return }
         withAnimation(.snappy(duration: Motion.still ? 0 : 0.25)) { order = new }
-        Bridges.current.arrange(new)
+        put(new)
     }
 
     /// What a key does to the one that is chosen, and which is chosen then. nil when it is no key for this.

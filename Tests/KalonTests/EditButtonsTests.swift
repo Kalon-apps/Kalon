@@ -76,10 +76,9 @@ import Testing
 
 /// The buttons being arranged in the control center itself.
 @Suite(.serialized) @MainActor struct EditingTheButtons {
-    private let home = Home(), notes = Notebook(), bridge: Bridge, buttons = ControlButtons.shared
+    private let home = Home(), notes = Notebook(), buttons = ControlButtons.shared
     init() throws {
         #expect(Project.ready)
-        bridge = Bridges.current
         home.add("test-other", name: "Other")
         Skin.use(try config())
         buttons.load(try config(), editing: true)
@@ -88,8 +87,9 @@ import Testing
     /// Other suites listen there meanwhile.
     private func heard(_ work: () throws -> Void) rethrows -> [String] {
         notes.said = []
+        let before = Bridges.current
         Bridges.current = notes
-        defer { Bridges.current = bridge }
+        defer { Bridges.current = before }
         try work()
         return notes.said
     }
@@ -139,7 +139,12 @@ import Testing
     }
     /// With real mouse events, in a window nobody sees.
     @Test func aButtonIsDraggedToItsPlace() async throws {
-        let view = VStack(alignment: .leading, spacing: Measure.gap) { EditButtons() }.frame(width: 440).font(face(13))
+        // Its own, because this takes a while and others listen at the bridge.
+        let buttons = ControlButtons()
+        var sent: [[String]] = []
+        buttons.put = { sent.append($0.list) }
+        buttons.load(try config(), editing: true)
+        let view = VStack(alignment: .leading, spacing: Measure.gap) { EditButtons(buttons: buttons) }.frame(width: 440).font(face(13))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 400), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let host = EagerHost(rootView: view)
@@ -158,14 +163,11 @@ import Testing
                     windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
             try await Task.sleep(for: .milliseconds(25))
         }
-        Bridges.current = notes
-        defer { Bridges.current = bridge }
-        notes.said = []
         try await send(.leftMouseDown, 70)
         for x in [80, 120, 200, 300, 400] { try await send(.leftMouseDragged, CGFloat(x)) }
-        #expect(notes.said.isEmpty, "only when it is let go")
+        #expect(sent.isEmpty, "only when it is let go")
         try await send(.leftMouseUp, 400)
-        #expect(await wait(2) { buttons.order.list == ["lock", "awake", "wifi"] } && notes.said == ["buttons lock awake wifi"], "\(buttons.order.list)")
+        #expect(await wait(2) { buttons.order.list == ["lock", "awake", "wifi"] } && sent == [["lock", "awake", "wifi"]], "\(buttons.order.list)")
         try await Task.sleep(for: .milliseconds(300))
         try await send(.leftMouseDown, 70)
         try await send(.leftMouseUp, 70)
