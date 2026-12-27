@@ -266,3 +266,110 @@ extension CGPoint { fileprivate var rect: CGRect { CGRect(origin: self, size: .z
         #expect(curves(off[0]).isEmpty)
     }
 }
+
+/// `KALON_CURVE_PICTURES=FOLDER` saves a sheet there: the real bars and their corners on a made-up wallpaper, their ends
+/// enlarged. Glass blur is not in it, because only macOS itself can draw it.
+@MainActor @Suite(.serialized) struct EdgeCurvePictures {
+    private let home = Home()
+    @Test func theSheet() throws {
+        guard let out = ProcessInfo.processInfo.environment["KALON_CURVE_PICTURES"].map(URL.init(fileURLWithPath:)) else { return }
+        Rehearsal.unseen = true
+        let screen = try #require(NSScreen.screens.first)
+        let all = screen.frame
+        let width = 1240, row = 150
+        var rows: [(String, [(CGImage, String)], [CGImage])] = []
+        for (mode, opacity, border) in [("light", 0.5, false), ("light", 1.0, false), ("dark", 0.5, false), ("dark", 1.0, false), ("light", 0.5, true), ("dark", 1.0, true)] {
+            var shots: [(CGImage, String)] = []
+            var joints: [CGImage] = []
+            // The top bar over the whole width, a shorter one, and one at the left.
+            for (name, more, corner) in [
+                ("full", "position = \"top\"\nradius = 18\n", CGPoint(x: all.minX, y: all.maxY)),
+                ("short", "position = \"top\"\nradius = 14\nmargin_ends = 90\n", CGPoint(x: all.minX + 90, y: all.maxY)),
+                ("left", "position = \"left\"\nradius = 18\n", CGPoint(x: all.minX, y: all.maxY - 32)),
+            ] {
+                let text =
+                    "[theme]\nmode = \"\(mode)\"\ncolors = \"\(home.folder.path)/none.json\"\n[bar]\ncurve_into_edge = true\n\(more)background_opacity = \(opacity)\n"
+                    + (border ? "border = \"primary\"\nborder_width = 2\n" : "") + "left = [\"clock\"]\ncenter = []\nright = []\n"
+                let config = try home.config(text)
+                var none: [Bar] = []
+                let bar = try #require(Bar.all(config, Theme(config: config), problem: nil, on: [screen], after: &none).first)
+                defer { bar.remove() }
+                // What is around that corner of the screen, three times as large.
+                let part = CGRect(x: corner.x - (name == "short" ? 40 : 0), y: corner.y - 70, width: 130, height: 70)
+                let windows = [bar.panel] + (bar.panel.childWindows ?? [])
+                shots.append((try picture(part, windows, scale: 3), name))
+                // Where a curve meets the bar, ten times as large.
+                let joint =
+                    name == "full" ? CGPoint(x: all.minX + 14, y: all.maxY - 36) : name == "short" ? CGPoint(x: corner.x, y: all.maxY - 10) : CGPoint(x: all.minX + 38, y: all.maxY - 46)
+                joints.append(try picture(CGRect(x: joint.x - 19, y: joint.y - 10, width: 39, height: 21), windows, scale: 10))
+            }
+            rows.append(("\(mode), background \(opacity)\(border ? ", border" : "")", shots, joints))
+        }
+        let height = rows.count * 450
+        let sheet = try #require(context(CGSize(width: width, height: height), scale: 1))
+        sheet.setFillColor(gray: 1, alpha: 1)
+        sheet.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: sheet, flipped: false)
+        for (number, line) in rows.enumerated() {
+            let y = (rows.count - 1 - number) * 450
+            NSAttributedString(string: line.0 + ": top over the whole width, shorter top bar, left bar; below, their joints", attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.black])
+                .draw(at: NSPoint(x: 10, y: y + 426))
+            for (column, shot) in line.1.enumerated() { sheet.draw(shot.0, in: CGRect(x: 10 + column * 410, y: y + 214, width: 390, height: 210)) }
+            for (column, joint) in line.2.enumerated() { sheet.draw(joint, in: CGRect(x: 10 + column * 410, y: y + 2, width: 390, height: 210)) }
+        }
+        NSGraphicsContext.current = nil
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let bits = NSBitmapImageRep(cgImage: try #require(sheet.makeImage()))
+        try #require(bits.representation(using: .png, properties: [:])).write(to: out.appendingPathComponent("curved-corners-sheet.png"))
+    }
+    private func context(_ size: CGSize, scale: CGFloat) -> CGContext? {
+        let made = CGContext(
+            data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        made?.scaleBy(x: scale, y: scale)
+        return made
+    }
+    /// This part of the screen with these windows on a made-up wallpaper of stripes.
+    private func picture(_ part: CGRect, _ windows: [NSWindow], scale: CGFloat) throws -> CGImage {
+        let all = try #require(context(part.size, scale: scale))
+        for stripe in 0..<Int(part.width / 10) + 1 {
+            all.setFillColor(NSColor(srgbRed: stripe % 2 == 0 ? 0.35 : 0.85, green: 0.6, blue: 0.55, alpha: 1).cgColor)
+            all.fill(CGRect(x: CGFloat(stripe) * 10, y: 0, width: 10, height: part.height))
+        }
+        for window in windows {
+            let view = try #require(window.contentView)
+            view.wantsLayer = true
+            view.layoutSubtreeIfNeeded()
+            view.displayIfNeeded()
+            CATransaction.flush()
+            all.saveGState()
+            all.translateBy(x: window.frame.minX - part.minX, y: window.frame.minY - part.minY)
+            // It also rounds every corner of a layer, so the ones the layer names are cut here instead.
+            var rounded: [(CALayer, CGFloat)] = []
+            for layer in view.subviews.compactMap(\.layer) where layer.cornerRadius > 0 {
+                let radius = layer.cornerRadius
+                let box = CGRect(origin: .zero, size: view.bounds.size)
+                func at(_ corner: CACornerMask) -> CGFloat { layer.maskedCorners.contains(corner) ? radius : 0 }
+                let path = CGMutablePath()
+                path.move(to: CGPoint(x: box.midX, y: box.minY))
+                path.addArc(tangent1End: CGPoint(x: box.maxX, y: box.minY), tangent2End: CGPoint(x: box.maxX, y: box.maxY), radius: at(.layerMaxXMinYCorner))
+                path.addArc(tangent1End: CGPoint(x: box.maxX, y: box.maxY), tangent2End: CGPoint(x: box.minX, y: box.maxY), radius: at(.layerMaxXMaxYCorner))
+                path.addArc(tangent1End: CGPoint(x: box.minX, y: box.maxY), tangent2End: CGPoint(x: box.minX, y: box.minY), radius: at(.layerMinXMaxYCorner))
+                path.addArc(tangent1End: CGPoint(x: box.minX, y: box.minY), tangent2End: CGPoint(x: box.maxX, y: box.minY), radius: at(.layerMinXMinYCorner))
+                all.addPath(path)
+                all.clip()
+                rounded.append((layer, radius))
+                layer.cornerRadius = 0
+            }
+            // Drawn like this, a view that counts from the top stands on its head. The text in it shows that this sets it right.
+            if view.isFlipped {
+                all.translateBy(x: 0, y: view.bounds.height)
+                all.scaleBy(x: 1, y: -1)
+            }
+            try #require(view.layer).render(in: all)
+            rounded.forEach { $0.0.cornerRadius = $0.1 }
+            all.restoreGState()
+        }
+        return try #require(all.makeImage())
+    }
+}
