@@ -59,7 +59,7 @@ import Testing
             for (name, rows) in [("screenshot", shot), ("record", film)] {
                 FeedModel.shared.load(try #require(JSON.data(rows)), trusted: false)
                 let view = NSHostingView(
-                    rootView: FeedPanel.Details(widget: "test-rows").padding(12).frame(width: 300).font(face(13)).foregroundStyle(ink("on_surface")))
+                    rootView: FeedPanel.Details(widget: "test-rows").frame(width: 300).padding(14).font(face(13)).foregroundStyle(ink("on_surface")))
                 RunLoop.main.run(until: Date().addingTimeInterval(0.05))
                 try save(view, on: ground, to: out.appendingPathComponent("rows-\(name)-\(mode).png"))
             }

@@ -26,13 +26,13 @@ extension UsingTheHomeFolder {
         @MainActor private final class Stand {
             let view: NSView
             /// Never put on the screen.
-            private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 276, height: 400), styleMask: .borderless, backing: .buffered, defer: true)
+            private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 400), styleMask: .borderless, backing: .buffered, defer: true)
             private let before = (Skin.config, Bridges.current)
             init(_ rows: [Table], _ home: Home, _ notes: Notebook, dark: Bool = false) throws {
                 Skin.use(try home.config("[theme]\nmode = \"\(dark ? "dark" : "light")\"\n"))
                 Bridges.current = notes
                 Stand.load(rows)
-                view = NSHostingView(rootView: FeedPanel.Details(widget: "test-shots").frame(width: 276).font(face(13)).foregroundStyle(ink("on_surface")))
+                view = NSHostingView(rootView: FeedPanel.Details(widget: "test-shots").frame(width: 300).font(face(13)).foregroundStyle(ink("on_surface")))
                 window.isReleasedWhenClosed = false
                 window.contentView = view
                 Stand.listen(true)
@@ -192,13 +192,13 @@ extension UsingTheHomeFolder {
                 let stand = try Stand([row], home, notes)
                 defer { stand.end() }
                 let button = try #require(stand.button("Last screenshot"))
-                #expect(button.accessibilityFrame().width <= 276)
+                #expect(button.accessibilityFrame().width <= 300)
                 return button.accessibilityFrame().size
             }
             let (wide, tall, small, mac) = (try size(560, 200), try size(300, 900), try size(60, 40), try size(560, 364))
-            #expect(abs(wide.width - 276) < 1 && abs(wide.height - 276 * 200 / 560) < 1.5, "\(wide)")
-            #expect(abs(tall.height - 180) < 1 && abs(tall.width - 180 / 3) < 1.5, "\(tall)")
-            #expect(abs(mac.width - 276) < 1, "the screen of a MacBook fills it: \(mac)")
+            #expect(abs(wide.width - 300) < 1 && abs(wide.height - 300 * 200 / 560) < 1.5, "\(wide)")
+            #expect(abs(tall.height - 196) < 1 && abs(tall.width - 196 / 3) < 1.5, "\(tall)")
+            #expect(abs(mac.width - 300) < 1, "the screen of a MacBook fills it: \(mac)")
             #expect(abs(small.width - 60) < 1, "a small one is not blown up: \(small)")
         }
         @Test func aPressOnItDoesTheAction() throws {
