@@ -38,7 +38,7 @@ final class WeatherSource: Source {
     @Published private(set) var trouble: String?
     private(set) var town = "", fahrenheit = false
     private var task: Task<Void, Never>?
-    private static let file = URL.cachesDirectory.appendingPathComponent("Kalon/weather.json")
+    static var file: URL { HomeFolder.cache.appendingPathComponent("weather.json") }
     private var asked: String { town.trimmingCharacters(in: .whitespaces) + (fahrenheit ? "/f" : "/c") }
 
     func use(town: String, fahrenheit: Bool) {

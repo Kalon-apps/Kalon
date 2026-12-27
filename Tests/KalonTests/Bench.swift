@@ -26,6 +26,13 @@ enum Project {
 @Suite(.serialized) struct UsingTheHomeFolder {
     static let nowhere = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-test-home").path
     @Test func neverTheRealOne() { #expect(Project.ready && HomeFolder.path != HomeFolder.real) }
+    /// A hidden copy wrote its pictures of the icons over those of the bar in use.
+    @MainActor @Test func whatIsKeptMovesAlong() {
+        #expect(Project.ready)
+        for file in [MenuBarArt.folder, WeatherSource.file, HomeFolder.cache] {
+            #expect(MenuBarArt.elsewhere != nil || file.path.hasPrefix(HomeFolder.path + "/Library/Caches/Kalon"), "\(file.path)")
+        }
+    }
 }
 final class Home {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-test-\(UUID().uuidString)")

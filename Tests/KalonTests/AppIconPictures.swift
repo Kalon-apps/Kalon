@@ -26,11 +26,11 @@ import Testing
         guard ProcessInfo.processInfo.environment["KALON_ICON_PICTURES"] != nil else { return }
         #expect(Project.ready)
         Rehearsal.unseen = true
-        let (before, folder, source) = (Skin.config, MenuBarArt.folder, MenuBarIconsSource.shared)
-        MenuBarArt.folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-icons-\(UUID().uuidString)")
+        let (before, source) = (Skin.config, MenuBarIconsSource.shared)
+        MenuBarArt.elsewhere = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-icons-\(UUID().uuidString)")
         defer {
             try? FileManager.default.removeItem(at: MenuBarArt.folder)
-            MenuBarArt.folder = folder
+            MenuBarArt.elsewhere = nil
             source.take([])
             if let before { Skin.use(before) }
         }

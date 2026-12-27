@@ -119,11 +119,11 @@ import Testing
         for other in [icon("B"), icon(pid: 2), icon(hint: "Off"), icon(title: "wifi"), icon(updated: Date())] { #expect(icon() != other) }
     }
     @Test func aNewPictureOfAnIconIsShownAndTheSameOneIsNotDrawnAgain() {
-        let (folder, heard) = (MenuBarArt.folder, Source.heard)
-        MenuBarArt.folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-icons-\(UUID().uuidString)")
+        let heard = Source.heard
+        MenuBarArt.elsewhere = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-icons-\(UUID().uuidString)")
         defer {
             try? FileManager.default.removeItem(at: MenuBarArt.folder)
-            (MenuBarArt.folder, Source.heard) = (folder, heard)
+            (MenuBarArt.elsewhere, Source.heard) = (nil, heard)
         }
         func picture(_ gray: CGFloat) -> CGImage {
             draw {
