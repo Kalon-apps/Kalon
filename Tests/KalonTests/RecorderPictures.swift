@@ -53,7 +53,7 @@ import Testing
                 button.refresh()
                 button.frame = NSRect(x: 0, y: 0, width: max(button.length, 40), height: 32)
                 FeedModel.shared.load(try #require(JSON.data(feed.panel)), trusted: false)
-                let panel = FeedPanel.Details(widget: "recorder").padding(12).frame(width: 300).font(face(13)).foregroundStyle(ink("on_surface"))
+                let panel = FeedPanel.Details(widget: "recorder").padding(12).frame(width: 324).font(face(13)).foregroundStyle(ink("on_surface"))
                 all.append((Self.picture(button, on: ground), Self.picture(panel, on: ground)))
                 try Self.save(all.last!.panel, out, "\(state.name)-\(mode)")
             }
@@ -110,13 +110,13 @@ import Testing
     private static func sheet(_ all: [(button: NSImage, panel: NSImage)], dark: Bool) -> NSImage {
         let rows = stride(from: 0, to: all.count, by: 4).map { Array(all[$0..<min($0 + 4, all.count)]) }
         let heights = rows.map { ($0.map(\.panel.size.height).max() ?? 0) + 32 + 10 + 28 }
-        return draw(NSSize(width: 28 + 4 * 328, height: heights.reduce(28, +))) { map in
+        return draw(NSSize(width: 28 + 4 * 352, height: heights.reduce(28, +))) { map in
             NSColor(white: dark ? 0.32 : 0.78, alpha: 1).setFill()
             NSRect(origin: .zero, size: map.size).fill()
             var top = map.size.height - 28
             for (row, height) in zip(rows, heights) {
                 for (place, state) in row.enumerated() {
-                    let x = 28 + CGFloat(place) * 328
+                    let x = 28 + CGFloat(place) * 352
                     for (image, y) in [(state.button, top - 32), (state.panel, top - 42 - state.panel.size.height)] {
                         let frame = NSRect(origin: NSPoint(x: x, y: y), size: image.size)
                         NSGraphicsContext.saveGraphicsState()
