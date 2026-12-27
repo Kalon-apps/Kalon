@@ -32,7 +32,9 @@ extension SettingsModel {
         add(
             "settings.about", "About Kalon", "info.circle", words: "version licence credits", hidden: "bar settings",
             about: "The version, the licence and the credits.")
-        for ext in config.inUse.compactMap({ Extension.installed($0, dir) }) { add("panel." + ext.id, "Open " + ext.name, ext.icon, about: ext.about) }
+        for ext in config.inUse.compactMap({ Extension.installed($0, dir) }) + config.inControl {
+            add("panel." + ext.id, "Open " + ext.name, ext.icon, about: ext.about)
+        }
         return all
     }
     private static let kalons = ["settings.", "bar.", "panel.bar", "wm_room.", "apple_menu."]

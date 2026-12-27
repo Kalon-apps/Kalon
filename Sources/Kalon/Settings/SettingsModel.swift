@@ -443,10 +443,7 @@ final class SettingsModel: ObservableObject {
             return
         }
         install(ext)
-        // The page of extensions does not say which bar is picked, so it is the first that is there.
-        if !placed.contains(ext.id), let bar = config.barsOn.first ?? config.bar(Config.main),
-            let new = Self.arranged(lanes(of: bar), "w:" + ext.id, to: .end("right"))
-        { write(new, in: bar) }
+        if !isInBar(ext.id), !isInControl(ext.id) { show(ext) }
     }
     func install(_ ext: Extension) {
         let files = FileManager.default
@@ -461,9 +458,13 @@ final class SettingsModel: ObservableObject {
         } catch { note = "Could not install \(ext.name): \(error.localizedDescription)" }
         redraw()
     }
+    /// Out of the settings, with its own. Nobody would know them any more.
+    func leave(_ id: String) {
+        show(id, inBar: false, inControl: false)
+        edit(["widget", id]) { TomlEdit.remove($0, ["widget", id]) }
+    }
     func remove(_ ext: Extension) {
-        takeOut(ext.id)
-        edit(["widget", ext.id]) { TomlEdit.remove($0, ["widget", ext.id]) }  // nobody would know them any more
+        leave(ext.id)
         ext.forgetApproval()
         try? FileManager.default.trashItem(at: dir.appendingPathComponent("extensions/\(ext.id)"), resultingItemURL: nil)
         redraw()

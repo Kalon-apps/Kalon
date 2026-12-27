@@ -280,10 +280,10 @@ extension UsingTheHomeFolder.TheBarAndTheRecorder {
         bridge = Bridges.current
         home.add("test-button", name: "Test Button")
         home.add("weather", name: "My weather")
-        Skin.use(try home.config("[control]\nshortcuts = [\"wifi\", \"test-button\"]\n"))
         ControlExtension.load(ExtensionNews("test-button", Feed()))
     }
     private func say(_ json: String) { ControlExtension.load(ExtensionNews("test-button", Feed(Data(json.utf8), links: false))) }
+    private func config() throws -> Config { try home.config("[control]\nshortcuts = [\"wifi\", \"test-button\"]\n") }
     private func button() throws -> Shortcut { try #require(Shortcut.find("test-button", in: home.folder)) }
 
     /// Its name is what the person agreed to, and nothing it says changes that.
@@ -300,6 +300,7 @@ extension UsingTheHomeFolder.TheBarAndTheRecorder {
         }
         home.write("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"/>", to: "extensions/test-button/logo.svg")
         say(#"{"icon":"logo.svg"}"#)
+        Skin.use(try config())  // just before, because other tests have theirs
         #expect(button.state().icon == "logo.svg")
         #expect(Shortcut.find("gone", in: home.folder) == nil && Shortcut.find("../test-button", in: home.folder) == nil)
         #expect(Shortcut.find("wifi", in: home.folder)?.title == "Wi-Fi")
@@ -322,7 +323,7 @@ extension UsingTheHomeFolder.TheBarAndTheRecorder {
         #expect(notes.said.count == 1 && pages.count == 1)
     }
     @Test func itsPageHasNoOtherPagesName() throws {
-        let config = Skin.config!
+        let config = try config()
         #expect(ControlPage.find("extension.test-button", in: config)?.title == "Test Button")
         #expect(ControlPage.find("weather", in: config)?.title == "Weather" && ControlPage.find("extension.weather", in: config) == nil, "it has no button")
         #expect(ControlPage.find("extension.test-button", in: config)?.options == "settings.extensions.bar.test-button")
@@ -342,5 +343,130 @@ extension UsingTheHomeFolder.TheBarAndTheRecorder {
         let rows = ControlExtension.of("test-button").rows
         #expect(rows.rows.count == 1 && rows.origin == .stranger && rows.files == ["shot": "/x.png"])
         #expect(ControlExtension.of("wifi").rows.rows.isEmpty)
+    }
+}
+
+/// Bar and Control Center, the two switches of an extension in Kalon Settings.
+@Suite(.serialized) @MainActor struct WhereAnExtensionShows {
+    private let home = Home()
+    private static let file = """
+        # my bar
+        [bar]
+        left = ["clock"]           # the time
+        center = []
+        right = ["control", "test-place"]
+
+        [bars.side]
+        position = "left"
+        left = [["test-place", "music"]]
+
+        [control]
+        shortcuts = ["lock", "wifi"]  # only these
+
+        """
+    private func model(_ text: String = file) throws -> (SettingsModel, Extension) {
+        #expect(Project.ready)
+        home.add("test-place", name: "Place")
+        home.add("test-far", "place = \"control\"\n", name: "Far")
+        home.write(text)
+        let model = SettingsModel(file: home.file)
+        return (model, try #require(Extension.installed("test-place", home.folder)))
+    }
+    private func now() throws -> Config { try Config(file: SettingsFile(home.file)) }
+    private func one(_ model: SettingsModel, _ id: String = "test-place") throws -> AddOn { try #require(model.addOns.first { $0.id == "bar." + id }) }
+
+    @Test func bothSwitchesAreOneStepEach() throws {
+        let (model, _) = try model()
+        #expect(model.isInBar("test-place") && !model.isInControl("test-place"))
+        model.show("test-place", inBar: true, inControl: true)
+        #expect(try now().list("control", "shortcuts") == ["lock", "wifi", "test-place"] && now().inUse.contains("test-place"))
+        #expect(home.text()?.contains("# only these") == true && home.text()?.contains("# the time") == true)
+        model.show("test-place", inBar: false, inControl: true)
+        var config = try now()
+        #expect(!config.inUse.contains("test-place") && config.inUse.contains("music") && config.inControl.map(\.id) == ["test-place"], "out of both bars")
+        model.undo()
+        #expect(try now().inUse.contains("test-place") && now().inControl.count == 1)
+        model.show("test-place", inBar: false, inControl: false)
+        config = try now()
+        #expect(!config.inUse.contains("test-place") && config.list("control", "shortcuts") == ["lock", "wifi"])
+        model.undo()
+        model.undo()
+        #expect(home.text() == Self.file, "all of it back, word for word")
+    }
+    /// The first bar that is on, at the end of its right side. In a file that says nothing of the control center the usual buttons stay.
+    @Test func whatIsSwitchedOnGoesToTheEnd() throws {
+        let (model, _) = try model("[bar]\nenabled = false\nright = [\"clock\"]\n[bars.side]\nposition = \"left\"\nright = [\"battery\"]\n")
+        model.show("test-place", inBar: true, inControl: true)
+        #expect(try now().bar("side")?.widgets.suffix(2) == ["battery", "test-place"] && now().bar(Config.main)?.widgets.contains("test-place") == false)
+        #expect(try now().list("control", "shortcuts") == ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone", "test-place"])
+        model.show("test-place", inBar: true, inControl: false)
+        #expect(home.text()?.contains("shortcuts") == false, "the usual ones need no line")
+    }
+    @Test func theLargeSwitchFollowsItsAuthor() throws {
+        let (model, _) = try model()
+        let far = try one(model, "test-far"), place = try one(model)
+        #expect(model.isOn(place) && !model.isOn(far))
+        model.turn(far, on: true)
+        #expect(model.isOn(far) && model.isInControl("test-far") && !model.isInBar("test-far"))
+        model.turn(far, on: false)
+        #expect(!model.isOn(far))
+        model.turn(place, on: false)
+        #expect(!model.isOn(place))
+        model.turn(place, on: true)
+        #expect(model.isInBar("test-place") && !model.isInControl("test-place"))
+    }
+    /// A new one goes where its author suggests, one that is here already stays where it is.
+    @Test func newOnesAndOldOnes() throws {
+        let (model, _) = try model()
+        let recorder = try #require(Extension(Project.store.appendingPathComponent("extensions/recorder")))
+        let id = "test-new-recorder"
+        let shop = Home()
+        shop.write(try String(contentsOf: recorder.dir.appendingPathComponent("extension.toml"), encoding: .utf8), to: "extensions/\(id)/extension.toml")
+        shop.write("", to: "extensions/\(id)/main.lua")
+        let new = try #require(Extension.installed(id, shop.folder))
+        defer { new.forgetApproval() }
+        model.accept(new)
+        #expect(model.isInControl(id) && !model.isInBar(id))
+        model.show(id, inBar: true, inControl: false)
+        model.accept(new)  // a newer version
+        #expect(model.isInBar(id) && !model.isInControl(id))
+        // And away with it: nothing of it is left in the file.
+        model.show(id, inBar: true, inControl: true)
+        model.leave(id)
+        #expect(home.text()?.contains(id) == false)
+    }
+    @Test func theListSaysWhereEachOneIs() throws {
+        let (model, _) = try model()
+        #expect(try model.places(of: one(model)) == ["Bar"] && model.places(of: one(model, "test-far")) == ["Control Center"], "off, it says where it would go")
+        model.show("test-place", inBar: true, inControl: true)
+        #expect(try model.places(of: one(model)) == ["Bar", "Control Center"])
+        #expect(try model.places(of: #require(model.addOns.first { $0.id == "shelf" })) == ["Bar"])
+    }
+    /// Among the buttons in Settings are the extensions, and no second way to take a screenshot beside the one that is installed.
+    @Test func theButtonsOnOffer() throws {
+        let (_, _) = try model()
+        #expect(Shortcut.offered(home.folder).suffix(3) == ["settings", "test-far", "test-place"] && Shortcut.offered(home.folder).contains("screenshot"))
+        home.add("test-shots", "permissions = [\"recording\"]\n")
+        #expect(!Shortcut.offered(home.folder).contains("screenshot") && Shortcut.offered(home.folder).contains("test-shots"))
+        #expect(try home.config("[control]\nshortcuts = [\"screenshot\"]").list("control", "shortcuts") == ["screenshot"], "who has it keeps it")
+        #expect(Shortcut.find("screenshot", in: home.folder)?.action == "screenshot.open")
+        let setting = try #require(SettingsList.of("control").first { $0.key == "shortcuts" })
+        #expect(ArrangeControl.about(setting, "test-far", in: home.folder) == ("Far", "star"))
+        #expect(ArrangeControl.about(setting, "lock", in: home.folder).title == "Lock")
+    }
+    /// The same from a right click in the bar.
+    @Test func theMenuMovesIt() throws {
+        let (_, _) = try model()
+        var menu = WidgetMenu("test-place", try now())
+        #expect(menu.canMove && menu.isPlaced)
+        #expect(!WidgetMenu("clock", try now()).canMove, "only an extension can be there")
+        WidgetMenu.moveToControl("test-place", in: home.file)
+        #expect(try !now().inUse.contains("test-place") && now().inControl.map(\.id) == ["test-place"])
+        menu = WidgetMenu("test-place", try now())
+        #expect(!menu.canMove && !menu.isPlaced, "a guest is in no bar, and leaves by itself")
+        #expect(menu.options == "settings.extensions.bar.test-place")
+        SettingsModel(file: home.file).show("test-place", inBar: true, inControl: true)
+        menu = WidgetMenu("test-place", try now())
+        #expect(!menu.canMove && menu.isPlaced && menu.options == "settings.widget.test-place.main")
     }
 }

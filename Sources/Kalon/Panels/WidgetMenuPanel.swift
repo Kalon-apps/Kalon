@@ -7,6 +7,12 @@ struct WidgetMenu {
     let name: String, bar: String, title: String, icon: String, entries: [Entry], actions: [(name: String, title: String)]
     /// A mistake in the settings is not something to hide, and has no page of its own.
     let isWidget: Bool
+    /// In some bar by the person's wish. An extension that is there only while it is busy leaves by itself.
+    let isPlaced: Bool
+    /// An extension that is not among the buttons of the control center yet.
+    let canMove: Bool
+    /// Where the settings app has all about it.
+    var options: String { isPlaced ? "settings.widget.\(name).\(bar)" : "settings.extensions.bar.\(name)" }
     /// Short enough to take in at once. Everything else is on the widget's page.
     static let most = 5
 
@@ -15,6 +21,8 @@ struct WidgetMenu {
         self.name = name
         bar = config.name
         isWidget = type != ProblemKind.name
+        isPlaced = type != "extension" || config.bars.contains { $0.widgets.contains(name) }
+        canMove = type == "extension" && isPlaced && !config.inControl.contains { $0.id == name }
         (title, icon) = isWidget ? SettingsModel.about(name, config) : ("Settings problem", "exclamationmark.triangle")
         // The widget's own settings first, in the order they are listed, then the shared ones. Only what a small panel can change in place,
         // and nothing the list keeps out of here.
@@ -40,6 +48,8 @@ struct WidgetMenu {
         settings.picked = bar
         settings.move("w:" + widget, to: .out)
     }
+    /// The same as the two switches of the extension in Settings.
+    static func moveToControl(_ id: String, in file: URL) { SettingsModel(file: file).show(id, inBar: false, inControl: true) }
 }
 
 /// The small panel behind a right click on a widget, in the look of the bar's own menu.
@@ -75,15 +85,26 @@ enum WidgetMenuPanel: PanelKind {
                     }
                 }
                 if menu.isWidget {
-                    Row {
-                        guard let file = (NSApp.delegate as? PanelApp)?.file else { return }
-                        close()
-                        WidgetMenu.hide(menu.name, from: menu.bar, in: file.url)
-                    } label: {
-                        Text("Hide from the bar")
+                    if menu.canMove {
+                        Row {
+                            guard let file = (NSApp.delegate as? PanelApp)?.file else { return }
+                            close()
+                            WidgetMenu.moveToControl(menu.name, in: file.url)
+                        } label: {
+                            Text("Move to Control Center")
+                        }
+                    }
+                    if menu.isPlaced {
+                        Row {
+                            guard let file = (NSApp.delegate as? PanelApp)?.file else { return }
+                            close()
+                            WidgetMenu.hide(menu.name, from: menu.bar, in: file.url)
+                        } label: {
+                            Text("Hide from the bar")
+                        }
                     }
                     Row {
-                        Actions.perform("settings.widget.\(menu.name).\(menu.bar)")
+                        Actions.perform(menu.options)
                     } label: {
                         Text("All options…")
                     }

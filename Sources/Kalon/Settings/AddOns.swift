@@ -17,13 +17,6 @@ struct AddOn: Identifiable {
     }
     let id: String, kind: Kind, name: String, icon: String, about: String
     var words = ""
-    /// Where it shows up.
-    var place: String {
-        switch kind {
-        case .bar, .shelf: "Bar"
-        default: "Launcher"
-        }
-    }
     init(_ ext: Extension) {
         self.init(id: "bar." + ext.id, kind: .bar(ext), name: ext.name, icon: ext.icon, about: ext.about)
     }
@@ -78,9 +71,42 @@ extension SettingsModel {
         return Extension.list(store.appendingPathComponent("extensions")).filter { !have.contains($0.id) }.map(AddOn.init)
     }
 
+    // MARK: in the bar, in the control center, or both
+    static let inBar = "Bar", inControl = "Control Center", inLauncher = "Launcher"
+    /// Where it shows up. One that is off says where it would go.
+    func places(of one: AddOn) -> [String] {
+        switch one.kind {
+        case .bar(let ext):
+            let now = (isInBar(ext.id) ? [Self.inBar] : []) + (isInControl(ext.id) ? [Self.inControl] : [])
+            return !now.isEmpty ? now : [ext.place == .control ? Self.inControl : Self.inBar]
+        case .shelf: return [Self.inBar]
+        default: return [Self.inLauncher]
+        }
+    }
+    func isInBar(_ id: String) -> Bool { placed.contains(id) }
+    func isInControl(_ id: String) -> Bool { config.inControl.contains { $0.id == id } }
+    /// Where its author suggests.
+    func show(_ ext: Extension) { show(ext.id, inBar: ext.place == .bar, inControl: ext.place == .control) }
+    /// Both places in one step, so that one Undo takes it back. In the bar it goes to the end of the first that is on, and out of all of them.
+    func show(_ id: String, inBar: Bool, inControl: Bool) {
+        edit(["show", UUID().uuidString]) { text in
+            var text = text
+            if inBar != isInBar(id) {
+                let bars = inBar ? [config.barsOn.first ?? config].compactMap { $0 } : config.bars.filter { $0.widgets.contains(id) }
+                for bar in bars { if let new = Self.arranged(lanes(of: bar), "w:" + id, to: inBar ? .end("right") : .out) { text = Self.text(text, with: new, in: bar) } }
+            }
+            if inControl != isInControl(id) {
+                let list = config.list("control", "shortcuts").filter { $0 != id } + (inControl ? [id] : [])
+                let usual = SettingsList.of("control").first { $0.key == "shortcuts" }?.fallback as? [Any] ?? []
+                text = TomlEdit.set(text, ["control"], "shortcuts", list == usual.compactMap { $0 as? String } ? nil : list as [Any])
+            }
+            return text
+        }
+    }
+
     func isOn(_ one: AddOn) -> Bool {
         switch one.kind {
-        case .bar(let ext): placed.contains(ext.id)
+        case .bar(let ext): isInBar(ext.id) || isInControl(ext.id)
         case .shelf: config.flag("shelf", "enabled")
         case .barCommands: LauncherCommands.connected(store)
         case .barSettings: LauncherCommands.connected(store) && config.flag("launcher", "bar_settings")
@@ -91,7 +117,7 @@ extension SettingsModel {
     }
     func turn(_ one: AddOn, on: Bool) {
         switch one.kind {
-        case .bar(let ext): move("w:" + ext.id, to: on ? .end("right") : .out)
+        case .bar(let ext): on ? show(ext) : show(ext.id, inBar: false, inControl: false)
         case .shelf: set(.shelf, "enabled", on)
         case .barCommands: launcherCommands(on)
         case .barSettings:

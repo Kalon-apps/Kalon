@@ -14,7 +14,15 @@ struct Shortcut: Identifiable {
     /// In place of the action.
     var press: ((ControlPage.Go) -> Void)?
 
+    /// Not on offer where an extension with this permission does the same and more. Who has it already keeps it.
+    var lessThan: String?
+
     static func find(_ name: String) -> Shortcut? { all.first { $0.id == name } }
+    /// The names of all that can be there, with the settings in this folder.
+    static func offered(_ folder: URL) -> [String] {
+        let extensions = Extension.list(folder.appendingPathComponent("extensions")).filter { find($0.id) == nil }
+        return all.filter { own in !extensions.contains { $0.permissions.contains(own.lessThan ?? "") } }.map(\.id) + extensions.map(\.id)
+    }
     /// One of Kalon's own, or an extension's.
     static func find(_ name: String, in folder: URL) -> Shortcut? { find(name) ?? Extension.installed(name, folder).map(Shortcut.init) }
     static let all = [
@@ -38,7 +46,7 @@ struct Shortcut: Identifiable {
             return (on ? "pause.fill" : "play.fill", on ? "Playing" : "Paused", on)
         },
         mode("quiet", page: "notifications", off: "bell.fill"),
-        button("screenshot", "Screenshot", "Picture or video", "camera.viewfinder", "screenshot.open"),
+        button("screenshot", "Screenshot", "Picture or video", "camera.viewfinder", "screenshot.open", lessThan: "recording"),
         button("lock", "Lock", "Lock the screen", "lock.fill", "session.lock"),
         button("session", "Session", "Sleep, restart…", "power", "panel.session"),
         button("launcher", "Launcher", "Search anything", "magnifyingglass", "launcher.open"),
@@ -52,8 +60,10 @@ struct Shortcut: Identifiable {
             return (on ? mode.icon : off ?? mode.icon, on ? "On" : "Off", on)
         }
     }
-    private static func button(_ id: String, _ title: String, _ detail: String, _ icon: String, _ action: String) -> Shortcut {
-        Shortcut(id: id, title: title, action: action) { (icon, detail, false) }
+    private static func button(_ id: String, _ title: String, _ detail: String, _ icon: String, _ action: String, lessThan: String? = nil) -> Shortcut {
+        var new = Shortcut(id: id, title: title, action: action) { (icon, detail, false) }
+        new.lessThan = lessThan
+        return new
     }
 }
 

@@ -206,7 +206,7 @@ extension TheLauncherFile {
             let list = model.addOns
             #expect(list.map(\.name) == list.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending })
             #expect(Set(["bar.hello", "launcher.clipboard", "script.say", "shelf"]).isSubset(of: Set(list.map(\.id))))
-            #expect(Set(list.map(\.place)) == ["Bar", "Launcher"])
+            #expect(Set(list.flatMap(model.places)) == ["Bar", "Launcher"])
             func one(_ id: String) -> AddOn { model.addOns.first { $0.id == id }! }
             #expect(model.isOn(one("bar.hello")) && model.isOn(one("launcher.clipboard")) && model.isOn(one("script.say")))
             model.turn(one("bar.hello"), on: false)
@@ -218,7 +218,8 @@ extension TheLauncherFile {
             #expect(home.text("thyra/config.toml")?.contains("run = \"say hi\"") == true)  // off is not gone
         }
         @Test func withoutTheLauncherOnlyTheBarsShow() {
-            #expect(SettingsModel(file: home.file).addOns.allSatisfy { $0.place == "Bar" })
+            let alone = SettingsModel(file: home.file)
+            #expect(alone.addOns.allSatisfy { alone.places(of: $0) == ["Bar"] })
         }
         @Test func searchFindsThem() {
             home.write("[extensions.clipboard]\nenabled = true\nmax_items = 200\n", to: "thyra/config.toml")

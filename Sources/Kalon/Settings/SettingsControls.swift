@@ -40,7 +40,7 @@ private struct SettingLine: View, Equatable {
                     Spacer()
                     reset(own)
                 }
-                ArrangeControl(setting: s, value: (value as? [Any] ?? []).compactMap { $0 as? String }) { put($0 as [Any]) }
+                ArrangeControl(setting: s, value: (value as? [Any] ?? []).compactMap { $0 as? String }, folder: m.dir) { put($0 as [Any]) }
             }.padding(14)
         } else {
             Beside {
@@ -528,7 +528,10 @@ struct SettingRows: View {
 }
 /// Which things show, and in what order. Click to switch one on or off, drag to move it.
 struct ArrangeControl: View {
-    let setting: Setting, value: [String], put: ([String]) -> Void
+    let setting: Setting, value: [String]
+    /// Where the extensions are, for the lists that take them.
+    let folder: URL
+    let put: ([String]) -> Void
     @StateObject private var carry = Carry()
     @State private var order: [String]?
     var body: some View {
@@ -546,7 +549,7 @@ struct ArrangeControl: View {
         } content: {
             Flow(spacing: 7) {
                 ForEach(shown, id: \.self) { chip($0, on: true).slot($0, in: carry, radius: 15) }
-                ForEach(setting.options.filter { !shown.contains($0) }, id: \.self) { chip($0, on: false) }
+                ForEach((setting.extensions ? Shortcut.offered(folder) : setting.options).filter { !shown.contains($0) }, id: \.self) { chip($0, on: false) }
             }
         }
         .onChange(of: carry.item) { if carry.item == nil { order = nil } }
@@ -562,7 +565,7 @@ struct ArrangeControl: View {
         return new
     }
     private func chip(_ name: String, on: Bool) -> some View {
-        let about = Self.about(setting, name)
+        let about = Self.about(setting, name, in: folder)
         return Button {
             withAnimation(.snappy) { put(on ? value.filter { $0 != name } : value + [name]) }
         } label: {
@@ -575,12 +578,12 @@ struct ArrangeControl: View {
             .overlay(Capsule().strokeBorder(ink(on ? "none" : "outline_variant"), style: StrokeStyle(lineWidth: 1, dash: on ? [] : [3, 3])))
             .help(on ? "Take out \(about.title)" : "Add \(about.title)")
     }
-    static func about(_ setting: Setting, _ name: String) -> (title: String, icon: String) {
+    static func about(_ setting: Setting, _ name: String, in folder: URL) -> (title: String, icon: String) {
         switch setting.key {
         case "show" where setting.places.contains("widget.modes"): Mode.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
         case "pages": ControlPage.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
         case "show": PopUpKind.find(name).map { ($0.title, $0.icon) } ?? (name, "questionmark")
-        case "shortcuts": Shortcut.find(name).map { ($0.title, $0.state().icon) } ?? (name, "questionmark")
+        case "shortcuts": Shortcut.find(name, in: folder).map { ($0.title, $0.state().icon) } ?? (name, "questionmark")
         default: HomeCard(rawValue: name).map(\.about) ?? (name, "questionmark")
         }
     }

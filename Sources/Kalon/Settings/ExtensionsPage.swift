@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything that can be added, for the bar and for the launcher, in one list. The gear of a row opens its own page.
+/// Everything that can be added, for the bar, the control center and the launcher, in one list. The gear of a row opens its own page.
 struct ExtensionsPage: View {
     @ObservedObject var m: SettingsModel
     @State private var asking: Extension?
@@ -16,10 +16,10 @@ struct ExtensionsPage: View {
     }
     @ViewBuilder private var list: some View {
         HStack {
-            if LauncherApp.installed { Segments(options: ["all", "bar", "launcher"], value: place) { place = $0 } }
+            Segments(options: ["all"] + places, value: places.contains(place) ? place : "all") { place = $0 }
             Spacer()
             Menu("Make your own") {
-                Button("A widget for the bar") { create() }
+                Button("An extension for the bar") { create() }
                 if LauncherApp.installed { Button("A command for the launcher") { m.newCommand() } }
                 Divider()
                 Button("Open the folder of the bar's") { show(m.dir.appendingPathComponent("extensions")) }
@@ -30,7 +30,8 @@ struct ExtensionsPage: View {
         let more = m.moreAddOns.filter(fits)
         if !more.isEmpty { Card(title: "Not installed yet") { rows(more) } }
     }
-    private func fits(_ one: AddOn) -> Bool { place == "all" || !LauncherApp.installed || one.place.lowercased() == place }
+    private var places: [String] { [SettingsModel.inBar, SettingsModel.inControl] + (LauncherApp.installed ? [SettingsModel.inLauncher] : []) }
+    private func fits(_ one: AddOn) -> Bool { !places.contains(place) || m.places(of: one).contains(place) }
     private func rows(_ list: [AddOn]) -> some View {
         ForEach(Array(list.enumerated()), id: \.element.id) { index, one in
             if index > 0 { Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 64) }
@@ -53,7 +54,7 @@ struct ExtensionsPage: View {
             "-- Runs once at the start, then every 60 seconds.\nkalon.every(60, function()\n  kalon.show {\n    icon = \"sparkles\",\n    text = kalon.settings.greeting,\n    panel = {\n      { type = \"text\", text = \"The time\", detail = os.date(\"%H:%M\") },\n      { type = \"button\", text = \"Say hi\", action = \"send.hi\" },\n    },\n  }\nend)\n\nkalon.on(\"hi\", function() kalon.show { icon = \"hand.wave.fill\", text = \"Hi!\" } end)\n"
             .write(to: d.appendingPathComponent("main.lua"), atomically: true, encoding: .utf8)
         m.redraw()
-        m.move("w:my-widget-\(n)", to: .end("right"))
+        m.show("my-widget-\(n)", inBar: true, inControl: false)
         NSWorkspace.shared.open(d)
     }
 }
@@ -83,7 +84,7 @@ private struct AddOnRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(one.name).fontWeight(.semibold).lineLimit(1)
-                    Tag(words: one.place)
+                    ForEach(m.places(of: one), id: \.self) { Tag(words: $0) }
                 }
                 Text(one.about).font(.system(size: 12)).foregroundStyle(ink("on_surface_variant")).lineLimit(2)
             }
@@ -118,7 +119,7 @@ private struct AddOnPage: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(one.name).font(.system(size: 17, weight: .semibold))
-                    Tag(words: one.place)
+                    ForEach(m.places(of: one), id: \.self) { Tag(words: $0) }
                 }
                 Text(one.about).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
             }
@@ -143,11 +144,31 @@ private struct AddOnPage: View {
             Button("Show its file") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         }
     }
+    private func place(_ name: String, _ about: String, _ on: Bool, _ turn: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                Text(about).font(.system(size: 11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Switch(on: on, label: "Show in the \(name.lowercased())", action: turn)
+        }.padding(14)
+    }
     @ViewBuilder private func bar(_ ext: Extension) -> some View {
+        let inBar = m.isInBar(ext.id), inControl = m.isInControl(ext.id)
+        Card(title: "Show in") {
+            place(SettingsModel.inBar, "Its icon and words, always in sight.", inBar) { m.show(ext.id, inBar: !inBar, inControl: inControl) }
+            Rectangle().fill(ink("on_surface/0.06")).frame(height: 1).padding(.leading, 14)
+            place(
+                SettingsModel.inControl,
+                ext.permissions.contains("recording") ? "A button that opens it. While the screen is recorded, the red dot is in the bar in any case." : "A button that opens it.",
+                inControl
+            ) { m.show(ext.id, inBar: inBar, inControl: !inControl) }
+        }
         SettingGroups(m: m, groups: m.groups(ext.settings, .widget(ext.id)), title: "Options")
         Card(title: "What it may do") {
             VStack(alignment: .leading, spacing: 9) {
-                if ext.permissions.isEmpty { Label("Nothing but show things in the bar.", systemImage: "checkmark.shield") }
+                if ext.permissions.isEmpty { Label("Nothing but show things in the bar and the control center.", systemImage: "checkmark.shield") }
                 ForEach(ext.permissions, id: \.self) { Label(Extension.explain($0), systemImage: Extension.symbol($0)) }
                 Text("macOS blocks everything else. Version \(ext.version), by \(ext.author).").font(.system(size: 11)).foregroundStyle(
                     ink("on_surface_variant"))
@@ -156,7 +177,7 @@ private struct AddOnPage: View {
         HStack {
             if ext.missing != nil { Button("Allow…") { ask(ext) } }
             if let newer = m.update(for: ext) { Button("Update…") { ask(newer) } }
-            Button("How it looks in the bar") { m.open("widget." + ext.id) }
+            if inBar { Button("How it looks in the bar") { m.open("widget." + ext.id) } }
             Button("Remove") {
                 m.addOn = nil
                 m.remove(ext)
@@ -180,7 +201,7 @@ private struct Consent: View {
                 }
             }
             if e.permissions.isEmpty {
-                Label("It asks for nothing. It can only show things in the bar.", systemImage: "checkmark.shield")
+                Label("It asks for nothing. It can only show things in the bar and the control center.", systemImage: "checkmark.shield")
             } else {
                 Text("It asks to:")
                 ForEach(e.permissions, id: \.self) {
