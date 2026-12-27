@@ -8,7 +8,7 @@ struct PanelStyle {
     var damping = 1.0
     /// How much of its width it has when it comes out of the bar.
     var narrow: CGFloat = 1
-    /// The content starts this far behind the shape and this much smaller, this many seconds later, on a spring of its own.
+    /// The content starts this far behind the shape and this much smaller, and clears this many seconds later, on a spring of its own.
     var behind: CGFloat = 0, small: CGFloat = 1, lag = 0.0, follow = 0.0
     /// It only fades in and out where it belongs.
     var fades = false
@@ -16,8 +16,8 @@ struct PanelStyle {
     static let usual = "lively"
     static let all: [String: PanelStyle] = [
         "smooth": .init(),
-        "flow": .init(across: 0.52, away: 0.32, narrow: 0.4),
-        "depth": .init(across: 0.32, away: 0.32, behind: 22, small: 0.95, lag: 0.05, follow: 0.42),
+        "flow": .init(across: 0.46, away: 0.32, narrow: 0.55, lag: 0.07, follow: 0.3),
+        "depth": .init(across: 0.3, away: 0.3, behind: 34, small: 0.92, lag: 0.07, follow: 0.5),
         "fade": .init(across: 0.26, away: 0.26, fades: true),
         "custom": .init(),  // with the damping of the person's own
     ]

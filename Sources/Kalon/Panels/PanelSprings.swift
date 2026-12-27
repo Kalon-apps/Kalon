@@ -127,7 +127,7 @@ extension PanelStage {
             return NSValue(caTransform3D: CATransform3D(m11: size, m12: 0, m13: 0, m14: 0, m21: 0, m22: size, m23: 0, m24: 0, m31: 0, m32: 0, m33: 1, m34: 0,
                 m41: shift.x * (1 - size), m42: shift.y * (1 - size), m43: 0, m44: 1))
         }
-        layer.add(keyframes("transform", sizes, seconds, on: layer), forKey: "grow")
+        if followed.style.small < 1 { layer.add(keyframes("transform", sizes, seconds, on: layer), forKey: "grow") }
         layer.add(keyframes("opacity", arrived.map { NSNumber(value: $0) }, seconds, on: layer), forKey: "blend")
     }
 
