@@ -26,7 +26,7 @@ private struct SettingLine: View, Equatable {
     let prefix: LauncherPrefix?, skin: Int
     static func == (a: Self, b: Self) -> Bool {
         // These show something from elsewhere as well.
-        !["action", "icons", "shown", "arrange"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.waits == b.waits && a.prefix == b.prefix
+        !["action", "icons", "shown", "arrange", "style"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.waits == b.waits && a.prefix == b.prefix
             && a.skin == b.skin && text(a.own) == text(b.own) && text(a.value) == text(b.value)
     }
     private static func text(_ value: Any?) -> String? { value.map(TomlEdit.literal) }
@@ -41,6 +41,12 @@ private struct SettingLine: View, Equatable {
                     reset(own)
                 }
                 ArrangeControl(setting: s, value: (value as? [Any] ?? []).compactMap { $0 as? String }, folder: m.dir) { put($0 as [Any]) }
+            }.padding(14)
+        } else if s.type == "style" {
+            MovementRow(m: m, setting: s, value: value as? String ?? "", put: { put($0) }) {
+                label
+                Spacer()
+                reset(own)
             }.padding(14)
         } else {
             Beside {
@@ -102,7 +108,7 @@ private struct SettingLine: View, Equatable {
         case "hexcolor": ColorControl(value: Launcher.spec(v as? String ?? "")) { put(Launcher.hex($0)) }
         case "fontname": FontControl(value: (v as? String).flatMap { NSFont(name: $0, size: 12)?.familyName } ?? "system") { put(Launcher.face($0)) }
         case "number", "spacing": NumberControl(value: v, s: s, put: put)
-        case "choice", "style":
+        case "choice":
             s.options.count <= 3 && s.options.joined().count < 24
                 ? AnyView(Segments(options: s.options, value: v as? String ?? "", put: put))
                 : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, SettingRow.spoken($0)) }))

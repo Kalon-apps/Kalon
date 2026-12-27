@@ -182,7 +182,7 @@ private let smaller = PanelShape(start: 350, end: 550, depth: 180, radius: 14, h
 
 /// The same on the layers that are drawn.
 @MainActor @Suite(.serialized) struct StylesOfThePanels {
-    private let line = "[bar]\nborder = \"primary\"\nborder_width = 2\n"
+    private let line = "[bar]\nborder = \"primary\"\nborder_width = 2\nblur = true\n"
     private func panel(_ style: String, _ more: String = "") throws -> SeenPanel {
         try SeenPanel(line + "[panel]\nstyle = \"\(style)\"\n" + more)
     }
@@ -299,10 +299,58 @@ private let smaller = PanelShape(start: 350, end: 550, depth: 180, radius: 14, h
         #expect(!gone.kept && gone.taken)
         for panel in [kept, taken] { panel.window.orderOut(nil) }
     }
+    /// macOS moves the blur itself, in steps of its own. It gets the same way as the shape, and must not fall behind.
+    @Test(arguments: ["lively", "smooth", "flow"]) func theBlurStaysOnTheShape(_ name: String) async throws {
+        let panel = try panel(name)
+        defer {
+            SeenPanel.rest()
+            panel.window.orderOut(nil)
+        }
+        panel.window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(100))
+        Motion.use(Config(user: ["panel": ["style": name] as Kalon.Table], dir: URL(fileURLWithPath: "/tmp")))
+        panel.show()
+        var worst = 0.0
+        for _ in 0..<40 {
+            try await Task.sleep(for: .milliseconds(12))
+            let shown = panel.stage.body.presentation()?.path?.boundingBox, glass = try #require(panel.stage.glass)
+            guard let shown else { continue }
+            worst = max(worst, abs(Double(shown.height - glass.frame.height)))
+        }
+        print(String(format: "blur %@ worst %.1f pt", name, worst))
+        // As far behind as today's, which is a frame or so. Without the same steps it would be a hundred points off.
+        #expect(worst < 60)
+        #expect(abs(panel.stage.glass!.frame.height - panel.stage.glassBox(panel.stage.shape!).height) < 0.5)
+    }
     @Test func theSettingKnowsEveryStyle() throws {
         #expect(Project.ready)
         let setting = try #require(SettingsList.of("panel").first { $0.key == "style" })
         #expect(Set(setting.options) == Set([PanelStyle.usual] + styles) && setting.fallback as? String == PanelStyle.usual)
         #expect(setting.problem("smooth") == nil && setting.problem("wobble") != nil)
+    }
+}
+
+/// The small panel in the settings window.
+@MainActor @Suite(.serialized) struct PreviewOfTheMovement {
+    @Test(arguments: ["lively"] + PanelStyle.all.keys.sorted()) func opensOnceInTheChosenStyleAndSaysNothingToTheWindow(_ name: String) throws {
+        #expect(Project.ready)
+        SeenPanel.rest()
+        if Skin.config == nil { Skin.use(Config(user: [:], dir: URL(fileURLWithPath: "/tmp"))) }
+        let config = Config(user: ["panel": ["style": name] as Kalon.Table], dir: URL(fileURLWithPath: "/tmp"))
+        let preview = MovementStage(frame: CGRect(origin: .zero, size: MovementStage.size))
+        preview.play(0, config)
+        #expect(preview.panel == nil)  // nothing moves before a click
+        preview.play(1, config)
+        let panel = try #require(preview.panel)
+        let move = panel.body.animation(forKey: "path")
+        switch name {
+        case "lively": #expect(move is CABasicAnimation && move?.duration == 0.5)
+        case "fade": #expect(move == nil && panel.layer?.animation(forKey: "blend") != nil)
+        default: #expect(move is CAKeyframeAnimation)
+        }
+        // A panel of its own size, grown out of the little bar, and the window's own movement is left as it was.
+        #expect(panel.shape.map { $0.hollow > 0 && $0.depth < 150 } == true && Motion.style == "lively" && Motion.pace == 1)
+        preview.play(2, config)
+        #expect(preview.panel !== panel && panel.superview == nil)
     }
 }
