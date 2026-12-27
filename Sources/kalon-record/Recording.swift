@@ -2,14 +2,6 @@
 import AppKit
 @preconcurrency import ScreenCaptureKit
 
-/// What to take pictures of.
-enum Target {
-    case display(CGDirectDisplayID)
-    /// Part of a display, in its points, counted from its top left.
-    case region(CGDirectDisplayID, CGRect)
-    case window(CGWindowID)
-}
-
 /// Takes pictures and sound from macOS into a film until told to stop.
 final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {  // all of it is touched on its queue
     private let queue = DispatchQueue(label: "kalon-record")
@@ -27,36 +19,12 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
     static func interval(_ frames: Int) -> CMTime { CMTime(value: 10, timescale: CMTimeScale(frames * 11)) }
 
     func start(_ target: Target, _ plan: Plan) async throws {
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        let filter: SCContentFilter
-        // This program's own frames and words are never filmed, so nothing has to be waited for until they are gone.
-        // The menu the recording was started from is still closing: its program's windows stay out for the first second.
-        func windows(of programs: [pid_t]) -> [SCWindow] {
-            content.windows.filter { window in window.owningApplication.map { programs.contains($0.processID) } ?? false }
-        }
-        let own = [getpid()], first = own + [plan.without].compactMap { $0 }
-        var later: SCContentFilter?
-        var part: CGRect?
-        var window: CGWindowID?
-        switch target {
-        case .display(let id), .region(let id, _):
-            guard let display = content.displays.first(where: { $0.displayID == id }) else { throw Problem("The display is gone.") }
-            filter = SCContentFilter(display: display, excludingWindows: windows(of: first))
-            if first != own { later = SCContentFilter(display: display, excludingWindows: windows(of: own)) }
-            if case .region(_, let box) = target { part = box.intersection(CGRect(origin: .zero, size: filter.contentRect.size)) }
-        case .window(let id):
-            guard let one = content.windows.first(where: { $0.windowID == id }) else { throw Problem("The window is gone.") }
-            filter = SCContentFilter(desktopIndependentWindow: one)
-            window = id
-        }
-        let points = part?.size ?? filter.contentRect.size
-        guard points.width >= 2, points.height >= 2 else { throw Problem("There is nothing to record there.") }
-        let scale = CGFloat(filter.pointPixelScale)
-        let size = plan.size(of: CGSize(width: points.width * scale, height: points.height * scale))
+        let sight = try await Sight(target, plan)
+        let size = plan.size(of: sight.size)
 
         let setup = SCStreamConfiguration()
         (setup.width, setup.height) = size  // macOS scales before the pictures get here
-        if let part { setup.sourceRect = part }
+        if let part = sight.part { setup.sourceRect = part }
         setup.minimumFrameInterval = Self.interval(plan.frames)
         setup.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange  // what the encoder takes as it is
         setup.colorSpaceName = CGColorSpace.sRGB
@@ -77,7 +45,7 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
             return self.film
         }
         guard let film else { return }
-        let stream = SCStream(filter: filter, configuration: setup, delegate: self)
+        let stream = SCStream(filter: sight.filter, configuration: setup, delegate: self)
         do {
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
             if plan.macSound { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
@@ -92,8 +60,8 @@ final class Recording: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Se
             guard !self.ending else { return }
             // A long meeting is watched without a touch: neither the screen nor the Mac may doze off meanwhile.
             self.awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Recording the screen")
-            self.look(after: window)
-            guard let later else { return }
+            self.look(after: sight.window)
+            guard let later = sight.later else { return }
             self.queue.asyncAfter(deadline: .now() + 1) { if !self.ending { stream.updateContentFilter(later) { _ in } } }
         }
     }

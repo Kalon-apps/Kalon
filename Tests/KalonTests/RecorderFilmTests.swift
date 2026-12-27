@@ -294,6 +294,26 @@ import Testing
         }
         #expect(ended.0 == nil && ended.1 == nil, "\(ended)")
     }
+    /// The small picture comes from what is still at hand when the film is closed, and leaves the film alone.
+    @Test func aClosedFilmStillHasItsLastPicture() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("a.mov"), thumb = folder.appendingPathComponent("last-film.png")
+        let film = try Film(file, width: 1120, height: 700, plan: Plan(["sound=none"]))
+        #expect(film.lastPicture == nil)
+        for number in 0..<5 {
+            film.picture(picture(Double(number) / 10, number, width: 1120, height: 700))
+            try await Task.sleep(for: .milliseconds(12))
+        }
+        #expect(await close(film, at: 1))
+        let before = try Data(contentsOf: file)
+        Still.thumb(of: film.lastPicture, to: thumb.path)
+        let small = try #require(NSBitmapImageRep(data: Data(contentsOf: thumb)))
+        #expect(small.pixelsWide == 560 && small.pixelsHigh == 350)
+        // The last picture is a gray of 40 + 4 * 7, in the range that films use.
+        let gray = try #require(small.colorAt(x: 280, y: 175)?.usingColorSpace(.sRGB))
+        #expect(gray.redComponent > 0.1 && gray.redComponent < 0.35 && abs(gray.redComponent - gray.blueComponent) < 0.03, "\(gray)")
+        #expect(try Data(contentsOf: file) == before)
+    }
     @Test func withoutAPictureNoFileStays() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("a.mov")

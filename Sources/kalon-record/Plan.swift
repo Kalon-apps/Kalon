@@ -15,10 +15,16 @@ struct Plan {
     var remember: String?
     /// Says on the screen that a recording starts: "outside" (another program asked) or "unseen" (no bar shows it).
     var announce: String?
-    /// The program whose windows, the menu that is closing, stay out of the film's first second.
+    /// The program whose windows, the menu that is closing, stay out of the film's first second, or of a screenshot taken at once.
     var without: pid_t?
+    /// One picture instead of a film, and what becomes of it. It is always kept somewhere.
+    var shot = false, copy = true, save = true
+    /// Where a small picture of what was made goes.
+    var thumb: String?
 
     init(_ words: [String]) {
+        var delay = 0
+        func seconds(_ number: Double?) -> Int { Int(min(max(number ?? 0, 0), 60)) }
         for word in words {
             let parts = word.split(separator: "=", maxSplits: 1).map(String.init)
             guard parts.count == 2 else {
@@ -38,16 +44,27 @@ struct Plan {
             case "bitrate": megabits = min(max(number ?? 0, 0), 200)
             case "folder" where !value.isEmpty: folder = value
             case "pointer": pointer = value != "false"
-            case "countdown": countdown = Int(min(max(number ?? 0, 0), 60))
+            case "countdown": countdown = seconds(number)
             case "remember": remember = value
             case "announce" where ["outside", "unseen"].contains(value): announce = value
             case "without": without = pid_t(value)
+            case "shot": shot = value == "yes"
+            case "delay": delay = seconds(number)
+            case "copy": copy = value != "no"
+            case "save": save = value != "no"
+            case "thumb": thumb = value
             default: break
             }
         }
-        // Whoever asked from outside cannot make it start unnoticed.
-        if announce == "outside" { countdown = max(countdown, 3) }
+        if shot { (countdown, macSound, microphone) = (delay, false, false) }
+        if !save { copy = true }
+        // Whoever asked from outside cannot make it start unnoticed. A region or window for a screenshot is chosen by hand.
+        if announce == "outside", !shot || what == .screen { countdown = max(countdown, 3) }
     }
+
+    /// The program of the menu that may still be on the screen. After a delay it is long gone, and a menu of that program that is
+    /// open then was opened to be in the screenshot.
+    var closing: pid_t? { shot && countdown > 0 ? nil : without }
 
     /// The size of the film for a picture of this many dots: never larger, shape kept, sides even.
     /// H.264 takes at most 4096 a side, so a larger picture is made to fit.
@@ -68,23 +85,23 @@ struct Plan {
         return max(500_000, Int(Double(width * height) * rate * each * (hevc ? 0.65 : 1)))
     }
 
-    /// "Recording 2026-12-25 at 02.40.11.mov" in the folder. Never one that is already there.
+    /// "Recording 2026-12-25 at 02.40.11.mov" or "Screenshot ….png" in the folder. Never one that is already there.
     func newFile(at date: Date = Date()) throws -> URL {
         let directory = URL(fileURLWithPath: (folder as NSString).expandingTildeInPath, isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isFolder), isFolder.boolValue,
             FileManager.default.isWritableFile(atPath: directory.path)
-        else { throw Problem("The film cannot be saved in \(folder).") }
+        else { throw Problem("The \(shot ? "screenshot" : "film") cannot be saved in \(folder).") }
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        let name = "Recording \(stamp.string(from: date))"
+        let name = "\(shot ? "Screenshot" : "Recording") \(stamp.string(from: date))"
         for number in 1...99 {
-            let file = directory.appendingPathComponent("\(name)\(number == 1 ? "" : " \(number)").mov")
+            let file = directory.appendingPathComponent("\(name)\(number == 1 ? "" : " \(number)").\(shot ? "png" : "mov")")
             if !FileManager.default.fileExists(atPath: file.path) { return file }
         }
-        throw Problem("There are too many films of this moment already.")
+        throw Problem("There are too many \(shot ? "screenshots" : "films") of this moment already.")
     }
 }
 
