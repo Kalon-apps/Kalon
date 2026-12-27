@@ -44,10 +44,8 @@ final class NotchShelf {
         guard catcher == nil, let theme else { return }
         lip?.orderOut(nil)
         lip = nil
-        catcher = Catcher(theme) { [weak self] in
-            BarApp.shared.held(.add($0))
-            self?.close()
-        }
+        // Promised files may arrive long after the drop, when another pocket may be open: only the drop closes this one.
+        catcher = Catcher(theme, { BarApp.shared.held(.add($0)) }) { [weak self] in self?.close() }
         watch = .scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             if NSEvent.pressedMouseButtons & 1 == 0, !Rehearsal.quiet { self?.close() }
         }
@@ -128,12 +126,12 @@ final class NotchShelf {
 
 /// Grows out of the notch while something is carried, and catches it.
 private final class Catcher: NotchShelf.Window {
-    init(_ theme: Theme, _ caught: @escaping ([String]) -> Void) {
+    init(_ theme: Theme, _ caught: @escaping ([String]) -> Void, dropped: @escaping () -> Void) {
         let notch = NotchShelf.place
         let full = NSRect(
             x: notch.midX - max(330, notch.width + 130) / 2, y: notch.minY - 62, width: max(330, notch.width + 130), height: notch.maxY - notch.minY + 62)
         super.init("Kalon shelf", full, overFilms: true)
-        contentView = Pocket(theme, below: 62, caught)
+        contentView = Pocket(theme, below: 62, caught, dropped: dropped)
         alphaValue = 0
         setFrame(full.insetBy(dx: 60, dy: 0).offsetBy(dx: 0, dy: 40), display: true)
         orderFrontRegardless()
@@ -152,12 +150,13 @@ private final class Catcher: NotchShelf.Window {
     }
 
     private final class Pocket: NSView {
-        private let theme: Theme, below: CGFloat, caught: ([String]) -> Void
+        private let theme: Theme, below: CGFloat, caught: ([String]) -> Void, dropped: () -> Void
         private var over = false { didSet { needsDisplay = true } }
-        init(_ theme: Theme, below: CGFloat, _ caught: @escaping ([String]) -> Void) {
+        init(_ theme: Theme, below: CGFloat, _ caught: @escaping ([String]) -> Void, dropped: @escaping () -> Void) {
             self.theme = theme
             self.below = below
             self.caught = caught
+            self.dropped = dropped
             super.init(frame: .zero)
             registerForDraggedTypes(HeldFiles.kinds)
             autoresizingMask = [.width, .height]
@@ -168,7 +167,10 @@ private final class Catcher: NotchShelf.Window {
             return .copy
         }
         override func draggingExited(_: NSDraggingInfo?) { over = false }
-        override func performDragOperation(_ drag: NSDraggingInfo) -> Bool { HeldFiles.take(drag.draggingPasteboard, caught) }
+        override func performDragOperation(_ drag: NSDraggingInfo) -> Bool {
+            defer { dropped() }
+            return HeldFiles.take(drag.draggingPasteboard, caught)
+        }
         override func draw(_: NSRect) {
             NSColor.black.setFill()
             NotchShelf.shape(bounds, 22).fill()
