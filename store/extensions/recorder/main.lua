@@ -48,7 +48,7 @@ local function screenshot(rows)
       rows[#rows + 1] = { type = "buttons", small = true, items = { item("Open", "arrow.up.forward.square", "shot.open"),
         item("Show in Folder", "folder", "shot.show"), item("Copy", "doc.on.doc", "shot.copy") } }
     else
-      rows[#rows + 1] = { type = "note", text = "Copied to Clipboard" }
+      rows[#rows + 1] = { type = "note", text = "Copied to Clipboard", align = "center" }
     end
   end
 end

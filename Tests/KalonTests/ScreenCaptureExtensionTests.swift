@@ -98,7 +98,8 @@ extension Feed {
     /// One that was only copied is no file: nothing to open or to show.
     @Test func oneThatWasOnlyCopied() throws {
         let copied = try ScreenCapture.tab("shot", #"{"phase":"idle","kind":"shot","shot":{"copied":true,"picture":"last-shot.png"}}"#)
-        #expect(copied.types.contains("picture") && copied.row("Copied to Clipboard") != nil)
+        #expect(copied.types.contains("picture") && copied.row("Copied to Clipboard")?["align"] as? String == "center", "under a picture in the middle")
+        #expect(copied.panel.first { $0["type"] as? String == "picture" }?["action"] == nil)
         #expect(!copied.actions.contains { ["shot.open", "shot.show", "shot.copy"].contains($0) })
     }
     /// Each tab says only what went wrong with its own kind.
