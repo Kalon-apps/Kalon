@@ -32,7 +32,8 @@ struct Extension: Identifiable {
     static func symbol(_ permission: String) -> String {
         ["network": "globe", "commands": "terminal", "files": "folder", "music": "music.note", "system": "cpu", "recording": "record.circle"][permission] ?? "questionmark"
     }
-    var data: URL { HomeFolder.full("~/Library/Application Support/Kalon/\(id)") }
+    var data: URL { Self.data(of: id) }
+    static func data(of id: String) -> URL { HomeFolder.full("~/Library/Application Support/Kalon/\(id)") }
     /// Written by the bar, so not where the extension could put a link in its place.
     var log: URL { HomeFolder.full("~/Library/Logs/Kalon/\(id).log") }
     /// Where its files really are, also when the settings folder is a link into a dotfiles folder.
