@@ -1769,6 +1769,14 @@ type = "switch"
 default = false
 advanced = true
 [[setting]]
+in = ["shelf"]
+key = "airdrop"
+words = "notch shelf air drop send share"
+name = "AirDrop beside the shelf"
+help = "While you drag a file, a second field at the notch sends it with AirDrop. You choose who gets it."
+type = "switch"
+default = true
+[[setting]]
 in = ["widget.shelf"]
 key = "hide_when"
 name = "Hide it when"

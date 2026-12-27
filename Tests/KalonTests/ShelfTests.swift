@@ -5,16 +5,16 @@ import Testing
 
 extension UsingTheHomeFolder {
     @MainActor @Suite(.serialized) struct FilesAtTheNotch {
-        private let home = Home("x"), held = HeldFiles.shared
+        let home = Home("x"), held = HeldFiles.shared
         init() {
             HomeFolder.path = home.folder.path
             held.load([])
         }
-        private func done() {
+        func done() {
             HomeFolder.path = UsingTheHomeFolder.nowhere
             held.load([])
         }
-        private func board(_ fill: (NSPasteboard) -> Void) -> NSPasteboard {
+        func board(_ fill: (NSPasteboard) -> Void) -> NSPasteboard {
             let board = NSPasteboard.withUniqueName()
             board.clearContents()
             fill(board)

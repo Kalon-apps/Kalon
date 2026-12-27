@@ -66,6 +66,10 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             case .held(let paths):
                 HeldFiles.shared.load(paths)
                 if paths.isEmpty, shows == "shelf" { close() }
+            case .airDrop(let paths):
+                close()
+                rest?.invalidate()
+                AirDrop.shared.send(paths) { [weak self] in self?.restSoon() }
             case nil: break
             }
         }
@@ -160,7 +164,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         restSoon(patience)
     }
     private func restSoon(_ patience: Double = patience) {
-        guard !isOpen, Toasts.shared.isEmpty else { return }
+        guard !isOpen, Toasts.shared.isEmpty, !AirDrop.shared.busy else { return }
         rest?.invalidate()
         rest = .scheduledTimer(withTimeInterval: patience, repeats: false) { _ in exit(0) }
     }
