@@ -56,7 +56,7 @@ uses the Accessibility and Screen Recording permissions of your terminal.
 
 **Movement** sets the speed of every style, and 0 turns movement off, as macOS's "Reduce motion" does. All but Lively are springs
 that keep their speed when you turn them round halfway. Notifications arrive in the chosen style too; buttons, the wallpaper
-picker and the notch shelf move as always.
+picker and the pocket at the notch while you drag a file move as always.
 
 ```toml
 [panel]
