@@ -50,10 +50,32 @@ extension AXUIElement {
     /// The icons in the part of the menu bar on the right. A bubble that an icon opened hangs there as well, and is no icon.
     var icons: [AXUIElement] { children.filter { $0.text("AXRole") == "AXMenuBarItem" } }
 
-    /// What an app says about its icon, if anything.
-    var about: String? { [text("AXHelp"), text("AXDescription")].compactMap { $0 }.first { !$0.isEmpty } }
-    /// The same with its title, to tell the icons of one app apart.
-    var said: String { [text("AXTitle"), about].compactMap { $0 }.joined(separator: "\n") }
+    /// Several answers at the price of one. `nil` when the app did not answer.
+    func answers(_ names: [String]) -> Answers? {
+        var values: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(self, names as CFArray, [], &values) == .success, let values = values as? [AnyObject] else { return nil }
+        return Answers(all: Dictionary(uniqueKeysWithValues: zip(names, values)))
+    }
+    struct Answers {
+        /// Something in place of a missing answer is of a type nobody asks for.
+        let all: [String: AnyObject]
+        func text(_ name: String) -> String? { all[name] as? String }
+        private func value<T>(_ name: String, _ type: AXValueType, _ start: T) -> T? {
+            var out = start
+            guard let v = all[name], CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, type, &out) else { return nil }
+            return out
+        }
+        var size: CGSize? { value("AXSize", .cgSize, CGSize.zero) }
+        /// Nothing in the menu bar has its middle at the very corner: that is what a busy app says.
+        var middle: CGFloat? {
+            guard let at = value("AXPosition", .cgPoint, CGPoint.zero), at != .zero else { return nil }
+            return at.x + (size?.width ?? 0) / 2
+        }
+        /// What an app says about its icon, if anything.
+        var about: String? { [text("AXHelp"), text("AXDescription")].compactMap { $0 }.first { !$0.isEmpty } }
+        /// The same with its title, to tell the icons of one app apart.
+        var said: String { [text("AXTitle"), about].compactMap { $0 }.joined(separator: "\n") }
+    }
 
     /// The entries of a menu bar item or a submenu, read without opening it.
     var menu: [MenuEntry] {

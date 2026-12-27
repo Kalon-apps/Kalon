@@ -31,11 +31,11 @@ enum MenuBarArt {
         return NSImage(cgImage: picture, size: NSSize(width: picture.width / 2, height: picture.height / 2))
     }
     /// Apps without a saved picture, or updated since it was saved. An empty file means: looked, found nothing.
-    static func missing(_ icons: [MenuBarIcon], among apps: [NSRunningApplication]) -> [URL] {
+    static func missing(_ icons: [MenuBarIcon], among apps: [MenuBarApp]) -> [URL] {
         let wanted = Set(icons.filter { $0.picture == nil }.map(\.bundle))
         return apps.compactMap { app in
-            guard let id = app.bundleIdentifier, wanted.contains(id), let url = app.bundleURL else { return nil }
-            return isGood(date(file(id), .contentModificationDateKey), for: updated(url)) ? nil : url
+            guard wanted.contains(app.bundle), let url = app.url() else { return nil }
+            return isGood(date(file(app.bundle), .contentModificationDateKey), for: updated(url)) ? nil : url
         }
     }
     static func draw(_ apps: [URL], done: @escaping () -> Void) {

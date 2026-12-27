@@ -42,7 +42,7 @@ enum AppMenuPanel: PanelKind {
                 let app = AXUIElementCreateApplication(menu.pid)
                 AXUIElementSetMessagingTimeout(app, 1)
                 let items = app.child("AXExtrasMenuBar")?.icons ?? []
-                let outcome = menu.outcome(icons: items.map(\.said), entries: { items[$0].menu }, wanted: { DispatchQueue.main.sync { Self.isOpen(menu) } })
+                let outcome = menu.outcome(icons: items.map { $0.answers(["AXTitle", "AXHelp", "AXDescription"])?.said ?? "" }, entries: { items[$0].menu }, wanted: { DispatchQueue.main.sync { Self.isOpen(menu) } })
                 DispatchQueue.main.async { if case .entries(let found) = outcome { entries = found } else if Self.isOpen(menu) { Self.dismiss() } }
                 if case .press(let place) = outcome { AppWindow.open(items[place], of: app, below: request) }
             }

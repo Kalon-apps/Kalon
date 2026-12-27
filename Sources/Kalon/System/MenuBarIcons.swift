@@ -17,8 +17,8 @@ struct MenuBarIcon: Identifiable {
     var updated: Date?
     /// What its app said about it, to know it again among the others of that app.
     var said = ""
-    /// Its place in the menu bar of macOS, measured from the left.
-    var middle: CGFloat = 0
+    /// Its place in the menu bar of macOS, measured from the left. `nil` when its app did not say.
+    var middle: CGFloat?
 
     /// An app that adds or removes an icon moves its others along. The number of them is therefore part of the name,
     /// or the picture kept for one would turn up on another.
@@ -35,23 +35,46 @@ struct MenuBarIcon: Identifiable {
     func saysMore(than old: MenuBarIcon) -> Bool { id == old.id && words != nil && old.words != nil && words != old.words }
 }
 
-struct MenuBarApps {
-    var allowed: () -> Bool = AXIsProcessTrusted
+/// One running app, and what is needed to ask it for its icons.
+struct MenuBarApp {
+    let pid: pid_t, bundle: String
+    /// Only wanted from the few that have an icon.
+    let name: () -> String, url: () -> URL?
 }
 
-/// The menu bar icons of all running apps. Nothing is asked regularly: it reads when an app starts or quits, when the
-/// pointer comes to the bar, and when macOS shows its own menu bar.
+/// The other apps on this Mac. Tests have made-up ones.
+struct MenuBarApps {
+    var allowed: () -> Bool = AXIsProcessTrusted
+    /// Those with these numbers, or all.
+    var running: (Set<pid_t>?) -> [MenuBarApp] = { some in
+        (some.map { $0.compactMap(NSRunningApplication.init) } ?? NSWorkspace.shared.runningApplications).compactMap(MenuBarApp.init)
+    }
+    var called: (String) -> [pid_t] = { NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier) }
+    /// `nil` when the app is too busy to answer.
+    var icons: (MenuBarApp) -> [MenuBarIcon]? = MenuBarIconsSource.icons
+    var middle: (MenuBarIcon) -> CGFloat? = { $0.element.answers(["AXPosition", "AXSize"])?.middle }
+}
+extension MenuBarApp {
+    /// Not Kalon itself, nor what macOS puts there: the bar has widgets for that.
+    init?(_ app: NSRunningApplication) {
+        guard let id = app.bundleIdentifier, id != "com.apple.controlcenter", id != Bundle.main.bundleIdentifier else { return nil }
+        self.init(pid: app.processIdentifier, bundle: id, name: { app.localizedName ?? "" }, url: { app.bundleURL })
+    }
+}
+
+/// The menu bar icons of all running apps. Nothing is asked regularly, and only the app that has news is asked: when it started, when one
+/// of its icons came, went or changed its width, and when the pointer comes to the bar.
 final class MenuBarIconsSource: Source {
     static let shared = MenuBarIconsSource()
     @Published private(set) var icons: [MenuBarIcon] = []
     /// The person may not want it.
     var peeks = true
-    /// The other apps. Tests have made-up ones.
-    var apps = MenuBarApps()
+    var apps = MenuBarApps(), server = MenuBarNews.Server()
+    private(set) var news: MenuBarNews?
     private var watch: AppWatch?, peeking: DispatchWorkItem?, peeked = Date.distantPast, tries = 0, uncopied: Set<String> = []
     /// Icons whose words change. Those are shown, because a picture of them is old at once.
     private var live: Set<String> = []
-    private var drawing: Set<String> = [], last = Date.distantPast
+    private var drawing: Set<String> = [], last = Date.distantPast, lastOfAll = Date.distantPast
     /// What the pictures on show were made from. Making them anew takes far longer than looking whether that is needed.
     private var shown: [[String]]?
     private let queue = DispatchQueue(label: "menu bar icons", qos: .utility)
@@ -62,24 +85,46 @@ final class MenuBarIconsSource: Source {
 
     override func start() {
         watch = AppWatch(
-            started: { [weak self] _ in for delay in [0.5, 3, 12] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.read() } } },  // many add their icon late
-            ended: { [weak self] _ in self?.read() })
+            started: { [weak self] in $0.map(\.processIdentifier).forEach { self?.follow($0) } },
+            ended: { [weak self] in self?.drop($0.map(\.processIdentifier)) })
+        news = MenuBarNews(server) { [weak self] in self?.hear($0, $1) }
         read()
     }
     override func stop() {
         watch = nil
+        news?.stop()
+        news = nil
         peeking?.cancel()
         peeking = nil
         icons = []
         shown = nil
     }
-    /// Apps also add, remove and change icons without telling anyone. Someone who looks at the bar should see the truth.
+    /// Someone who looks at the bar should see the truth, also about an app that changes its icon without a sign.
     func look() {
-        if Date().timeIntervalSince(last) > 2 { read() }
+        news?.patient()
+        if Date().timeIntervalSince(last) > 2 { read(Date().timeIntervalSince(lastOfAll) > 30 ? nil : Set(icons.map(\.pid))) }
         copyFromScreen()
     }
+    /// Many apps add their icon late, some only once they are signed in. The window server tells about it; these few looks are for when it does not.
+    static let looks = [0.5, 1.5, 3, 6, 12, 25, 50]
+    func follow(_ app: pid_t) {
+        for delay in Self.looks {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                if let self, delay < 5 || !icons.contains(where: { $0.pid == app }) { read([app]) }
+            }
+        }
+    }
+    private func drop(_ gone: [pid_t]) { if icons.contains(where: { gone.contains($0.pid) }) { take(icons.filter { !gone.contains($0.pid) }) } }
+    /// Without a name it may be any app: with a new icon all are asked, with a change only those that have one.
+    private func hear(_ kind: MenuBarNews.Kind, _ app: String?) {
+        let own = app.map(apps.called)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            if let self { read(own.map(Set.init) ?? (kind == .came ? nil : Set(icons.map(\.pid)))) }
+        }
+    }
 
-    private func read() {
+    /// Asks these apps, or all, and puts their answers in place of what was known about them.
+    private func read(_ some: Set<pid_t>? = nil, again: Bool = true) {
         guard running else { return }
         guard allowed else {
             shown = nil
@@ -87,16 +132,33 @@ final class MenuBarIconsSource: Source {
             return
         }
         last = Date()
-        let own = Set(["com.apple.controlcenter", Bundle.main.bundleIdentifier ?? ""])
+        if some == nil { lastOfAll = last }
+        let asked = apps.running(some)
         let known = icons
-        let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier.map { !own.contains($0) } ?? false }
-        queue.async { [weak self] in
-            let found = apps.flatMap { app in Self.icons(of: app) ?? known.filter { $0.pid == app.processIdentifier }.map { ($0.element.middle, $0) } }
-            let sorted = found.sorted { $0.0 < $1.0 }.map(\.1)
-            let missing = MenuBarArt.missing(sorted, among: apps)
+        queue.async { [weak self, apps] in
+            var silent: Set<pid_t> = []
+            var found: [MenuBarIcon] = []
+            for app in asked { if let answer = apps.icons(app) { found += answer } else { silent.insert(app.pid) } }
+            // One that does not say where it is stays where it was. At the front it would push all others along.
+            let lost = Set(found.filter { $0.middle == nil }.map(\.pid))
+            for index in found.indices where found[index].middle == nil { found[index].middle = known.first { $0.id == found[index].id }?.middle }
+            // One that came or went moves the others along.
+            let others = known.filter { some?.contains($0.pid) == false }
+            var places: [String: CGFloat] = [:]
+            if !others.isEmpty, Set((others + found).map(\.id)) != Set(known.map(\.id)) { for icon in others { places[icon.id] = apps.middle(icon) } }
+            let missing = MenuBarArt.missing(found, among: asked)
             DispatchQueue.main.async {
-                self?.show(sorted)
-                self?.draw(missing)
+                guard let self else { return }
+                let answered = (some ?? Set((asked.map(\.pid) + known.map(\.pid)))).subtracting(silent)
+                let rest = self.icons.filter { !answered.contains($0.pid) }.map { icon in
+                    var icon = icon
+                    icon.middle = places[icon.id] ?? icon.middle
+                    return icon
+                }
+                self.show((rest + found).sorted { ($0.middle ?? 0) < ($1.middle ?? 0) })
+                self.draw(missing)
+                let more = silent.union(lost)
+                if again, !more.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read(more, again: false) } }
             }
         }
     }
@@ -142,29 +204,32 @@ final class MenuBarIconsSource: Source {
     /// Those of which a picture stays true for a while.
     private var lasting: [MenuBarIcon] { icons.filter { !live.contains($0.id) } }
     /// `nil` when the app is too busy to answer. Its icons then stay as they are.
-    private static func icons(of app: NSRunningApplication) -> [(CGFloat, MenuBarIcon)]? {
-        let element = AXUIElementCreateApplication(app.processIdentifier)
+    static func icons(of app: MenuBarApp) -> [MenuBarIcon]? {
+        let element = AXUIElementCreateApplication(app.pid)
         AXUIElementSetMessagingTimeout(element, 0.25)
-        guard let bundle = app.bundleIdentifier else { return [] }
         let bar: AXUIElement
         switch element.ask("AXExtrasMenuBar") {
         case .success(let found?): bar = found
         case .success(nil): return []
         case .failure: return nil
         }
-        let name = app.localizedName ?? ""
-        let updated = app.bundleURL.flatMap(MenuBarArt.updated)
-        let all = bar.icons
-        return all.enumerated().compactMap { index, item in
-            let middle = item.middle
-            guard middle > 0 || item.size.width > 0 else { return nil }  // hidden by its app
-            let title = item.text("AXTitle") ?? ""
-            let said = item.about
+        // Everything about one icon in a single question.
+        var all: [(item: AXUIElement, facts: AXUIElement.Answers)] = []
+        for item in bar.children {
+            guard let facts = item.answers(["AXRole", "AXPosition", "AXSize", "AXTitle", "AXHelp", "AXDescription"]) else { return nil }
+            if facts.text("AXRole") == "AXMenuBarItem" { all.append((item, facts)) }
+        }
+        let name = all.isEmpty ? "" : app.name()
+        let updated = all.isEmpty ? nil : app.url().flatMap(MenuBarArt.updated)
+        return all.enumerated().compactMap { index, one in
+            guard one.facts.middle != nil || (one.facts.size?.width ?? 0) > 0 else { return nil }  // hidden by its app
+            let title = one.facts.text("AXTitle") ?? ""
             var icon = MenuBarIcon(
-                id: MenuBarIcon.name(bundle, index, of: all.count), name: name, bundle: bundle, pid: app.processIdentifier, index: index, element: item,
-                hint: said.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name, title: title, updated: updated)
+                id: MenuBarIcon.name(app.bundle, index, of: all.count), name: name, bundle: app.bundle, pid: app.pid, index: index, element: one.item,
+                hint: one.facts.about.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name, title: title, updated: updated)
             icon.count = all.count
-            icon.said = item.said
+            icon.said = one.facts.said
+            icon.middle = one.facts.middle
             if !title.isEmpty {
                 if let symbol = NSImage(systemSymbolName: title, accessibilityDescription: nil) {
                     icon.picture = symbol
@@ -172,7 +237,7 @@ final class MenuBarIconsSource: Source {
                     icon.words = title
                 }
             }
-            return (middle, icon)
+            return icon
         }
     }
 
