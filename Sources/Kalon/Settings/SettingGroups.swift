@@ -59,7 +59,8 @@ extension SettingsModel {
     }
     /// Whether a value is one of these, or without any, something and not nothing.
     private static func fits(_ value: Any?, _ wanted: [String]) -> Bool {
-        guard wanted.isEmpty else { return wanted.contains((value as? Bool).map { $0 ? "true" : "false" } ?? value as? String ?? "") }
+        let said = (value as? Bool).map { $0 ? "true" : "false" } ?? (value as? Double).map { TomlEdit.literal($0) } ?? value as? String
+        guard wanted.isEmpty else { return wanted.contains(said ?? "") }
         switch value {
         case let on as Bool: return on
         case let text as String: return !["", "none", "never"].contains(text)
