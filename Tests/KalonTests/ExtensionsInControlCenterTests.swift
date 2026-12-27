@@ -40,6 +40,7 @@ extension Home {
         #expect(try buttons("[]").list("control", "shortcuts").isEmpty, "none at all is a choice")
         #expect(try home.config("[control]\npages = [\"one\"]").problems.count == 1, "only the buttons take extensions")
     }
+    @Test func theListOfAllSettingsSaysIt() { #expect(SettingsList.reference().contains("launcher, settings, and the names of your extensions.")) }
     /// A settings file from before looks as it did.
     @Test func anOldFileIsAsItWas() throws {
         let config = try home.config("[control]\nshortcuts = [\"wifi\", \"screenshot\"]\nlabels = false\n")

@@ -147,7 +147,7 @@ enum SettingsList {
                         ? s.min
                         : s.type == "switch" ? false : ["list", "layout", "arrange"].contains(s.type) ? [Any]() as Any : (s.options.first ?? "") as Any)
                 let line = "\(s.key) = \(TomlEdit.literal(sample))"
-                let notes = [s.name == s.key ? "" : s.name, s.options.isEmpty ? "" : s.options.joined(separator: ", "), s.help].filter { !$0.isEmpty }.joined(
+                let notes = [s.name == s.key ? "" : s.name, s.options.isEmpty ? "" : s.options.joined(separator: ", ") + (s.extensions ? ", and the names of your extensions" : ""), s.help].filter { !$0.isEmpty }.joined(
                     separator: ". ")
                 out += line.padding(toLength: Swift.max(34, line.count + 2), withPad: " ", startingAt: 0) + "# \(notes)\n"
             }
