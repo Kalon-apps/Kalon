@@ -2,7 +2,7 @@
 
 A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (καλόν) is Greek for beautiful, noble and good.
 
-- **The bar** sits at any edge of the screen, and there can be several. What is on it, and how it looks, is up to you.
+- **The bar** sits at any edge of the screen, and there can be several. What is on it, and how it looks, is up to you. With “Curve into the screen edge” it flows into that edge with hollow corners, as large as “Rounded corners”; a floating bar has none.
 - **Panels** open from it: sound, network, Bluetooth, battery, calendar, notifications, wallpapers and more.
 - **Colours** come from the wallpaper or from a palette. Your terminal, editor and other apps can follow them.
 - **Extensions** add to it: weather, a timer, screen capture, a to-do list, lyrics, world clock. You can write your own in Lua.
