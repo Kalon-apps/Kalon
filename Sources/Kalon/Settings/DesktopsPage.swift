@@ -169,7 +169,7 @@ extension SettingsModel {
     func desktops(switching: Bool = true, _ change: (SavedDesktops) throws -> Void) -> Bool {
         do {
             try change(desktops)
-            if switching { rememberSwitch() }
+            if switching { rememberSwitch() } else { LauncherCommands.offer(desktops.names, for: "desktop.use") }
         } catch {
             if case SavedDesktops.Problem.picture = error { rememberSwitch() }
             complain(error)

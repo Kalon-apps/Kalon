@@ -64,8 +64,10 @@ final class SoundSource: Source {
         (level, muted) = new
         changed()
     }
-    private func list() {
-        devices = AudioObject.system.objects(.init(kAudioHardwarePropertyDevices)).compactMap { device in
+    private func list() { devices = found() }
+    /// The devices there are now.
+    func found() -> [SoundDevice] {
+        AudioObject.system.objects(.init(kAudioHardwarePropertyDevices)).compactMap { device in
             guard !device.objects(.init(kAudioDevicePropertyStreams, scope)).isEmpty, device.flag(.init(kAudioDevicePropertyIsHidden)) != true,
                 let name = device.text(.init(kAudioObjectPropertyName)), !name.hasPrefix("CADefaultDevice")
             else { return nil }

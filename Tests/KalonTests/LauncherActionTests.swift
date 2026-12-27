@@ -10,7 +10,7 @@ import Testing
         #expect(Project.ready)
         home.write("name = \"Hello\"\nicon = \"hand.wave\"\ndescription = \"Says hello.\"\n", to: "extensions/hello/extension.toml")
         home.write("name = \"Away\"\n", to: "extensions/away/extension.toml")
-        all = SettingsModel(file: home.file).actionCommands(program: "/a \"b\"/kalon", icon: Self.icon, beside: Project.store)
+        all = SettingsModel(file: home.file).actionCommands(program: "/a \"b\"/kalon", icon: Self.icon, beside: Project.store, lists: false)
     }
     private static let icon = "/a \"b\"/Kalon Settings.app"
     private func head(_ text: String) throws -> Table {
@@ -57,6 +57,32 @@ import Testing
             #expect(text.contains("thyra.exec({\"/a \\\"b\\\"/kalon\", \"do\", "))
             #expect((said["argument"] != nil) == text.contains("thyra.query"), "\(name)")
         }
+    }
+
+    /// All the names are there to choose from by typing a few letters. The launcher finds a saved desktop without opening the command first.
+    @Test func namesAreThereToChooseFrom() throws {
+        let odd = "Night ]] \"two\" 東京"
+        for name in ["Old Gruvboxy", odd] { home.write("", to: "desktops/\(name)/desktop.toml") }
+        home.write("[bar]\n", to: "bars/Thin.toml")
+        func made(_ action: String) throws -> String {
+            let all = SettingsModel(file: home.file).actionCommands(program: "/k", icon: "", beside: Project.store, lists: true)
+            return try #require(all.first { $0.key.hasPrefix("kalon-do-" + action.replacingOccurrences(of: ".", with: "-")) }?.value)
+        }
+        let desktops = try made("desktop.use")
+        #expect(try Set(head(desktops)["choices"] as? [String] ?? []) == ["Old Gruvboxy", odd] && head(desktops)["search_choices"] as? Bool == true)
+        #expect(desktops.components(separatedBy: "]]").count == 2)
+        let bars = try head(made("bar.use"))
+        #expect(bars["choices"] as? [String] == ["Thin"] && bars["search_choices"] == nil)
+        for (action, side) in [("sound.output", "output"), ("sound.input", "input")] {
+            let text = try made(action)
+            #expect(try head(text)["output"] as? String == "items" && text.contains("thyra.exec({\"/k\", \"sounds\", \"\(side)\"})"))
+            #expect(text.contains("run = {\"/k\", \"do\", \"\(action).\" .. name}"))
+        }
+    }
+    /// A few letters are enough where no list is shown, such as in the terminal.
+    @Test func aFewLettersFindTheDesktop() {
+        let names = ["MInimal monochrome", "Old Gruvboxy"]
+        for typed in ["gruv", "GRUV", "old", "Old Gruvboxy"] { #expect(Actions.near(typed, in: names) == "Old Gruvboxy", "\(typed)") }
     }
 
     /// A command runs without the sandbox an extension lives in, so nothing an extension says about itself may become part of what it runs.
@@ -186,6 +212,26 @@ extension TheLauncherFile {
             #expect(try head("kalon-do-one.lua")["app"] as? String == "/A.app" && head("kalon-do-one.lua")["words"] as? String == "two")
             #expect(try files.allSatisfy { try !text($0).contains("@") })
         }
+        /// A desktop or a bar that is saved, renamed or removed is right in the launcher at once, and nothing else is written again.
+        @Test func theNamesFollow() throws {
+            LauncherApp.app = home.folder.appendingPathComponent("Thyra.app")
+            defer { LauncherApp.app = nil }
+            home.write("<plist version=\"1.0\"><dict><key>ThyraCommandKeys</key><string>app words choices search_choices</string></dict></plist>", to: "Thyra.app/Contents/Info.plist")
+            home.write("[bar]\nheight = 30\n")
+            let model = SettingsModel(file: home.file)
+            model.store = Project.store
+            model.launcherCommands(true)
+            func names(_ start: String) throws -> [String]? {
+                try head(#require(files.first { $0.hasPrefix(start) }))["choices"] as? [String]
+            }
+            #expect(try names("kalon-do-desktop-use-") == [] && names("kalon-do-bar-use-") == [])
+            model.bars { try $0.save("Thin") }
+            model.desktops(switching: false) { try $0.save("Old Gruvboxy", [.bar]) }
+            #expect(try names("kalon-do-desktop-use-") == ["Old Gruvboxy"] && names("kalon-do-bar-use-") == ["Thin"])
+            model.desktops(switching: false) { try $0.rename("Old Gruvboxy", "New") }
+            #expect(try names("kalon-do-desktop-use-") == ["New"])
+            #expect(try names("kalon-colours.lua")?.contains("nord") == true && names("kalon-look.lua")?.contains("flat") == true)
+        }
         /// An older Thyra refuses a command that says something it does not know, so it is not told.
         @Test(arguments: [nil, "name description symbol", "name description symbol words"]) func anOlderThyraIsToldLess(_ keys: String?) throws {
             let info = keys.map { "<key>ThyraCommandKeys</key><string>\($0)</string>" } ?? ""
@@ -196,7 +242,7 @@ extension TheLauncherFile {
                 name: "One", about: "a", symbol: "star", app: "/A.app", words: "two", output: "silent", run: "app = 1\nwords = 2")
             try connect(["kalon-do-one": one], known)
             for file in files {
-                #expect(try head(file)["app"] == nil, "\(file)")
+                #expect(try head(file)["app"] == nil && head(file)["choices"] == nil, "\(file)")
                 #expect(try head(file)["words"] == nil || keys?.contains("words") == true, "\(file)")
             }
             #expect(try head("kalon-look.lua")["name"] as? String == "Kalon Look" && head("kalon-look.lua")["symbol"] != nil)

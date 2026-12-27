@@ -6,6 +6,7 @@ app = "@ICON@"
 words = "bar"
 argument = "flat, capsules, floating…"
 output = "notify"
+choices = @LOOK_CHOICES@
 ]]
 local typed = @LAUNCHER@.query:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-")
 local names = {@LOOKS@}

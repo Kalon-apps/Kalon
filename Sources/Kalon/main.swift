@@ -17,6 +17,9 @@ switch asked.first {
 case "do", "push", "notify":
     Command.send(words)
     exit(0)
+case "sounds":  // the names of the devices, a line each, for the launcher
+    for one in (asked.last == "input" ? SoundSource.input : .output).found() { print(one.name) }
+    exit(0)
 case "--mixer": Mixer.main()
 case "draw-icons":
     MenuBarArt.drawAll(Array(words.dropFirst()))

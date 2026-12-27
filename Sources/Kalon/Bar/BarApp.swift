@@ -316,7 +316,9 @@ extension BarApp: Bridge {
         case .use(let name):
             let bars = SavedBars(file)
             attempt { try bars.use(Actions.near(name, in: bars.names) ?? name) }
-        case .save(let name): switching { attempt { try SavedBars(file).save(name) } }
+        case .save(let name):
+            switching { attempt { try SavedBars(file).save(name) } }
+            LauncherCommands.offer(SavedBars(file).names, for: "bar.use")
         case .desktop(let name):
             let desktops = SavedDesktops(file)
             attempt { try desktops.use(Actions.near(name, in: desktops.names) ?? name) }

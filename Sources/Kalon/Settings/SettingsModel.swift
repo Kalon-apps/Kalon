@@ -227,6 +227,7 @@ final class SettingsModel: ObservableObject {
             try change(bars)
             let new = try file.read()
             if new != old { remember(.file(before: old, after: new)) }
+            LauncherCommands.offer(bars.names, for: "bar.use")
             read()
         } catch { complain(error) }
     }

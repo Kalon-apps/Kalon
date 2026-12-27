@@ -6,6 +6,7 @@ app = "@ICON@"
 words = "bar"
 argument = "wallpaper, nord, gruvbox…"
 output = "notify"
+choices = @PALETTE_CHOICES@
 ]]
 local typed = @LAUNCHER@.query:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", "-")
 local names = {@PALETTES@}

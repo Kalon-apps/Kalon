@@ -32,6 +32,7 @@ enum LauncherCommands {
         func list(_ l: [String]) -> String { l.map { "\"\(safe($0))\"" }.joined(separator: ", ") }
         let words = [
             "LAUNCHER": LauncherApp.word, "KALON": safe(bar), "SETTINGS": safe(settings), "ICON": safe(icon),
+            "LOOK_CHOICES": choices(looks), "PALETTE_CHOICES": choices(["wallpaper"] + palettes),
             "EDGES": list(["top", "bottom", "left", "right"]), "LOOKS": list(looks), "PALETTES": list(["wallpaper"] + palettes),
         ]
         for f in files(store) {
@@ -46,7 +47,7 @@ enum LauncherCommands {
     private static func fit(_ text: String, _ known: Set<String>) -> String {
         guard let end = text.range(of: "]]") else { return text }
         let kept = text[..<end.lowerBound].components(separatedBy: "\n").filter { line in
-            !["app", "words"].contains { line.hasPrefix($0 + " = ") && !known.contains($0) }
+            !["app", "words", "choices", "search_choices"].contains { line.hasPrefix($0 + " = ") && !known.contains($0) }
         }
         return kept.joined(separator: "\n") + text[end.lowerBound...]
     }
@@ -82,6 +83,21 @@ enum LauncherCommands {
         if (try? String(contentsOf: file, encoding: .utf8)) != text { try text.write(to: file, atomically: true, encoding: .utf8) }
     }
     private static func safe(_ text: String) -> String { text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") }
+    /// The names to choose from, for the part of a command about itself. Two closing brackets would end that part, so they are written as numbers.
+    static func choices(_ names: [String]) -> String {
+        "[" + names.map { TomlEdit.literal($0).replacingOccurrences(of: "]", with: "\\u005D") }.joined(separator: ", ") + "]"
+    }
+    /// The launcher offers these names from now on: only that one line of the command changes.
+    static func offer(_ names: [String], for action: String) {
+        let start = "kalon-do-" + action.replacingOccurrences(of: ".", with: "-") + "-"
+        for file in made() where file.lastPathComponent.hasPrefix(start) {
+            guard var lines = (try? String(contentsOf: file, encoding: .utf8))?.components(separatedBy: "\n"),
+                let line = lines.firstIndex(where: { $0.hasPrefix("choices = ") })
+            else { continue }
+            lines[line] = "choices = " + choices(names)
+            try? put(lines.joined(separator: "\n"), file)
+        }
+    }
     static func quoted(_ text: String) -> String { "\"" + safe(text) + "\"" }
     /// Lua for the words that were typed.
     static let typed = LauncherApp.word + ".query"
@@ -89,15 +105,18 @@ enum LauncherCommands {
     static func exec(_ words: [String]) -> String { "\(LauncherApp.word).exec({\(words.joined(separator: ", "))})" }
     /// One command, and the Lua it runs.
     /// Two closing brackets would end the part about itself, and what follows would run. An extension may have written these words.
+    /// `choices` are all the words it takes, to choose from; with `everywhere` the launcher finds them without opening the command first.
     /// `app` is shown instead of the symbol, and `words` find it although nobody sees them.
-    static func command(name: String, about: String, symbol: String, app: String? = nil, words: String? = nil, output: String, hint: String? = nil, run: String)
-        -> String
-    {
+    static func command(
+        name: String, about: String, symbol: String, app: String? = nil, words: String? = nil, output: String, hint: String? = nil,
+        choices names: [String]? = nil, everywhere: Bool = false, run: String
+    ) -> String {
         var said = [("name", name), ("description", about), ("symbol", symbol), ("output", output)]
         if let app { said.append(("app", app)) }
         if let words { said.append(("words", words)) }
         if let hint { said.append(("argument", hint)) }
-        return head + "\n" + said.map { "\($0) = \(TomlEdit.literal($1.replacingOccurrences(of: "]", with: ")")))\n" }.joined() + "]]\n" + run + "\n"
+        let offered = names.map { "choices = \(choices($0))\n" + (everywhere ? "search_choices = true\n" : "") } ?? ""
+        return head + "\n" + said.map { "\($0) = \(TomlEdit.literal($1.replacingOccurrences(of: "]", with: ")")))\n" }.joined() + offered + "]]\n" + run + "\n"
     }
     /// Files that begin like this are made from Kalon's own lists: one for each setting, and one for each action.
     static func isMade(_ file: String) -> Bool { file.hasSuffix(".lua") && ["kalon-set-", "kalon-do-"].contains { file.hasPrefix($0) } }
