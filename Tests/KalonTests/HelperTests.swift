@@ -597,6 +597,13 @@ private func running(_ mark: String) -> Int {
         let feed = try await store("github", answers)
         #expect(feed.text == "2" && feed.panel.compactMap { $0["action"] as? String }.contains("link.https://github.com/a/b/pull/7"))
         #expect(words(try await store("github", "kalon.run = function() return '' end")).contains("gh auth login"))
+        // A sign-in that has run out: gh prints what GitHub said, which is a table too.
+        let refused = #"kalon.run = function() return '{"message":"Bad credentials","status":"401"}' end"#
+        #expect(words(try await store("github", refused)).contains("gh auth login"))
+        // The website has no page under a release's number.
+        let release =
+            #"kalon.run = function(c) if c:find('notifications') then return '[{"subject":{"title":"1.0","type":"Release","url":"https://api.github.com/repos/a/b/releases/5"},"repository":{"name":"b","html_url":"https://github.com/a/b"}}]' end return '[]' end"#
+        #expect(try await store("github", release).panel.compactMap { $0["action"] as? String }.contains("link.https://github.com/a/b/releases"))
     }
     @Test func tokensAreCountedOnce() async throws {
         let logs = Home()
