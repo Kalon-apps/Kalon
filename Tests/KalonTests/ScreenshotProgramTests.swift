@@ -88,8 +88,9 @@ import Testing
     }
 }
 
-/// Copying, saving and the small picture, with a made-up picture, a folder and a clipboard of its own.
-@Suite final class ScreenshotProgramKeeping {
+/// Copying, saving and the small picture, with a made-up picture, a folder and a clipboard of its own. One after the other: as many
+/// at once as this Mac has cores, all waiting for macOS's clipboards, wait forever.
+@Suite(.serialized) final class ScreenshotProgramKeeping {
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-shot-\(UUID().uuidString)")
     private let board = NSPasteboard(name: .init("kalon-test-\(UUID().uuidString)"))
     private var said: [String] = []
@@ -158,6 +159,60 @@ import Testing
         for _ in 0..<3 { try Screenshot.keep(picture(60, 60), plan("copy=no"), on: board) { said.append($0) } }
         #expect(Set(said).count == 3)
         #expect(try files().filter { $0.hasPrefix("Screenshot ") }.count == 3)
+    }
+
+    // MARK: one that is saved nowhere
+    /// It is kept as a file, so that it can be dragged out of the panel: only the last one, and only for the person.
+    @Test func withoutSavingTheLastOneIsKept() throws {
+        let own = folder.appendingPathComponent("own")
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        func kept() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: own.path).sorted() }
+        for name in ["data.json", "last-film.png", "Screenshot 2026-01-01 at 10.00.00.png", "Screenshot 2026-01-01 at 10.00.00 2.png"] {
+            try Data("old".utf8).write(to: own.appendingPathComponent(name))
+        }
+        try Screenshot.keep(picture(100, 100), plan("save=no", "keep=\(own.path)"), on: board) { said.append($0) }
+        let name = try #require(try kept().first)
+        #expect(try kept() == [name, "data.json", "last-film.png"])
+        #expect(name.range(of: #"^Screenshot \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d\.png$"#, options: .regularExpression) != nil && !name.contains("2026-01-01"), "\(name)")
+        let file = own.appendingPathComponent(name)
+        #expect(said == ["copied", "kept \(file.path)"])
+        #expect(try board.data(forType: .png) == Data(contentsOf: file))
+        #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600)
+        #expect(try files().filter { $0.hasPrefix("Screenshot") }.isEmpty, "and none in the folder for screenshots")
+        // Saved again: that file is enough.
+        said = []
+        try Screenshot.keep(picture(100, 100), plan("keep=\(own.path)"), on: board) { said.append($0) }
+        #expect(said.count == 2 && said.last?.hasPrefix("saved ") == true)
+        #expect(try kept() == ["data.json", "last-film.png"])
+    }
+    /// The extension writes into that folder too. A link it left there leads nowhere: it goes, and what it pointed at stays.
+    @Test func whatLiesThereIsNotFollowed() throws {
+        let own = folder.appendingPathComponent("own"), other = folder.appendingPathComponent("other")
+        for one in [own, other] { try FileManager.default.createDirectory(at: one, withIntermediateDirectories: true) }
+        try Data("mine".utf8).write(to: other.appendingPathComponent("Screenshot 1.png"))
+        try FileManager.default.createSymbolicLink(at: own.appendingPathComponent("Screenshot 2.png"), withDestinationURL: other)
+        try FileManager.default.createSymbolicLink(at: own.appendingPathComponent("Screenshot 3.png"), withDestinationURL: other.appendingPathComponent("Screenshot 1.png"))
+        try Screenshot.keep(picture(100, 100), plan("save=no", "keep=\(own.path)"), on: board) { said.append($0) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: own.path).count == 1)
+        #expect(try Data(contentsOf: other.appendingPathComponent("Screenshot 1.png")) == Data("mine".utf8))
+    }
+    /// When that folder is also the one for screenshots, everything in it is the person's.
+    @Test func savedOnesAreNeverCleanedUp() throws {
+        try Data("saved".utf8).write(to: folder.appendingPathComponent("Screenshot 1.png"))
+        try Screenshot.keep(picture(100, 100), plan("save=no", "keep=\(folder.path)"), on: board) { said.append($0) }
+        #expect(said == ["copied"])
+        #expect(try files().contains("Screenshot 1.png"))
+    }
+    @Test func oneThatCannotBeKeptIsNoProblem() throws {
+        try Screenshot.keep(picture(100, 100), plan("save=no", "keep=/dev/null/x"), on: board) { said.append($0) }
+        #expect(said == ["copied"])
+    }
+    /// The bar still means the one before then, so its panel may not show this one.
+    @Test func nothingDoneLeavesNoSmallPicture() throws {
+        let shut = folder.appendingPathComponent("shut")
+        try FileManager.default.createDirectory(at: shut, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o555])
+        #expect(throws: Problem.self) { try Screenshot.keep(picture(100, 100), plan("copy=no", "folder=\(shut.path)"), on: board) { said.append($0) } }
+        #expect(said.isEmpty && !FileManager.default.fileExists(atPath: thumb.path))
     }
 
     @Test func theSmallPictureIsAtMostAsWideAsThePanelNeeds() throws {

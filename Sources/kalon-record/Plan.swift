@@ -21,6 +21,8 @@ struct Plan {
     var shot = false, copy = true, save = true
     /// Where a small picture of what was made goes.
     var thumb: String?
+    /// The folder where the last screenshot is kept when it is saved nowhere, so that it can be dragged out of the panel.
+    var keep: String?
 
     init(_ words: [String]) {
         var delay = 0
@@ -53,11 +55,14 @@ struct Plan {
             case "copy": copy = value != "no"
             case "save": save = value != "no"
             case "thumb": thumb = value
+            case "keep": keep = value
             default: break
             }
         }
         if shot { (countdown, macSound, microphone) = (delay, false, false) }
         if !save { copy = true }
+        // Only one stays there, and among screenshots the person saved none is ever deleted.
+        if let keep, URL(fileURLWithPath: keep).resolvingSymlinksInPath() == directory.resolvingSymlinksInPath() { self.keep = nil }
         // Whoever asked from outside cannot make it start unnoticed. A region or window for a screenshot is chosen by hand.
         if announce == "outside", !shot || what == .screen { countdown = max(countdown, 3) }
     }
@@ -85,9 +90,10 @@ struct Plan {
         return max(500_000, Int(Double(width * height) * rate * each * (hevc ? 0.65 : 1)))
     }
 
+    private var directory: URL { URL(fileURLWithPath: (folder as NSString).expandingTildeInPath, isDirectory: true) }
     /// "Recording 2026-12-25 at 02.40.11.mov" or "Screenshot ….png" in the folder. Never one that is already there.
-    func newFile(at date: Date = Date()) throws -> URL {
-        let directory = URL(fileURLWithPath: (folder as NSString).expandingTildeInPath, isDirectory: true)
+    func newFile(at date: Date = Date(), in directory: URL? = nil) throws -> URL {
+        let directory = directory ?? self.directory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isFolder), isFolder.boolValue,
