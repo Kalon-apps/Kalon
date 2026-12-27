@@ -21,16 +21,35 @@ enum MenuBarArt {
     /// Whether there is a copy from after the app's last update.
     static func copied(_ icon: MenuBarIcon) -> Bool { isGood(date(copy(icon), .contentModificationDateKey), for: icon.updated) }
     static func isGood(_ copied: Date?, for updated: Date?) -> Bool { copied.map { $0 >= updated ?? .distantPast } ?? false }
-    static func forget(_ icon: MenuBarIcon) { try? FileManager.default.removeItem(at: copy(icon)) }
+    static func forget(_ icon: MenuBarIcon) { remove(copy(icon)) }
+    static func remove(_ file: URL) { try? FileManager.default.removeItem(at: file) }
     /// When this app came onto this Mac. The date inside an app is from when it was made.
     static func updated(_ app: URL) -> Date? { date(app.appendingPathComponent("Contents/Info.plist"), .attributeModificationDateKey) }
-    private static func date(_ url: URL, _ kind: URLResourceKey) -> Date? {
+    static func date(_ url: URL, _ kind: URLResourceKey = .contentModificationDateKey) -> Date? {
         (try? url.resourceValues(forKeys: [kind]))?.allValues[kind] as? Date
     }
-    private static func copy(_ icon: MenuBarIcon) -> URL { file("\(icon.id).copy") }
+    static func copy(_ icon: MenuBarIcon) -> URL { file("\(icon.id).copy") }
+    static func image(_ url: URL) -> CGImage? {
+        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
+        return NSBitmapImageRep(data: data)?.cgImage
+    }
     private static func saved(_ url: URL) -> NSImage? {
-        guard let data = try? Data(contentsOf: url), !data.isEmpty, let picture = NSBitmapImageRep(data: data)?.cgImage else { return nil }
+        guard let picture = image(url) else { return nil }
         return NSImage(cgImage: picture, size: NSSize(width: picture.width / 2, height: picture.height / 2))
+    }
+
+    // MARK: one copy for each status
+    static func copy(_ icon: MenuBarIcon, for word: String) -> URL { file("\(icon.id).word-\(word)") }
+    static func word(_ file: URL) -> String { file.deletingPathExtension().lastPathComponent.components(separatedBy: ".word-").last ?? "" }
+    /// The oldest first.
+    static func words(of icon: MenuBarIcon) -> [URL] {
+        let start = copy(icon, for: "").deletingPathExtension().lastPathComponent
+        let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return all.filter { $0.lastPathComponent.hasPrefix(start) }.sorted { date($0) ?? .distantPast < date($1) ?? .distantPast }
+    }
+    static func save(_ icon: MenuBarIcon, for word: String) { try? Data(contentsOf: copy(icon)).write(to: copy(icon, for: word), options: .atomic) }
+    static func use(_ icon: MenuBarIcon, for word: String) -> Bool {
+        (try? Data(contentsOf: copy(icon, for: word)).write(to: copy(icon), options: .atomic)) != nil
     }
     /// Apps without a saved picture, or updated since it was saved. An empty file means: looked, found nothing.
     static func missing(_ icons: [MenuBarIcon], among apps: [MenuBarApp]) -> [URL] {

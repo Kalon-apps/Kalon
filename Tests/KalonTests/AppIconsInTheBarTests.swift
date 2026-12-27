@@ -502,10 +502,11 @@ import Testing
 /// When a status is believed, and what makes the bar look again. Nothing here copies the screen; the wish to do so is only written down.
 @MainActor @Suite(.serialized) struct AStatusIsTrueOrNotThere {
     private func with(_ colors: IconColors, _ check: (MenuBarIconsSource, _ wishes: () -> Int) throws -> Void) rethrows {
+        let before = MenuBarArt.elsewhere
         MenuBarArt.elsewhere = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-icons-\(UUID().uuidString)")
         defer {
             try? FileManager.default.removeItem(at: MenuBarArt.folder)
-            MenuBarArt.elsewhere = nil
+            MenuBarArt.elsewhere = before
         }
         Rehearsal.unseen = true
         let source = MenuBarIconsSource()

@@ -64,11 +64,14 @@ a very small one nothing but pictures.
 ## Icons of other apps
 
 Kalon shows the icons apps put in the menu bar of macOS, and a click opens that app's own menu. **Icon colors**, on the page of
-App icons, has three choices: **One color**; **Status**, where a small coloured part such as a green or red dot keeps its colour;
-and **macOS**, where everything that has a colour keeps it. An app tells nobody when its status changes, so Kalon believes one for
-ten minutes after it last saw the icon and then leaves it out. It looks again when you next come to the bar, when the app starts
-again and when it says something new about its icon; macOS shows its recording dot then. With One color it does not look again for a
-status.
+App icons, has three choices: **One color**; **Status**, where a small coloured part such as a green or red dot keeps its
+colour; and **macOS**, where everything that has a colour keeps it. An app tells nobody when its status changes, but its menu
+often begins with it as a word, such as "Busy". Kalon learns which picture belongs to which word and then changes the icon as
+soon as it reads another one: a moment after you used the menu in the bar, when you come to the bar, when you leave the app, and
+otherwise within a minute. A word it does not know yet leaves the status out until the icon was copied once, which waits for the
+pointer to leave the top of the screen; macOS shows its recording dot then. For an app without such a word, Kalon believes a
+status for ten minutes after it last saw the icon, and looks again when you next come to the bar, when the app starts again and
+when it says something new about its icon. With One color it does not look again for a status.
 
 **Unread numbers** are those the app shows in the Dock, also when it is not in the Dock itself. An app that shows none there, or
 whose badge is switched off under System Settings, Notifications, has none here.

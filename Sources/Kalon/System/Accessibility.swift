@@ -77,6 +77,21 @@ extension AXUIElement {
         var said: String { [text("AXTitle"), about].compactMap { $0 }.joined(separator: "\n") }
     }
 
+    /// The first row of an icon's menu, read without opening it. A long one is no status but a message.
+    /// The app gets its menu ready as if it opened, although nothing shows, so this is not for asking all the time.
+    var firstRow: String? {
+        AXUIElementSetMessagingTimeout(self, 0.25)
+        guard let row = first?.first?.text("AXTitle")?.trimmingCharacters(in: .whitespacesAndNewlines), !row.isEmpty, row.count <= 60 else { return nil }
+        return row
+    }
+    private var first: AXUIElement? {
+        var found: CFArray?
+        guard AXUIElementCopyAttributeValues(self, "AXChildren" as CFString, 0, 1, &found) == .success else { return nil }
+        let child = (found as? [AXUIElement])?.first
+        child.map { _ = AXUIElementSetMessagingTimeout($0, 0.25) }
+        return child
+    }
+
     /// The entries of a menu bar item or a submenu, read without opening it.
     var menu: [MenuEntry] {
         children.flatMap(\.children).map { item in
