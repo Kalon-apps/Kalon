@@ -26,6 +26,9 @@ struct Page: Identifiable {
             id: "extensions", name: "Extensions", icon: "puzzlepiece.extension", about: "Everything you can add, to the bar and to the launcher.",
             words: "plugins install store features commands scripts"),
         Page(
+            id: "desktops", name: "Desktops", icon: "macwindow.on.rectangle", about: "Your whole desktop under a name, to switch to with a click.",
+            words: "save desktop profile theme preset wallpaper colours bar launcher file manager switch rename"),
+        Page(
             id: "about", name: "About", icon: OwnPicture.word, about: "What Kalon is, and whose work is in it.",
             words: "kalon version build licence license credits thanks icon picture"),
     ]
@@ -52,7 +55,7 @@ struct SettingsWindow: View {
                             }
                         }.padding(.horizontal, 10).frame(height: 34).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).help("\(p.name) (⌘\(number + 1))").foregroundStyle(
+                    .buttonStyle(.plain).help(number < 9 ? "\(p.name) (⌘\(number + 1))" : p.name).foregroundStyle(
                         ink(p.id == m.page && m.query.isEmpty ? "on_primary" : "on_surface")
                     ).background(
                         ink(p.id == m.page && m.query.isEmpty ? "primary" : "none"), in: RoundedRectangle(cornerRadius: 9))
@@ -92,6 +95,7 @@ struct SettingsWindow: View {
                     case "notifications": scroll { NotificationSettingsPage(m: m) }
                     case "extensions": scroll { ExtensionsPage(m: m) }.id(m.addOn)
                     case "launcher": scroll { LauncherPage(m: m) }.id(m.launcherPart)
+                    case "desktops": scroll { DesktopsPage(m: m) }
                     case "about": scroll { AboutPage(eink: m.config.flag("theme", "eink"), skin: Skin.version) }
                     default: if let widget = m.widget { scroll { WidgetPage(m: m, pick: widget) }.id(widget) } else { scroll { BarPage(m: m) } }
                     }

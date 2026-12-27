@@ -280,6 +280,9 @@ extension BarApp: Bridge {
             let bars = SavedBars(file)
             attempt { try bars.use(Actions.near(name, in: bars.names) ?? name) }
         case .save(let name): switching { attempt { try SavedBars(file).save(name) } }
+        case .desktop(let name):
+            let desktops = SavedDesktops(file)
+            attempt { try desktops.use(Actions.near(name, in: desktops.names) ?? name) }
         }
     }
     /// The bar that these letters fit.
@@ -303,6 +306,7 @@ extension BarApp: Bridge {
         case .wmRoom: flip("wm_room")
         case .next: if let name = SavedBars(file).next { change(.use(name)) }
         case .wallpaper: wallpapers.next()
+        case .desktopBack: attempt { try SavedDesktops(file).goBack() }
         case .awake: AwakeSource.toggle()
         case .recordToggle, .recordScreen, .recordRegion, .recordWindow, .recordStop, .recordOpen, .recordShow, .recordCopy, .recordShrink:
             Recorder.shared.willStart = { [weak self] in self?.panels.close() }

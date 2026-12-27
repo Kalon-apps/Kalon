@@ -119,7 +119,7 @@ final class SettingsApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 ("Cut", #selector(NSText.cut(_:)), "x", nil), ("Copy", #selector(NSText.copy(_:)), "c", nil), ("Paste", #selector(NSText.paste(_:)), "v", nil),
                 ("Select All", #selector(NSText.selectAll(_:)), "a", nil),
             ])
-        add("Go", Page.all.enumerated().map { ($1.name, #selector(turn), "\($0 + 1)", self) })
+        add("Go", Page.all.enumerated().map { ($1.name, #selector(turn), $0 < 9 ? "\($0 + 1)" : "", self) })
         NSApp.mainMenu = bar
     }
 }

@@ -126,6 +126,8 @@ enum BarChange: Equatable {
     case use(String)
     /// Keeps the bar as it is now under this name.
     case save(String)
+    /// A whole desktop saved under this name.
+    case desktop(String)
     init?(_ words: String) {
         let parts = words.split(separator: ".", maxSplits: 1).map(String.init)
         guard parts.count == 2, !parts[1].contains("/") else { return nil }
@@ -141,6 +143,7 @@ enum BarChange: Equatable {
         case "mode" where ["light", "dark"].contains(parts[1]): self = .mode(parts[1])
         case "save" where Shelf.safe(parts[1]) != nil: self = .save(parts[1])
         case "use" where Shelf.safe(parts[1]) != nil: self = .use(parts[1])
+        case "desktop" where Shelf.safe(parts[1]) != nil: self = .desktop(parts[1])
         default: return nil
         }
     }
@@ -153,6 +156,7 @@ enum BarChange: Equatable {
         case .mode(let side): "mode.\(side)"
         case .use(let name): "use.\(name)"
         case .save(let name): "save.\(name)"
+        case .desktop(let name): "desktop.\(name)"
         }
     }
 }
@@ -186,7 +190,7 @@ enum SentValue: Codable, Equatable {
     case text(String)
 }
 enum BarOrder: String {
-    case toggle, reload, config, quit, awake, lid, appleMenu, wmRoom, next, wallpaper
+    case toggle, reload, config, quit, awake, lid, appleMenu, wmRoom, next, wallpaper, desktopBack
     case recordToggle, recordScreen, recordRegion, recordWindow, recordStop, recordOpen, recordShow, recordCopy, recordShrink
 }
 enum Bridges { static var current: Bridge = NoBridge() }

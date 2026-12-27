@@ -140,6 +140,9 @@ extension Actions {
         Action(name: "wm_room.toggle", title: "Keep windows clear of the bar, or not", symbol: "rectangle.split.3x1", words: "gap overlap galene") {
             Bridges.current.bar(.wmRoom)
         },
+        Action(name: "desktop.back", title: "Undo the last desktop switch", symbol: "arrow.uturn.backward", words: "previous saved desktop back profile") {
+            Bridges.current.bar(.desktopBack)
+        },
         Action(name: "bar.next", title: "Next saved bar", symbol: "arrow.triangle.2.circlepath", words: "switch bar change bar") { Bridges.current.bar(.next) },
         Action(name: "bar.toggle", title: "Hide or show the bar") { Bridges.current.bar(.toggle) },
         Action(name: "bar.reload", title: "Reload the bar", symbol: "arrow.clockwise", words: "refresh restart bar", listed: false) {
@@ -185,6 +188,12 @@ extension Actions {
         TypedAction(name: "bar.use", title: "Use a saved bar", symbol: "rectangle.stack", words: "switch bar", hint: "a few letters of its name", panel: "bar")
         { words in
             BarChange("use." + words).map { change in { Bridges.current.change(change) } }
+        },
+        TypedAction(
+            name: "desktop.use", title: "Use a saved desktop", symbol: "macwindow.on.rectangle", words: "switch desktop profile theme look wallpaper launcher",
+            hint: "a few letters of its name", panel: "bar"
+        ) { words in
+            BarChange("desktop." + words).map { change in { Bridges.current.change(change) } }
         },
         TypedAction(name: "bar.save", title: "Save this bar", symbol: "square.and.arrow.down", words: "keep bar", hint: "a name for it", panel: "bar") {
             words in

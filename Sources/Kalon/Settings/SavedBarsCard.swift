@@ -100,6 +100,15 @@ struct NameField: View {
 private struct BarPicture: View {
     let config: Config
     var body: some View {
+        BarStrips(config: config).frame(height: 74).background(
+            LinearGradient(colors: [ink("primary/0.35"), ink("tertiary/0.22")], startPoint: .topLeading, endPoint: .bottomTrailing)
+        ).clipShape(RoundedRectangle(cornerRadius: 9))
+    }
+}
+/// The bars at their edges, for a picture of a screen.
+struct BarStrips: View {
+    let config: Config
+    var body: some View {
         // As on the screen: top and bottom take the whole width, the first at an edge is the outer one.
         VStack(spacing: 0) {
             at("top")
@@ -109,9 +118,7 @@ private struct BarPicture: View {
                 at("right", outerLast: true)
             }.frame(maxHeight: .infinity)
             at("bottom", outerLast: true)
-        }.frame(height: 74).background(
-            LinearGradient(colors: [ink("primary/0.35"), ink("tertiary/0.22")], startPoint: .topLeading, endPoint: .bottomTrailing)
-        ).clipShape(RoundedRectangle(cornerRadius: 9))
+        }
     }
     private func at(_ edge: String, outerLast: Bool = false) -> some View {
         let bars = config.barsOn.filter { $0.str("bar", "position") == edge }

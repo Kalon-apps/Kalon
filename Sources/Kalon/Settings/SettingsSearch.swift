@@ -191,6 +191,9 @@ extension SettingsModel {
         case "extensions":
             page = first
             if parts.count > 1 { addOn = parts.dropFirst().joined(separator: ".") }
+        case "desktops":
+            page = first
+            savingDesktop = parts.count > 1 && parts[1] == "save" ? "" : nil
         case "launcher":
             page = first
             if parts.count > 1 { launcherPart = parts[1] }

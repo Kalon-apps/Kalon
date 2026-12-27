@@ -90,6 +90,17 @@ struct SavedBars {
         try file.write(new, over: "")
     }
 
+    // MARK: for saved desktops
+    /// The settings with this bar in them. It has the name of the saved bar it is equal to, if there is one.
+    func text(_ settings: String, with bar: String) throws -> String {
+        let name = names.first { (try? file($0).read()).map { Self.isSame($0, bar) } ?? false }
+        return try Self.joined(bar, settings, name: name)
+    }
+    static func isSame(_ one: String, _ other: String) -> Bool {
+        guard let one = try? about(Toml.parse(one), bar: true), let other = try? about(Toml.parse(other), bar: true) else { return false }
+        return same(one, other)
+    }
+
     // MARK: the text
     private func table(_ text: String) throws -> Table { try Self.about(Toml.parse(text), bar: true) }
     /// The half of the settings that is about the bar, or the other half.
@@ -102,14 +113,14 @@ struct SavedBars {
     private static func same(_ one: Table, _ other: Table) -> Bool { NSDictionary(dictionary: one).isEqual(to: other) }
 
     /// Only the parts that make up the bar.
-    private static func bar(_ text: String) throws -> String {
+    static func bar(_ text: String) throws -> String {
         var body = split(text).body
         for name in try Toml.parse(text).keys.sorted() where !parts.contains(name) { body = TomlEdit.remove(body, [name]) }
         for key in ofThisMac { body = TomlEdit.set(body, ["bar"], key, nil) }
         return trimmed(body)
     }
     /// The settings with this bar in them instead of the one there was.
-    private static func joined(_ bar: String, _ text: String, name: String) throws -> String {
+    private static func joined(_ bar: String, _ text: String, name: String?) throws -> String {
         let old = try Toml.parse(text)
         let (head, body) = split(text)
         var rest = parts.reduce(body) { TomlEdit.remove($0, [$1]) }

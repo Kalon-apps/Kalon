@@ -5,12 +5,13 @@ enum BarMenuPanel: PanelKind {
     static let name = "bar", width: CGFloat? = 300
     static func view(_: PanelRequest) -> some View {
         let config = Skin.config ?? Config(user: [:], dir: Shelf.folder)
-        return Details(config: config, saved: SavedBars((NSApp.delegate as? PanelApp)?.file ?? SettingsFile(config.dir.appendingPathComponent("kalon.toml"))))
+        let file = (NSApp.delegate as? PanelApp)?.file ?? SettingsFile(config.dir.appendingPathComponent("kalon.toml"))
+        return Details(config: config, saved: SavedBars(file), whole: SavedDesktops(file))
     }
 
     struct Details: View {
-        private enum Part { case saved, look, icons }
-        let config: Config, looks: [String]
+        private enum Part { case desktops, saved, look, icons }
+        let config: Config, looks: [String], desktops: [String], desktop: String?
         @State private var bars: [String]
         @State private var bar: String?
         @State private var name = ""
@@ -21,7 +22,8 @@ enum BarMenuPanel: PanelKind {
         @State private var away: Bool
         @State private var room: Bool
 
-        init(config: Config, saved: SavedBars) {
+        init(config: Config, saved: SavedBars, whole: SavedDesktops) {
+            (desktops, desktop) = (whole.names, whole.current)
             _bars = State(initialValue: saved.names)
             _bar = State(initialValue: saved.current)
             self.config = config
@@ -37,6 +39,8 @@ enum BarMenuPanel: PanelKind {
                 entry("About This Mac", "mac.about")
                 entry("System Settings…", "mac.settings")
                 MenuLine()
+                fold("Desktops", .desktops, desktop ?? (desktops.isEmpty ? "None" : "\(desktops.count)"))
+                if open == .desktops { whole }
                 fold("Saved bars", .saved, bar ?? (bars.isEmpty ? "None" : "\(bars.count)"))
                 if open == .saved { kept }
                 position
@@ -105,6 +109,21 @@ enum BarMenuPanel: PanelKind {
                     Symbol(name: open == part ? "chevron.down" : "chevron.right", size: 10)
                 }
             }
+        }
+        @ViewBuilder private var whole: some View {
+            ForEach(desktops, id: \.self) { one in
+                Row {
+                    (NSApp.delegate as? PanelApp)?.close()
+                    Actions.perform("desktop.use.\(one)")
+                } label: {
+                    HStack {
+                        Text(one).lineLimit(1)
+                        Spacer()
+                        if one == desktop { Symbol(name: "checkmark", size: 11) }
+                    }
+                }.padding(.leading, 14)
+            }
+            entry("Save Desktop…", "settings.desktops.save").padding(.leading, 14)
         }
         /// The saved bars, and a field to save this one as well.
         @ViewBuilder private var kept: some View {

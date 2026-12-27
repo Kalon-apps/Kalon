@@ -94,10 +94,18 @@ final class SettingsModel: ObservableObject {
     @Published var lookPart = "bar"
     @Published var colorsPart = "colours"
     @Published var launcherPart = Launcher.shown
+    /// The desktop being saved: "" for a new one, a name for one being updated.
+    @Published var savingDesktop: String?
     let launcher = Launcher()
     enum Step {
         case file(before: String, after: String)
         case launcher([Launcher.Change])
+        /// The desktop before this one is kept by itself.
+        case desktop
+    }
+    func rememberSwitch() {
+        history = []
+        remember(.desktop)
     }
     func remember(_ step: Step) {
         history.append(step)
@@ -120,7 +128,7 @@ final class SettingsModel: ObservableObject {
         }
     }
     /// A file that cannot be read keeps the last good settings on screen and says so.
-    private func read() {
+    func read() {
         do {
             text = try file.read()
             config = Config(user: try Toml(text), dir: dir)
@@ -206,7 +214,7 @@ final class SettingsModel: ObservableObject {
             read()
         } catch { complain(error) }
     }
-    private func complain(_ error: Error) {
+    func complain(_ error: Error) {
         note =
             (error as? TomlError).map { "Nothing was changed. Line \($0.line) of the settings file has a mistake: \($0.message)." }
             ?? error.localizedDescription
@@ -230,6 +238,9 @@ final class SettingsModel: ObservableObject {
             lastEdit = nil
             read()
         case .launcher(let before): changeLauncher(before, undoing: true)
+        case .desktop:
+            do { try desktops.goBack() } catch { complain(error) }
+            read()
         case nil: break
         }
     }
