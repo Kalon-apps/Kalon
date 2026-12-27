@@ -72,6 +72,15 @@ private func running(_ mark: String) -> Int {
         #expect(await wait { done })
         #expect(await wait { running("sleep 61.234") == 0 })
     }
+    /// A widget whose command is changed stops the old one: that one's time running out must not bring its half answer.
+    @Test func aStoppedCommandSaysNothingAfterwards() async {
+        var said = 0
+        let child = run("/bin/sh", ["-c", "echo part; sleep 5"], limit: 0.4) { _ in said += 1 }
+        try? await Task.sleep(for: .milliseconds(150))
+        child?.stop()
+        try? await Task.sleep(for: .milliseconds(600))
+        #expect(said == 0)
+    }
     @Test func aProgramLeftInTheBackgroundIsNotWaitedFor() async {
         var done = false
         let start = Date()
