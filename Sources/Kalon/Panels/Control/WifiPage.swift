@@ -1,12 +1,13 @@
 import SwiftUI
 
 struct WifiPage: View {
-    @ObservedObject var source = WifiSource.shared
+    @ObservedObject var source: WifiSource
     @State private var asking: String?
     @State private var password = ""
     @FocusState private var typing: Bool
+    init(_ source: WifiSource = .shared) { self.source = source }
     var body: some View {
-        PanelCard { WifiPanel.Details(link: false) }
+        PanelCard { WifiPanel.Details(link: false, source: source) }
         if source.wifi.on {
             HStack {
                 Caption("Networks")
