@@ -4,7 +4,10 @@ import AppKit
 /// and a fault in a panel cannot take the bar down. That program ends by itself after a quiet while.
 final class PanelClient {
     /// Whatever ends the picker ends its colours: another panel, a click on the bar, or a program that is gone.
-    private(set) var open: PanelRequest? { didSet { if open?.kind != PanelRequest.wallpapers { preview.end() } } }
+    private(set) var open: PanelRequest? { didSet {
+        if open?.kind != PanelRequest.wallpapers { preview.end() }
+        if let menu = oldValue?.menu, open?.menu?.pid != menu.pid { MenuBarIconsSource.shared.used(menu.pid) }
+    } }
     let preview = ColorPreview()
     var isOpen: Bool { open != nil }
     /// The last one, open or not. What is opened from it stays at its bar.
@@ -51,7 +54,6 @@ final class PanelClient {
         var request = request("menu", nil, view, box)
         request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name, count: icon.count, said: icon.said)
         toggle(request, moving: true)
-        MenuBarIconsSource.shared.peek(after: 5, rest: 60)  // what was chosen there often changes the icon
     }
     func close() {
         if isOpen {

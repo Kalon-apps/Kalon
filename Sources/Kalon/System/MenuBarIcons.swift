@@ -60,6 +60,8 @@ struct MenuBarApps {
     var seed: () -> UInt32? = AppBadge.seed
     /// The windows of the icons in the menu bar, by their numbers.
     var windows: () -> [UInt32: String] = MenuBarNews.windows
+    /// The first row of its menu. `nil` when it has none or the app is too busy to answer.
+    var word: (MenuBarIcon) -> String? = { $0.element.firstRow }
     var middle: (MenuBarIcon) -> CGFloat? = { $0.element.answers(["AXPosition", "AXSize"])?.middle }
 }
 extension MenuBarApp {
@@ -92,9 +94,17 @@ final class MenuBarIconsSource: Source {
     /// The pictures on show, and which files they are from.
     private var made: [String: (files: [String], picture: NSImage?, hasStatus: Bool)] = [:]
     /// When an icon was last seen as it is, what its app said about it then, and how often a new word was a reason to look again.
-    private var seen: [String: (at: Date, said: String)] = [:], turns: [String: Int] = [:], over: Timer?
+    private var seen: [String: (at: Date, said: String, word: String?)] = [:], turns: [String: Int] = [:], over: Timer?
+    /// What the menus of icons with a status begin with, since when, and which app that was. It is a stand-in for the picture, which nobody tells about.
+    private var words: [String: (word: String, since: Date, pid: pid_t)] = [:], asking = false, asked = Date.distantPast
+    /// Which app each icon was from when it was asked, and what it said.
+    private var askedOf: [String: String] = [:]
+    private let statuses = StatusWords()
+    private var front: WorkspaceWatch?, before: pid_t?, away: PointerAway?, resting = Double.infinity
     /// How long a status is believed.
-    static let believed = 600.0
+    var believed = 600.0
+    /// An app may change its picture a moment after the word.
+    var settling = 0.8
     /// What the pictures on show were made from. Making them anew takes far longer than looking whether that is needed.
     private var shown: [[String]]?
     private let queue = DispatchQueue(label: "menu bar icons", qos: .utility)
@@ -120,11 +130,17 @@ final class MenuBarIconsSource: Source {
         shown = nil
         (badges, seed) = ([:], nil)
         over?.invalidate()
+        (front, away) = (nil, nil)
+        (words, askedOf) = ([:], [:])
     }
 
     /// No app tells anyone about a new badge, and neither does macOS. So the bar compares one number whenever it is awake for something else,
     /// which is every two seconds for the graphs of the control center and every minute for the clock. It never wakes up for this.
-    func awake() { if running, counts { count(anyway: false) } }
+    func awake() {
+        guard running else { return }
+        if counts { count(anyway: false) }
+        if Date().timeIntervalSince(asked) > 55 { readWords() }
+    }
     private func count(anyway: Bool) {
         guard running else { return }
         guard counts else {
@@ -153,11 +169,12 @@ final class MenuBarIconsSource: Source {
         if Date().timeIntervalSince(last) > 2 { read(Date().timeIntervalSince(lastOfAll) > 30 ? nil : Set(icons.map(\.pid))) }
         copyFromScreen()
         awake()
+        readWords()
         for icon in icons where icon.hasStatus { turns[icon.id] = nil }
         // Somebody looks at a status that may be over. That is the moment to find out, once the pointer has left the edge of the screen.
         if colors != .one, icons.contains(where: { $0.hasStatus && $0.statusFrom == nil && !$0.isHidden(by: hidden) }) {
             tries = 0
-            renew(1, Self.believed)
+            renew(1, believed)
         }
     }
     /// Many apps add their icon late, some only once they are signed in, or a second one. The window server tells about it. That is no promise of
@@ -174,7 +191,8 @@ final class MenuBarIconsSource: Source {
     private func hear(_ news: MenuBarNews.News) { read(news == .new ? nil : Set(icons.map(\.pid))) }
 
     /// Asks these apps, or all, and puts their answers in place of what was known about them.
-    private func read(_ some: Set<pid_t>? = nil, again: Bool = true) {
+    /// One that is busy is asked again after 1, 2 and 4 seconds, for an app is busiest when it just started.
+    private func read(_ some: Set<pid_t>? = nil, again: Double = 1) {
         guard running else { return }
         guard allowed else {
             shown = nil
@@ -208,8 +226,10 @@ final class MenuBarIconsSource: Source {
                 }
                 self.show((rest + found).sorted { ($0.middle ?? 0) < ($1.middle ?? 0) })
                 self.draw(missing)
+                // One that is new, or says something else. The icons are read far more often than that.
+                if self.worded.contains(where: { self.askedOf[$0.id] != "\($0.pid) \($0.said)" }) { self.readWords() }
                 let more = silent.union(lost)
-                if again, !more.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read(more, again: false) } }
+                if again <= 4, !more.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + again) { self.read(more, again: again * 2) } }
             }
         }
     }
@@ -262,8 +282,9 @@ final class MenuBarIconsSource: Source {
         icon.picture = made[icon.id]?.picture ?? icon.picture
         icon.hasStatus = made[icon.id]?.hasStatus ?? false
         if icon.hasStatus, let at = seen[icon.id]?.at ?? MenuBarArt.copyDate(icon) {
-            let same = (seen[icon.id]?.said ?? icon.said) == icon.said
-            icon.statusFrom = same && at >= icon.started ?? .distantPast && Date().timeIntervalSince(at) < Self.believed ? at : nil
+            let now = words[icon.id]
+            let same = (seen[icon.id]?.said ?? icon.said) == icon.said && (seen[icon.id]?.word ?? now?.word) == now?.word
+            icon.statusFrom = same && at >= max(icon.started ?? .distantPast, now?.since ?? .distantPast) && Date().timeIntervalSince(at) < believed ? at : nil
         }
         return icon
     }
@@ -271,7 +292,7 @@ final class MenuBarIconsSource: Source {
     private func waitForTheEnd() {
         over?.invalidate()
         guard let next = icons.compactMap({ $0.hasStatus ? $0.statusFrom : nil }).min() else { return }
-        over = .scheduledTimer(withTimeInterval: max(1, next.timeIntervalSinceNow + Self.believed), repeats: false) { [weak self] _ in self?.redraw() }
+        over = .scheduledTimer(withTimeInterval: max(1, next.timeIntervalSinceNow + believed), repeats: false) { [weak self] _ in self?.redraw() }
         over?.tolerance = 20
     }
     /// An app that starts again or says something new about an icon has probably changed its picture. One that always says something new is left alone.
@@ -289,6 +310,78 @@ final class MenuBarIconsSource: Source {
     }
     /// Copies the icons anew after so many seconds, unless the last copies are younger than the second number says. Tests only count.
     lazy var renew: (Double, Double) -> Void = { [weak self] in self?.peek(after: $0, rest: $1) }
+
+    // MARK: the word for the status
+    /// Those whose menu is worth a question: the picture has a status, or had one with another word.
+    private var worded: [MenuBarIcon] {
+        guard colors != .one else { return [] }
+        return lasting.filter { !$0.isHidden(by: hidden) && !statuses.isHopeless($0) && ($0.hasStatus || statuses.knows($0)) }
+    }
+    /// Asks what their menus begin with now. That is when the bar is awake anyway, at most once a minute, and when there is a reason: somebody looks,
+    /// a menu was used, or an app with such an icon was in front and is left again.
+    func readWords() {
+        let wanted = running ? worded : []
+        if wanted.isEmpty {
+            front = nil
+        } else if front == nil {
+            before = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            front = WorkspaceWatch(NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.came($0) }
+        }
+        guard !wanted.isEmpty, !asking else { return }
+        (asking, asked) = (true, Date())
+        for icon in wanted { askedOf[icon.id] = "\(icon.pid) \(icon.said)" }
+        queue.async { [weak self, apps] in
+            let found = wanted.map { ($0, apps.word($0)) }
+            DispatchQueue.main.async {
+                self?.asking = false
+                for (icon, word) in found { if let word { self?.hear(word, icon) } }
+            }
+        }
+    }
+    private func came(_ app: NSRunningApplication?) {
+        if let before, worded.contains(where: { $0.pid == before }) { readWords() }
+        before = app?.processIdentifier
+    }
+    /// A menu of this app was open and is closed. What was chosen there often changes the icon, at once or when the app has asked its server.
+    func used(_ app: pid_t) {
+        let icons = worded.filter { $0.pid == app }
+        if icons.isEmpty || !icons.allSatisfy(statuses.decides) { renew(1.5, 60) }
+        guard !icons.isEmpty else { return }
+        for delay in [0.3, 1, 2, 4, 8] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.readWords() } }
+    }
+    /// The menu of this icon begins with this word now.
+    func hear(_ word: String, _ icon: MenuBarIcon) {
+        guard let icon = icons.first(where: { $0.id == icon.id && $0.pid == icon.pid }), !statuses.isHopeless(icon) else { return }
+        let old = words[icon.id].flatMap { $0.pid == icon.pid ? $0 : nil }
+        if old?.word == word, seen[icon.id]?.word == word {
+            // As long as the word stays, so does the picture. That holds only where the word decides.
+            guard statuses.decides(icon), seen[icon.id]?.said == icon.said else { return }
+            seen[icon.id]!.at = Date()
+            if icon.hasStatus, icon.statusFrom == nil { redraw() }
+        } else if statuses.recall(word, icon) {
+            words[icon.id] = (word, Date(), icon.pid)
+            seen[icon.id] = (Date(), icon.said, word)
+            redraw()
+        } else if old?.word == word {
+            return  // its picture is on the way
+        } else if !statuses.decides(icon), old == nil || statuses.has(word, icon) {
+            // The first word, or one with the same picture as all others: it says nothing about the status that is on show.
+            words[icon.id] = (word, .distantPast, icon.pid)
+            guard let at = seen[icon.id]?.at else { return }
+            seen[icon.id] = (at, icon.said, word)
+            // The copy that showed for the first time that it has a status is only a moment old.
+            if old == nil, Date().timeIntervalSince(at) < 1 { _ = statuses.learn(word, icon) }
+        } else {
+            words[icon.id] = statuses.isNew(icon) ? (word, Date(), icon.pid) : nil
+            redraw()
+            if words[icon.id] != nil { again(icon, after: 1) }
+        }
+    }
+    /// Only a new copy can tell. Not for one that never comes to an end.
+    private func again(_ icon: MenuBarIcon, after delay: Double) {
+        turns[icon.id, default: 0] += 1
+        if turns[icon.id]! <= 3 { renew(delay, 0) }
+    }
     /// Those of which a picture stays true for a while.
     private var lasting: [MenuBarIcon] { icons.filter { !live.contains($0.id) } }
     /// `nil` when the app is too busy to answer. Its icons then stay as they are.
@@ -334,48 +427,84 @@ final class MenuBarIconsSource: Source {
     // MARK: the real pictures
     /// While macOS shows its own menu bar, every icon there is the real thing, in the state it has right now. Keeps a copy of each.
     private func copyFromScreen() {
-        guard !icons.isEmpty, CGPreflightScreenCaptureAccess() else { return }
-        let icons = lasting
+        guard !icons.isEmpty, !Rehearsal.unseen, CGPreflightScreenCaptureAccess() else { return }
+        let (icons, asked, word) = (lasting, worded, apps.word)
         queue.asyncAfter(deadline: .now() + 0.7) { [weak self] in
             let first = MenuBarArt.windows()
             guard !first.isEmpty else { return }
             Thread.sleep(forTimeInterval: 0.25)
             guard MenuBarArt.windows() == first else { return }  // still sliding in or out
+            let before = asked.map { ($0, word($0)) }
             let found = Self.keep(MenuBarArt.capture(first), as: icons)
-            DispatchQueue.main.async { self?.saw(found) }
+            let around = before.map { Around(icon: $0.0, before: $0.1, after: word($0.0)) }
+            DispatchQueue.main.async { self?.saw(found, around) }
         }
     }
     /// Copies the icons while the menu bar is hidden, as soon as that disturbs nobody. `rest` is how long the last copies stay good.
     /// Only for a reason: macOS shows its recording dot for half a minute each time, as it should.
     func peek(after delay: Double, rest: Double = 0) {
-        guard peeks, peeking == nil else { return }
+        guard peeks else { return }
+        resting = min(resting, rest)  // one copy is enough for all who want one
+        guard peeking == nil, away == nil else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             peeking = nil
+            let rest = resting
+            resting = .infinity
             guard running, !icons.isEmpty, Date().timeIntervalSince(peeked) > rest else { return }
             guard MenuBarPeek.allowed else {
-                if tries < 5, CGPreflightScreenCaptureAccess() {
+                if MenuBarPeek.isInTheWay {
+                    resting = rest
+                    away = PointerAway({ !MenuBarPeek.isInTheWay }) { [weak self] in
+                        self?.away = nil
+                        self?.peek(after: 0.1, rest: rest)
+                    }
+                } else if tries < 5, CGPreflightScreenCaptureAccess() {
                     tries += 1
-                    peek(after: 6, rest: rest)
+                    peek(after: min(6, pow(2, Double(tries - 1))), rest: rest)  // the menu bar of macOS is gone a moment after the pointer
                 }
                 return
             }
             tries = 0
             peeked = Date()
-            let icons = lasting
+            let (icons, asked, word) = (lasting, worded, apps.word)
             queue.async { [weak self] in
+                let before = asked.map { ($0, word($0)) }
                 let found = Self.keep(MenuBarPeek.look(), as: icons)
-                DispatchQueue.main.async { self?.saw(found) }
+                let around = before.map { Around(icon: $0.0, before: $0.1, after: word($0.0)) }
+                DispatchQueue.main.async { self?.saw(found, around) }
             }
         }
         peeking = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
     private func redraw() { if !icons.isEmpty { take(icons) } }
-    /// These were just seen as they are.
-    func saw(_ found: [MenuBarIcon]) {
-        for icon in found { seen[icon.id] = (Date(), icon.said) }
+    /// What the menu of an icon began with before and after it was copied.
+    struct Around { let icon: MenuBarIcon, before: String?, after: String? }
+    /// These were just seen as they are. An app may change its picture a moment after the word, so only a word that was there already belongs to the picture.
+    func saw(_ found: [MenuBarIcon], _ around: [Around] = []) {
+        for icon in found {
+            guard let asked = around.first(where: { $0.icon.id == icon.id }), asked.before != nil || asked.after != nil, !statuses.isHopeless(icon) else {
+                words[icon.id] = nil
+                seen[icon.id] = (Date(), icon.said, nil)
+                continue
+            }
+            let known = words[icon.id].flatMap { $0.pid == icon.pid ? $0 : nil }
+            seen[icon.id] = (.distantPast, icon.said, nil)  // until it is certain what was copied
+            guard let word = asked.after, asked.before == word, known.map({ $0.word == word && Date().timeIntervalSince($0.since) >= settling }) ?? true else {
+                if let word = asked.after { hear(word, icon) } else { again(icon, after: 1) }
+                continue
+            }
+            guard statuses.learn(word, icon) else {
+                again(icon, after: 5)
+                continue
+            }
+            words[icon.id] = known ?? (word, .distantPast, icon.pid)
+            seen[icon.id] = (Date(), icon.said, statuses.isHopeless(icon) ? nil : word)
+            if statuses.isHopeless(icon) { words[icon.id] = nil }
+        }
         redraw()
+        readWords()
     }
     /// Those that were found, each with its picture saved.
     private static func keep(_ found: [(window: MenuBarArt.Window, picture: CGImage)], as icons: [MenuBarIcon]) -> [MenuBarIcon] {
