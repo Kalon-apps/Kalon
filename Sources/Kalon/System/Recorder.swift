@@ -187,7 +187,7 @@ final class Recorder: Source {
                 tell("Saved \(last!.lastPathComponent) in \((last!.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath).")
             case "problem":
                 problem = rest
-                tell(rest, shot: kind == "shot")
+                if kind == "film" { tell(rest) }  // about a screenshot everything is said at the end, in one
             default: continue
             }
             changed()
@@ -197,12 +197,12 @@ final class Recorder: Source {
         child = nil
         if status != 0, problem == nil {
             problem = "The \(kind == "shot" ? "screenshot" : "recorder") stopped without a reason."
-            tell(problem!, shot: kind == "shot")
+            if kind == "film" { tell(problem!) }
         }
-        if coming.copied || coming.file != nil {
-            shot = coming
-            if problem == nil { tell(coming.news, shot: true) }  // one word for both, and none over a problem
-        }
+        if coming.copied || coming.file != nil { shot = coming }
+        // What did work and what did not, in one notification. Nothing at all after leaving with Esc.
+        let news = [coming.news, problem].compactMap { $0 }
+        if kind == "shot", !news.isEmpty { tell(news.joined(separator: " "), shot: true) }
         (phase, began, count) = ("idle", nil, nil)
         Widget.mustShow.subtract(dots)
         changed()

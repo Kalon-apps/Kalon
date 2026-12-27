@@ -31,13 +31,19 @@ extension TheBarAndTheRecorder {
     }
     private func done() {
         Extension.installed("test-recorder", home.folder)?.forgetApproval()
-        try? FileManager.default.removeItem(at: Extension.data(of: "test-recorder"))
+        if let thumb { try? FileManager.default.removeItem(at: URL(fileURLWithPath: thumb).deletingLastPathComponent()) }
     }
-    /// The program says this and ends.
-    private func says(_ lines: String..., status: Int = 0) {
-        home.write(
-            (["#!/bin/sh", "echo \"$@\" > '\(home.folder.path)/asked'"] + lines.map { "echo '\($0)'" } + ["exit \(status)"]).joined(separator: "\n"),
-            to: "record")
+    /// Where the program was told to leave the small picture.
+    private var thumb: String? { home.text("thumb").map { String($0.dropFirst("thumb=".count).dropLast()) } }
+    /// The program says this and ends. "thumb" stands for making the small picture.
+    private func says(_ lines: String..., status: Int = 0) { says(lines, status: status) }
+    private func says(_ lines: [String], status: Int = 0) {
+        let folder = home.folder.path
+        let start = [
+            "#!/bin/sh", "echo \"$@\" > '\(folder)/asked'",
+            "for word; do case \"$word\" in thumb=*) echo \"$word\" > '\(folder)/thumb'; t=\"${word#thumb=}\";; esac; done",
+        ]
+        home.write((start + lines.map { $0 == "thumb" ? "echo x > \"$t\"" : "echo '\($0)'" } + ["exit \(status)"]).joined(separator: "\n"), to: "record")
     }
     private func words(_ asked: String?) -> [String] { asked?.split(whereSeparator: \.isWhitespace).map(String.init) ?? [] }
 
@@ -57,7 +63,7 @@ extension TheBarAndTheRecorder {
         #expect(await wait { recorder.phase == "idle" })
         let asked = words(home.text("asked"))
         #expect(asked.first == "window" && Set(wanted + ["shot=yes", "without=4321"]).isSubset(of: asked), "\(asked)")
-        #expect(home.text("asked")?.contains("thumb=\(Extension.data(of: "test-recorder").path)/last-shot.png") == true)
+        #expect(thumb?.hasSuffix("/Library/Application Support/Kalon/test-recorder/last-shot.png") == true)
         #expect(!asked.contains { $0.hasPrefix("resolution=") || $0.hasPrefix("sound=") || $0.hasPrefix("after=") || $0.hasPrefix("shots=") }, "\(asked)")
     }
     @Test func aFilmHearsNothingOfScreenshots() async throws {
@@ -68,7 +74,7 @@ extension TheBarAndTheRecorder {
         recorder.obey("screen", config)
         #expect(await wait { recorder.phase == "idle" })
         let asked = words(home.text("asked"))
-        #expect(asked.contains("resolution=original") && home.text("asked")?.contains("/last-film.png") == true)
+        #expect(asked.contains("resolution=original") && thumb?.hasSuffix("/test-recorder/last-film.png") == true)
         #expect(!asked.contains { word in ["delay=", "after=", "shots=", "shot="].contains { word.hasPrefix($0) } }, "\(asked)")
         #expect(recorder.message["kind"] as? String == "film")
     }
@@ -78,13 +84,12 @@ extension TheBarAndTheRecorder {
         var told: [String] = []
         recorder.told = { told.append("\($0): \($1)") }
         #expect(recorder.message["shot"] == nil && recorder.message["kind"] == nil)
-        let picture = Extension.data(of: "test-recorder").appendingPathComponent("last-shot.png")
         for (lines, text, file) in [
             (["copied", "saved \(NSHomeDirectory())/Desktop/A b.png"], "Copied, and saved in ~/Desktop.", "A b.png" as String?),
             (["copied"], "Copied to the clipboard.", nil), (["saved /tmp/c.png"], "Saved in /tmp.", "c.png"),
         ] {
             told = []
-            home.write((["#!/bin/sh", "echo x > '\(picture.path)'"] + lines.map { "echo '\($0)'" }).joined(separator: "\n"), to: "record")
+            says(["thumb"] + lines)
             recorder.obey("screen", config, shot: true)
             #expect(await wait { recorder.phase == "idle" })
             #expect(told == ["Screenshot: " + text])
@@ -107,8 +112,8 @@ extension TheBarAndTheRecorder {
         #expect(told.count == 1 && recorder.message["problem"] == nil && (recorder.message["shot"] as? Table)?["copied"] as? Bool == true)
         #expect((recorder.message["shot"] as? Table)?["picture"] == nil, "none was made")
     }
-    /// What did work is remembered, and only the problem is told.
-    @Test func aProblemIsToldAndNotCoveredUp() async throws {
+    /// What did work is remembered, and told together with the problem.
+    @Test func aProblemIsToldWithWhatDidWork() async throws {
         let config = try capture()
         defer { done() }
         var told: [String] = []
@@ -116,8 +121,17 @@ extension TheBarAndTheRecorder {
         says("fix screen_recording.access", "copied", "problem It cannot be saved.", status: 1)
         recorder.obey("screen", config, shot: true)
         #expect(await wait { recorder.phase == "idle" })
-        #expect(told == ["Screenshot: It cannot be saved."] && recorder.message["fix"] as? String == "screen_recording.access")
+        #expect(told == ["Screenshot: Copied to the clipboard. It cannot be saved."] && recorder.message["fix"] as? String == "screen_recording.access")
         #expect((recorder.message["shot"] as? Table)?["copied"] as? Bool == true && recorder.message["kind"] as? String == "shot")
+        // With nothing done there is only the problem, and the one before stays the last.
+        says("problem Allow Kalon first.", status: 1)
+        recorder.obey("screen", config, shot: true)
+        #expect(await wait { recorder.phase == "idle" })
+        #expect(told.count == 2 && told.last == "Screenshot: Allow Kalon first." && recorder.message["shot"] != nil)
+        says(status: 9)
+        recorder.obey("screen", config, shot: true)
+        #expect(await wait { recorder.phase == "idle" })
+        #expect(told.count == 3 && told.last == "Screenshot: The screenshot stopped without a reason.")
     }
     /// While the delay runs it can be left, as a film can.
     @Test func theDelayIsHeardAndCanBeStopped() async throws {

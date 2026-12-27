@@ -4,9 +4,9 @@ import AppKit
 struct LastShot {
     var file: URL?, copied = false
 
-    /// What the person hears when it is done.
-    var news: String {
-        guard let file else { return "Copied to the clipboard." }
+    /// What the person hears when it is done, or nil when there is none.
+    var news: String? {
+        guard let file else { return copied ? "Copied to the clipboard." : nil }
         return (copied ? "Copied, and saved in " : "Saved in ") + (file.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath + "."
     }
 
