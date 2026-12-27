@@ -251,7 +251,7 @@ struct Segments: View {
                     put(o)
                 } label: {
                     HStack(spacing: 5) {
-                        Text(o.prefix(1).uppercased() + o.dropFirst()).font(.system(size: 12, weight: .medium))
+                        Text(SettingRow.spoken(o)).font(.system(size: 12, weight: .medium))
                         if marked.contains(o) { Circle().fill(ink(o == value ? "on_primary" : "primary")).frame(width: 5, height: 5).accessibilityLabel("Changed") }
                     }.padding(.horizontal, 12).frame(height: 24)
                         .contentShape(Rectangle())

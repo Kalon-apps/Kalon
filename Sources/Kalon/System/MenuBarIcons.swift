@@ -152,6 +152,7 @@ final class MenuBarIconsSource: Source {
         if Date().timeIntervalSince(last) > 2 { read(Date().timeIntervalSince(lastOfAll) > 30 ? nil : Set(icons.map(\.pid))) }
         copyFromScreen()
         awake()
+        for icon in icons where icon.hasStatus { turns[icon.id] = nil }
         // Somebody looks at a status that may be over. That is the moment to find out, once the pointer has left the edge of the screen.
         if colors != .one, icons.contains(where: { $0.hasStatus && $0.statusFrom == nil && !$0.isHidden(by: hidden) }) {
             tries = 0

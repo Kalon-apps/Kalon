@@ -167,7 +167,10 @@ import Testing
         var shown: [String] { source.icons.map(\.name) }
         func settle(_ seconds: Double = 0.6) async throws { try await Task.sleep(for: .seconds(seconds)) }
         /// Other tests keep this Mac busy at the same time, so it may take a while.
-        func until(_ ready: () -> Bool) async throws { for _ in 0..<200 where !ready() { try await settle(0.03) } }
+        func until(_ ready: () -> Bool) async throws {
+            let end = Date(timeIntervalSinceNow: 30)
+            while !ready(), Date() < end { try await settle(0.03) }
+        }
         func forget() { asked = [] }
         func end() { source.turn(on: false) }
     }
@@ -221,7 +224,7 @@ import Testing
     @Test func otherWindowsAskNobody() async throws {
         let world = World([1: [icon(1, 300)]])
         defer { world.end() }
-        try await world.settle()
+        try await world.until { world.shown == ["1"] }
         world.forget()
         for window in UInt32(100)..<200 { world.new(window, "a window", level: 0) }
         world.new(300, "Clock")
@@ -234,6 +237,7 @@ import Testing
     @Test func aRestlessIconIsLeftAlone() async throws {
         let world = World([1: [icon(1, 300)]])
         defer { world.end() }
+        try await world.until { world.shown == ["1"] }
         world.new(77, "test.1")
         try await world.settle()
         for _ in 0..<50 { world.say(.resized, 77) }
@@ -250,22 +254,22 @@ import Testing
     @Test func aBusyAppStaysInItsPlace() async throws {
         let world = World([1: [icon(1, 300)], 2: [icon(2, 400)], 3: [icon(3, 500)]])
         defer { world.end() }
+        try await world.until { world.shown.count == 3 }
         world.new(77, "test.2")
         world.new(78, "test.3")
         try await world.settle()
         world.icons[2] = [icon(2, nil)]
         world.silent = [3]
+        world.forget()
         world.say(.resized, 77)
         world.say(.resized, 78)
-        try await world.settle()
+        try await world.until { Set(world.asked) == [2, 3] }
+        try await world.settle(0.1)
         #expect(world.shown == ["1", "2", "3"])
         // It is asked once more, and not again and again.
-        world.forget()
-        try await world.settle(1.2)
-        #expect(world.asked.sorted() == [2, 3])
-        world.forget()
-        try await world.settle(1.2)
-        #expect(world.asked.isEmpty)
+        try await world.until { world.asked.count == 4 }
+        try await world.settle(1.5)
+        #expect(world.asked.sorted() == [2, 2, 3, 3] && world.shown == ["1", "2", "3"])
     }
     @Test func offMeansOff() async throws {
         let world = World([1: [icon(1, 300)]])
@@ -516,6 +520,7 @@ import Testing
     }
     @Test func aNewWordEndsItAndIsAReasonToLook() throws {
         try with(.status) { source, wishes in
+            source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, called: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
             source.take([teams(said: "Available")])
             try copy(teams(), age: 0)
             source.saw(source.icons)
@@ -524,6 +529,9 @@ import Testing
             #expect(source.icons[0].statusFrom == nil && wishes() == 1)
             for word in 0..<20 { source.take([teams(said: "\(word)")]) }
             #expect(wishes() == 3, "one that never stops is no reason any more")
+            source.look()
+            source.take([teams(said: "Away")])
+            #expect(wishes() == 5, "somebody came to look, and then it changed")
         }
     }
     /// macOS shows its recording dot for each copy, so nobody gets one who has not asked for the colours or does not see the icon.
