@@ -283,8 +283,8 @@ private func running(_ mark: String) -> Int {
         #expect(feed?.text == "Example Domain")
     }
     /// The extension from the store with made-up answers, so no test uses the internet, an account or this Mac's own files.
-    private func store(
-        _ id: String, _ answers: String, _ settings: String = "", until ready: ((Feed) -> Bool)? = nil, then act: ((ExtensionFeeder) -> Void)? = nil
+    func store(
+        _ id: String, _ answers: String, _ settings: String = "", seconds: Double = 5, until ready: ((Feed) -> Bool)? = nil, then act: ((ExtensionFeeder) -> Void)? = nil
     ) async throws -> Feed {
         let folder = Project.store.appendingPathComponent("extensions/\(id)")
         let ext = try #require(Extension(folder))
@@ -294,10 +294,10 @@ private func running(_ mark: String) -> Int {
         start +=
             "kalon.run = function(c) error('no answer for ' .. c) end; kalon.http = function(u) error('no answer for ' .. u) end\n" + answers + "\n" + settings
             + "\n"
-        return try #require(await show(start + code, permissions: ext.permissions, until: ready, then: act))
+        return try #require(await show(start + code, permissions: ext.permissions, seconds: seconds, until: ready, then: act))
     }
     private static func lua(_ value: Any) -> String { (value as? [Any]).map { "{" + $0.map(lua).joined(separator: ", ") + "}" } ?? TomlEdit.literal(value) }
-    private func words(_ feed: Feed) -> String { feed.panel.map { "\($0["text"] ?? "") | \($0["detail"] ?? "")" }.joined(separator: "\n") }
+    func words(_ feed: Feed) -> String { feed.panel.map { "\($0["text"] ?? "") | \($0["detail"] ?? "")" }.joined(separator: "\n") }
 
     @Test func theStoreIsInOrder() throws {
         let all = Extension.list(Project.store.appendingPathComponent("extensions"))

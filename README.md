@@ -22,7 +22,7 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 - **Calendar** with your events and holidays
 - **Notifications** with reply and actions
 - **Notch shelf** for drag and drop
-- **Extensions:** AI usage, GitHub, lyrics, weather, focus timer, to-do, screenshots, screen recording, system monitor, network speed, VPN, world clock, exchange rates and more
+- **Extensions:** AI usage, GitHub, lyrics, weather, air quality (AQI), focus timer, to-do, screenshots, screen recording, system monitor, network speed, VPN, world clock, exchange rates and more
 - **Lua API** for your own widgets
 - **Auto-hide**, and hides the macOS menu bar
 - **Animations** with adjustable speed
