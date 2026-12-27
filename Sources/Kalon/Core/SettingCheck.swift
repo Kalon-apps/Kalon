@@ -10,7 +10,7 @@ extension Setting {
         case "spacing":
             let all = value as? [Any] ?? [value]
             return all.allSatisfy { Self.fits($0, limit) } ? nil : all.allSatisfy { $0 is Double } ? outside : "needs a number, or a list of numbers"
-        case "choice": return (value as? String).map(options.contains) == true ? nil : "can be " + options.map { "“\($0)”" }.joined(separator: ", ")
+        case "choice", "style": return (value as? String).map(options.contains) == true ? nil : "can be " + options.map { "“\($0)”" }.joined(separator: ", ")
         case "screens":
             let names = value as? [Any] ?? [value]
             guard names.allSatisfy({ $0 is String }) else { return "needs “all”, “main” or the names of screens" }
@@ -74,7 +74,7 @@ extension Setting {
 
     /// A look may change how things look, and nothing else: no commands, no clicks, nothing about what is in the bar.
     var isAppearance: Bool {
-        !hidden && ["number", "spacing", "switch", "choice", "color", "font"].contains(type)
+        !hidden && ["number", "spacing", "switch", "choice", "style", "color", "font"].contains(type)
             && !["screens", "fullscreen", "auto_hide", "start_at_login"].contains(key)
     }
 }

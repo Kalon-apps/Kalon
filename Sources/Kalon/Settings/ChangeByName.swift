@@ -47,7 +47,7 @@ extension SettingsModel {
                 switch best(asked, value, loose) {
                 case .one(let hit) where !value.isEmpty || hit.setting.type == "switch": return set(hit.setting, hit.target, hit.place, to: value)
                 case .one(let hit):  // the value may be a word of the name too, such as "light or dark dark"
-                    guard count > 1, ["choice", "color"].contains(hit.setting.type), hit.setting.accepts(parts[count - 1], now: nil) else { return nil }
+                    guard count > 1, ["choice", "style", "color"].contains(hit.setting.type), hit.setting.accepts(parts[count - 1], now: nil) else { return nil }
                     return set(hit.setting, hit.target, hit.place, to: parts[count - 1])
                 case .many: return nil
                 case .none: continue
@@ -176,7 +176,7 @@ extension Setting {
         func number(_ value: Double) -> String { TomlEdit.literal(value) }
         switch type {
         case "number", "spacing": return "\(number(min)) to \(number(max)), or +\(number(step))"
-        case "choice": return options.joined(separator: ", ")
+        case "choice", "style": return options.joined(separator: ", ")
         case "color": return "primary, surface/0.5, #ff8800 or none"
         case "duration": return "10s, 5m or 1h"
         case "list": return "names with a comma between them"
@@ -211,7 +211,7 @@ extension Setting {
             } else {
                 value = numbers.count == 1 ? first : numbers.compactMap { $0 }
             }
-        case "choice":
+        case "choice", "style":
             let near = options.filter { $0 == word } + options.filter { $0.hasPrefix(word) } + options.filter { $0.contains(word) }
             guard let one = near.first, one == word || Set(options.filter { $0.hasPrefix(word) }).count < 2 else { return .unclear(hint) }
             value = one

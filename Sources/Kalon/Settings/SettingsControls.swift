@@ -102,7 +102,7 @@ private struct SettingLine: View, Equatable {
         case "hexcolor": ColorControl(value: Launcher.spec(v as? String ?? "")) { put(Launcher.hex($0)) }
         case "fontname": FontControl(value: (v as? String).flatMap { NSFont(name: $0, size: 12)?.familyName } ?? "system") { put(Launcher.face($0)) }
         case "number", "spacing": NumberControl(value: v, s: s, put: put)
-        case "choice":
+        case "choice", "style":
             s.options.count <= 3 && s.options.joined().count < 24
                 ? AnyView(Segments(options: s.options, value: v as? String ?? "", put: put))
                 : AnyView(menu(v as? String ?? "Not set", s.options.map { ($0, SettingRow.spoken($0)) }))
