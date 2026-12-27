@@ -30,8 +30,18 @@ final class Feeders {
     /// How long after waking they are told: the network takes a moment to come back.
     var afterSleep = 5.0
     private var woke: NSObjectProtocol?
+    /// Those that were in the middle of something, also in a file: after a restart of the bar they run again, so that it goes on.
+    private var unfinished: Set<String> {
+        didSet {
+            guard unfinished != oldValue else { return }
+            try? FileManager.default.createDirectory(at: Self.list.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? unfinished.sorted().joined(separator: "\n").write(to: Self.list, atomically: true, encoding: .utf8)
+        }
+    }
+    private static var list: URL { HomeFolder.full("~/Library/Application Support/Kalon/.unfinished") }
 
     init() {
+        unfinished = Set((try? String(contentsOf: Self.list, encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [])
         woke = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + (self?.afterSleep ?? 0)) { self?.active.values.forEach { $0.wake() } }
         }
@@ -64,10 +74,13 @@ final class Feeders {
     func wanted(_ config: Config) -> [String] { config.inUse + (visited ? visitors(config).map(\.id) : busy(config)) }
     /// Those with only a button that are in the middle of something. The bar shows them for as long, so that nothing goes on unseen.
     func busy(_ config: Config) -> [String] {
-        visitors(config).filter {
+        let busy = visitors(config).filter {
             // Whether the screen is being recorded is Kalon's to say.
-            $0.permissions.contains("recording") ? $0.missing == nil && Recorder.shared.isInSight : FeedSource.shared.feeds[$0.id]?.running == true
-        }.map(\.id)
+            $0.permissions.contains("recording")
+                ? $0.missing == nil && Recorder.shared.isInSight : FeedSource.shared.feeds[$0.id]?.running ?? unfinished.contains($0.id)
+        }
+        unfinished = Set(busy.filter { !$0.permissions.contains("recording") }.map(\.id))
+        return busy.map(\.id)
     }
     private func visitors(_ config: Config) -> [Extension] {
         let inBar = config.inUse
