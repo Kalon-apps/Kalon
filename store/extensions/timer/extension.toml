@@ -1,15 +1,72 @@
-name = "Focus timer"
-version = "1.1.0"
+name = "Pomodoro"
+version = "2.0.0"
 author = "Kalon"
-description = "Counts down a focus session in the bar."
+description = "Focus, then take a break, with the time left in the bar."
+words = "timer focus break countdown"
 icon = "timer"
 permissions = []
 
+# "minutes" is the focus time: it keeps the name it had when this was a plain timer.
 [[setting]]
 key = "minutes"
-name = "Session length (minutes)"
+name = "Focus (minutes)"
+help = "A part that is running keeps its length."
+section = "Times"
 type = "number"
-min = 5
-max = 90
-step = 5
+min = 1
+max = 180
+step = 1
 default = 25
+
+[[setting]]
+key = "break_minutes"
+name = "Break (minutes)"
+section = "Times"
+type = "number"
+min = 1
+max = 60
+step = 1
+default = 5
+
+[[setting]]
+key = "long_minutes"
+name = "Long break (minutes)"
+section = "Times"
+type = "number"
+min = 1
+max = 60
+step = 1
+default = 15
+
+[[setting]]
+key = "long_after"
+name = "Rounds before a long break"
+help = "0 turns the long break off."
+section = "Times"
+type = "number"
+min = 0
+max = 12
+step = 1
+default = 4
+
+[[setting]]
+key = "auto_break"
+name = "Start breaks by themselves"
+section = "When a part ends"
+type = "switch"
+default = true
+
+[[setting]]
+key = "auto_focus"
+name = "Start focus by itself"
+section = "When a part ends"
+type = "switch"
+default = false
+
+[[setting]]
+key = "seconds"
+name = "Show seconds"
+help = "Off: only minutes, which is lighter."
+section = "In the bar and the panel"
+type = "switch"
+default = true

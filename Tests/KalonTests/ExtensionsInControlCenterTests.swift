@@ -185,6 +185,21 @@ extension UsingTheHomeFolder {
             feeders.use(config)
             #expect(await wait { !runs() })
         }
+        /// A bar that ends in the middle of a countdown starts that one again, so that it goes on, also with only a button there.
+        @Test func oneThatWasBusyIsStartedAgain() async throws {
+            defer { leave() }
+            let config = try home.config("[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"\(id)\", \"\(other)\"]\n")
+            FeedSource.shared.accept(Feed(Data(#"{"text":"x","running":true}"#.utf8)), for: id)
+            #expect(feeders.busy(config) == [id])
+            FeedSource.shared.forget(id)  // the bar ends
+            let next = Feeders()
+            #expect(next.busy(config) == [id])
+            // Once it says that it is done, it is not started a third time.
+            FeedSource.shared.accept(Feed(Data(#"{"text":""}"#.utf8)), for: id)
+            #expect(next.busy(config).isEmpty)
+            FeedSource.shared.forget(id)
+            #expect(Feeders().busy(config).isEmpty)
+        }
         /// One in a bar is nobody's guest, whatever it says.
         @Test func whatIsInABarIsNoGuest() throws {
             defer { leave() }

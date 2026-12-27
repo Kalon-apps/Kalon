@@ -34,7 +34,7 @@ import Testing
         let recording = try ScreenCapture.tab("film", #"{"phase":"recording","kind":"film","seconds":65,"what":"screen"}"#)
         let timer = Feed(
             Data(
-                #"{"icon":"timer","text":"18:42","active":true,"running":true,"panel":[{"type":"progress","text":"18:42","value":0.25},{"type":"button","text":"Pause","action":"send.toggle"},{"type":"button","text":"Start over","action":"send.reset"}]}"#
+                #"{"icon":"timer","text":"18:42","color":"primary","active":true,"running":true,"panel":[{"type":"text","text":"Focus","detail":"Round 2 of 4","strong":true},{"type":"text","text":"18:42","size":"big","strong":true,"align":"center"},{"type":"progress","text":"","detail":"","value":0.25},{"type":"buttons","items":[{"text":"Pause","icon":"pause.fill","action":"send.toggle"},{"text":"Skip","icon":"forward.end.fill","action":"send.skip"},{"text":"Stop","icon":"stop.fill","action":"send.stop"}]}]}"#
                     .utf8))
 
         for mode in ["light", "dark"] {
@@ -105,6 +105,8 @@ import Testing
             }
             model.addOn = "bar.recorder"
             try await page(ExtensionsPage(m: model), "settings-switches")
+            model.addOn = "bar.timer"
+            try await page(ExtensionsPage(m: model), "settings-pomodoro")
             model.addOn = nil
             try await page(ExtensionsPage(m: model), "settings-list")
             try await page(ControlCenterPage(m: model), "settings-page")

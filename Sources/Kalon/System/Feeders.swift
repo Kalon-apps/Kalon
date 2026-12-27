@@ -30,8 +30,18 @@ final class Feeders {
     /// How long after waking they are told: the network takes a moment to come back.
     var afterSleep = 5.0
     private var woke: NSObjectProtocol?
+    /// Those that were in the middle of something, also in a file: after a restart of the bar they run again, so that it goes on.
+    private var unfinished: Set<String> {
+        didSet {
+            guard unfinished != oldValue else { return }
+            try? FileManager.default.createDirectory(at: Self.list.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? unfinished.sorted().joined(separator: "\n").write(to: Self.list, atomically: true, encoding: .utf8)
+        }
+    }
+    private static var list: URL { HomeFolder.full("~/Library/Application Support/Kalon/.unfinished") }
 
     init() {
+        unfinished = Set((try? String(contentsOf: Self.list, encoding: .utf8))?.split(separator: "\n").map(String.init) ?? [])
         woke = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + (self?.afterSleep ?? 0)) { self?.active.values.forEach { $0.wake() } }
         }
@@ -64,10 +74,13 @@ final class Feeders {
     func wanted(_ config: Config) -> [String] { config.inUse + (visited ? visitors(config).map(\.id) : busy(config)) }
     /// Those with only a button that are in the middle of something. The bar shows them for as long, so that nothing goes on unseen.
     func busy(_ config: Config) -> [String] {
-        visitors(config).filter {
+        let busy = visitors(config).filter {
             // Whether the screen is being recorded is Kalon's to say.
-            $0.permissions.contains("recording") ? $0.missing == nil && Recorder.shared.isInSight : FeedSource.shared.feeds[$0.id]?.running == true
-        }.map(\.id)
+            $0.permissions.contains("recording")
+                ? $0.missing == nil && Recorder.shared.isInSight : FeedSource.shared.feeds[$0.id]?.running ?? unfinished.contains($0.id)
+        }
+        unfinished = Set(busy.filter { !$0.permissions.contains("recording") }.map(\.id))
+        return busy.map(\.id)
     }
     private func visitors(_ config: Config) -> [Extension] {
         let inBar = config.inUse
@@ -221,9 +234,23 @@ final class ExtensionFeeder: Feeder {
             environment: environment)
         // An address can carry away whatever the extension read, so links count as using the internet.
         let links = !Set(ext.permissions).isDisjoint(with: ["network", "commands"])
-        let process = LineProcess(recipe, log: ext.log) { FeedSource.shared.accept($0, trusted: false, links: links, for: id) }
+        var told = Date.distantPast
+        let process = LineProcess(recipe, log: ext.log) { [name = ext.name] line in
+            guard line.starts(with: Data(#"{"notify":"#.utf8)) else { return FeedSource.shared.accept(line, trusted: false, links: links, for: id) }
+            // One a second, so that a broken one cannot bury the screen.
+            guard Date().timeIntervalSince(told) >= 1, let note = Self.note(line, from: name) else { return }
+            told = Date()
+            Notifications.shared.deliver(note)
+        }
         process.failed = { [ext] in FeedSource.shared.accept(Self.apology(ext), for: id) }
         return process
+    }
+    /// kalon.notify(), as a notification under the extension's name.
+    private static func note(_ line: Data, from name: String) -> Note? {
+        guard let words = ((try? JSONSerialization.jsonObject(with: line)) as? Table)?["notify"] as? Table, let title = words["title"] as? String else {
+            return nil
+        }
+        return Note(app: name, title: String(title.prefix(200)), body: String((words["text"] as? String ?? "").prefix(500)))
     }
     /// A broken extension says so in its own place, with the reason and a way to try again.
     private static func apology(_ ext: Extension) -> Feed {

@@ -155,7 +155,10 @@ final class BarApp: NSObject, NSApplicationDelegate {
         Widget.mustShow.formUnion(new)
         guests = new
         for name in new where FeedSource.shared.feeds[name] == nil {  // it only just starts, and its place shall be in sight already
-            Extension.installed(name, config.dir).map { FeedSource.shared.accept(Feed(icon: $0.icon), for: name) }
+            guard let ext = Extension.installed(name, config.dir) else { continue }
+            var first = Feed(icon: ext.icon)
+            first.running = true  // or the bar would drop it again before it has said a word
+            FeedSource.shared.accept(first, for: name)
         }
     }
     func host() {
