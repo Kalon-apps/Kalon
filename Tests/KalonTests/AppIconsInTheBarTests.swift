@@ -464,6 +464,7 @@ import Testing
         #expect(try colors("[widget.tray]\nmonochrome = false\nicon_colors = \"one color\"") == .one)
         #expect(try colors("[widget.tray]\nmonochrome = true\nicon_colors = \"status\"") == .status)
         #expect(SettingsList.of("widget.tray").first { $0.key == "icon_colors" }!.options.allSatisfy { IconColors(rawValue: $0) != nil })
+        #expect(["one color", "macOS"].map(SettingRow.spoken) == ["One color", "macOS"])
     }
 }
 

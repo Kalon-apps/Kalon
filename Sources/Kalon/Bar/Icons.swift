@@ -82,12 +82,12 @@ enum Icons {
     }
     /// An icon with a number at its upper right, or a dot without one. The icon gives way a little around it, so that both stay readable.
     static func badged(_ icon: NSImage, _ text: String?, size: CGFloat, ground: NSColor, ink: NSColor) -> NSImage {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: size * 0.56, weight: .bold)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: size * 0.54, weight: .bold)
         let words = NSAttributedString(string: text ?? "", attributes: [.font: font, .foregroundColor: ink])
-        let high = text == nil ? size * 0.44 : size * 0.68
-        let wide = text == nil ? high : max(high, ceil(words.size().width) + size * 0.32)
-        // A number begins past the middle of the icon and may stand out on the right; a dot sits on the corner.
-        let start = text == nil ? icon.size.width - high * 0.7 : icon.size.width * 0.52
+        let high = text == nil ? size * 0.42 : size * 0.64
+        let wide = text == nil ? high : max(high, ceil(words.size().width) + size * 0.28)
+        // A number covers only the corner and stands out on the right, so the icon stays known; a dot sits on the corner.
+        let start = text == nil ? icon.size.width - high * 0.7 : icon.size.width * 0.64
         let over = size * 0.16
         let whole = NSSize(width: max(icon.size.width, ceil(start + wide)), height: icon.size.height + 2 * over)
         return NSImage(size: whole, flipped: false) { _ in

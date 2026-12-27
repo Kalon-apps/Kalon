@@ -140,7 +140,7 @@ final class MenuBarIconsSource: Source {
             DispatchQueue.main.async { if let self, self.running, self.counts { self.tell(found) } }
         }
     }
-    private func tell(_ new: [pid_t: AppBadge]) {
+    func tell(_ new: [pid_t: AppBadge]) {
         guard new != badges else { return }
         badges = new
         changed()

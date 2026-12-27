@@ -11,9 +11,10 @@ struct SettingRow: View {
     }
 }
 extension SettingRow {
-    /// "top_right" becomes "Top right".
+    /// "top_right" becomes "Top right", and macOS stays as it is.
     static func spoken(_ name: String) -> String {
         let words = name.replacingOccurrences(of: "_", with: " ")
+        if words == "macOS" { return words }
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 }
