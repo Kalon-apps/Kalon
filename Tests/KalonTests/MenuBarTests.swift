@@ -199,3 +199,17 @@ import Testing
         #expect(AppName.app(in: helper) == nil && AppName.app(in: "/Applications/Zoom.app/Contents/Frameworks/cpthost.app/x") == "/Applications/Zoom.app")
     }
 }
+
+/// A copy of the menu bar waits for the pointer to leave it, and nobody listens to the pointer for longer than that.
+@MainActor @Suite struct ACopyWaitsForThePointer {
+    @Test func untilItIsAway() {
+        var (isAway, done) = (false, 0)
+        let wait = PointerAway({ isAway }) { done += 1 }
+        wait.moved()
+        #expect(wait.isListening && done == 0)
+        isAway = true
+        wait.moved()
+        wait.moved()
+        #expect(!wait.isListening && done == 1)
+    }
+}

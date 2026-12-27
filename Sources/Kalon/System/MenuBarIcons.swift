@@ -93,6 +93,7 @@ final class MenuBarIconsSource: Source {
     private var made: [String: (files: [String], picture: NSImage?, hasStatus: Bool)] = [:]
     /// When an icon was last seen as it is, what its app said about it then, and how often a new word was a reason to look again.
     private var seen: [String: (at: Date, said: String)] = [:], turns: [String: Int] = [:], over: Timer?
+    private var away: PointerAway?, resting = Double.infinity
     /// How long a status is believed.
     static let believed = 600.0
     /// What the pictures on show were made from. Making them anew takes far longer than looking whether that is needed.
@@ -120,6 +121,7 @@ final class MenuBarIconsSource: Source {
         shown = nil
         (badges, seed) = ([:], nil)
         over?.invalidate()
+        away = nil
     }
 
     /// No app tells anyone about a new badge, and neither does macOS. So the bar compares one number whenever it is awake for something else,
@@ -349,15 +351,25 @@ final class MenuBarIconsSource: Source {
     /// Copies the icons while the menu bar is hidden, as soon as that disturbs nobody. `rest` is how long the last copies stay good.
     /// Only for a reason: macOS shows its recording dot for half a minute each time, as it should.
     func peek(after delay: Double, rest: Double = 0) {
-        guard peeks, peeking == nil else { return }
+        guard peeks else { return }
+        resting = min(resting, rest)  // one copy is enough for all who want one
+        guard peeking == nil, away == nil else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             peeking = nil
+            let rest = resting
+            resting = .infinity
             guard running, !icons.isEmpty, Date().timeIntervalSince(peeked) > rest else { return }
             guard MenuBarPeek.allowed else {
-                if tries < 5, CGPreflightScreenCaptureAccess() {
+                if MenuBarPeek.isInTheWay {
+                    resting = rest
+                    away = PointerAway({ !MenuBarPeek.isInTheWay }) { [weak self] in
+                        self?.away = nil
+                        self?.peek(after: 0.1, rest: rest)
+                    }
+                } else if tries < 5, CGPreflightScreenCaptureAccess() {
                     tries += 1
-                    peek(after: 6, rest: rest)
+                    peek(after: min(6, pow(2, Double(tries - 1))), rest: rest)  // the menu bar of macOS is gone a moment after the pointer
                 }
                 return
             }

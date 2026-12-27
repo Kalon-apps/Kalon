@@ -14,11 +14,16 @@ enum MenuBarPeek {
     /// Not in a rehearsal, not over a full screen app, not while the bar is on show anyway, and not when the pointer is
     /// so close that somebody might click there.
     static var allowed: Bool {
-        guard !Rehearsal.quiet, show != nil, AppleMenuBar.canFade, CGPreflightScreenCaptureAccess(), let screen = NSScreen.screens.first else { return false }
-        let pointer = NSEvent.mouseLocation
-        let near = screen.frame.holds(pointer: pointer) && pointer.y > screen.frame.maxY - 70
+        guard !Rehearsal.quiet, show != nil, AppleMenuBar.canFade, CGPreflightScreenCaptureAccess(), !isInTheWay else { return false }
         let covered = Spaces.fullScreen || WorkspaceSource.shared.covered.contains(CGMainDisplayID())
-        return !near && NSEvent.pressedMouseButtons == 0 && !covered && MenuBarArt.windows().isEmpty
+        return !covered && MenuBarArt.windows().isEmpty
+    }
+
+    /// The pointer is at the top or holds something.
+    static var isInTheWay: Bool {
+        guard let screen = NSScreen.screens.first else { return false }
+        let pointer = NSEvent.mouseLocation
+        return screen.frame.holds(pointer: pointer) && pointer.y > screen.frame.maxY - 70 || NSEvent.pressedMouseButtons != 0
     }
 
     /// Pictures of all icons that are there. Takes about half a second, so never on the main queue.
@@ -47,4 +52,32 @@ enum MenuBarPeek {
         }
         return ready()
     }
+}
+
+/// The pointer is where a copy of the menu bar would be in the way, or a button is down. Tells once when that is over, and listens to the pointer only until then.
+final class PointerAway {
+    private var listeners: [Any] = []
+    private let isAway: () -> Bool, done: () -> Void
+    var isListening: Bool { !listeners.isEmpty }
+    init(_ isAway: @escaping () -> Bool, _ done: @escaping () -> Void) {
+        (self.isAway, self.done) = (isAway, done)
+        let kinds: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseUp, .rightMouseUp]
+        listeners = [
+            NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] _ in self?.moved() },
+            NSEvent.addLocalMonitorForEvents(matching: kinds) { [weak self] in
+                self?.moved()
+                return $0
+            },
+        ].compactMap { $0 }
+    }
+    func moved() {
+        guard isListening, isAway() else { return }
+        stop()
+        done()
+    }
+    func stop() {
+        listeners.forEach(NSEvent.removeMonitor)
+        listeners = []
+    }
+    deinit { stop() }
 }
