@@ -27,7 +27,7 @@ final class MadePromise: NSFilePromiseReceiver {
 
 extension UsingTheHomeFolder.FilesAtTheNotch {
     /// What is told instead of a notification.
-    private final class Told {
+    final class Told {
         var said: [String] = []
         private let before = (HeldFiles.shared.told, HeldFiles.patience)
         init() { HeldFiles.shared.told = { [weak self] in self?.said.append("\($0): \($1)") } }

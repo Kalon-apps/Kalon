@@ -143,6 +143,9 @@ extension Actions {
         Action(name: "shelf.clear", title: "Empty the file shelf", symbol: "tray.and.arrow.up", words: "clear shelf notch held files") {
             Bridges.current.held(.clear)
         },
+        Action(name: "shelf.paste", title: "Put copied files on the shelf", symbol: "tray.and.arrow.down", words: "clipboard paste notch held") {
+            Bridges.current.held(.paste)
+        },
         Action(name: "apple_menu.toggle", title: "Keep Apple’s menu bar away, or not", words: "hide menu bar show menu bar") {
             Bridges.current.bar(.appleMenu)
         },

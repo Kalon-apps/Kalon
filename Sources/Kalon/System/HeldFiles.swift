@@ -4,6 +4,8 @@ enum HeldAct: Codable, Equatable {
     case add([String])
     case remove([String])
     case clear
+    /// Puts the files that were copied, in any file manager, on the shelf.
+    case paste
 }
 
 /// The files waiting at the notch. They stay where they are on disk; only a note of where is kept, so a restart loses none.
@@ -18,6 +20,8 @@ final class HeldFiles: Source {
     /// How long a promised file may take before that is said. One look, and no clock that keeps running.
     static var patience: TimeInterval = 60
 
+    var clipboard = NSPasteboard.general
+
     func read() {
         if Rehearsal.quiet { return }
         load((try? Data(contentsOf: Self.notes)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? [])
@@ -25,11 +29,13 @@ final class HeldFiles: Source {
     /// Files that were moved or deleted since are left out.
     func load(_ all: [String]) { paths = all.filter { FileManager.default.fileExists(atPath: $0) } }
     func perform(_ act: HeldAct) {
+        if act == .paste { return paste() }
         let before = paths
         switch act {
         case .add(let new): load(new.filter { !paths.contains($0) } + paths)
         case .remove(let old): load(paths.filter { !old.contains($0) })
         case .clear: paths = []
+        case .paste: return
         }
         guard paths != before else { return }
         defer { changed() }
@@ -38,6 +44,17 @@ final class HeldFiles: Source {
         for path in before where !paths.contains(path) && URL(fileURLWithPath: path).deletingLastPathComponent().path == Self.folder.path { discard(path) }
         try? FileManager.default.createDirectory(at: Self.notes.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(paths).write(to: Self.notes, options: .atomic)
+    }
+    private func paste() {
+        let files = clipboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        if files.isEmpty { return told("Nothing to put on the shelf", "There are no copied files on the clipboard.") }
+        perform(.add(files.map(\.path)))
+    }
+    /// So that they can be pasted into a chat or a folder. They stay on the shelf.
+    func copy(_ files: [String]) {
+        guard !files.isEmpty else { return }
+        clipboard.clearContents()
+        clipboard.writeObjects(files.map { URL(fileURLWithPath: $0) as NSURL })
     }
     /// Later, because the app it was dropped on may still be reading it.
     private func discard(_ path: String) {
