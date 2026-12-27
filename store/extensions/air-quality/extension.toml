@@ -1,0 +1,33 @@
+name = "Air Quality"
+version = "1.0.0"
+author = "Kalon"
+description = "The air quality index (AQI) now, and the pollutants when you click."
+words = "AQI pollution smog PM2.5 PM10"
+icon = "aqi.medium"
+permissions = ["network"]
+
+[[setting]]
+key = "city"
+name = "City"
+help = "Sent to open-meteo.com to find the air quality. Data: Copernicus CAMS."
+type = "text"
+default = ""
+[[setting]]
+key = "scale"
+name = "AQI scale"
+type = "choice"
+options = ["US", "European"]
+default = "US"
+[[setting]]
+key = "color"
+name = "Color by level"
+type = "switch"
+default = true
+[[setting]]
+key = "minutes"
+name = "Update every (minutes)"
+type = "number"
+min = 10
+max = 180
+step = 5
+default = 30

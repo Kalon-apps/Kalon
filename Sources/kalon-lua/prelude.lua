@@ -80,7 +80,7 @@ kalon = { version = 1, json = json, settings = json.decode(os.getenv("KALON_SETT
 --- A "picture" is a PNG from the extension's own data folder: { name="last.png", text= what VoiceOver says, action= }. Without an action
 --- it is no button. Show the panel again when the file has changed. With drag="picture" it can be dragged into other apps. An extension
 --- with the "recording" permission can say drag="shot" or drag="film" instead: then the last screenshot or film itself is dragged.
---- A "text" or "note" with align="center" stands in the middle. A "progress" can have a detail= in place of its percent, and a color=.
+--- A "text" or "note" with align="center" stands in the middle. A "text" can have size="big" or size="small". A "progress" can have a detail= in place of its percent, and a color=.
 function kalon.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
 --- Runs f now, then every so many seconds.
 function kalon.every(seconds, f) local t = { at = 0, every = math.max(0.1, tonumber(seconds) or 1), f = f }; timers[#timers + 1] = t; return t end

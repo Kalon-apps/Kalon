@@ -2,7 +2,7 @@ import Foundation
 
 /// A folder with extension.toml (what it is and what it may do) and main.lua (what it does).
 struct Extension: Identifiable {
-    let id: String, name: String, version: String, author: String, about: String, icon: String, permissions: [String], settings: [Setting], dir: URL
+    let id: String, name: String, version: String, author: String, about: String, words: String, icon: String, permissions: [String], settings: [Setting], dir: URL
     /// The version of the "kalon" table it was written for.
     let needs: Int
     static let interface = 1
@@ -17,6 +17,7 @@ struct Extension: Identifiable {
         version = t["version"] as? String ?? ""
         author = t["author"] as? String ?? ""
         about = t["description"] as? String ?? ""
+        words = t["words"] as? String ?? ""  // what else a search finds it by
         icon = t["icon"] as? String ?? "puzzlepiece.extension"
         permissions = (t["permissions"] as? [Any] ?? []).compactMap { $0 as? String }
         needs = Int(min(max(t["needs"] as? Double ?? 1, 0), 1e9))  // any number may stand there, and Int() ends the program for some

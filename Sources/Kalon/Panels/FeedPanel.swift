@@ -37,6 +37,9 @@ enum FeedPanel: PanelKind {
         return file.path.hasPrefix(own.path + "/") ? NSImage(contentsOf: file) : nil
     }
 
+    /// The type of a "text" row: size = "big" for what is read first, "small" for the details.
+    static func font(_ size: String?) -> Font { size == "big" ? face(20) : face(size == "small" ? 11 : 13) }
+
     /// A strong line with an icon begins a new part.
     static func begins(_ row: Table) -> Bool { row["strong"] as? Bool == true && row["icon"] != nil }
 
@@ -113,7 +116,7 @@ enum FeedPanel: PanelKind {
                     Text(text).fontWeight(row["strong"] as? Bool == true ? .semibold : .regular).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
                     Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant")).monospacedDigit()
-                }
+                }.font(FeedPanel.font(row["size"] as? String))
             }
         }
     }
