@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 
 @testable import Kalon
@@ -35,6 +36,7 @@ import Testing
     private func heard(_ name: String?, _ signal: Int, locked: Bool = true) -> WifiSender { WifiSender(name: name, signal: signal, locked: locked) }
     private func names(_ source: WifiSource) -> [String] { source.around.map(\.name) }
 
+    // MARK: the list
     @Test func whatMacOSRemembersIsThereBeforeTheSearchEnds() async {
         let radio = Radio()
         radio.known = ["Home"]
@@ -111,5 +113,52 @@ import Testing
         radio.end([heard("Home", -60), heard("C", -40), heard("Strong", -41), heard("B", -42), heard("A", -44)])
         #expect(await wait(2) { !source.looking })
         #expect(names(source) == ["Home", "A", "Strong", "B", "C"] && source.around[1].signal == -44, "\(source.around)")
+    }
+
+    // MARK: the page
+    private func window(_ source: WifiSource) -> NSWindow {
+        let config = Config(user: [:], dir: URL(fileURLWithPath: "/tmp"))
+        Skin.use(config)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: VStack { WifiPage(source) }.frame(width: 300, height: 700, alignment: .top))
+        Rehearsal.hide(window)
+        window.orderFrontRegardless()
+        return window
+    }
+    private func fields(_ view: NSView?) -> [NSTextField] { (view?.subviews ?? []).flatMap { [$0 as? NSTextField].compactMap { $0 } + fields($0) } }
+    private func field(_ window: NSWindow) -> NSTextField? { fields(window.contentView).first { $0 is NSSecureTextField } }
+    /// Clicks down the page until the one row asks for its password.
+    private func ask(_ window: NSWindow) async throws {
+        for y in stride(from: CGFloat(690), to: 300, by: -12) where field(window) == nil {
+            for kind: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(
+                    NSEvent.mouseEvent(
+                        with: kind, location: NSPoint(x: 90, y: y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+            }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+    }
+    /// Its network is now the strongest, too weak for the list, or gone.
+    @Test(arguments: [-20, -80, nil]) func aPasswordBeingTypedSurvivesTheNewList(_ signal: Int?) async throws {
+        let radio = Radio()
+        radio.remembered = [heard("Mine", -50)]
+        let source = radio.source()
+        let window = window(source)
+        defer { window.close() }
+        #expect(await wait(2) { !source.around.isEmpty && radio.searches == 1 })
+        try await ask(window)
+        let typed = try #require(field(window))
+        #expect(await wait(2) { typed.currentEditor() != nil }, "it has the keyboard")
+        let editor = try #require(typed.currentEditor() as? NSTextView)
+        editor.insertText("half a pass", replacementRange: editor.selectedRange())
+        let place = typed.convert(typed.bounds, to: nil)
+        radio.end((0..<9).map { heard("Other \($0)", -30 - $0) } + (signal.map { [heard("Mine", $0)] } ?? []))
+        #expect(await wait(2) { source.around.count > 1 })
+        try await Task.sleep(for: .milliseconds(200))
+        let now = try #require(field(window), "it is still there")
+        #expect(now.stringValue == "half a pass" && now.currentEditor() != nil && window.firstResponder === editor)
+        #expect(now.convert(now.bounds, to: nil) == place, "and did not move")
     }
 }

@@ -2,10 +2,18 @@ import SwiftUI
 
 struct WifiPage: View {
     @ObservedObject var source: WifiSource
-    @State private var asking: String?
+    /// The network whose password is asked, and which row it is.
+    @State private var asking: (network: WifiNetwork, row: Int)?
     @State private var password = ""
     @FocusState private var typing: Bool
     init(_ source: WifiSource = .shared) { self.source = source }
+    /// While a password is typed its network stays where it is, also when it is no longer heard.
+    private var rows: [WifiNetwork] {
+        guard let asking else { return source.around }
+        var rows = source.around.filter { $0.id != asking.network.id }
+        rows.insert(asking.network, at: min(asking.row, rows.count))
+        return Array(rows.prefix(8))
+    }
     var body: some View {
         PanelCard { WifiPanel.Details(link: false, source: source) }
         if source.wifi.on {
@@ -17,20 +25,24 @@ struct WifiPage: View {
             PanelCard {
                 VStack(alignment: .leading, spacing: 2) {
                     if let trouble = source.trouble { Text(trouble).foregroundStyle(ink("error")).padding(.bottom, 4) }
-                    ForEach(source.around) { network in
+                    ForEach(rows) { network in
                         row(network)
-                        if asking == network.name { field(network) }
+                        if asking?.network.id == network.id { field(network) }
                     }
-                    if source.around.isEmpty, !source.looking, source.mayKnowNames {
-                        Text("No network within reach").foregroundStyle(ink("on_surface_variant"))
-                    } else if source.around.isEmpty, !source.looking {
-                        Text("macOS shows the names of networks only to apps that may know where you are.").font(face(11)).foregroundStyle(
-                            ink("on_surface_variant")
-                        ).fixedSize(horizontal: false, vertical: true)
-                        LinkRow("Allow…", icon: "location.fill") { source.askForName() }
-                    }
+                    if rows.isEmpty { nothing }
                 }
             }
+        }
+    }
+    @ViewBuilder private var nothing: some View {
+        if source.looking {
+            Text("Looking for networks…").foregroundStyle(ink("on_surface_variant"))
+        } else if source.mayKnowNames {
+            Text("No network within reach").foregroundStyle(ink("on_surface_variant"))
+        } else {
+            Text("macOS shows the names of networks only to apps that may know where you are.").font(face(11)).foregroundStyle(ink("on_surface_variant"))
+                .fixedSize(horizontal: false, vertical: true)
+            LinkRow("Allow…", icon: "location.fill") { source.askForName() }
         }
     }
     private func row(_ network: WifiNetwork) -> some View {
@@ -38,7 +50,7 @@ struct WifiPage: View {
         return Row {
             if used { return }
             if network.locked, !network.known {
-                asking = asking == network.name ? nil : network.name
+                asking = asking?.network.id == network.id ? nil : rows.firstIndex { $0.id == network.id }.map { (network, $0) }
                 password = ""
                 typing = true
             } else {
