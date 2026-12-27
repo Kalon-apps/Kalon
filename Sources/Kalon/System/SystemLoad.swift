@@ -167,7 +167,10 @@ final class LoadTrail {
         guard timer == nil else { return }
         let new = DispatchSource.makeTimerSource(queue: .main)
         new.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(500))  // macOS may do it together with other work
-        new.setEventHandler { [weak self] in self?.note() }
+        new.setEventHandler { [weak self] in
+            self?.note()
+            MenuBarIconsSource.shared.awake()
+        }
         new.resume()
         timer = new
     }

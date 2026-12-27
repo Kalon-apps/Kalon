@@ -52,6 +52,9 @@ struct MenuBarApps {
     var called: (String) -> [pid_t] = { NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier) }
     /// `nil` when the app is too busy to answer.
     var icons: (MenuBarApp) -> [MenuBarIcon]? = MenuBarIconsSource.icons
+    var badges: (Set<pid_t>) -> [pid_t: AppBadge] = AppBadge.of
+    /// Another number than last time means that a badge may be new.
+    var seed: () -> UInt32? = AppBadge.seed
     var middle: (MenuBarIcon) -> CGFloat? = { $0.element.answers(["AXPosition", "AXSize"])?.middle }
 }
 extension MenuBarApp {
@@ -69,6 +72,10 @@ final class MenuBarIconsSource: Source {
     @Published private(set) var icons: [MenuBarIcon] = []
     /// The person may not want it.
     var peeks = true
+    /// How much is unread, by the number of the app's program. Nobody asks for them while they are switched off.
+    private(set) var badges: [pid_t: AppBadge] = [:]
+    var counts = true { didSet { if counts != oldValue { count(anyway: true) } } }
+    private var seed: UInt32?
     var apps = MenuBarApps(), server = MenuBarNews.Server()
     private(set) var news: MenuBarNews?
     private var watch: AppWatch?, peeking: DispatchWorkItem?, peeked = Date.distantPast, tries = 0, uncopied: Set<String> = []
@@ -98,12 +105,40 @@ final class MenuBarIconsSource: Source {
         peeking = nil
         icons = []
         shown = nil
+        (badges, seed) = ([:], nil)
     }
+
+    /// No app tells anyone about a new badge, and neither does macOS. So the bar compares one number whenever it is awake for something else,
+    /// which is every two seconds for the graphs of the control center and every minute for the clock. It never wakes up for this.
+    func awake() { if running, counts { count(anyway: false) } }
+    private func count(anyway: Bool) {
+        guard running else { return }
+        guard counts else {
+            seed = nil
+            tell([:])
+            return
+        }
+        let now = apps.seed()
+        guard anyway || now != seed else { return }
+        seed = now
+        let owners = Set(icons.map(\.pid))
+        queue.async { [weak self, apps] in
+            let found = apps.badges(owners)
+            DispatchQueue.main.async { if let self, self.running, self.counts { self.tell(found) } }
+        }
+    }
+    private func tell(_ new: [pid_t: AppBadge]) {
+        guard new != badges else { return }
+        badges = new
+        changed()
+    }
+
     /// Someone who looks at the bar should see the truth, also about an app that changes its icon without a sign.
     func look() {
         news?.patient()
         if Date().timeIntervalSince(last) > 2 { read(Date().timeIntervalSince(lastOfAll) > 30 ? nil : Set(icons.map(\.pid))) }
         copyFromScreen()
+        awake()
     }
     /// Many apps add their icon late, some only once they are signed in. The window server tells about it; these few looks are for when it does not.
     static let looks = [0.5, 1.5, 3, 6, 12, 25, 50]
@@ -145,11 +180,12 @@ final class MenuBarIconsSource: Source {
             // One that came or went moves the others along.
             let others = known.filter { some?.contains($0.pid) == false }
             var places: [String: CGFloat] = [:]
-            if !others.isEmpty, Set((others + found).map(\.id)) != Set(known.map(\.id)) { for icon in others { places[icon.id] = apps.middle(icon) } }
+            let still = others + known.filter { silent.contains($0.pid) } + found
+            if !others.isEmpty, Set(still.map(\.id)) != Set(known.map(\.id)) { for icon in others { places[icon.id] = apps.middle(icon) } }
             let missing = MenuBarArt.missing(found, among: asked)
             DispatchQueue.main.async {
                 guard let self else { return }
-                let answered = (some ?? Set((asked.map(\.pid) + known.map(\.pid)))).subtracting(silent)
+                let answered = (some ?? Set(asked.map(\.pid) + known.map(\.pid))).subtracting(silent)
                 let rest = self.icons.filter { !answered.contains($0.pid) }.map { icon in
                     var icon = icon
                     icon.middle = places[icon.id] ?? icon.middle
@@ -187,6 +223,8 @@ final class MenuBarIconsSource: Source {
             return
         }
         shown = facts
+        let owners = Set(icons.map(\.pid))
+        defer { if Set(icons.map(\.pid)) != owners { count(anyway: true) } }
         icons = found.map { icon in
             var icon = icon
             icon.picture = live.contains(icon.id) && icon.words != nil ? nil : MenuBarArt.picture(of: icon) ?? icon.picture

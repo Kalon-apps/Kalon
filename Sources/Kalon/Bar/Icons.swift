@@ -80,6 +80,34 @@ enum Icons {
             return true
         }
     }
+    /// An icon with a number at its upper right, or a dot without one. The icon gives way a little around it, so that both stay readable.
+    static func badged(_ icon: NSImage, _ text: String?, size: CGFloat, ground: NSColor, ink: NSColor) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: size * 0.56, weight: .bold)
+        let words = NSAttributedString(string: text ?? "", attributes: [.font: font, .foregroundColor: ink])
+        let high = text == nil ? size * 0.44 : size * 0.68
+        let wide = text == nil ? high : max(high, ceil(words.size().width) + size * 0.32)
+        // A number begins past the middle of the icon and may stand out on the right; a dot sits on the corner.
+        let start = text == nil ? icon.size.width - high * 0.7 : icon.size.width * 0.52
+        let over = size * 0.16
+        let whole = NSSize(width: max(icon.size.width, ceil(start + wide)), height: icon.size.height + 2 * over)
+        return NSImage(size: whole, flipped: false) { _ in
+            let pill = NSRect(x: start, y: whole.height - high, width: wide, height: high)
+            func shape(_ grown: CGFloat) -> NSBezierPath {
+                let box = pill.insetBy(dx: -grown, dy: -grown)
+                return NSBezierPath(roundedRect: box, xRadius: box.height / 2, yRadius: box.height / 2)
+            }
+            icon.draw(in: NSRect(origin: NSPoint(x: 0, y: over), size: icon.size))
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            NSColor.black.setFill()
+            shape(size * 0.08).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            ground.setFill()
+            shape(0).fill()
+            let middle = pill.midY - (font.ascender + font.descender) / 2 + font.descender
+            words.draw(at: NSPoint(x: pill.midX - words.size().width / 2, y: middle))
+            return true
+        }
+    }
     /// Twelve points high at the usual icon size of 13.
     static func battery(_ percent: Int, charging: Bool, size: CGFloat = 13, color: NSColor) -> NSImage {
         let scale = size / 13

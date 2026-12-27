@@ -8,7 +8,14 @@ enum MenuBarIconsKind: WidgetKind {
 /// Other apps' menu bar icons, in the bar's own colours. Clicking one opens that app's menu.
 final class MenuBarIconsWidget: Widget {
     private let source = MenuBarIconsSource.shared
-    private struct Item { let icon: MenuBarIcon, picture: NSImage, hint: NSString }
+    private struct Item {
+        let icon: MenuBarIcon, picture: NSImage, hint: NSString, spoken: String
+        init(icon: MenuBarIcon, picture: NSImage, badge: AppBadge?) {
+            (self.icon, self.picture) = (icon, picture)
+            hint = [icon.hint, badge?.spoken].compactMap { $0 }.joined(separator: ", ") as NSString
+            spoken = [icon.name, badge?.spoken].compactMap { $0 }.joined(separator: ", ")
+        }
+    }
     private var items: [Item] = []
     /// Something moved while the pointer was here. It shows when the pointer has gone.
     private var waits = false
@@ -23,8 +30,9 @@ final class MenuBarIconsWidget: Widget {
 
     override func refresh() {
         let hidden = Set((style.option("hide", []) as [Any]).compactMap { $0 as? String })
-        let new = source.icons.filter { !$0.isHidden(by: hidden) }.map {
-            Item(icon: $0, picture: picture($0), hint: $0.hint as NSString)
+        let new = source.icons.filter { !$0.isHidden(by: hidden) }.map { icon in
+            let badge = icon.index == 0 ? source.badges[icon.pid] : nil
+            return Item(icon: icon, picture: badge.map { badged(picture(icon), $0) } ?? picture(icon), badge: badge)
         }
         // The pointer comes to click on what lies there. News that would put another icon under it waits, or the click opens the wrong app.
         waits = pointed && !items.isEmpty && (new.map(\.icon.id) != items.map(\.icon.id) || new.map(length) != items.map(length))
@@ -64,6 +72,10 @@ final class MenuBarIconsWidget: Widget {
         }
         return Icons.tinted(Icons.shape(fitted), color)
     }
+    /// The number at the upper right of the icon, as in the Dock. The icon gives way a little around it, so it stays readable.
+    private func badged(_ icon: NSImage, _ badge: AppBadge) -> NSImage {
+        Icons.badged(icon, badge.text, size: size, ground: style.paint("primary"), ink: style.paint("on_primary"))
+    }
     private func box(_ index: Int) -> NSRect {
         let at = items.prefix(index).map(length).reduce(0, +)
         let long = length(items[index])
@@ -78,7 +90,7 @@ final class MenuBarIconsWidget: Widget {
     }
 
     override var parts: [(name: String, box: NSRect, press: () -> Void)] {
-        source.allowed ? items.indices.map { index in (items[index].icon.name, box(index), { [weak self] in self?.open(index) }) } : []
+        source.allowed ? items.indices.map { index in (items[index].spoken, box(index), { [weak self] in self?.open(index) }) } : []
     }
     override func accessibilityLabel() -> String? { source.allowed ? "Menu bar icons" : "Menu bar icons, need your permission" }
     override func accessibilityPerformPress() -> Bool {

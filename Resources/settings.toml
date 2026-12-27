@@ -927,6 +927,14 @@ type = "switch"
 default = true
 [[setting]]
 in = ["widget.tray"]
+key = "badges"
+words = "notifications count messages badge dock telegram mail"
+name = "Unread numbers"
+help = "The number an app shows in the Dock, also when it is not in the Dock."
+type = "switch"
+default = true
+[[setting]]
+in = ["widget.tray"]
 key = "real_icons"
 words = "copy screen recording permission live"
 name = "Copy the real icons"

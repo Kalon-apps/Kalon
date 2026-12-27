@@ -110,6 +110,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
             config.type(widget) == "clock" && ["format", "vertical_format"].contains { (config.own(widget, $0) as? String ?? "").contains("s") }
         }
         MenuBarIconsSource.shared.peeks = config.own("tray", "real_icons") as? Bool ?? true
+        MenuBarIconsSource.shared.counts = config.own("tray", "badges") as? Bool ?? true
         MusicSource.shared.player = config.player
         MusicSource.shared.follows = Feeders.needs(config).contains { $0 === MusicSource.shared }  // lyrics must notice a jump
         PrivacySource.shared.watchesScreen = config.watchesScreen

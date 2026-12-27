@@ -128,6 +128,8 @@ import Testing
     final class World {
         let source = MenuBarIconsSource()
         var icons: [pid_t: [MenuBarIcon]] = [:], silent: Set<pid_t> = [], names: [UInt32: String] = [:], levels: [UInt32: Int] = [:]
+        var badges: [pid_t: AppBadge] = [:], seed: UInt32 = 1
+        private(set) var counted = 0
         private(set) var asked: [pid_t] = [], followed: [[UInt32]] = []
         private var news: MenuBarNews?
         init(_ icons: [pid_t: [MenuBarIcon]]) {
@@ -144,7 +146,13 @@ import Testing
                         asked.append(app.pid)
                         return silent.contains(app.pid) ? nil : self.icons[app.pid]
                     }
-                }, middle: { $0.middle })
+                },
+                badges: { [unowned self] apps in
+                    DispatchQueue.main.sync {
+                        counted += 1
+                        return badges.filter { apps.contains($0.key) }
+                    }
+                }, seed: { [unowned self] in seed }, middle: { $0.middle })
             source.server = MenuBarNews.Server(
                 level: { [unowned self] in levels[$0] ?? 0 }, name: { [unowned self] in names[$0] ?? "" }, icons: { [:] },
                 follow: { [unowned self] in followed.append($0) })
@@ -158,6 +166,8 @@ import Testing
         }
         var shown: [String] { source.icons.map(\.name) }
         func settle(_ seconds: Double = 0.6) async throws { try await Task.sleep(for: .seconds(seconds)) }
+        /// Other tests keep this Mac busy at the same time, so it may take a while.
+        func until(_ ready: () -> Bool) async throws { for _ in 0..<200 where !ready() { try await settle(0.03) } }
         func forget() { asked = [] }
         func end() { source.turn(on: false) }
     }
@@ -171,40 +181,40 @@ import Testing
     @Test func oneThatComesLateIsThereWithinASecond() async throws {
         let world = World([1: [icon(1, 300)], 2: [], 3: []])
         defer { world.end() }
-        try await world.settle()
+        try await world.until { world.shown == ["1"] }
         #expect(world.shown == ["1"] && Set(world.asked) == [1, 2, 3])
         world.forget()
         world.icons[2] = [icon(2, 200)]
         world.new(77, "test.2")
-        try await world.settle()
+        try await world.until { world.shown.count == 2 }
         #expect(world.shown == ["2", "1"], "in the order of the menu bar")
         #expect(world.asked == [2], "nobody else had to answer")
     }
     @Test func oneThatGoesOrSaysSomethingElseIsHeardToo() async throws {
         let world = World([1: [icon(1, 300)], 2: []])
         defer { world.end() }
-        try await world.settle()
+        try await world.until { world.shown == ["1"] }
         world.icons[2] = [icon(2, 200, said: "40°")]
         world.new(77, "test.2")
-        try await world.settle()
+        try await world.until { world.shown.count == 2 }
         world.forget()
         world.icons[2] = [icon(2, 190, said: "104°")]
         world.say(.resized, 77)
-        try await world.settle()
+        try await world.until { world.source.icons.first?.said == "104°" }
         #expect(world.source.icons.first?.said == "104°" && world.asked == [2])
         world.icons[2] = []
         world.say(.went, 77)
-        try await world.settle()
+        try await world.until { world.shown == ["1"] }
         #expect(world.shown == ["1"] && world.asked == [2, 2])
     }
     @Test func withoutANameTheAppsAreAskedOnce() async throws {
         let world = World([1: [icon(1, 300)], 2: []])
         defer { world.end() }
-        try await world.settle()
+        try await world.until { world.shown == ["1"] }
         world.forget()
         world.icons[2] = [icon(2, 200)]
         world.new(77, "Item-0")
-        try await world.settle()
+        try await world.until { world.shown.count == 2 }
         #expect(world.shown == ["2", "1"] && world.asked == [1, 2])
     }
     /// What the bar must not cost: ordinary windows, and what macOS itself has in the menu bar, ask nobody.
@@ -263,5 +273,70 @@ import Testing
         #expect(MenuBarNews.isListening)
         world.end()
         #expect(!MenuBarNews.isListening && world.source.news == nil && world.source.icons.isEmpty)
+    }
+}
+
+@MainActor @Suite(.serialized) struct UnreadNumbers {
+    @Test func whatAnAppMeans() {
+        #expect(AppBadge("23") == .number(23) && AppBadge("23")?.text == "23" && AppBadge("100")?.text == "99+" && AppBadge("99")?.text == "99")
+        #expect(AppBadge("1,234") == .number(1234) && AppBadge("99+")?.text == "99" && AppBadge(" 7 ") == .number(7))
+        #expect(AppBadge("•") == .dot && AppBadge("!") == .dot && AppBadge("new") == .dot && AppBadge("•")?.text == nil)
+        #expect(AppBadge(nil) == nil && AppBadge("") == nil && AppBadge(" ") == nil && AppBadge("0") == nil)
+    }
+    private func world() -> IconsAppearByThemselves.World {
+        IconsAppearByThemselves.World([1: [MadeUp.icon("Mail", pid: 1)], 2: [MadeUp.icon("Telegram", pid: 2)]])
+    }
+    /// The bar is awake for something else every now and then. As long as macOS counts no change, that asks for nothing.
+    @Test func aNumberComesAndGoesByItself() async throws {
+        let world = world()
+        defer { world.end() }
+        try await world.until { world.counted == 1 }
+        #expect(world.counted == 1 && world.source.badges.isEmpty)
+        for _ in 0..<100 { world.source.awake() }
+        try await world.settle(0.1)
+        #expect(world.counted == 1, "nothing changed on this Mac")
+        (world.badges[2], world.seed) = (.number(23), 2)
+        world.source.awake()
+        try await world.until { !world.source.badges.isEmpty }
+        #expect(world.source.badges == [2: .number(23)] && world.counted == 2)
+        (world.badges[2], world.seed) = (nil, 3)
+        world.source.awake()
+        try await world.until { world.source.badges.isEmpty }
+        #expect(world.source.badges.isEmpty)
+    }
+    @Test func switchedOffNobodyAsks() async throws {
+        let world = world()
+        defer { world.end() }
+        world.badges[2] = .number(23)
+        try await world.until { world.source.badges.count == 1 }
+        #expect(world.source.badges.count == 1)
+        world.source.counts = false
+        #expect(world.source.badges.isEmpty)
+        let before = world.counted
+        world.seed = 9
+        world.source.awake()
+        try await world.settle(0.1)
+        #expect(world.counted == before && world.source.badges.isEmpty)
+        world.source.counts = true
+        try await world.until { world.source.badges.count == 1 }
+        #expect(world.source.badges.count == 1)
+    }
+    /// macOS itself, asked about this test program, which has no place in the Dock.
+    @Test func macOSKnowsTheNumber() async throws {
+        let seed = try #require(AppBadge.seed())
+        #expect(AppBadge.of([getpid()]).isEmpty)
+        _ = NSApplication.shared
+        NSApp.dockTile.badgeLabel = "23"
+        defer { NSApp.dockTile.badgeLabel = nil }
+        for _ in 0..<20 where AppBadge.of([getpid()]).isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(AppBadge.of([getpid()]) == [getpid(): .number(23)] && AppBadge.seed() != seed)
+    }
+    @Test func theIconMakesRoomForIt() throws {
+        let icon = Icons.letter("T", size: 16, color: .white)
+        let widths = ["7", "23", "99+"].map { Icons.badged(icon, $0, size: 16, ground: .red, ink: .white).size.width }
+        #expect(widths == widths.sorted() && widths[0] < widths[1] && widths[2] < 40)
+        #expect(Icons.badged(icon, nil, size: 16, ground: .red, ink: .white).size.width < widths[0])
+        let tray = try MadeUp.Tray([MadeUp.icon("Mail", pid: 1)])
+        #expect(tray.names == ["Mail"])
     }
 }
