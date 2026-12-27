@@ -29,6 +29,7 @@ extension Home {
         #expect(config.inControl.map(\.id) == ["two", "one"], "Kalon's own Wi-Fi comes before an extension of that name")
         #expect(config.list("control", "shortcuts") == ["two", "wifi", "lock", "one"])
         #expect(try home.config("").inControl.isEmpty)
+        #expect(config.files.contains(home.folder.appendingPathComponent("extensions/two/main.lua")), "a changed one starts again")
     }
     @Test func aNameNobodyKnowsIsAProblemAndTheRestStays() throws {
         let config = try buttons(#"["wifi", "gone", "one"]"#)
@@ -90,5 +91,182 @@ extension Home {
         #expect(hosting.inUse == ["control", "one"] && config.inUse == ["control"] && config.hosting([]).inUse == ["control"])
         #expect(TomlEdit.literal(hosting.root) == TomlEdit.literal(config.root))
         #expect(hosting.alone.contains("one"), "it draws its own box")
+    }
+}
+
+/// When the process of an extension that only has a button runs. Each one here says how often it was started.
+@Suite(.serialized) @MainActor struct VisitingExtensions {
+    let home = Home()
+    let feeders = Feeders()
+    init() {
+        #expect(Project.ready)
+        ExtensionFeeder.host = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
+        for id in ["test-visit", "test-visit-too"] {
+            home.add(
+                id, code: """
+                    local data = kalon.load(); data.starts = (data.starts or 0) + 1; kalon.save(data)
+                    local function show(running) kalon.show { text = "start " .. data.starts, running = running } end
+                    kalon.on("go", function() show(true) end)
+                    kalon.on("done", function() show(false) end)
+                    show(false)
+                    """)
+        }
+    }
+    private func leave() {
+        feeders.stop()
+        for id in ["test-visit", "test-visit-too"] {
+            FeedSource.shared.forget(id)
+            try? FileManager.default.removeItem(at: Extension.data(of: id))
+        }
+    }
+    private func said(_ id: String = "test-visit") -> String? { FeedSource.shared.feeds[id]?.text }
+    private func runs(_ id: String = "test-visit") -> Bool {
+        let look = Process(), pipe = Pipe()
+        look.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        look.arguments = ["-f", "kalon-lua.*\(home.folder.lastPathComponent)/extensions/\(id)/main.lua"]
+        look.standardOutput = pipe
+        try! look.run()
+        look.waitUntilExit()
+        return !pipe.fileHandleForReading.readDataToEndOfFile().isEmpty
+    }
+    private let button = "[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"wifi\", \"test-visit\"]\n"
+
+    @Test func itRunsOnlyWhileTheControlCenterMayBeOpen() async throws {
+        defer { leave() }
+        let config = try home.config(button)
+        feeders.use(config)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(!runs() && said() == nil, "at rest there is no process")
+        #expect(feeders.buttons == ["test-visit"] && feeders.visitors == ["test-visit"])
+        feeders.visited = true
+        feeders.use(config)
+        #expect(await wait { said() == "start 1" } && runs())
+        feeders.visited = false
+        feeders.use(config)
+        #expect(await wait { !runs() } && said() == "start 1", "its last word stays, so that its button has something to say at once")
+        // Taken out of the control center too, nothing of it is left.
+        feeders.use(try home.config("[bar]\nright = [\"control\"]\n"))
+        #expect(said() == nil && feeders.buttons.isEmpty)
+    }
+    @Test func inBothPlacesItIsOneProcess() async throws {
+        defer { leave() }
+        let config = try home.config("[bar]\nright = [\"test-visit\"]\n[control]\nshortcuts = [\"test-visit\"]\n")
+        feeders.use(config)
+        #expect(await wait { said() == "start 1" })
+        #expect(feeders.buttons == ["test-visit"] && feeders.visitors.isEmpty)
+        for on in [true, false, true] {
+            feeders.visited = on
+            feeders.use(config)
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(runs() && said() == "start 1")
+    }
+    /// A countdown goes on when the control center closes, and is over when it says so.
+    @Test func oneThatIsBusyGoesOn() async throws {
+        defer { leave() }
+        let config = try home.config("[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"test-visit\", \"test-visit-too\"]\n")
+        feeders.visited = true
+        feeders.use(config)
+        #expect(await wait { said() != nil && said("test-visit-too") != nil })
+        #expect(feeders.busy(config).isEmpty)
+        feeders.send("test-visit", "go", nil)
+        #expect(await wait { feeders.busy(config) == ["test-visit"] })
+        feeders.visited = false
+        feeders.use(config)
+        #expect(await wait { !runs("test-visit-too") } && runs() && said() == "start 1")
+        feeders.send("test-visit", "done", nil)
+        #expect(await wait { feeders.busy(config).isEmpty })
+        feeders.use(config)
+        #expect(await wait { !runs() })
+    }
+    /// One in a bar is nobody's guest, whatever it says.
+    @Test func whatIsInABarIsNoGuest() throws {
+        defer { leave() }
+        FeedSource.shared.accept(Feed(Data(#"{"text":"x","running":true}"#.utf8)), for: "test-visit")
+        #expect(feeders.busy(try home.config(button)) == ["test-visit"])
+        #expect(feeders.busy(try home.config("[bar]\nleft = [\"test-visit\"]\n[control]\nshortcuts = [\"test-visit\"]\n")).isEmpty)
+        #expect(feeders.busy(try home.config("[bar]\nleft = []\n[control]\nshortcuts = []\n")).isEmpty)
+    }
+    /// What it wants to hear about runs with it, and no longer.
+    @Test func itsSourcesRunWithIt() throws {
+        home.add("test-visit", "permissions = [\"system\"]\n")
+        let ext = try #require(Extension.installed("test-visit", home.folder))
+        ext.approve()
+        defer { ext.forgetApproval() }
+        let config = try home.config(button)
+        #expect(feeders.needs(config).isEmpty)
+        feeders.visited = true
+        #expect(feeders.needs(config).contains { $0 === SystemSource.shared })
+        #expect(feeders.wanted(config).last == "test-visit")
+    }
+}
+
+extension UsingTheHomeFolder.TheBarAndTheRecorder {
+    private func inControl(_ more: String = "") throws -> Config {
+        _ = try install()
+        return try home.config("[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"test-recorder\"]\n" + more)
+    }
+    private func forget() { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+
+    /// The red dot comes into the bar for as long as it records, so the extension need not be placed there.
+    @Test func aButtonInTheControlCenterIsEnough() async throws {
+        let config = try inControl()
+        defer { forget() }
+        recorder.told = { _, _ in }
+        // The dot is asked for before it is asked whether anybody can see it.
+        var phases: [String] = []
+        recorder.seen = { [recorder] _ in
+            phases.append(recorder.phase + (recorder.isInSight ? " dot" : ""))
+            return true
+        }
+        #expect(!recorder.isInSight)
+        recorder.obey("screen", config)
+        #expect(await wait { recorder.phase == "recording" } && recorder.isInSight && phases == ["starting dot"])
+        #expect(home.text("asked")?.contains("resolution=original") == true)
+        // Out of the bar it never was in, or into the bar as well: it goes on.
+        recorder.follow(config)
+        recorder.follow(try home.config("[bar]\nright = [\"test-recorder\"]\n[control]\nshortcuts = []\n"))
+        #expect(recorder.phase == "recording")
+        recorder.follow(try home.config("[bar]\nright = []\n[control]\nshortcuts = []\n"))
+        #expect(await wait { recorder.phase == "idle" } && !recorder.isInSight && home.text("heard") == "stop\n")
+    }
+    /// A button is no permission.
+    @Test func aButtonMayNotRecordByItself() async throws {
+        _ = try install("[]")
+        defer { forget() }
+        let config = try home.config("[bar]\nright = []\n[control]\nshortcuts = [\"test-recorder\"]\n")
+        var told: [String] = []
+        recorder.told = { told.append($1) }
+        recorder.obey("screen", config)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(recorder.phase == "idle" && home.text("asked") == nil && told.count == 1)
+        #expect(!Extension.mayRecord("test-recorder"))
+    }
+    /// It says whether it records, and is not asked: only Kalon knows.
+    @Test func theDotIsNotUpToTheExtension() throws {
+        let config = try inControl()
+        defer {
+            forget()
+            FeedSource.shared.forget("test-recorder")
+        }
+        FeedSource.shared.accept(Feed(Data(#"{"text":"0:05","running":true}"#.utf8)), for: "test-recorder")
+        #expect(Feeders().busy(config).isEmpty)
+    }
+    /// The countdown of a screenshot is in sight, and gone before the picture is taken.
+    @Test func aScreenshotShowsOnlyItsCountdown() async throws {
+        let config = try inControl()
+        defer { forget() }
+        recorder.told = { _, _ in }
+        var seen: [Bool] = []
+        for (count, shows) in [("5", true), ("2", true), ("1", false)] {
+            home.write("#!/bin/sh\necho 'count \(count)'\nread line\necho cancelled\n", to: "record")
+            recorder.obey("screen", config, shot: true)
+            #expect(!recorder.isInSight)
+            #expect(await wait { recorder.message["count"] as? Int == Int(count) })
+            seen.append(recorder.isInSight == shows)
+            recorder.obey("stop", config)
+            #expect(await wait { recorder.phase == "idle" })
+        }
+        #expect(seen == [true, true, true])
     }
 }

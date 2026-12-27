@@ -32,6 +32,9 @@ final class Recorder: Source {
     }
     var told: (_ title: String, _ words: String) -> Void = { Notifications.shared.deliver(Note(app: "Kalon", title: $0, body: $1)) }
     private func tell(_ words: String, shot: Bool = false) { told(shot ? "Screenshot" : "Screen recording", words) }
+    /// Whether this belongs in the bar for now, also when its extension is only in the control center: the red dot of a film, and the
+    /// countdown of a screenshot, which is gone before the picture is taken.
+    var isInSight: Bool { phase != "idle" && (kind == "film" || count ?? 0 > 1) }
     /// Where a screenshot is copied to.
     var board = NSPasteboard.general
 
@@ -128,19 +131,20 @@ final class Recorder: Source {
         }
     }
 
-    /// Taken off the bar, or switched off, while it records: with it go the red dot and the way to stop, so it stops.
+    /// Switched off while it records: with it go the red dot and the way to stop, so it stops.
     func follow(_ config: Config) {
         if phase != "idle", indicator(config) == nil { finish() }
     }
     private func indicator(_ config: Config) -> Extension? {
-        config.inUse.filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }
+        (config.inUse.filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) } + config.inControl)
             .first { $0.permissions.contains("recording") && $0.missing == nil }
     }
 
     private func begin(_ what: String, _ config: Config, shot: Bool = false) {
         guard phase == "idle" else { return }
-        // The red dot and the way to stop are an extension's, so without one on a bar nothing is started. A bar that is hidden
-        // or behind a full screen hides the dot with it; macOS shows its own mark for recording then.
+        // The red dot and the way to stop are an extension's, so without one nothing is started. One that is only in the control center
+        // comes into the bar for as long. A bar that is hidden or behind a full screen hides the dot with it; macOS shows its own mark for
+        // recording then.
         guard let ext = indicator(config) else {
             return tell("Switch on Screen Capture first: Kalon Settings, Extensions.", shot: shot)
         }
@@ -153,11 +157,11 @@ final class Recorder: Source {
         if shot { words.append("keep=" + ext.data.path) }
         words.append("thumb=" + ext.data.appendingPathComponent(shot ? "last-shot.png" : "last-film.png").path)
         var more = panels().map { ["without=\($0)"] } ?? []
-        if outside { more.append("announce=outside") } else if !seen(ext.id) { more.append("announce=unseen") }
         willStart()
         (buffer, problem, fix, count, began, self.what) = (Data(), nil, nil, nil, nil, what)
         (kind, coming, data) = (shot ? "shot" : "film", LastShot(), ext.data)
         phase = "starting"
+        if outside { more.append("announce=outside") } else if !seen(ext.id) { more.append("announce=unseen") }
         dots = Set(config.inUse.filter { Extension.installed($0, config.dir)?.permissions.contains("recording") == true })
         Widget.mustShow.formUnion(dots)
         child = Child(

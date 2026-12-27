@@ -23,6 +23,10 @@ extension Feeder {
 final class Feeders {
     static let shared = Feeders()
     private var active: [String: Feeder] = [:]
+    /// The control center is open, or may be again in a moment, so what only has a button there runs too.
+    var visited = false
+    /// The extensions with a button in the control center, and those of them that are in no bar.
+    private(set) var buttons: Set<String> = [], visitors: Set<String> = []
     /// How long after waking they are told: the network takes a moment to come back.
     var afterSleep = 5.0
     private var woke: NSObjectProtocol?
@@ -37,7 +41,7 @@ final class Feeders {
     func use(_ config: Config, restart: Bool = false) {
         var old = active
         active = [:]
-        for widget in config.inUse {
+        for widget in wanted(config) {
             guard let new = Self.feeder(widget, config) else { continue }
             if !restart, let same = old[widget], same.recipe == new.recipe {
                 active[widget] = same
@@ -48,10 +52,26 @@ final class Feeders {
                 new.start()
             }
         }
-        for (widget, gone) in old {
-            gone.stop()
-            FeedSource.shared.forget(widget)
-        }
+        // The button of one that comes back with the control center shows its last word until it says a new one.
+        let before = buttons.union(old.keys)
+        buttons = Set(config.inControl.map(\.id))
+        visitors = Set(visitors(config).map(\.id))
+        old.values.forEach { $0.stop() }
+        before.subtracting(buttons).subtracting(active.keys).forEach(FeedSource.shared.forget)
+    }
+    /// What runs with these settings: what is in a bar, and what only has a button in the control center while that may be open, or while
+    /// it is busy.
+    func wanted(_ config: Config) -> [String] { config.inUse + (visited ? visitors(config).map(\.id) : busy(config)) }
+    /// Those with only a button that are in the middle of something. The bar shows them for as long, so that nothing goes on unseen.
+    func busy(_ config: Config) -> [String] {
+        visitors(config).filter {
+            // Whether the screen is being recorded is Kalon's to say.
+            $0.permissions.contains("recording") ? $0.missing == nil && Recorder.shared.isInSight : FeedSource.shared.feeds[$0.id]?.running == true
+        }.map(\.id)
+    }
+    private func visitors(_ config: Config) -> [Extension] {
+        let inBar = config.inUse
+        return config.inControl.filter { !inBar.contains($0.id) }
     }
     func refresh(_ widget: String) { active[widget]?.refresh() }
     func send(_ widget: String, _ name: String, _ value: SentValue?) {
@@ -62,9 +82,9 @@ final class Feeders {
         }
     }
     func heard(_ source: Source) { active.values.forEach { $0.heard(source) } }
-    /// What the extensions in the bar may hear about, so that it runs.
-    static func needs(_ config: Config) -> [Source] {
-        config.inUse.filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }.filter { $0.missing == nil }.flatMap(
+    /// What the extensions that run may hear about, so that it runs too.
+    func needs(_ config: Config) -> [Source] {
+        wanted(config).filter { config.type($0) == "extension" }.compactMap { Extension.installed($0, config.dir) }.filter { $0.missing == nil }.flatMap(
             \.permissions
         ).compactMap { ExtensionFeeder.sources[$0] }
     }

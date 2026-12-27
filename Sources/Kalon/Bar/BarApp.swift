@@ -6,7 +6,8 @@ final class BarApp: NSObject, NSApplicationDelegate {
     let file: SettingsFile, panels = PanelClient(), themer = Themer(), wallpapers = WallpaperTurn(), shelf = NotchShelf(), trail = LoadTrail()
     var bars: [Bar] = []
     private(set) var problem: String?
-    private(set) var config: Config, theme: Theme
+    private(set) var theme: Theme
+    var config: Config
     private var watch: FileWatch?, signals: [DispatchSourceSignal] = [], hidden = OutOfSight(), shown = Data(), permission: PermissionWait?
 
     init(file: URL) {
@@ -23,6 +24,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
             self?.bars.forEach { $0.refresh(source) }
             PopUps.shared.heard(source)
             Feeders.shared.heard(source)
+            if source === Recorder.shared { self?.host() }
             if source === NoteSource.shared { self?.panels.notes() }
             if source === WorkspaceSource.shared { self?.makeWay() }
             if source === HeldFiles.shared {
@@ -31,7 +33,11 @@ final class BarApp: NSObject, NSApplicationDelegate {
             }
         }
         Notifications.shared.show = { [weak self] in self?.panels.toast($0) }
-        FeedSource.shared.heard = { [weak self] in self?.panels.feed($0, $1) }
+        FeedSource.shared.heard = { [weak self] widget, feed in
+            guard let self else { return }
+            panels.feed(widget, feed)
+            if Feeders.shared.visitors.contains(widget), feed.running != guests.contains(widget) { host() }
+        }
         reload()
         watchGalene()
         if !Rehearsal.quiet {
@@ -114,7 +120,6 @@ final class BarApp: NSObject, NSApplicationDelegate {
         MenuBarIconsSource.shared.hidden = Set((config.own("tray", "hide") as? [Any] ?? []).compactMap { $0 as? String })
         MenuBarIconsSource.shared.counts = config.own("tray", "badges") as? Bool ?? true
         MusicSource.shared.player = config.player
-        MusicSource.shared.follows = Feeders.needs(config).contains { $0 === MusicSource.shared }  // lyrics must notice a jump
         PrivacySource.shared.watchesScreen = config.watchesScreen
         if ["match_colors", "match_shape"].contains(where: { config.root.get(["launcher", $0]) as? Bool == true }), !Rehearsal.quiet {
             let theme = theme
@@ -122,6 +127,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
             DispatchQueue.global(qos: .utility).async { Launcher.paint(theme, config) }
         }
 
+        welcome(Feeders.shared.busy(config))
         showBars()
         PopUps.shared.use(config, theme)
         Notifications.shared.use(config)
@@ -139,11 +145,37 @@ final class BarApp: NSObject, NSApplicationDelegate {
             config.flag("bar", "wm_room"), bars: Bar.room(bars), gap: Double(config.num("bar", "wm_gap")),
             notch: Double(NSScreen.screens.first?.safeAreaInsets.top ?? 0))
     }
+    /// Extensions that only have a button in the control center and are in the middle of something. The bar shows them for as long.
+    private var guests: [String] = []
+    private func welcome(_ new: [String]) {
+        Widget.mustShow.subtract(guests)
+        Widget.mustShow.formUnion(new)
+        guests = new
+        for name in new where FeedSource.shared.feeds[name] == nil {  // it only just starts, and its place shall be in sight already
+            Extension.installed(name, config.dir).map { FeedSource.shared.accept(Feed(icon: $0.icon), for: name) }
+        }
+    }
+    func host() {
+        let now = Feeders.shared.busy(config)
+        guard now != guests else { return }
+        welcome(now)
+        showBars()
+        listen()
+        Feeders.shared.use(config)
+    }
+    /// The control center opens, or its program ended. What only has a button there comes and goes with it.
+    func visit(_ on: Bool) {
+        guard on != Feeders.shared.visited else { return }
+        Feeders.shared.visited = on
+        guard !Feeders.shared.visitors.isEmpty else { return }
+        listen()
+        Feeders.shared.use(config)
+    }
     /// In their own colours, or in those being tried on.
     private func showBars() {
         hidden.forget(allBut: config.barsOn.map(\.name))
         var old = bars
-        bars = Bar.all(config, panels.preview.theme ?? theme, problem: problem, on: NSScreen.screens, hidden: hidden.names, after: &old)
+        bars = Bar.all(config.hosting(guests), panels.preview.theme ?? theme, problem: problem, on: NSScreen.screens, hidden: hidden.names, after: &old)
         for bar in bars where !isInSight(bar) { bar.panel.orderOut(nil) }
         old.forEach { $0.remove() }
     }
@@ -186,8 +218,10 @@ final class BarApp: NSObject, NSApplicationDelegate {
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
     private func listen() {
+        let extensions = Feeders.shared.needs(config)
+        MusicSource.shared.follows = extensions.contains { $0 === MusicSource.shared }  // lyrics must notice a jump
         let needed =
-            config.inUse.flatMap { WidgetKinds.find(config.type($0)).needs($0, config) } + PopUps.shared.needs + Feeders.needs(config)
+            config.inUse.flatMap { WidgetKinds.find(config.type($0)).needs($0, config) } + PopUps.shared.needs + extensions
             + (LidSource.shared.on ? [BatterySource.shared] : []) + (WorkspaceSource.shared.tellsWhatIsCovered ? [WorkspaceSource.shared] : [])
         for source in running where !needed.contains(where: { $0 === source }) { source.turn(on: false) }
         running = needed
@@ -315,7 +349,10 @@ extension BarApp: Bridge {
             .shotScreen, .shotRegion, .shotWindow, .shotOpen, .shotShow, .shotCopy:
             Recorder.shared.willStart = { [weak self] in self?.panels.close() }
             Recorder.shared.panels = { [weak self] in self?.panels.id }
-            Recorder.shared.seen = { [weak self] name in self.map { $0.bars.filter($0.isInSight).contains { $0.shows(name) } } ?? true }
+            Recorder.shared.seen = { [weak self] name in
+                self?.host()
+                return self.map { $0.bars.filter($0.isInSight).contains { $0.shows(name) } } ?? true
+            }
             let shot = order.rawValue.hasPrefix("shot")
             Recorder.shared.obey(order.rawValue.dropFirst(shot ? "shot".count : "record".count).lowercased(), config, shot: shot)
         case .lid:

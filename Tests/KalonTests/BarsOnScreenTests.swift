@@ -211,7 +211,8 @@ import Testing
 /// Two bars with the same widget: what is clicked at one happens at that one.
 @MainActor @Suite(.serialized) final class MenusOfTheClickedBar {
     private let home = Home("[bar]\nleft = [\"clock\"]\ncenter = []\nright = []\n[bars.side]\nposition = \"left\"\nleft = [\"clock\", \"music\"]\n")
-    private let config: Config, bars: [Bar]
+    private let config: Config
+    private var bars: [Bar]
     init() throws {
         Rehearsal.unseen = true
         config = try home.config(home.text()!)
@@ -264,6 +265,35 @@ import Testing
         }
         panels.openMenu(of: icon, from: bars[1].widgets[0], box: .zero)
         #expect(!panels.isOpen)
+    }
+    /// An extension that only has a button in the control center, while it is in the middle of something.
+    @Test func aGuestComesAndGoes() throws {
+        defer {
+            leave()
+            Feeders.shared.stop()
+            FeedSource.shared.forget("test-guest")
+        }
+        home.add("test-guest")
+        let text = home.text()! + "[control]\nshortcuts = [\"test-guest\"]\n"
+        home.write(text)
+        let app = BarApp.shared!
+        app.config = try home.config(text)
+        func places() -> [String] { app.bars.map { "\($0.name): " + $0.widgets.map(\.name).joined(separator: " ") } }
+        func say(_ json: String) {
+            FeedSource.shared.accept(Feed(Data(json.utf8)), for: "test-guest")
+            app.host()
+        }
+        let before = app.bars[0].panel
+        say(#"{"text":"ready"}"#)
+        #expect(places() == ["main: clock", "side: clock music"])
+        say(#"{"text":"4:59","running":true}"#)
+        bars = app.bars
+        #expect(places() == ["main: clock test-guest", "side: clock music"] && app.bars[0].panel === before, "the same window")
+        #expect(app.bars[0].shows("test-guest") && Widget.mustShow.contains("test-guest"), "it stays when the bar is full")
+        say(#"{"text":"done"}"#)
+        bars = app.bars
+        #expect(places() == ["main: clock", "side: clock music"] && !Widget.mustShow.contains("test-guest"))
+        #expect(home.text() == text, "the settings know nothing of it")
     }
     /// "Open calendar" in the menu of the clock at the side: its menu is closed by then, and the main bar has a clock as well.
     @Test func whatAMenuOpensStaysAtItsBar() async throws {

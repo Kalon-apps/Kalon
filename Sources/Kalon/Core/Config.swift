@@ -122,7 +122,7 @@ struct Config {
 
     /// Every file that decides what the bar shows, besides the settings themselves.
     var files: [URL] {
-        let used = Set(inUse).filter { type($0) == "extension" }.sorted().map { dir.appendingPathComponent("extensions/\($0)") }
+        let used = Set(inUse.filter { type($0) == "extension" } + inControl.map(\.id)).sorted().map { dir.appendingPathComponent("extensions/\($0)") }
         return [Theme.file(self), lookFile] + used.flatMap { [$0.appendingPathComponent("extension.toml"), $0.appendingPathComponent("main.lua")] }
     }
 
