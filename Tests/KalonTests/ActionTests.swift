@@ -8,13 +8,18 @@ final class Notebook: Bridge {
     var said: [String] = []
     /// The widgets that panels were opened for.
     var asked: [String] = []
+    /// What went with the messages to extensions.
+    var values: [SentValue?] = []
     func openPanel(_ kind: String, from _: NSView?, widget: String?) {
         said.append("panel \(kind)")
         if let widget { asked.append(widget) }
     }
     func openMenu(of app: String) { said.append("menu \(app)") }
     func openSettings(_ page: String) { said.append("settings \(page)") }
-    func send(_ message: String, _ value: SentValue?, to widget: String) { said.append("send \(message) to \(widget)") }
+    func send(_ message: String, _ value: SentValue?, to widget: String) {
+        said.append("send \(message) to \(widget)")
+        values.append(value)
+    }
     func change(_ change: BarChange) { said.append("change \(change.words)") }
     func runCommand(_ command: String, for widget: String?) { said.append("run \(command)") }
     func note(_ act: NoteAct, _: String?) { said.append("note \(act)") }

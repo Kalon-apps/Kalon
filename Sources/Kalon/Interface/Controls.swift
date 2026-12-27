@@ -99,25 +99,33 @@ struct Slide: View {
     }
 }
 
-/// Something that is on or off. It shows what was asked for from the moment of the press, and then what the Mac says it is:
-/// a radio takes a second, and a switch that waits for it feels broken. Nothing heard for a while means that it did not work.
-struct Prompt<Content: View>: View {
+/// Something that is on or off, or one of a few. It shows what was asked for from the moment of the press, and then what the Mac says
+/// it is: a radio takes a second, and a switch that waits for it feels broken. Nothing heard for a while means that it did not work.
+struct Prompt<Value: Equatable, Content: View>: View {
     static var patience: Double { 2.5 }
-    let on: Bool, action: () -> Void
-    @ViewBuilder let content: (_ on: Bool, _ press: @escaping () -> Void) -> Content
-    @State private var asked: Bool?
+    let now: Value, action: (Value) -> Void
+    @ViewBuilder let content: (_ now: Value, _ ask: @escaping (Value) -> Void) -> Content
+    @State private var asked: Value?
     @State private var presses = 0
+    init(now: Value, action: @escaping (Value) -> Void, @ViewBuilder content: @escaping (_ now: Value, _ ask: @escaping (Value) -> Void) -> Content) {
+        (self.now, self.action, self.content) = (now, action, content)
+    }
     var body: some View {
-        content(asked ?? on) {
-            asked = !(asked ?? on)
+        content(asked ?? now) {
+            asked = $0
             presses += 1
-            action()
+            action($0)
         }
-        .onChange(of: on) { if on == asked { asked = nil } }
+        .onChange(of: now) { if now == asked { asked = nil } }
         .task(id: presses) {
             guard presses > 0, (try? await Task.sleep(for: .seconds(Self.patience))) != nil else { return }
             asked = nil
         }
+    }
+}
+extension Prompt where Value == Bool {
+    init(on: Bool, action: @escaping () -> Void, @ViewBuilder content: @escaping (_ on: Bool, _ press: @escaping () -> Void) -> Content) {
+        self.init(now: on, action: { _ in action() }) { on, ask in content(on) { ask(!on) } }
     }
 }
 struct Switch: View {

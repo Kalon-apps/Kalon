@@ -81,6 +81,21 @@ enum FeedPanel: PanelKind {
                         Actions.perform(action, by: origin, widget: widget, value: (row["choice"] as? String).map { .text($0) })
                     }
                 }
+            case "choice" where !FeedChoice.items(row).isEmpty:
+                HStack(spacing: 9) {
+                    if !text.isEmpty {
+                        if let icon = row["icon"] as? String { Picture(name: icon, widget: widget).frame(width: 20) }
+                        Text(text).lineLimit(1)
+                        Spacer(minLength: 6)
+                    }
+                    FeedChoice(text: text, items: FeedChoice.items(row), value: row["value"] as? String ?? "") {
+                        Actions.perform(action, by: origin, widget: widget, value: .text($0))
+                    }
+                }
+            case "picture":
+                if let file = FeedPicture.File(row["name"] as? String ?? "", of: widget) {
+                    FeedPicture(file: file, text: text, press: action.isEmpty ? nil : { Actions.perform(action, by: origin, widget: widget) })
+                }
             case "note":
                 Text(text).font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(centered ? .center : .leading).frame(maxWidth: .infinity, alignment: centered ? .center : .leading)

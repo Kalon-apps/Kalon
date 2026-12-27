@@ -66,10 +66,14 @@ function json.read(s) local ok, t = pcall(json.decode, s or ""); return ok and t
 local timers, handlers = {}, {}
 kalon = { version = 1, json = json, settings = json.decode(os.getenv("KALON_SETTINGS") or "{}") }
 
---- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"note"|"button"|"check"|"switch"|"input"|"progress"|"slider", ...} } }
+--- Shows this in the bar: { text=, icon=, color=, panel={ {type="text"|"note"|"button"|"check"|"switch"|"choice"|"picture"|"input"|"progress"|"slider", ...} } }
 --- seconds= is how long the text will be there: one too long for the bar glides to its end in that time. wave=true shows dancing bars
 --- in place of the text on a bar at the side of the screen, and wave=false bars that stand still.
 --- click="..." is what a click on the widget does for now, instead of opening the panel: a name as for a button.
+--- A "choice" is one of a few: { items={ {text=, icon=, choice=}, ... }, value=CHOICE, action= }. Without a text= of its own it fills the
+--- width, as tabs do. A press sends the choice with the action, five items at most.
+--- A "picture" is a PNG from the extension's own data folder: { name="last.png", text= what VoiceOver says, action= }. Without an action
+--- it is no button. Show the panel again when the file has changed.
 --- A "text" or "note" with align="center" stands in the middle. A "progress" can have a detail= in place of its percent, and a color=.
 function kalon.show(t) io.stdout:write(json.encode(t), "\n"); io.stdout:flush() end
 --- Runs f now, then every so many seconds.
