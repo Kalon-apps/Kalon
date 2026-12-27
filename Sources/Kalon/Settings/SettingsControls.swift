@@ -124,6 +124,8 @@ private struct SettingLine: View, Equatable {
             Entry(value: (v as? [Any] ?? []).compactMap { $0 as? String }.joined(separator: ", "), width: 260) { t in
                 put(t.isEmpty ? nil : t.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } as [Any])
             }
+        case "numbers":
+            Entry(value: (v as? [Any] ?? []).compactMap { ($0 as? Double).map(TomlEdit.literal) }.joined(separator: ", "), width: 150) { put(s.numbers($0)) }
         case "screens": ScreensControl(value: v, put: put)
         case "folder": FolderControl(value: v as? String ?? "") { put($0) }
         case "shown": ShownControl(hidden: (v as? [Any] ?? []).compactMap { $0 as? String }) { put($0.isEmpty ? nil : $0 as [Any]) }

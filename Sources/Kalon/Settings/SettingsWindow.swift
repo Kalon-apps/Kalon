@@ -29,6 +29,9 @@ struct Page: Identifiable {
             id: "desktops", name: "Desktops", icon: "macwindow.on.rectangle", about: "Your whole desktop under a name, to switch to with a click.",
             words: "save desktop profile theme preset wallpaper colours bar launcher file manager switch rename"),
         Page(
+            id: "zoom", name: "Zoom", icon: "plus.magnifyingglass", about: "Makes the whole screen larger around the pointer, step by step.",
+            words: "magnify magnifier enlarge larger screen accessibility shortcut keys"),
+        Page(
             id: "about", name: "About", icon: OwnPicture.word, about: "What Kalon is, and whose work is in it.",
             words: "kalon version build licence license credits thanks icon picture"),
     ]
@@ -96,6 +99,7 @@ struct SettingsWindow: View {
                     case "extensions": scroll { ExtensionsPage(m: m) }.id(m.addOn)
                     case "launcher": scroll { LauncherPage(m: m) }.id(m.launcherPart)
                     case "desktops": scroll { DesktopsPage(m: m) }
+                    case "zoom": scroll { ZoomPage(m: m) }
                     case "about": scroll { AboutPage(eink: m.config.flag("theme", "eink"), skin: Skin.version) }
                     default: if let widget = m.widget { scroll { WidgetPage(m: m, pick: widget) }.id(widget) } else { scroll { BarPage(m: m) } }
                     }
