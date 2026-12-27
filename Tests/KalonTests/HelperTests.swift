@@ -193,6 +193,20 @@ private func running(_ mark: String) -> Int {
         ) { $0.send("go", 0.5) }
         #expect(heard?.text == "got 0.5")
     }
+    /// A program an extension runs has its input from nowhere, or one that reads it would take the presses that come meanwhile.
+    @Test(arguments: ["commands", "network"])
+    func aPressIsNotTakenByAProgramThatRuns(permission: String) async {
+        let code = """
+            kalon.on('ask', function() kalon.show { text = 'asking' }; kalon.run('sleep 0.3; read line; echo') end)
+            kalon.on('go', function() kalon.show { text = 'heard' } end)
+            kalon.show { text = 'ready' }
+            """
+        let heard = await show(code, permissions: [permission], until: { $0.text == "heard" }) { feeder in
+            feeder.send("ask", nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { feeder.send("go", nil) }
+        }
+        #expect(heard?.text == "heard")
+    }
     @Test func aTimerMadeInATimerFires() async {
         #expect(await show("kalon.after(0.1, function() kalon.after(0.1, function() kalon.show { text = 'inner' } end) end)")?.text == "inner")
     }
