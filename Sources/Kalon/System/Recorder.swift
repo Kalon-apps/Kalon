@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 
 /// Starts and stops `kalon-record`, the program that records the screen, and knows how far it is. It is a program of its own,
 /// so nothing of recording is in the bar, and it is the bar that starts it, so macOS always asks for Kalon.
@@ -9,6 +10,8 @@ final class Recorder: Source {
     private(set) var phase = "idle"
     private(set) var last: URL?
     private var count: Int?, began: Date?, problem: String?
+    /// What is recorded, and what opens the place where a problem can be put right.
+    private var what = "", fix: String?, microphone: [AudioListener] = []
     private var child: Child?, buffer = Data(), shrinking = false
     /// The widgets with the red dot, which no crowded bar may leave out while this runs.
     private var dots: Set<String> = []
@@ -33,8 +36,18 @@ final class Recorder: Source {
         if let began { message["seconds"] = max(0, Date().timeIntervalSince(began)) }
         if let last { message["file"] = last.lastPathComponent }
         if let problem { message["problem"] = problem }
+        if let fix { message["fix"] = fix }
+        if !what.isEmpty { message["what"] = what }
+        message["microphone"] = Self.microphoneName
         return message
     }
+
+    private static let chosen = AudioObject.Property(kAudioHardwarePropertyDefaultInputDevice)
+    private static var microphoneName: String? {
+        AudioObject.system.get(chosen, like: AudioObjectID(0)).flatMap { AudioObject(id: $0).text(.init(kAudioObjectPropertyName)) }
+    }
+    override func start() { microphone = [AudioObject.system.listen(Self.chosen) { [weak self] in self?.changed() }] }
+    override func stop() { microphone = [] }
 
     /// "screen", "region", "window", "toggle", "stop", "open", "show", "copy" or "shrink".
     func obey(_ word: String, _ config: Config) {
@@ -87,7 +100,7 @@ final class Recorder: Source {
         var more = panels().map { ["without=\($0)"] } ?? []
         if outside { more.append("announce=outside") } else if !seen(ext.id) { more.append("announce=unseen") }
         willStart()
-        (buffer, problem, count, began) = (Data(), nil, nil, nil)
+        (buffer, problem, fix, count, began, self.what) = (Data(), nil, nil, nil, nil, what)
         phase = "starting"
         dots = Set(config.inUse.filter { Extension.installed($0, config.dir)?.permissions.contains("recording") == true })
         Widget.mustShow.formUnion(dots)
@@ -115,6 +128,9 @@ final class Recorder: Source {
             switch parts.first {
             case "count": count = Int(rest)
             case "recording": (phase, began, count) = ("recording", Date(), nil)
+            case "fix":
+                fix = rest
+                continue
             case "saved":
                 last = URL(fileURLWithPath: rest)
                 told("Saved \(last!.lastPathComponent) in \((last!.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath).")

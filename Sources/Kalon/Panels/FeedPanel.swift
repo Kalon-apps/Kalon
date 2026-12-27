@@ -66,18 +66,20 @@ enum FeedPanel: PanelKind {
                         action.replacingOccurrences(of: "{value}", with: String(format: "%.2f", $0)), by: origin, widget: widget, value: .number($0))
                 }
             case "input": Input(hint: text) { Actions.perform(action, by: origin, widget: widget, value: .text($0)) }
-            case "choice":
-                if !text.isEmpty { Text(text) }
-                Segments(options: row["options"] as? [String] ?? [], value: row["value"] as? String ?? "") {
-                    Actions.perform(action, by: origin, widget: widget, value: .text($0))
-                }
+            case "buttons": Buttons(items: row["items"] as? [Table] ?? [], small: row["small"] as? Bool == true) { Actions.perform($0, by: origin, widget: widget) }
             case "check": Check(text: text, on: given != 0) { Actions.perform(action, by: origin, widget: widget) }
             case "switch":
                 HStack(spacing: 9) {
-                    Text(text)
+                    if let icon = row["icon"] as? String { Picture(name: icon, widget: widget).frame(width: 20) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(text)
+                        if let note = row["note"] as? String { Text(note).font(face(11)).foregroundStyle(ink("on_surface_variant")).lineLimit(1) }
+                    }
                     Spacer(minLength: 6)
                     Text(row["detail"] as? String ?? "").foregroundStyle(ink("on_surface_variant"))
-                    Switch(on: given != 0, label: text) { Actions.perform(action, by: origin, widget: widget) }
+                    Switch(on: given != 0, label: text) {
+                        Actions.perform(action, by: origin, widget: widget, value: (row["choice"] as? String).map { .text($0) })
+                    }
                 }
             case "note":
                 Text(text).font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
@@ -103,6 +105,27 @@ enum FeedPanel: PanelKind {
                 Image(nsImage: own).renderingMode(.template).resizable().scaledToFit().frame(width: 16, height: 16)
             } else {
                 Symbol(name: name, size: 13)
+            }
+        }
+    }
+    /// Several side by side: an icon over its name, or small ones with the name only as a hint.
+    private struct Buttons: View {
+        let items: [Table], small: Bool, press: (String) -> Void
+        var body: some View {
+            HStack(spacing: small ? 6 : 8) {
+                ForEach(Array(items.prefix(5).enumerated()), id: \.offset) { _, item in
+                    let text = item["text"] as? String ?? "", color = item["color"] as? String
+                    Button {
+                        press(item["action"] as? String ?? "")
+                    } label: {
+                        VStack(spacing: 6) {
+                            Symbol(name: item["icon"] as? String ?? "circle", size: small ? 13 : 19)
+                            if !small { Text(text).font(face(11, .medium)).lineLimit(1) }
+                        }.frame(maxWidth: .infinity).frame(height: small ? 30 : 60)
+                            .foregroundStyle(ink(color == nil ? "on_surface" : "surface"))
+                            .background(ink(color ?? "on_surface/0.08"), in: RoundedRectangle(cornerRadius: small ? 8 : 12)).contentShape(Rectangle())
+                    }.buttonStyle(Pressed()).help(text).accessibilityLabel(text)
+                }
             }
         }
     }

@@ -15,6 +15,7 @@ import Testing
             """
             #!/bin/sh
             echo "$@" > '\(home.folder.path)/asked'
+            echo 'fix microphone.access'
             echo 'count 2'
             echo 'recording /tmp/a b.mov'
             while read line; do echo "$line" >> '\(home.folder.path)/heard'; [ "$line" = stop ] && break; done
@@ -43,6 +44,7 @@ import Testing
         let asked = try #require(home.text("asked"))
         #expect(asked.hasPrefix("screen ") && asked.contains("resolution=720p") && asked.contains("pointer=true") && asked.contains("remember="))
         #expect(recorder.message["phase"] as? String == "recording" && recorder.message["file"] == nil)
+        #expect(recorder.message["what"] as? String == "screen" && recorder.message["fix"] as? String == "microphone.access")
         #expect(Widget.mustShow == ["test-recorder"])
         #expect((recorder.message["seconds"] as? Double ?? -1) >= 0)
         recorder.obey("window", config)  // one at a time
@@ -169,6 +171,9 @@ import Testing
         #expect(feed.click == "record.stop")
         #expect(Feed(Data(#"{"text":"x","click":"link.https://a.example"}"#.utf8), links: false).click == nil)
         #expect(Feed(Data(#"{"text":"x","click":""}"#.utf8)).click == nil)
+        let row = #"{"panel":[{"type":"buttons","items":[{"text":"a","action":"link.https://a.example"},{"text":"b","action":"record.stop"}]}]}"#
+        func items(_ links: Bool) -> Int? { (Feed(Data(row.utf8), links: links).panel.first?["items"] as? [Table])?.count }
+        #expect(items(false) == 1 && items(true) == 2, "a link among several buttons needs the internet too")
     }
     @Test func theyAreActionsWithNames() {
         for name in ["record.screen", "record.region", "record.window", "record.toggle", "record.stop"] {
@@ -181,13 +186,13 @@ import Testing
 
 /// The extension from the store, run as it is, with what the bar would tell it.
 @Suite(.serialized) struct TheRecorderInTheBar {
-    private func shown(_ told: [String]) throws -> [Feed] {
+    static func shown(_ told: [String], sound: String = "both") throws -> [Feed] {
         _ = Project.ready
         let process = Process()
         let output = Pipe(), input = Pipe()
         process.executableURL = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
         process.arguments = [Project.store.appendingPathComponent("extensions/recorder/main.lua").path]
-        process.environment = ["KALON_SETTINGS": #"{"sound":"both"}"#]
+        process.environment = ["KALON_SETTINGS": "{\"sound\":\"\(sound)\"}"]
         process.standardOutput = output
         process.standardInput = input
         try process.run()
@@ -197,27 +202,35 @@ import Testing
         process.waitUntilExit()
         return all.split(separator: 10).map { Feed(Data($0)) }
     }
-    private func actions(_ feed: Feed) -> [String] { feed.panel.compactMap { $0["action"] as? String } }
+    private func actions(_ feed: Feed) -> [String] { feed.panel.flatMap { [$0] + ($0["items"] as? [Table] ?? []) }.compactMap { $0["action"] as? String } }
 
     @Test func theButtonTheRedDotAndWhatComesAfter() throws {
-        let rest = try #require(try shown([]).last)
+        let rest = try #require(try Self.shown([]).last)
         #expect(rest.icon == "record.circle" && rest.text.isEmpty && rest.click == nil)
-        #expect(actions(rest) == ["setting.sound", "record.screen", "record.region", "record.window"])
-        // What is recorded is chosen where the recording begins.
-        let sound = try #require(rest.panel.first)
-        #expect(sound["type"] as? String == "choice" && sound["value"] as? String == "both")
-        #expect(sound["options"] as? [String] == ["none", "Mac", "microphone", "both"])
-        let running = try #require(try shown([#"{"phase":"recording","seconds":65}"#]).last)
+        #expect(actions(rest) == ["record.screen", "record.window", "record.region", "setting.sound", "setting.sound"])
+        #expect(rest.panel.first?["type"] as? String == "buttons", "what begins a recording comes first")
+        let running = try #require(try Self.shown([#"{"phase":"recording","seconds":65,"what":"window"}"#]).last)
         #expect(running.icon == "record.circle.fill" && running.color == "error" && running.text == "1:05")
         // A click on the red dot shows the panel, so that a recording never ends by accident.
         #expect(running.click == nil && actions(running) == ["record.stop"])
-        #expect(running.panel.contains { $0["text"] as? String == "Sound" && $0["detail"] as? String == "Mac and microphone" })
-        let counting = try #require(try shown([#"{"phase":"starting","count":3}"#]).last)
+        #expect(running.panel.contains { $0["text"] as? String == "Sound" && $0["detail"] as? String == "System sound and microphone" })
+        #expect(running.panel.contains { $0["text"] as? String == "Picture" && $0["detail"] as? String == "Window" })
+        let counting = try #require(try Self.shown([#"{"phase":"starting","count":3}"#]).last)
         #expect(counting.text == "3" && counting.click == "record.stop")
-        let done = try #require(try shown([#"{"phase":"recording","seconds":1}"#, #"{"phase":"idle","file":"a.mov"}"#]).last)
+        let done = try #require(try Self.shown([#"{"phase":"recording","seconds":1}"#, #"{"phase":"idle","file":"a.mov"}"#]).last)
         #expect(done.click == nil && done.color == nil && done.text.isEmpty)
-        #expect(actions(done) == ["setting.sound", "record.screen", "record.region", "record.window", "record.open", "record.show", "record.copy", "record.shrink"])
-        let wrong = try #require(try shown([#"{"phase":"idle","problem":"Allow Kalon first."}"#]).last)
-        #expect(wrong.panel.contains { $0["text"] as? String == "Allow Kalon first." })
+        #expect(actions(done).prefix(3) == actions(rest).prefix(3) && actions(done).suffix(4) == ["record.open", "record.show", "record.copy", "record.shrink"])
+        let wrong = try #require(try Self.shown([#"{"phase":"idle","problem":"Allow Kalon first."}"#]).last)
+        #expect(wrong.panel.contains { $0["text"] as? String == "Allow Kalon first." } && !actions(wrong).contains("microphone.access"))
+        let refused = try #require(try Self.shown([#"{"phase":"idle","problem":"No.","fix":"microphone.access"}"#]).last)
+        #expect(actions(refused).contains("microphone.access"))
+    }
+    /// One setting behind two switches: each says what the sound would be after a press.
+    @Test(arguments: [("none", "microphone", "Mac"), ("Mac", "both", "none"), ("microphone", "none", "both"), ("both", "Mac", "microphone")])
+    func theTwoSwitches(_ sound: String, _ microphone: String, _ mac: String) throws {
+        let rows = try #require(try Self.shown([#"{"phase":"idle","microphone":"Desk Mic"}"#], sound: sound).last).panel.filter { $0["type"] as? String == "switch" }
+        #expect(rows.map { $0["text"] as? String } == ["Microphone", "System Sound"] && rows.map { $0["choice"] as? String } == [microphone, mac])
+        #expect(rows.map { ($0["value"] as? Double ?? 0) > 0 } == [["microphone", "both"].contains(sound), ["Mac", "both"].contains(sound)])
+        #expect(rows.first?["note"] as? String == "Desk Mic")
     }
 }

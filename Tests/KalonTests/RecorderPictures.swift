@@ -26,17 +26,15 @@ import Testing
             ("rest", #"{"icon":"record.circle","panel":[]}"#),
             ("recording", #"{"icon":"record.circle.fill","color":"error","text":"1:05"}"#),
         ]
-        func button(_ text: String, _ word: String) -> [String: Any] { ["type": "button", "text": text, "action": "record." + word] }
-        let sound: [String: Any] = [
-            "type": "choice", "text": "Sound", "options": ["none", "Mac", "microphone", "both"], "value": "both", "action": "setting.sound",
+        // What the extension itself says.
+        func panel(_ told: String) throws -> [[String: Any]] { try #require(try TheRecorderInTheBar.shown([told]).last).panel }
+        let microphone = #""microphone":"MacBook Pro Microphone""#
+        let menus = [
+            ("rest", try panel("{\"phase\":\"idle\",\(microphone)}")),
+            ("done", try panel("{\"phase\":\"idle\",\(microphone),\"file\":\"Recording 2026-12-25 at 02.40.11.mov\"}")),
+            ("refused", try panel("{\"phase\":\"idle\",\(microphone),\"problem\":\"Allow Kalon to use the microphone in System Settings.\",\"fix\":\"microphone.access\"}")),
+            ("recording", try panel(#"{"phase":"recording","seconds":65,"what":"screen"}"#)),
         ]
-        let start = [sound, button("Full screen", "screen"), button("Region", "region"), button("Window", "window")]
-        var done: [[String: Any]] = start
-        done.append(["type": "text", "text": "Last recording", "strong": true, "icon": "film"])
-        done.append(["type": "note", "text": "Recording 2026-12-25 at 02.40.11.mov"])
-        done += [button("Open", "open"), button("Show in folder", "show"), button("Copy", "copy"), button("Make smaller", "shrink")]
-        let running: [[String: Any]] = [["type": "text", "text": "Recording", "detail": "1:05"], ["type": "text", "text": "Sound", "detail": "Mac and microphone"], button("Stop", "stop")]
-        let menus = [("rest", start), ("done", done), ("recording", running)]
         for mode in ["light", "dark"] {
             let home = Home()
             home.write("name = \"x\"\n", to: "unused")

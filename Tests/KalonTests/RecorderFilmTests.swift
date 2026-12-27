@@ -87,12 +87,17 @@ import Testing
             allocator: nil, imageBuffer: dots!, formatDescription: format!, sampleTiming: &timing, sampleBufferOut: &sample)
         return sample!
     }
-    /// A tenth of a second of silence, as macOS hands it over.
-    private func silence(_ seconds: Double, rate: Double = 48_000, channels: AVAudioChannelCount = 2) -> CMSampleBuffer {
+    /// A tenth of a second of sound as macOS hands it over: silence, or a tone.
+    private func silence(_ seconds: Double, rate: Double = 48_000, channels: AVAudioChannelCount = 2, tone: Double = 0) -> CMSampleBuffer {
         let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!
         let count = AVAudioFrameCount(rate / 10)
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count)!
         buffer.frameLength = count
+        if tone > 0 {
+            for channel in 0..<Int(channels) {
+                for frame in 0..<Int(count) { buffer.floatChannelData![channel][frame] = Float(0.2 * sin(2 * .pi * tone * (seconds + Double(frame) / rate))) }
+            }
+        }
         var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: CMTimeScale(rate)), presentationTimeStamp: time(seconds), decodeTimeStamp: .invalid)
         var sample: CMSampleBuffer?
         CMSampleBufferCreate(
@@ -110,6 +115,61 @@ import Testing
             if voice { film.sound(silence(Double(number) / 10), voice: true) }
             try await Task.sleep(for: .milliseconds(12))
         }
+    }
+    /// How loud one tone is in the middle of the first track of sound, which is all that many players play.
+    private func loudness(of tone: Double, in file: URL) async throws -> Double {
+        let film = AVURLAsset(url: file)
+        let track = try #require(try await film.loadTracks(withMediaType: .audio).first)
+        let reader = try AVAssetReader(asset: film)
+        let output = AVAssetReaderTrackOutput(
+            track: track,
+            outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
+                AVNumberOfChannelsKey: 1, AVSampleRateKey: 48_000,
+            ])
+        reader.add(output)
+        #expect(reader.startReading())
+        var all: [Float] = []
+        while let sample = output.copyNextSampleBuffer(), let data = CMSampleBufferGetDataBuffer(sample) {
+            var part = [Float](repeating: 0, count: CMBlockBufferGetDataLength(data) / 4)
+            CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: part.count * 4, destination: &part)
+            all += part
+        }
+        let middle = all.dropFirst(all.count / 4).prefix(all.count / 2)
+        var (x, y) = (0.0, 0.0)
+        for (index, value) in middle.enumerated() {
+            let turn = 2 * .pi * tone * Double(index) / 48_000
+            (x, y) = (x + Double(value) * cos(turn), y + Double(value) * sin(turn))
+        }
+        return 2 * (x * x + y * y).squareRoot() / Double(max(1, middle.count))
+    }
+    @Test func theMacAndTheVoiceAreBothInTheOneTrack() async throws {
+        let file = folder.appendingPathComponent("both.mov")
+        let film = try Film(file, width: 320, height: 240, plan: Plan(["sound=both"]))
+        for number in 0..<30 {
+            let now = Double(number) / 10
+            film.picture(picture(now, number))
+            film.sound(silence(now, tone: 440), voice: false)
+            film.sound(silence(now, rate: 44_100, channels: 1, tone: 1000), voice: true)
+            try await Task.sleep(for: .milliseconds(12))
+        }
+        #expect(await close(film, at: 3))
+        let before = try await facts(file)
+        #expect(before.sounds == 2)
+        #expect(try await loudness(of: 1000, in: file) < 0.02, "the voice is not in the first track yet")
+        #expect(await Mixing.oneTrack(file))
+        let after = try await facts(file)
+        #expect(after.sounds == 1 && after.codec == before.codec && after.pictures == before.pictures && after.width == before.width)
+        #expect(abs(after.seconds - before.seconds) < 0.1)
+        #expect(try await loudness(of: 440, in: file) > 0.1)
+        #expect(try await loudness(of: 1000, in: file) > 0.1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["both.mov"])
+    }
+    @Test func aFilmThatCannotBeMixedStaysAsItIs() async throws {
+        let file = folder.appendingPathComponent("odd.mov")
+        try Data("not a film".utf8).write(to: file)
+        #expect(await !Mixing.oneTrack(file))
+        #expect(try Data(contentsOf: file) == Data("not a film".utf8))
     }
     private func close(_ film: Film, at seconds: Double) async -> Bool {
         await withCheckedContinuation { waiting in film.finish(at: time(seconds)) { waiting.resume(returning: $0) } }

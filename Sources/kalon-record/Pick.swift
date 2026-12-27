@@ -174,7 +174,7 @@ final class Picker {
             panel.orderFrontRegardless()
             panels.append(panel)
         }
-        let front = Self.keyed(views, under: panels.firstIndex { $0.frame.contains(NSEvent.mouseLocation) }).map { panels[$0] }
+        let front = Self.keyed(views, under: panels.firstIndex { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }).map { panels[$0] }
         front?.makeKey()
         front?.makeFirstResponder(front?.contentView)
         if panels.isEmpty { close(nil) }

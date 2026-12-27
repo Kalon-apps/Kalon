@@ -25,7 +25,7 @@ struct Feed {
         self.color = color
         self.panel = panel
     }
-    /// Plain text, or JSON: { "text", "icon", "color", "click", "seconds", "wave", "panel": [{ "type": "text | note | button | check | switch | choice | input | slider | progress", ... }] }
+    /// Plain text, or JSON: { "text", "icon", "color", "click", "seconds", "wave", "panel": [{ "type": "text | note | button | check | switch | buttons | input | slider | progress", ... }] }
     init(_ data: Data, trusted: Bool = false, links: Bool = true) {
         self.trusted = trusted
         let whole = try? JSONSerialization.jsonObject(with: data)
@@ -42,7 +42,11 @@ struct Feed {
         click = (json["click"] as? String).flatMap { $0.isEmpty || $0.count > 200 || (!links && $0.hasPrefix("link.")) ? nil : $0 }
         color = (json["color"] as? String).flatMap { Theme.isColor($0) ? $0 : nil }
         panel = Array((json["panel"] as? [Table] ?? []).prefix(60)).filter(JSONSerialization.isValidJSONObject)
-        if !links { panel.removeAll { ($0["action"] as? String)?.hasPrefix("link.") == true } }
+        if !links {
+            func isLink(_ row: Table) -> Bool { (row["action"] as? String)?.hasPrefix("link.") == true }
+            panel.removeAll(where: isLink)
+            for index in panel.indices { if let items = panel[index]["items"] as? [Table] { panel[index]["items"] = items.filter { !isLink($0) } } }
+        }
         shorten()
     }
     private mutating func shorten() { if text.count > 300 { text = text.prefix(300) + "…" } }

@@ -51,12 +51,11 @@ rather than with `run.sh`, where your terminal would be the one asking.
 
 ## Screen recording
 
-Switch on **Screen recorder** in Kalon Settings, Extensions. Its button records the whole screen, a part of it or one window,
-with the sound you choose there: none, Mac, microphone or both. A red dot and the time show while it does; a click on them
-opens a panel with **Stop**. Films go to the Desktop unless you choose another folder.
-Everything on the screen is in them, notifications too. With sound **both**, your Mac and your voice are two tracks in the film;
-some web players play only the first, and **Make smaller** mixes them into one. A smaller resolution makes a smaller file but
-does not spare the Mac, which then has to scale every picture.
+Switch on **Screen recorder** in Kalon Settings, Extensions. Its button records the whole screen, one window or a part of it,
+and two switches there say whether your microphone and the sound of your Mac are recorded. A red dot and the time show while it
+does; a click on them opens a panel with **Stop**. Films go to the Desktop unless you choose another folder. Everything on the
+screen is in them, notifications too. In the finished film your voice and your Mac are one track of sound, so every player
+plays both. A smaller resolution makes a smaller file but does not spare the Mac, which then has to scale every picture.
 
 While the recorder is on, any program on your Mac can start it with `kalon do record.screen` (the launcher's command does).
 Such a start never goes unnoticed: it counts down for at least three seconds with words on the screen, and a click on them

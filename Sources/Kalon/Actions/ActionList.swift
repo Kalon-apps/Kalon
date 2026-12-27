@@ -62,6 +62,8 @@ extension Actions {
         },
         page("calendar.access", "Choose who may read your calendars", "com.apple.settings.PrivacySecurity.extension?Privacy_Calendars"),
         page("microphone.access", "Choose who may use the microphone", "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"),
+        page(
+            "screen_recording.access", "Choose who may record the screen", "com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture"),
         page("camera.access", "Choose who may use the camera", "com.apple.settings.PrivacySecurity.extension?Privacy_Camera"),
         page("app_volume.access", "Allow a volume for each app", "com.apple.settings.PrivacySecurity.extension?Privacy_AudioCapture"),
         page("screen.settings", "Open display settings", "com.apple.Displays-Settings.extension"),

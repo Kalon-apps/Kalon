@@ -5,7 +5,7 @@ import AppKit
 final class Session {
     private let plan: Plan
     private let recording = Recording(), picker = Picker(), notice = Notice()
-    private var stopped = false, started = false
+    private var stopped = false, closed = false, started = false
     private var signals: [DispatchSourceSignal] = []
     init(_ plan: Plan) { self.plan = plan }
 
@@ -40,12 +40,13 @@ final class Session {
         guard started else { leave("cancelled") }
         recording.stop()
         // Closing takes a moment. What is written stays playable also when it takes too long.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(1) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { if !self.closed { exit(1) } }
     }
 
     func begin() {
         // macOS asks here, at the first recording, and never before.
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+            Self.say("fix screen_recording.access")
             leave("problem Allow Kalon in System Settings, Privacy & Security, Screen & System Audio Recording, then record again.", 1)
         }
         guard plan.microphone else { return choose() }
@@ -59,14 +60,26 @@ final class Session {
         }
     }
     private func refused() {
+        Self.say("fix microphone.access")
         leave("problem Allow Kalon in System Settings, Privacy & Security, Microphone, or choose another sound for recordings.", 1)
+    }
+
+    /// The film is closed and safe. With two sounds they become one track; whatever comes of that, there is a film.
+    private func save(_ file: URL) {
+        closed = true
+        guard plan.macSound, plan.microphone else { leave("saved \(file.path)") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 300) { self.leave("saved \(file.path)") }
+        Task { @MainActor in
+            _ = await Mixing.oneTrack(file)
+            leave("saved \(file.path)")
+        }
     }
 
     private func choose() {
         switch plan.what {
         case .screen:
             let spot = NSEvent.mouseLocation
-            let screen = NSScreen.screens.first { $0.frame.contains(spot) } ?? NSScreen.screens.first
+            let screen = NSScreen.screens.first { NSMouseInRect(spot, $0.frame, false) } ?? NSScreen.screens.first
             let id = screen?.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID ?? CGMainDisplayID()
             count(plan.countdown, .display(id))
         case .region, .window:
@@ -97,7 +110,10 @@ final class Session {
         recording.ended = { [weak self] file, problem in
             DispatchQueue.main.async {
                 if let problem { Self.say("problem \(problem)") }
-                if let file { self?.leave("saved \(file.path)") }
+                if let file {
+                    self?.save(file)
+                    return
+                }
                 // Stopped before there was anything is no fault.
                 if problem == nil { self?.leave("cancelled") }
                 exit(1)
