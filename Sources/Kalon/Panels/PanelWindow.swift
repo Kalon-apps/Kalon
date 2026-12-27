@@ -5,7 +5,7 @@ import SwiftUI
 /// The panel itself is a few layers whose outline changes. macOS moves those in its own program, so the movement stays smooth
 /// even while the content is still being made.
 final class PanelWindow: NSPanel {
-    private let stage: Stage
+    private let stage: PanelStage
     /// Whether another panel can take over from this one.
     let place: Place
     struct Place: Equatable {
@@ -21,7 +21,7 @@ final class PanelWindow: NSPanel {
         self.place = place
         let look = PanelLook(Skin.config, Skin.theme)
         let frame = Self.canvas(place, look)
-        stage = Stage(frame: NSRect(origin: .zero, size: frame.size), place, canvas: frame, look, outside)
+        stage = PanelStage(frame: NSRect(origin: .zero, size: frame.size), place, canvas: frame, look, outside)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         title = "Kalon panel"
         isOpaque = false
@@ -65,7 +65,7 @@ final class PanelWindow: NSPanel {
     }
 }
 
-private final class Stage: NSView {
+final class PanelStage: NSView {
     private let place: PanelWindow.Place, canvas: NSRect, look: PanelLook, side: PanelShape.Side, outside: () -> Void
     private let shade = CAShapeLayer(), body = CAShapeLayer(), rim = CAShapeLayer(), hole = CAShapeLayer(), inside = NSView()
     private var glass: NSVisualEffectView?, host: Host?, anchor = CGRect.zero, shape: PanelShape?, changed = 0.0
