@@ -50,6 +50,7 @@ extension SettingsModel {
         add(SettingsList.of("theme"), .theme, "Colours", "colors")
         add(SettingsList.of("wallpaper"), .wallpaper, "Wallpaper", "colors.wallpaper")
         add(SettingsList.of("picker"), .picker, "Wallpaper picker", PanelRequest.pickerPage)
+        add(SettingsList.of("zoom"), .zoom, "Zoom", "zoom")
         add(SettingsList.of("launcher"), .pair, "Launcher", "launcher.look")
         if LauncherApp.installed {
             add(launcher.rows.map(\.setting), .shows, "What the launcher shows", "launcher." + Launcher.shown)

@@ -129,6 +129,7 @@ import Testing
         ("clear notifications", "notifications.clear"), ("mixer", "panel.control.sound"), ("shelf", "panel.shelf"), ("empty shelf", "shelf.clear"),
         ("saved bar", "bar.use."), ("switch bar", "bar.next"), ("save bar", "bar.save."), ("workspace", "workspace."), ("next desktop", "workspace.next"),
         ("reload bar", "bar.reload"), ("config file", "bar.config"), ("about this mac", "mac.about"), ("hide menu bar", "apple_menu.toggle"),
+        ("zoom in", "zoom.in"), ("magnify", "zoom.in"), ("zoom out", "zoom.out"), ("actual size", "zoom.reset"), ("magnifier", "zoom.toggle"),
         ("bar settings colours", "settings.colors"), ("bar settings colors", "settings.colors"), ("kalon settings look", "settings.look"),
         ("bar settings look", "settings.look"), ("about kalon", "settings.about"), ("open hello", "panel.hello"),
     ])

@@ -88,6 +88,41 @@ behind them still covers the whole screen; a click beside them closes it. In the
 `tile_size`; with a number, `tile_size` does nothing there. In depth and slices, `beside` says how many stand on each side of
 the large one. The other pictures are reached by scrolling or with the arrow keys.
 
+## Zoom
+
+Ctrl + Cmd + = makes the whole screen larger around the pointer, 2 times at first. Press it again for the next step, 3 and then 5
+times. Everything goes on as usual: videos play, and you can click and type.
+
+| Shortcut | What it does | Name |
+| --- | --- | --- |
+| Ctrl + Cmd + = | Zoom in, one step | `zoom.in` |
+| Ctrl + Cmd + - | Zoom out, one step | `zoom.out` |
+| Ctrl + Cmd + 0 | Back to normal | `zoom.reset` |
+| Ctrl + Cmd + 8 | On or off: between normal and the first step | `zoom.toggle` |
+
+All four are in the launcher too, can be the click of a widget, and work as a command, such as `kalon do zoom.in`. Kalon Settings,
+**Zoom**, has the shortcuts and everything else, and so does the file:
+
+```toml
+[zoom]
+steps = [2, 3, 5]     # over 1 and up to 20, as many as you like
+animation = 0.15      # seconds for a step, 0 is at once
+follow = "pointer"    # or "edge": only when you push the pointer against the edge of the screen. Or "still"
+pixels = "smooth"     # or "sharp": each pixel is a square
+zoom_in = "ctrl+cmd+="
+zoom_out = "ctrl+cmd+-"
+reset = "ctrl+cmd+0"
+toggle = ""           # empty is no shortcut
+```
+
+A shortcut needs Cmd, Ctrl or Option in it, or is one of the keys F1 to F12, and no app gets those keys any more. In Pages, Keynote
+and Numbers, Ctrl + Cmd + - is subscript, so change one of the two if you use it.
+
+The screen goes back to normal when it locks or sleeps, when you reload or quit Kalon, and when you change these settings. Should
+Kalon ever end without doing so, start it again, and it does it then. macOS has a zoom of its own (System Settings, Accessibility,
+Zoom). Kalon leaves that alone and does not zoom while it is in use. The shortcuts of the two are different: that one has
+Option + Cmd + =. Kalon needs no permission for this.
+
 ## Icons of other apps
 
 Kalon shows the icons apps put in the menu bar of macOS, and a click opens that app's own menu. **Icon colors**, on the page of

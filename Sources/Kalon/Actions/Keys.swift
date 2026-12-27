@@ -38,6 +38,29 @@ enum Keys {
         return result == noErr && length > 0 ? String(decoding: letters[0..<length], as: UTF16.self).lowercased() : nil
     }
 
+    /// The keys of a shortcut such as "ctrl+cmd+=", taken apart. nil when it is none, or when it would take a plain letter away from every app.
+    static func split(_ shortcut: String) -> (key: String, flags: CGEventFlags)? {
+        let words = shortcut.lowercased().components(separatedBy: "+").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let key = words.last, key.count == 1 || codes[key] != nil else { return nil }
+        let held = words.dropLast().compactMap { modifiers[$0] }.reduce(into: CGEventFlags()) { $0.insert($1) }
+        let isFree = !held.subtracting(.maskShift).isEmpty || key.range(of: "^f[0-9]+$", options: .regularExpression) != nil
+        return isFree && words.dropLast().allSatisfy { modifiers[$0] != nil } ? (key, held) : nil
+    }
+    /// The same as macOS wants it for a shortcut that works in every app.
+    static func hot(_ shortcut: String) -> (code: UInt32, modifiers: UInt32)? {
+        guard let (key, flags) = split(shortcut), let code = code(key, typed: typed) else { return nil }
+        let carbon = [(CGEventFlags.maskCommand, cmdKey), (.maskShift, shiftKey), (.maskAlternate, optionKey), (.maskControl, controlKey)]
+        return (UInt32(code), carbon.filter { flags.contains($0.0) }.reduce(0) { $0 | UInt32($1.1) })
+    }
+    /// "ctrl+cmd+=" as a person reads it: "Ctrl + Cmd + =".
+    static func spoken(_ shortcut: String) -> String {
+        let names = [
+            "alt": "Option", "opt": "Option", "command": "Cmd", "control": "Ctrl", "pageup": "Page Up", "pagedown": "Page Down",
+            "forwarddelete": "Forward Delete", "grave": "`",
+        ]
+        return shortcut.split(separator: "+").map { names[String($0)] ?? $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " + ")
+    }
+
     /// `byLetter`: by what the keys type, for an app that listens for the letter. The launcher reads the American places itself.
     static func press(_ shortcut: String, byLetter: Bool = false) {
         let parts = shortcut.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }

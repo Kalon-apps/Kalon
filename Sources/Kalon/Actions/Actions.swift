@@ -30,7 +30,7 @@ enum Actions {
     /// Who asks decides what is allowed. Only the person's own settings may run commands or press keys.
     enum Origin { case person, stranger }
 
-    static let all: [Action] = music + levels + workspaces + connections + screen + recording + notes + session + system
+    static let all: [Action] = music + levels + workspaces + connections + screen + zoom + recording + notes + session + system
     private static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
 
     /// Earlier names of actions, as they may still stand in a settings file.
@@ -208,6 +208,7 @@ enum BarOrder: String {
     case toggle, reload, config, quit, awake, lid, appleMenu, wmRoom, next, wallpaper, desktopBack
     case recordToggle, recordScreen, recordRegion, recordWindow, recordStop, recordOpen, recordShow, recordCopy, recordShrink
     case shotScreen, shotRegion, shotWindow, shotOpen, shotShow, shotCopy
+    case zoomIn, zoomOut, zoomReset, zoomToggle
 }
 enum Bridges { static var current: Bridge = NoBridge() }
 

@@ -99,6 +99,15 @@ extension Actions {
         },
     ]
 
+    static let zoom = [
+        Action(name: "zoom.in", title: "Zoom in", symbol: "plus.magnifyingglass", words: "magnify enlarge screen larger bigger") { Bridges.current.bar(.zoomIn) },
+        Action(name: "zoom.out", title: "Zoom out", symbol: "minus.magnifyingglass", words: "screen smaller") { Bridges.current.bar(.zoomOut) },
+        Action(name: "zoom.reset", title: "Zoom back to normal", symbol: "1.magnifyingglass", words: "reset zoom off actual size screen") {
+            Bridges.current.bar(.zoomReset)
+        },
+        Action(name: "zoom.toggle", title: "Zoom on or off", symbol: "magnifyingglass", words: "magnifier magnify screen") { Bridges.current.bar(.zoomToggle) },
+    ]
+
     static let recording = [
         record(.recordToggle, "record.toggle", "Record the screen, or stop", "record.circle", "screen recording video", launcher: false),
         record(.recordScreen, "record.screen", "Record the whole screen", "record.circle", "screen recording video", launcher: false),
