@@ -61,7 +61,7 @@ extension Extensions {
             end
             local show = kalon.show
             kalon.show = function(t)
-              assert(t.icon == 'aqi.medium' and t.panel[2].text == t.text and t.panel[2].size == 'big' and t.panel[3].size == 'big')
+              assert(t.icon == 'aqi.medium' and t.panel[2].text == t.text and t.panel[2].size == 'big' and t.panel[3].strong and not t.panel[3].size)
               seen[#seen + 1] = t.text .. ' ' .. t.panel[3].text .. ' ' .. t.color
             end
             kalon.every = function(_, f) for _ = 1, #numbers do f() end; show { text = table.concat(seen, ';') } end

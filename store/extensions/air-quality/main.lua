@@ -37,7 +37,7 @@ local function show(now)
     while number > levels[i][1] do i = i + 1 end
     color = kalon.settings.color and levels[i][3] or nil
     panel[2] = { type = "text", text = tostring(number), size = "big", strong = true }
-    panel[3] = { type = "text", text = levels[i][2], size = "big", strong = true }
+    panel[3] = { type = "text", text = levels[i][2], strong = true }
     panel[4] = { type = "note", text = advice[i] }
   else
     panel[2] = { type = "note", text = "No air quality data for this place right now." }
