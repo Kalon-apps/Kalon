@@ -24,6 +24,8 @@ import Testing
         stage.show(AnyView(Color.gray.frame(width: width, height: height)), at: CGRect(x: x - 20, y: SeenPanel.canvas.maxY, width: 40, height: 32))
     }
     /// Every layer, masks included, in the order they are drawn.
+    /// Back to how things move when nobody says anything.
+    static func rest() { Motion.use(Config(user: [:], dir: URL(fileURLWithPath: "/tmp"))) }
     var layers: [CALayer] {
         var seen: [CALayer] = []
         func all(_ layer: CALayer) {
@@ -73,6 +75,7 @@ import Testing
 @MainActor @Suite(.serialized) struct TheUsualMovement {
     @Test func opensChangesAndLeavesAsBefore() throws {
         let panel = try SeenPanel()
+        defer { SeenPanel.rest() }
         panel.show()
         #expect(panel.animations.count == 5 && panel.animations.allSatisfy { $0.move is CABasicAnimation })
         let open = panel.told
@@ -94,5 +97,212 @@ import Testing
                 "shadowPath 0.3 [0.3 0 0.2 1] 348x240>320x0",
                 "slide 0.3 [0.3 0 0.2 1] (0,0)>(0,240) added stays",
             ])
+    }
+}
+
+private let styles = PanelStyle.all.keys.sorted()
+private let open = PanelShape(start: 290, end: 610, depth: 300, radius: 14, hollow: 14)
+private let smaller = PanelShape(start: 350, end: 550, depth: 180, radius: 14, hollow: 14)
+
+/// The springs by themselves: what they promise, whatever draws them.
+@MainActor @Suite(.serialized) struct SpringsOfThePanels {
+    private func numbers(_ s: PanelShape) -> [Double] { [s.start, s.end, s.depth, s.lift].map(Double.init) }
+    /// How far past its goal any number goes, as a part of the way it had to go.
+    private func past(_ flight: PanelFlight, from: PanelShape) -> Double {
+        let a = numbers(from), b = numbers(flight.goal)
+        return stride(from: 0, through: flight.seconds, by: 0.001).map { time in
+            zip(numbers(flight.at(time).shape), zip(a, b)).map { now, way in
+                let length = way.1 - way.0
+                return abs(length) < 1 ? 0 : (now - way.1) / length
+            }.max()!
+        }.max()!
+    }
+    /// The same in points.
+    private func points(_ flight: PanelFlight, from: PanelShape) -> Double {
+        let a = numbers(from), b = numbers(flight.goal)
+        var all: [Double] = [0]
+        for time in stride(from: 0, through: flight.seconds, by: 0.001) {
+            let now = numbers(flight.at(time).shape)
+            for i in 0..<4 {
+                let sign: Double = b[i] < a[i] ? -1 : 1
+                all.append((now[i] - b[i]) * sign)
+            }
+        }
+        print("past \(all.max()!)")
+        return all.max()!
+    }
+    private func ways(_ style: PanelStyle) -> [(PanelShape, PanelShape, Bool)] {
+        var folded = open.folded
+        (folded.start, folded.end) = (400, 400 + 320 * style.narrow)
+        return [(folded, open, false), (open, smaller, false), (smaller, open, false), (open, folded, true)]
+    }
+
+    @Test(arguments: styles.filter { $0 != "custom" }) func nothingGoesPastItsPlace(_ name: String) {
+        let style = PanelStyle.all[name]!
+        for (from, to, leaving) in ways(style) {
+            #expect(past(PanelFlight(from: from, to: to, style, leaving: leaving, pace: 1), from: from) <= 0.01)
+        }
+    }
+    @Test func thePersonsOwnDampingMaySwing() {
+        var style = PanelStyle.all["custom"]!
+        style.damping = 0.5
+        #expect(past(PanelFlight(from: open.folded, to: open, style, pace: 1), from: open.folded) > 0.1)
+    }
+    @Test(arguments: styles) func caughtHalfwayItGoesOnAtTheSameSpeed(_ name: String) {
+        let style = PanelStyle.all[name]!
+        let first = PanelFlight(from: open.folded, to: open, style, pace: 1)
+        for time in [0.02, 0.08, 0.15, 0.3] {
+            let caught = first.at(time)
+            for (goal, leaving) in [(smaller, false), (open.folded, true), (open, false)] {
+                let next = PanelFlight(from: caught.shape, caught.speed, to: goal, style, leaving: leaving, pace: 1)
+                let now = next.at(0), soon = next.at(0.0001)
+                #expect(zip(numbers(now.shape), numbers(caught.shape)).allSatisfy { abs($0 - $1) < 0.001 })
+                #expect(now.speed == caught.speed)
+                // What it says its speed is, is how it moves.
+                #expect(abs(Double(soon.shape.depth - now.shape.depth) / 0.0001 - caught.speed.depth) < 0.02 * abs(caught.speed.depth) + 20)
+                // Sent elsewhere while it moves fast, it may pass the new place by a little, never by much of the panel.
+                if !leaving { #expect(points(next, from: caught.shape) <= 12, "\(name) at \(time)") }
+            }
+        }
+    }
+    @Test(arguments: styles) func leavingIsQuickerThanArriving(_ name: String) {
+        let style = PanelStyle.all[name]!
+        let folded = ways(style)[0].0
+        let coming = PanelFlight(from: folded, to: open, style, pace: 1), going = PanelFlight(from: open, to: folded, style, leaving: true, pace: 1)
+        #expect(going.seconds < coming.seconds)
+        #expect(coming.shapes.last == open && going.shapes.last == folded)
+        #expect(coming.shapes.count == Int((coming.seconds * PanelFlight.rate).rounded()) + 1 && coming.shapes.count < 302)
+    }
+    @Test func theTimeSettingScalesThem() {
+        let style = PanelStyle.all["smooth"]!
+        let one = PanelFlight(from: open.folded, to: open, style, pace: 1), two = PanelFlight(from: open.folded, to: open, style, pace: 2)
+        #expect(abs(two.seconds - 2 * one.seconds) < 0.03)
+    }
+}
+
+/// The same on the layers that are drawn.
+@MainActor @Suite(.serialized) struct StylesOfThePanels {
+    private let line = "[bar]\nborder = \"primary\"\nborder_width = 2\n"
+    private func panel(_ style: String, _ more: String = "") throws -> SeenPanel {
+        try SeenPanel(line + "[panel]\nstyle = \"\(style)\"\n" + more)
+    }
+    private func paths(_ layer: CALayer, _ key: String = "path") throws -> [CGPath] {
+        let move = try #require(layer.animation(forKey: key) as? CAKeyframeAnimation)
+        return move.values!.map { $0 as! CGPath }
+    }
+
+    @Test(arguments: styles.filter { $0 != "fade" }) func theWholeWayIsHandedOverAtOnce(_ name: String) throws {
+        let panel = try panel(name)
+        defer { SeenPanel.rest() }
+        panel.show()
+        let stage = panel.stage
+        let body = try paths(stage.body)
+        let hole = try paths(stage.hole), shade = try paths(stage.shade, "shadowPath")
+        #expect(body.count > 20 && body == hole && body == shade)
+        // The content is cut by the very same outline, so it cannot stick out.
+        #expect(stage.host!.superview!.layer!.mask === stage.hole)
+        #expect(try paths(stage.rim).count == body.count)
+        // It ends exactly where it belongs.
+        #expect(body.last == stage.shape!.outline(on: stage.side) && stage.body.path == body.last)
+        let slide = try #require(stage.host!.layer!.animation(forKey: "slide") as? CAKeyframeAnimation)
+        #expect((slide.values!.last as! NSValue).pointValue == .zero && slide.isAdditive)
+        if name == "depth" {
+            let grow = try #require(stage.host!.layer!.animation(forKey: "grow") as? CAKeyframeAnimation)
+            #expect(CATransform3DIsIdentity((grow.values!.last as! NSValue).caTransform3DValue))
+        }
+    }
+    @Test func flowComesOutNarrowAndWidens() throws {
+        let panel = try panel("flow")
+        defer { SeenPanel.rest() }
+        panel.show()
+        let body = try paths(panel.stage.body)
+        #expect(body[0].boundingBox.width < body.last!.boundingBox.width * 0.6)
+    }
+    @Test func fadeStaysWhereItBelongs() throws {
+        let panel = try panel("fade")
+        defer { SeenPanel.rest() }
+        panel.show()
+        #expect(panel.moves("path").isEmpty && panel.moves("slide").isEmpty)
+        #expect(panel.stage.body.path == panel.stage.shape!.outline(on: panel.stage.side))
+        #expect(panel.stage.layer!.animation(forKey: "blend") != nil)
+    }
+    @Test(arguments: ["lively"] + styles) func noTimeMeansNoMovement(_ name: String) throws {
+        let panel = try panel(name, "animation = 0")
+        defer { SeenPanel.rest() }
+        panel.show()
+        panel.show(200, 100)
+        panel.stage.leave {}
+        #expect(panel.moves("path").isEmpty && panel.moves("shadowPath").isEmpty && panel.moves("slide").isEmpty && panel.moves("grow").isEmpty)
+    }
+    @Test(arguments: ["lively"] + styles) func leavesQuickerThanItComes(_ name: String) throws {
+        let panel = try panel(name)
+        defer { SeenPanel.rest() }
+        func longest() -> Double { panel.animations.map(\.move.duration).max() ?? 0 }
+        panel.show()
+        let coming = longest()
+        panel.layers.forEach { $0.removeAllAnimations() }
+        var time = 100.0
+        panel.stage.clock = { time }
+        time += 10
+        panel.stage.leave {}
+        #expect(longest() > 0 && longest() < coming)
+    }
+    @Test(arguments: styles.filter { $0 != "fade" }) func turnedRoundWhileOpeningItDoesNotJump(_ name: String) throws {
+        let panel = try panel(name)
+        defer { SeenPanel.rest() }
+        var time = 100.0
+        panel.stage.clock = { time }
+        panel.show()
+        time += 0.1
+        let caught = try #require(panel.stage.current)
+        let offset = try slide(panel, at: 0.1)
+        panel.stage.leave {}
+        let body = try paths(panel.stage.body)
+        #expect(abs(body[0].boundingBox.height - caught.shape.outline(on: panel.stage.side).boundingBox.height) < 0.01)
+        // It goes on downwards for a moment before it comes back.
+        #expect(body[1].boundingBox.height > body[0].boundingBox.height)
+        let after = try slide(panel, at: 0)
+        if name != "depth" { #expect(abs(after.y - offset.y) < 0.5) }
+    }
+    private func slide(_ panel: SeenPanel, at time: Double) throws -> CGPoint {
+        let move = try #require(panel.stage.host!.layer!.animation(forKey: "slide") as? CAKeyframeAnimation)
+        return (move.values![Int((time * PanelFlight.rate).rounded())] as! NSValue).pointValue
+    }
+    @Test func theSameContentGrowingGoesOnFromWhereItIs() throws {
+        let panel = try panel("smooth")
+        defer { SeenPanel.rest() }
+        var time = 100.0
+        panel.stage.clock = { time }
+        panel.show()
+        time += 0.1
+        let caught = try #require(panel.stage.current)
+        panel.show(360, 300)
+        let body = try paths(panel.stage.body)
+        #expect(abs(body[0].boundingBox.height - caught.shape.outline(on: panel.stage.side).boundingBox.height) < 0.01 && body.last == panel.stage.shape!.outline(on: panel.stage.side))
+    }
+    @Test func aPanelThatIsOnItsWayOutCanComeBack() async throws {
+        defer { SeenPanel.rest() }
+        let kept = try panel("smooth"), taken = try panel("smooth")
+        var gone = (kept: false, taken: false)
+        for panel in [kept, taken] {
+            panel.window.orderFrontRegardless()
+            panel.show()
+        }
+        try await Task.sleep(for: .milliseconds(120))
+        Motion.use(Config(user: ["panel": ["style": "smooth"] as Kalon.Table], dir: URL(fileURLWithPath: "/tmp")))
+        kept.stage.leave { gone.kept = true }
+        taken.stage.leave { gone.taken = true }
+        kept.show()
+        // It does not start from nothing again.
+        #expect(try paths(kept.stage.body)[0].boundingBox.height > 20)
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(!gone.kept && gone.taken)
+        for panel in [kept, taken] { panel.window.orderOut(nil) }
+    }
+    @Test func theSettingKnowsEveryStyle() throws {
+        #expect(Project.ready)
+        let setting = try #require(SettingsList.of("panel").first { $0.key == "style" })
+        #expect(Set(setting.options) == Set([PanelStyle.usual] + styles) && setting.fallback as? String == PanelStyle.usual)
+        #expect(setting.problem("smooth") == nil && setting.problem("wobble") != nil)
     }
 }

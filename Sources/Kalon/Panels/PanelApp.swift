@@ -6,6 +6,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     private static let patienceAfterPictures = 5.0  // nobody picks a wallpaper twice in a row, and pictures leave a lot of memory behind
     let file: SettingsFile
     private let input = FileHandle.standardInput
+    /// The last panel while it leaves.
+    private weak var gone: PanelWindow?
     private var shows = "", window: PanelWindow?, picker: WallpaperPicker?, keep: Keep?, music: Keep?, buffer = Data(), rest: Timer?, clicks: Any?,
         escape: EscapeKey?
 
@@ -135,6 +137,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             old.leave()
             window = nil
         }
+        if window == nil, let back = gone, back.place == .init(request), back.comesBack() { window = back }
+        gone = nil
         let stage = window ?? PanelWindow(.init(request)) { [weak self] in self?.close() }
         window = stage
         let content = kind?.body(request) ?? AnyView(Text("There is no panel called “\(request.kind)”."))
@@ -151,6 +155,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         guard isOpen else { return }
         if picker?.applied == true { reply(.previewKept) }
         window?.leave()
+        gone = window
         picker?.leave()
         let patience = picker == nil ? Self.patience : Self.patienceAfterPictures
         (window, picker, menu) = (nil, nil, nil)

@@ -3,7 +3,7 @@ import Testing
 
 @testable import Kalon
 
-@Suite struct GrowingOutOfTheBar {
+@MainActor @Suite struct GrowingOutOfTheBar {
     init() { #expect(Project.ready) }
     private let canvas = CGRect(x: 0, y: 0, width: 1500, height: 900)
     private func look(_ text: String = "") throws -> PanelLook {
