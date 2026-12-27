@@ -16,12 +16,15 @@ enum Keys {
         "grave": 50, "enter": 36, "esc": 53, "backspace": 51, "forwarddelete": 117,  // the launcher's names for them
         "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
         "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
+        "f13": 105, "f14": 107, "f15": 113, "f16": 106, "f17": 64, "f18": 79, "f19": 80, "padplus": 69, "padenter": 76,
+        "plus": 24,  // where "+" stands on the American keyboard, with Shift there
     ]
 
     /// The key that types this letter on the keyboard in use. `codes` has the places of the American one, which is right
     /// for the other keys and for a letter the keyboard cannot type.
     static func code(_ key: String, typed: (CGKeyCode) -> String?) -> CGKeyCode? {
-        (key.count == 1 ? (0..<51).first { typed($0) == key } : nil) ?? codes[key]
+        let letter = key == "plus" ? "+" : key
+        return (letter.count == 1 ? (0..<51).first { typed($0) == letter } : nil) ?? codes[key]
     }
     /// What a key types on its own, with the current layout.
     private static func typed(_ code: CGKeyCode) -> String? {
@@ -56,7 +59,7 @@ enum Keys {
     static func spoken(_ shortcut: String) -> String {
         let names = [
             "alt": "Option", "opt": "Option", "command": "Cmd", "control": "Ctrl", "pageup": "Page Up", "pagedown": "Page Down",
-            "forwarddelete": "Forward Delete", "grave": "`",
+            "forwarddelete": "Forward Delete", "grave": "`", "plus": "+", "padplus": "Pad +", "padenter": "Pad Enter",
         ]
         return shortcut.split(separator: "+").map { names[String($0)] ?? $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " + ")
     }
