@@ -1,9 +1,11 @@
 #!/bin/bash
 # Starts the bar from /Applications, with the settings in ~/.config/kalon. One that is already running is replaced.
 #   ./run.sh build    starts the one that build.sh just made instead, to try a change before it is installed
-#   ./run.sh stop     only stops it
+#   ./run.sh stop     only stops it. While it is on Galene's list "Always Keep Running", Galene opens it again after two minutes
 # Started from the terminal on purpose: it then uses the terminal's Accessibility and Screen Recording permissions.
 cd "$(dirname "$0")"
+# Galene opens a Kalon that ended again. For the next two minutes it leaves that to this script, or to whoever comes after it.
+touch ~/Library/Caches/keep-running-paused
 places="^(/Applications|$PWD/build)"
 pkill -f "$places/Kalon.app/Contents/MacOS/kalon( --config.*)?$" && sleep 0.5
 [ "${1:-}" = stop ] && exit 0

@@ -220,6 +220,11 @@ Kalon works alone, and together with [Galene](https://github.com/Kalon-apps/Gale
 [Thyra](https://github.com/Kalon-apps/Thyra), the launcher, and [Theke](https://github.com/Kalon-apps/Theke), the file manager.
 While a window fills a whole display in a workspace of Galene, the bar on that display makes way, as in the full screen of macOS.
 
+Galene and Kalon look after each other: when one of them quits or crashes, the other opens it again after about three seconds,
+as long as it is on the list **Always Keep Running** in the settings of Galene (General). Take it off that list to close it for good.
+After three ends within a minute the other one stops and tells you. A script that replaces one of them first runs
+`touch ~/Library/Caches/keep-running-paused`: for two minutes nothing is opened. `run.sh` and `install.sh` do that by themselves.
+
 ## With thanks to
 
 [Lua](https://www.lua.org), [Noctalia](https://github.com/noctalia-dev) for palettes and app themes,
