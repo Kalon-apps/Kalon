@@ -1,5 +1,25 @@
 import SwiftUI
 
+extension PanelRequest.AppMenu {
+    /// Where that icon is now among those of its app, which says this about each. `nil` when it is gone or nobody can tell.
+    func place(among icons: [String]) -> Int? {
+        if icons.count == count, icons.indices.contains(index), icons[index] == said { return index }
+        let same = icons.indices.filter { icons[$0] == said }
+        if same.count == 1 { return same[0] }
+        return icons.count == count && icons.indices.contains(index) ? index : nil  // it may say something else now, such as the time
+    }
+
+    enum Outcome { case entries([MenuEntry]), press(Int), nothing }
+    /// What a click comes to. An app may take a second to answer, and by then something else may have been clicked: that one is `wanted` no more.
+    /// Its late answer must neither close the new panel nor bring its own window down.
+    func outcome(icons: [String], entries: (Int) -> [MenuEntry], wanted: () -> Bool) -> Outcome {
+        guard let place = place(among: icons) else { return .nothing }
+        let found = entries(place)
+        guard wanted() else { return .nothing }
+        return found.isEmpty ? .press(place) : .entries(found)
+    }
+}
+
 /// Another app's own menu, drawn in the bar's colours.
 enum AppMenuPanel: PanelKind {
     static let name = "menu", width: CGFloat? = 250
@@ -22,15 +42,12 @@ enum AppMenuPanel: PanelKind {
                 let app = AXUIElementCreateApplication(menu.pid)
                 AXUIElementSetMessagingTimeout(app, 1)
                 let items = app.child("AXExtrasMenuBar")?.icons ?? []
-                guard items.indices.contains(menu.index) else {
-                    DispatchQueue.main.async(execute: Self.dismiss)
-                    return
-                }
-                let found = items[menu.index].menu
-                DispatchQueue.main.async { if found.isEmpty { Self.dismiss() } else { entries = found } }
-                if found.isEmpty { AppWindow.open(items[menu.index], of: app, below: request) }
+                let outcome = menu.outcome(icons: items.map(\.said), entries: { items[$0].menu }, wanted: { DispatchQueue.main.sync { Self.isOpen(menu) } })
+                DispatchQueue.main.async { if case .entries(let found) = outcome { entries = found } else if Self.isOpen(menu) { Self.dismiss() } }
+                if case .press(let place) = outcome { AppWindow.open(items[place], of: app, below: request) }
             }
         }
+        private static func isOpen(_ menu: PanelRequest.AppMenu) -> Bool { (NSApp.delegate as? PanelApp)?.menu == menu }
         static func dismiss() { (NSApp.delegate as? PanelApp)?.close() }
     }
 

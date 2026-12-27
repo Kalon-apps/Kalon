@@ -50,6 +50,11 @@ extension AXUIElement {
     /// The icons in the part of the menu bar on the right. A bubble that an icon opened hangs there as well, and is no icon.
     var icons: [AXUIElement] { children.filter { $0.text("AXRole") == "AXMenuBarItem" } }
 
+    /// What an app says about its icon, if anything.
+    var about: String? { [text("AXHelp"), text("AXDescription")].compactMap { $0 }.first { !$0.isEmpty } }
+    /// The same with its title, to tell the icons of one app apart.
+    var said: String { [text("AXTitle"), about].compactMap { $0 }.joined(separator: "\n") }
+
     /// The entries of a menu bar item or a submenu, read without opening it.
     var menu: [MenuEntry] {
         children.flatMap(\.children).map { item in

@@ -57,7 +57,8 @@ struct PanelRequest: Codable {
     /// The last minute of the graphs, for the control center.
     var past: [LoadTrail.Moment]?
 
-    struct AppMenu: Codable, Equatable { let pid: pid_t, index: Int, name: String }
+    /// Which one of its app: the place among `count` it had, and what the app said about it.
+    struct AppMenu: Codable, Equatable { let pid: pid_t, index: Int, name: String, count: Int, said: String }
     var page: String? { kind.split(separator: ".", maxSplits: 1).dropFirst().first.map(String.init) }
     /// At the same bar, on the same screen. One that hides may just be on its way.
     func isAt(_ other: PanelRequest) -> Bool { name == other.name && (bar == other.bar || bar.intersects(other.bar)) }

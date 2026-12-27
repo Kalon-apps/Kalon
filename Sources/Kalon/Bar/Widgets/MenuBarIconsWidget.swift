@@ -10,6 +10,10 @@ final class MenuBarIconsWidget: Widget {
     private let source = MenuBarIconsSource.shared
     private struct Item { let icon: MenuBarIcon, picture: NSImage, hint: NSString }
     private var items: [Item] = []
+    /// Something moved while the pointer was here. It shows when the pointer has gone.
+    private var waits = false
+    /// Opens the menu of one. Tests only write it down.
+    lazy var opens: (MenuBarIcon, NSView, NSRect) -> Void = { BarApp.shared.panels.openMenu(of: $0, from: $1, box: $2) }
     private var size: CGFloat { style.option("icon_size", 16.0) }
     private var gap: CGFloat { style.option("gap", 10.0) }
 
@@ -19,12 +23,17 @@ final class MenuBarIconsWidget: Widget {
 
     override func refresh() {
         let hidden = Set((style.option("hide", []) as [Any]).compactMap { $0 as? String })
-        items = source.icons.filter { !$0.isHidden(by: hidden) }.map {
+        let new = source.icons.filter { !$0.isHidden(by: hidden) }.map {
             Item(icon: $0, picture: picture($0), hint: $0.hint as NSString)
         }
+        // The pointer comes to click on what lies there. News that would put another icon under it waits, or the click opens the wrong app.
+        waits = pointed && !items.isEmpty && (new.map(\.icon.id) != items.map(\.icon.id) || new.map(length) != items.map(length))
+        if waits { return }
+        items = new
         addHints()
         needsDisplay = true
     }
+    override func pointedChanged() { if !pointed, waits { source.changed() } }
     /// macOS keeps no hold of a hint's text, so `items` does.
     private func addHints() {
         removeAllToolTips()
@@ -90,5 +99,5 @@ final class MenuBarIconsWidget: Widget {
         open(index)
         return true
     }
-    private func open(_ index: Int) { BarApp.shared.panels.openMenu(of: items[index].icon, from: self, box: box(index)) }
+    private func open(_ index: Int) { if let icon = items[index].icon.now(among: source.icons) { opens(icon, self, box(index)) } }
 }

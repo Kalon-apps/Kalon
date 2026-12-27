@@ -34,7 +34,7 @@ import Testing
     }
     @Test func messagesBetweenTheProgramsSurvive() throws {
         let request = PanelRequest(
-            kind: "script", widget: "x", anchor: CGRect(x: 1, y: 2, width: 3, height: 4), bar: .zero, edge: "top", menu: .init(pid: 3, index: 1, name: "a\nb"),
+            kind: "script", widget: "x", anchor: CGRect(x: 1, y: 2, width: 3, height: 4), bar: .zero, edge: "top", menu: .init(pid: 3, index: 1, name: "a\nb", count: 2, said: "c"),
             feed: Data("[]".utf8), trusted: true)
         let line = Wire.line(PanelOrder.open(request))
         #expect(!line.contains(10))

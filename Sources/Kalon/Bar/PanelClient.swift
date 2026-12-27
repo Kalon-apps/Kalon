@@ -48,7 +48,7 @@ final class PanelClient {
     func openOwnMenu(in bar: Bar, at spot: NSPoint) { toggle(request("bar", nil, bar, NSRect(origin: spot, size: .zero)), moving: true) }
     func openMenu(of icon: MenuBarIcon, from view: NSView, box: NSRect) {
         var request = request("menu", nil, view, box)
-        request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name)
+        request.menu = .init(pid: icon.pid, index: icon.index, name: icon.name, count: icon.count, said: icon.said)
         toggle(request, moving: true)
         MenuBarIconsSource.shared.peek(after: 5, rest: 60)  // what was chosen there often changes the icon
     }

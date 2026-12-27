@@ -4,6 +4,8 @@ import ApplicationServices
 /// One icon another app put in the macOS menu bar.
 struct MenuBarIcon: Identifiable {
     let id: String, name: String, bundle: String, pid: pid_t, index: Int, element: AXUIElement
+    /// How many its app has.
+    var count = 1
     /// What the app says about it, such as "Connected", or else its name.
     var hint: String
     /// The title it has in its app: often nothing, sometimes the name of a symbol of macOS.
@@ -13,6 +15,10 @@ struct MenuBarIcon: Identifiable {
     var picture: NSImage?
     /// When the app was last updated.
     var updated: Date?
+    /// What its app said about it, to know it again among the others of that app.
+    var said = ""
+    /// Its place in the menu bar of macOS, measured from the left.
+    var middle: CGFloat = 0
 
     /// An app that adds or removes an icon moves its others along. The number of them is therefore part of the name,
     /// or the picture kept for one would turn up on another.
@@ -23,8 +29,14 @@ struct MenuBarIcon: Identifiable {
     var edition: String { "\(id) \(updated?.timeIntervalSince1970 ?? 0)" }
     /// All that decides what is drawn for it and what a click opens, as long as its saved pictures are the same.
     var facts: [String] { [edition, "\(pid)", name, hint, title] }
+    /// The same one in a later list, although its app may have started again or have others beside it now.
+    func now(among icons: [MenuBarIcon]) -> MenuBarIcon? { icons.first { CFEqual($0.element, element) } ?? icons.first { $0.id == id } }
     /// Whether its words are news, such as a temperature, rather than a fixed name.
     func saysMore(than old: MenuBarIcon) -> Bool { id == old.id && words != nil && old.words != nil && words != old.words }
+}
+
+struct MenuBarApps {
+    var allowed: () -> Bool = AXIsProcessTrusted
 }
 
 /// The menu bar icons of all running apps. Nothing is asked regularly: it reads when an app starts or quits, when the
@@ -34,6 +46,8 @@ final class MenuBarIconsSource: Source {
     @Published private(set) var icons: [MenuBarIcon] = []
     /// The person may not want it.
     var peeks = true
+    /// The other apps. Tests have made-up ones.
+    var apps = MenuBarApps()
     private var watch: AppWatch?, peeking: DispatchWorkItem?, peeked = Date.distantPast, tries = 0, uncopied: Set<String> = []
     /// Icons whose words change. Those are shown, because a picture of them is old at once.
     private var live: Set<String> = []
@@ -43,7 +57,7 @@ final class MenuBarIconsSource: Source {
     private let queue = DispatchQueue(label: "menu bar icons", qos: .utility)
 
     /// Reading other apps' menu bar items needs the Accessibility permission.
-    var allowed: Bool { AXIsProcessTrusted() }
+    var allowed: Bool { apps.allowed() }
     func ask() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }
 
     override func start() {
@@ -145,10 +159,12 @@ final class MenuBarIconsSource: Source {
             let middle = item.middle
             guard middle > 0 || item.size.width > 0 else { return nil }  // hidden by its app
             let title = item.text("AXTitle") ?? ""
-            let said = [item.text("AXHelp"), item.text("AXDescription")].compactMap { $0 }.first { !$0.isEmpty }
+            let said = item.about
             var icon = MenuBarIcon(
                 id: MenuBarIcon.name(bundle, index, of: all.count), name: name, bundle: bundle, pid: app.processIdentifier, index: index, element: item,
                 hint: said.map { $0.contains(name) ? $0 : "\(name): \($0)" } ?? name, title: title, updated: updated)
+            icon.count = all.count
+            icon.said = item.said
             if !title.isEmpty {
                 if let symbol = NSImage(systemSymbolName: title, accessibilityDescription: nil) {
                     icon.picture = symbol

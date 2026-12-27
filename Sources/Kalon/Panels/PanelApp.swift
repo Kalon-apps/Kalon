@@ -75,6 +75,8 @@ final class PanelApp: NSObject, NSApplicationDelegate {
     }
 
     // MARK: one panel at a time
+    /// The icon of another app whose menu is open.
+    private(set) var menu: PanelRequest.AppMenu?
     private var isOpen: Bool { window != nil || picker != nil }
     private func open(_ request: PanelRequest) {
         let config = settings.bar(request.name) ?? settings  // a panel looks like the bar it is at
@@ -84,6 +86,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         if let past = request.past { SystemSource.shared.begin(with: past) }
         Motion.use(config)
         shows = request.kind
+        menu = request.menu
         rest?.invalidate()
         escape = EscapeKey { [weak self] in if let picker = self?.picker { picker.back() } else { self?.close() } }
         if let clicks { NSEvent.removeMonitor(clicks) }
@@ -131,7 +134,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         window?.leave()
         picker?.leave()
         let patience = picker == nil ? Self.patience : Self.patienceAfterPictures
-        (window, picker) = (nil, nil)
+        (window, picker, menu) = (nil, nil, nil)
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
         escape = nil
