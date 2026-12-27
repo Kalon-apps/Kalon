@@ -46,8 +46,9 @@ uses the Accessibility and Screen Recording permissions of your terminal.
 Kalon shows the icons apps put in the menu bar of macOS, and a click opens that app's own menu. **Icon colors**, on the page of
 App icons, has three choices: **One color**; **Status**, where a small coloured part such as a green or red dot keeps its colour;
 and **macOS**, where everything that has a colour keeps it. An app tells nobody when its status changes, so Kalon believes one for
-ten minutes after it last saw the icon and then leaves it out. It looks again when
-you next come to the bar, when the app starts again and when it says something new about its icon; macOS shows its recording dot then. With One color it does not look again for a status.
+ten minutes after it last saw the icon and then leaves it out. It looks again when you next come to the bar, when the app starts
+again and when it says something new about its icon; macOS shows its recording dot then. With One color it does not look again for a
+status.
 
 **Unread numbers** are those the app shows in the Dock, also when it is not in the Dock itself. An app that shows none there, or
 whose badge is switched off under System Settings, Notifications, has none here.
