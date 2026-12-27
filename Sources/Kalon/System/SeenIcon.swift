@@ -26,7 +26,7 @@ struct SeenIcon: Codable, Identifiable, Equatable {
                 SeenIcon(id: $0, name: $0, hint: "Not running", icon: "", bundle: $0)
             }
     }
-    /// As the bar shows it: the person's own choice, then the app's icon in one colour, then its first letter.
+    /// As the bar shows it: the person's own choice, then the app's icon, then its first letter. Only the bar knows whether a status is still true, so there is none here.
     func picture(_ config: Config, size: CGFloat, color: NSColor) -> NSImage {
         if let chosen = config.root.get(["widget", "tray", "icons", name]) as? String,
             let symbol = Icons.image(chosen, size: size * 0.82, color: color, solid: true)
@@ -34,7 +34,7 @@ struct SeenIcon: Codable, Identifiable, Equatable {
             return symbol
         }
         guard let own = MenuBarArt.picture(id: icon, bundle: bundle) else { return Icons.letter(name, size: size, color: color) }
-        return Icons.tinted(Icons.shape(Icons.fit(own, height: size, width: size * 1.5)), color)
+        return IconColors(config).paint(Icons.fit(own, height: size, width: size * 1.5), ink: color, fresh: false)
     }
     /// A name in the person's list may mean the app, its identifier or this one icon. All of those have to go to show it again.
     func names(toShow on: Bool, _ list: [String]) -> [String] { on ? list.filter { [id, name, bundle].contains($0) } : [id] }

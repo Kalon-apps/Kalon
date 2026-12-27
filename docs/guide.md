@@ -41,6 +41,17 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
 uses the Accessibility and Screen Recording permissions of your terminal.
 
+## Icons of other apps
+
+Kalon shows the icons apps put in the menu bar of macOS, and a click opens that app's own menu. **Icon colors**, on the page of
+App icons, has three choices: **One color**; **Status**, where a small coloured part such as a green or red dot keeps its colour;
+and **macOS**, where everything that has a colour keeps it. An app tells nobody when its status changes, so Kalon believes one for
+ten minutes after it last saw the icon and then leaves it out. When you next come to the bar it looks again; macOS shows its
+recording dot for a moment then. With One color it does not look again for a status.
+
+**Unread numbers** are those the app shows in the Dock, also when it is not in the Dock itself. An app that shows none there, or
+whose badge is switched off under System Settings, Notifications, has none here.
+
 ## Meetings and holidays
 
 Click the clock and choose **Show my events**. Kalon reads the calendars macOS has, so add Google, iCloud or Exchange under System

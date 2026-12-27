@@ -137,7 +137,7 @@ import Testing
             Rehearsal.unseen = true
             self.icons = icons
             source.peeks = false
-            func app(_ pid: pid_t) -> MenuBarApp { MenuBarApp(pid: pid, bundle: "test.\(pid)", name: { "\(pid)" }, url: { nil }) }
+            func app(_ pid: pid_t) -> MenuBarApp { MenuBarApp(pid: pid, bundle: "test.\(pid)", name: { "\(pid)" }, url: { nil }, started: { nil }) }
             source.apps = MenuBarApps(
                 allowed: { true }, running: { [unowned self] some in self.icons.keys.filter { some?.contains($0) ?? true }.sorted().map(app) },
                 called: { name in pid_t(name.dropFirst(5)).map { [$0] } ?? [] },
@@ -338,5 +338,212 @@ import Testing
         #expect(Icons.badged(icon, nil, size: 16, ground: .red, ink: .white).size.width < widths[0])
         let tray = try MadeUp.Tray([MadeUp.icon("Mail", pid: 1)])
         #expect(tray.names == ["Mail"])
+    }
+}
+
+/// Icons drawn here, like those apps have.
+@MainActor enum Drawn {
+    /// Paints 48 pixels high, as the saved copies are.
+    static func icon(_ size: Int = 48, _ paint: (CGContext) -> Void) -> CGImage {
+        let context = CGContext(
+            data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        paint(context)
+        return context.makeImage()!
+    }
+    static let black = CGColor(gray: 0, alpha: 1), white = CGColor(gray: 1, alpha: 1)
+    static let green = CGColor(srgbRed: 0.3, green: 0.7, blue: 0.2, alpha: 1), red = CGColor(srgbRed: 0.85, green: 0.15, blue: 0.2, alpha: 1)
+    /// Two black figures and a disc at the lower right, with a white mark in it.
+    static func people(_ disc: CGColor, mark: (CGContext) -> Void) -> CGImage {
+        icon {
+            $0.setFillColor(black)
+            $0.fillEllipse(in: CGRect(x: 8, y: 28, width: 16, height: 16))
+            $0.fill(CGRect(x: 2, y: 6, width: 26, height: 20))
+            $0.fillEllipse(in: CGRect(x: 30, y: 30, width: 12, height: 12))
+            $0.setBlendMode(.clear)
+            $0.fillEllipse(in: CGRect(x: 23, y: -1, width: 26, height: 26))
+            $0.setBlendMode(.normal)
+            $0.setFillColor(disc)
+            $0.fillEllipse(in: CGRect(x: 26, y: 2, width: 20, height: 20))
+            $0.setStrokeColor(white)
+            $0.setLineWidth(3)
+            $0.setLineCap(.round)
+            mark($0)
+        }
+    }
+    static let available = people(green) {
+        $0.addLines(between: [CGPoint(x: 31, y: 12), CGPoint(x: 35, y: 8), CGPoint(x: 41, y: 16)])
+        $0.strokePath()
+    }
+    static let busy = people(red) {
+        $0.addLines(between: [CGPoint(x: 31, y: 12), CGPoint(x: 41, y: 12)])
+        $0.strokePath()
+    }
+    /// A paper plane, black on nothing.
+    static let plane = icon {
+        $0.setFillColor(black)
+        $0.addLines(between: [CGPoint(x: 2, y: 22), CGPoint(x: 46, y: 42), CGPoint(x: 38, y: 4), CGPoint(x: 24, y: 14), CGPoint(x: 18, y: 4), CGPoint(x: 16, y: 18)])
+        $0.fillPath()
+    }
+    /// All of it has a colour: a violet box with a white sign.
+    static let violet = icon {
+        $0.setFillColor(CGColor(srgbRed: 0.45, green: 0.3, blue: 0.9, alpha: 1))
+        $0.addPath(CGPath(roundedRect: CGRect(x: 3, y: 3, width: 42, height: 42), cornerWidth: 10, cornerHeight: 10, transform: nil))
+        $0.fillPath()
+        $0.setFillColor(white)
+        $0.fill(CGRect(x: 14, y: 20, width: 20, height: 7))
+    }
+    static func image(_ picture: CGImage) -> NSImage { NSImage(cgImage: picture, size: NSSize(width: picture.width / 2, height: picture.height / 2)) }
+    /// Red, green, blue and strength at a spot measured from the lower left, from 0 to 255.
+    static func color(_ image: NSImage, _ x: Int, _ y: Int) -> [Int] {
+        let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+        var one = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(
+            data: &one, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.interpolationQuality = .none
+        context.draw(picture, in: CGRect(x: -x, y: -y, width: 48, height: 48))
+        context.flush()
+        return one.map(Int.init)
+    }
+}
+
+@MainActor @Suite struct IconsKeepTheirColours {
+    private let ink = NSColor(srgbRed: 0.9, green: 0.9, blue: 1, alpha: 1)
+    private func near(_ a: [Int], _ b: [Int]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) <= 12 } }
+    private let bright = [230, 230, 255, 255], green = [77, 179, 51, 255], white = [255, 255, 255, 255], body = (12, 16), disc = (28, 12), mark = (35, 8)
+    private func paint(_ colors: IconColors, _ picture: CGImage, fresh: Bool = true) -> NSImage { colors.paint(Drawn.image(picture), ink: ink, fresh: fresh) }
+
+    @Test(arguments: [IconColors.status, .macOS]) func aStatusKeepsItsColour(_ colors: IconColors) {
+        let done = paint(colors, Drawn.available)
+        #expect(near(Drawn.color(done, body.0, body.1), bright), "black follows the bar")
+        #expect(near(Drawn.color(done, disc.0, disc.1), green), "\(Drawn.color(done, disc.0, disc.1))")
+        #expect(near(Drawn.color(done, mark.0, mark.1), white), "what is white inside the green stays white")
+    }
+    @Test func inOneColourAllOfItFollowsTheBar() {
+        let done = paint(.one, Drawn.available)
+        #expect(near(Drawn.color(done, body.0, body.1), bright) && near(Drawn.color(done, disc.0, disc.1), bright))
+        #expect(Drawn.color(done, mark.0, mark.1)[3] < 90, "the mark is cut out")
+    }
+    /// The bar said "available" for days while Teams showed the person as offline.
+    @Test(arguments: [IconColors.one, .status, .macOS]) func aStatusThatMayBeOverIsLeftOut(_ colors: IconColors) {
+        for picture in [Drawn.available, Drawn.busy] {
+            let done = paint(colors, picture, fresh: false)
+            #expect(near(Drawn.color(done, body.0, body.1), bright))
+            for (x, y) in [disc, mark, (45, 12), (36, 21)] { #expect(Drawn.color(done, x, y)[3] == 0, "\(x) \(y)") }
+        }
+    }
+    @Test func anIconThatIsAllColour() {
+        #expect(near(Drawn.color(paint(.macOS, Drawn.violet), 8, 24), [115, 77, 230, 255]) && near(Drawn.color(paint(.macOS, Drawn.violet), 24, 23), white))
+        #expect(near(Drawn.color(paint(.status, Drawn.violet), 8, 24), bright), "that is the icon itself, no status")
+        #expect(near(Drawn.color(paint(.macOS, Drawn.violet, fresh: false), 8, 24), [115, 77, 230, 255]))
+    }
+    @Test func aPlainIconIsTheSameEverywhere() {
+        #expect(IconParts(Drawn.plane)?.hasStatus == false && IconParts(Drawn.violet)?.hasStatus == false && IconParts(Drawn.available)?.hasStatus == true)
+        for colors in [IconColors.one, .status, .macOS] { #expect(near(Drawn.color(paint(colors, Drawn.plane, fresh: false), 38, 30), bright)) }
+    }
+    /// Black with a coloured ring around it, and air between them: the black part lies on the bar and would not be seen there.
+    @Test func blackInsideARingFollowsTheBar() {
+        let picture = Drawn.icon {
+            $0.setStrokeColor(Drawn.green)
+            $0.setLineWidth(5)
+            $0.strokeEllipse(in: CGRect(x: 4, y: 4, width: 40, height: 40))
+            $0.setFillColor(Drawn.black)
+            $0.fillEllipse(in: CGRect(x: 16, y: 16, width: 16, height: 16))
+        }
+        #expect(near(Drawn.color(paint(.macOS, picture), 24, 24), bright) && near(Drawn.color(paint(.macOS, picture), 24, 4), green))
+    }
+    @Test func theOldSettingStillCounts() throws {
+        #expect(Project.ready)
+        func colors(_ text: String) throws -> IconColors {
+            let config = Config(user: try Toml.parse(text), dir: URL(fileURLWithPath: "/nowhere"))
+            #expect(config.problems.isEmpty)
+            return IconColors(config)
+        }
+        #expect(try colors("") == .one && colors("[widget.tray]\nmonochrome = true") == .one && colors("[widget.tray]\nmonochrome = false") == .macOS)
+        #expect(try colors("[widget.tray]\nmonochrome = false\nicon_colors = \"one color\"") == .one)
+        #expect(try colors("[widget.tray]\nmonochrome = true\nicon_colors = \"status\"") == .status)
+        #expect(SettingsList.of("widget.tray").first { $0.key == "icon_colors" }!.options.allSatisfy { IconColors(rawValue: $0) != nil })
+    }
+}
+
+/// When a status is believed, and what makes the bar look again. Nothing here copies the screen; the wish to do so is only written down.
+@MainActor @Suite(.serialized) struct AStatusIsTrueOrNotThere {
+    private func with(_ colors: IconColors, _ check: (MenuBarIconsSource, _ wishes: () -> Int) throws -> Void) rethrows {
+        let folder = MenuBarArt.folder
+        MenuBarArt.folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-icons-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: MenuBarArt.folder)
+            MenuBarArt.folder = folder
+        }
+        Rehearsal.unseen = true
+        let source = MenuBarIconsSource()
+        source.peeks = false
+        source.colors = colors
+        var wishes = 0
+        source.renew = { _, _ in wishes += 1 }
+        try check(source) { wishes }
+    }
+    private func teams(pid: pid_t = 5, said: String = "Teams", started: Date? = Date(timeIntervalSinceNow: -3600)) -> MenuBarIcon {
+        var icon = MadeUp.icon("Teams", pid: pid, said: said)
+        icon.started = started
+        return icon
+    }
+    private func copy(_ icon: MenuBarIcon, age: Double) throws {
+        #expect(MenuBarArt.keep(Drawn.available, for: icon))
+        let file = MenuBarArt.folder.appendingPathComponent("\(icon.id).copy.png")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: file.path)
+    }
+
+    @Test func anOldPictureSaysNothing() throws {
+        try with(.status) { source, _ in
+            try copy(teams(), age: 86400 * 4)
+            source.take([teams()])
+            #expect(source.icons[0].hasStatus && source.icons[0].statusFrom == nil && source.icons[0].picture != nil)
+            source.saw(source.icons)
+            #expect(source.icons[0].statusFrom != nil, "the same picture, but seen just now")
+        }
+    }
+    @Test func oneFromBeforeTheAppStartedSaysNothingEither() throws {
+        try with(.status) { source, _ in
+            try copy(teams(), age: 120)
+            source.take([teams()])
+            #expect(source.icons[0].statusFrom != nil)
+            source.take([teams(started: Date(timeIntervalSinceNow: -60))])
+            #expect(source.icons[0].statusFrom == nil)
+        }
+    }
+    @Test func aNewWordEndsItAndIsAReasonToLook() throws {
+        try with(.status) { source, wishes in
+            source.take([teams(said: "Available")])
+            try copy(teams(), age: 0)
+            source.saw(source.icons)
+            #expect(source.icons[0].statusFrom != nil && wishes() == 0)
+            source.take([teams(said: "Busy")])
+            #expect(source.icons[0].statusFrom == nil && wishes() == 1)
+            for word in 0..<20 { source.take([teams(said: "\(word)")]) }
+            #expect(wishes() == 3, "one that never stops is no reason any more")
+        }
+    }
+    /// macOS shows its recording dot for each copy, so nobody gets one who has not asked for the colours or does not see the icon.
+    @Test func withoutTheColoursNothingIsCopiedAgain() throws {
+        for (colors, hidden, expected) in [(IconColors.one, Set<String>(), 0), (.status, ["Teams"], 0), (.status, [], 1), (.macOS, [], 1)] {
+            try with(colors) { source, wishes in
+                source.hidden = hidden
+                source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, called: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
+                try copy(teams(), age: 7200)
+                source.take([teams()])
+                source.look()
+                #expect(wishes() == expected, "\(colors) \(hidden)")
+            }
+        }
+    }
+    @Test func theHintSaysSinceWhen() throws {
+        try with(.status) { source, _ in
+            try copy(teams(), age: 60)
+            source.take([teams()])
+            let tray = try MadeUp.Tray(source.icons, "[widget.tray]\nicon_colors = \"status\"")
+            #expect(tray.widget.hints.first?.contains("as seen at") == true)
+        }
     }
 }

@@ -22,7 +22,7 @@ struct Config {
         self.dir = dir
         (user, problems) = SettingsList.check(given, in: dir)
         base = Config.look(user.get(["bar", "look"]) as? String ?? "flat", dir).merged(over: SettingsList.defaults)
-        root = user.merged(over: base)
+        root = IconColors.understood(user.merged(over: base), user)
         mainBar = root["bar"] as? Table ?? [:]
         let others = Set((user["bars"] as? Table ?? [:]).keys)
         names = [Config.main] + order.filter(others.contains) + others.subtracting(order).sorted()

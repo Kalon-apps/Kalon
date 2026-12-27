@@ -69,7 +69,7 @@ import Testing
         "widget.modes":
             "show gap foreground icon_size padding margin height radius corners background background_opacity border border_width hover_background opacity enabled min_width right_click middle_click scroll_up scroll_down on_hover",
         "widget.tray":
-            "monochrome badges real_icons gap hide icons font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon middle_click scroll_up scroll_down on_hover",
+            "icon_colors badges real_icons gap hide icons font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity label enabled min_width max_width icon middle_click scroll_up scroll_down on_hover",
         "widget.app":
             "font size weight foreground detail detail_font detail_size detail_weight offset icon_size icon_color icon_gap icon_side padding margin height radius corners background background_opacity border border_width hover_background tooltip opacity text label enabled min_width max_width icon show_icon click right_click middle_click scroll_up scroll_down on_hover",
         "widget.control":
@@ -367,7 +367,7 @@ import Testing
         "brightness": "text size icon_size show_icon",
         "privacy": "screen show_app hide_idle gap watch",
         "modes": "gap icon_size",
-        "tray": "monochrome badges gap size icon_size",
+        "tray": "icon_colors badges gap size icon_size",
         "app": "size icon_size text show_icon",
         "control": "icon_size",
         "notifications": "count hide_when size icon_size text",

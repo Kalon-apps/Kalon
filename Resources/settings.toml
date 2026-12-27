@@ -920,11 +920,19 @@ type = "switch"
 default = false
 [[setting]]
 in = ["widget.tray"]
+key = "icon_colors"
+words = "monochrome gray black white colour status available busy green red dot"
+name = "Icon colors"
+help = "One color, or that with status dots in their own color, or as in the menu bar of macOS. A status that Kalon could not check for ten minutes is left out."
+type = "choice"
+options = ["one color", "status", "macOS"]
+default = "one color"
+[[setting]]
+in = ["widget.tray"]
 key = "monochrome"
-words = "gray black white"
-name = "Match the icons to the theme"
+name = "Older form of icon_colors: true is one color, false is macOS"
 type = "switch"
-default = true
+hidden = true
 [[setting]]
 in = ["widget.tray"]
 key = "badges"

@@ -5,20 +5,22 @@ enum MenuBarIconsKind: WidgetKind {
     static func view(_ style: Style) -> Widget { MenuBarIconsWidget(style, self) }
 }
 
-/// Other apps' menu bar icons, in the bar's own colours. Clicking one opens that app's menu.
+/// Other apps' menu bar icons, in the bar's own colours or theirs. Clicking one opens that app's menu.
 final class MenuBarIconsWidget: Widget {
     private let source = MenuBarIconsSource.shared
     private struct Item {
         let icon: MenuBarIcon, picture: NSImage, hint: NSString, spoken: String
         init(icon: MenuBarIcon, picture: NSImage, badge: AppBadge?) {
             (self.icon, self.picture) = (icon, picture)
-            hint = [icon.hint, badge?.spoken].compactMap { $0 }.joined(separator: ", ") as NSString
+            let status = icon.hasStatus ? icon.statusFrom.map { "as seen at \($0.formatted(date: .omitted, time: .shortened))" } : nil
+            hint = [icon.hint, badge?.spoken, status].compactMap { $0 }.joined(separator: ", ") as NSString
             spoken = [icon.name, badge?.spoken].compactMap { $0 }.joined(separator: ", ")
         }
     }
     private var items: [Item] = []
     /// Something moved while the pointer was here. It shows when the pointer has gone.
     private var waits = false
+    private var painted: [String: (of: NSImage, fresh: Bool, done: NSImage)] = [:]
     /// Opens the menu of one. Tests only write it down.
     lazy var opens: (MenuBarIcon, NSView, NSRect) -> Void = { BarApp.shared.panels.openMenu(of: $0, from: $1, box: $2) }
     private var size: CGFloat { style.option("icon_size", 16.0) }
@@ -41,6 +43,7 @@ final class MenuBarIconsWidget: Widget {
         addHints()
         needsDisplay = true
     }
+    var hints: [String] { items.map { $0.hint as String } }
     override func pointedChanged() { if !pointed, waits { source.changed() } }
     /// macOS keeps no hold of a hint's text, so `items` does.
     private func addHints() {
@@ -64,13 +67,12 @@ final class MenuBarIconsWidget: Widget {
         guard let picture = icon.picture else {
             return icon.words.map { Icons.words($0, font: style.config.font(name), color: color) } ?? Icons.letter(icon.name, size: size, color: color)
         }
-        let fitted = Icons.fit(picture, height: size, width: size * 2.6)
-        if !style.option("monochrome", true), let pixels = picture.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(Pixels.init),
-            !pixels.isColourless
-        {
-            return fitted
-        }
-        return Icons.tinted(Icons.shape(fitted), color)
+        // Painting takes longer than looking whether it is the same picture as before.
+        let fresh = icon.statusFrom != nil || !icon.hasStatus
+        if let last = painted[icon.id], last.of === picture, last.fresh == fresh { return last.done }
+        let done = IconColors(style.config).paint(Icons.fit(picture, height: size, width: size * 2.6), ink: color, fresh: fresh)
+        painted[icon.id] = (picture, fresh, done)
+        return done
     }
     /// The number at the upper right of the icon, as in the Dock. The icon gives way a little around it, so it stays readable.
     private func badged(_ icon: NSImage, _ badge: AppBadge) -> NSImage {
