@@ -10,6 +10,8 @@ enum PanelOrder: Codable {
     case notes(NoteSource.State)
     case toast(Note, Place)
     case held([String])
+    /// Files for the AirDrop window. The bar never loads what that needs.
+    case airDrop([String])
     /// Where the bars are, so nothing covers one, and the screen it belongs on.
     struct Place: Codable { let screen: CGRect, bars: [Standing] }
 }

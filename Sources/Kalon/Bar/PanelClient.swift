@@ -81,6 +81,12 @@ final class PanelClient {
 
     private func button(_ id: String, _ feed: Feed) { tell(.button(.init(id, feed, files: Recorder.shared.files(for: id)))) }
 
+    /// The panel program shows the AirDrop window, so the bar never loads it.
+    func airDrop(_ paths: [String]) {
+        close()
+        prepare()
+        tell(.airDrop(paths))
+    }
     func held() { if open?.kind == "shelf" { tell(.held(HeldFiles.shared.paths)) } }
     func notes() { if open?.kind.hasPrefix("control") == true { tell(.notes(NoteSource.shared.state)) } }
     func toast(_ note: Note) {

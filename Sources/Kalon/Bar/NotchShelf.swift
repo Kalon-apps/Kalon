@@ -45,7 +45,11 @@ final class NotchShelf {
         lip?.orderOut(nil)
         lip = nil
         // Promised files may arrive long after the drop, when another pocket may be open: only the drop closes this one.
-        catcher = Catcher(theme, { BarApp.shared.held(.add($0)) }) { [weak self] in self?.close() }
+        // Whether AirDrop can take this is asked now, once, and only because something is carried.
+        let airDrop = config.map { AirDrop.offered(board, $0) } == true
+        catcher = Catcher(theme, airDrop: airDrop, { BarApp.shared.held(.add($0)) }, send: { AirDrop.hand($0) { BarApp.shared.panels.airDrop($0) } }) { [weak self] in
+            self?.close()
+        }
         watch = .scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             if NSEvent.pressedMouseButtons & 1 == 0, !Rehearsal.quiet { self?.close() }
         }
@@ -103,7 +107,7 @@ final class NotchShelf {
         override func constrainFrameRect(_ frame: NSRect, to: NSScreen?) -> NSRect { frame }
     }
     /// Hangs from the top edge: square above, round below, with small curves into the edge.
-    fileprivate static func shape(_ box: NSRect, _ radius: CGFloat) -> NSBezierPath {
+    static func shape(_ box: NSRect, _ radius: CGFloat) -> NSBezierPath {
         let path = NSBezierPath()
         let flare = min(8, radius)
         func to(_ x: CGFloat, _ y: CGFloat, _ cornerX: CGFloat, _ cornerY: CGFloat) {
@@ -126,12 +130,12 @@ final class NotchShelf {
 
 /// Grows out of the notch while something is carried, and catches it.
 private final class Catcher: NotchShelf.Window {
-    init(_ theme: Theme, _ caught: @escaping ([String]) -> Void, dropped: @escaping () -> Void) {
-        let notch = NotchShelf.place
-        let full = NSRect(
-            x: notch.midX - max(330, notch.width + 130) / 2, y: notch.minY - 62, width: max(330, notch.width + 130), height: notch.maxY - notch.minY + 62)
+    init(
+        _ theme: Theme, airDrop: Bool, _ caught: @escaping ([String]) -> Void, send: @escaping ([String]) -> Void, dropped: @escaping () -> Void
+    ) {
+        let full = Pocket.frame(NotchShelf.place, airDrop: airDrop)
         super.init("Kalon shelf", full, overFilms: true)
-        contentView = Pocket(theme, below: 62, caught, dropped: dropped)
+        contentView = Pocket(theme, airDrop: airDrop, caught, send: send, dropped: dropped)
         alphaValue = 0
         setFrame(full.insetBy(dx: 60, dy: 0).offsetBy(dx: 0, dy: 40), display: true)
         orderFrontRegardless()
@@ -147,50 +151,6 @@ private final class Catcher: NotchShelf.Window {
             $0.duration = 0.15
             animator().alphaValue = 0
         }) { self.orderOut(nil) }
-    }
-
-    private final class Pocket: NSView {
-        private let theme: Theme, below: CGFloat, caught: ([String]) -> Void, dropped: () -> Void
-        private var over = false { didSet { needsDisplay = true } }
-        init(_ theme: Theme, below: CGFloat, _ caught: @escaping ([String]) -> Void, dropped: @escaping () -> Void) {
-            self.theme = theme
-            self.below = below
-            self.caught = caught
-            self.dropped = dropped
-            super.init(frame: .zero)
-            registerForDraggedTypes(HeldFiles.kinds)
-            autoresizingMask = [.width, .height]
-        }
-        required init?(coder: NSCoder) { nil }
-        override func draggingEntered(_: NSDraggingInfo) -> NSDragOperation {
-            over = true
-            return .copy
-        }
-        override func draggingExited(_: NSDraggingInfo?) { over = false }
-        override func performDragOperation(_ drag: NSDraggingInfo) -> Bool {
-            defer { dropped() }
-            return HeldFiles.take(drag.draggingPasteboard, caught)
-        }
-        override func draw(_: NSRect) {
-            NSColor.black.setFill()
-            NotchShelf.shape(bounds, 22).fill()
-            let box = NSBezierPath(roundedRect: NSRect(x: 20, y: 10, width: bounds.width - 40, height: below - 16), xRadius: 13, yRadius: 13)
-            let tint = NSColor.white.withAlphaComponent(over ? 1 : 0.75)
-            NSColor.white.withAlphaComponent(over ? 0.2 : 0.08).setFill()
-            box.fill()
-            box.lineWidth = 1
-            box.setLineDash([4, 4], count: 2, phase: 0)
-            NSColor.white.withAlphaComponent(over ? 0.7 : 0.25).setStroke()
-            box.stroke()
-            let text = NSAttributedString(
-                string: over ? "Let go" : "Drop here to keep", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: tint])
-            let size = text.size()
-            let icon = Icons.image("tray.and.arrow.down", size: 15, color: tint, solid: true)
-            let start = bounds.midX - (size.width + 24) / 2
-            let middle = 10 + (below - 16) / 2
-            if let icon { icon.draw(in: NSRect(x: start, y: middle - icon.size.height / 2, width: icon.size.width, height: icon.size.height)) }
-            text.draw(at: NSPoint(x: start + 24, y: middle - size.height / 2))
-        }
     }
 }
 
@@ -244,5 +204,80 @@ private final class Lip: NotchShelf.Window {
             let start = bounds.midX - CGFloat(dots - 1) * step / 2  // one dot for each file, five at most
             for dot in 0..<dots { NSBezierPath(ovalIn: NSRect(x: start + CGFloat(dot) * step - size / 2, y: 4.5 - size / 2, width: size, height: size)).fill() }
         }
+    }
+}
+
+/// What grows out of the notch: the shelf's own field, and beside it AirDrop's when that can take what is carried.
+final class Pocket: NSView {
+    enum Field { case keep, airDrop }
+    private static let below: CGFloat = 62, beside: CGFloat = 100
+    private let theme: Theme, airDrop: Bool, caught: ([String]) -> Void, send: ([String]) -> Void, dropped: () -> Void
+    private(set) var over: Field? { didSet { if over != oldValue { needsDisplay = true } } }
+    init(
+        _ theme: Theme, airDrop: Bool, _ caught: @escaping ([String]) -> Void, send: @escaping ([String]) -> Void, dropped: @escaping () -> Void
+    ) {
+        (self.theme, self.airDrop, self.caught, self.send, self.dropped) = (theme, airDrop, caught, send, dropped)
+        super.init(frame: .zero)
+        registerForDraggedTypes(HeldFiles.kinds)
+        autoresizingMask = [.width, .height]
+    }
+    required init?(coder: NSCoder) { nil }
+
+    /// Hangs from the middle of the notch. AirDrop's field is added at the right, so the shelf's is where it always is.
+    static func frame(_ notch: NSRect, airDrop: Bool) -> NSRect {
+        let wide = max(330, notch.width + 130)
+        return NSRect(x: notch.midX - wide / 2, y: notch.minY - below, width: wide + (airDrop ? beside : 0), height: notch.height + below)
+    }
+    static func fields(width: CGFloat, airDrop: Bool) -> (keep: NSRect, airDrop: NSRect?) {
+        let keep = NSRect(x: 20, y: 10, width: width - 40 - (airDrop ? beside : 0), height: below - 16)
+        return (keep, airDrop ? NSRect(x: keep.maxX + 10, y: keep.minY, width: beside - 10, height: keep.height) : nil)
+    }
+    /// Only AirDrop's own corner is AirDrop's. Everywhere else in the pocket is the shelf.
+    private func field(_ drag: NSDraggingInfo) -> Field {
+        let spot = convert(drag.draggingLocation, from: nil)
+        return airDrop && spot.x > Self.fields(width: bounds.width, airDrop: true).keep.maxX + 5 && spot.y < Self.below ? .airDrop : .keep
+    }
+    override func draggingEntered(_ drag: NSDraggingInfo) -> NSDragOperation {
+        over = field(drag)
+        return .copy
+    }
+    override func draggingUpdated(_ drag: NSDraggingInfo) -> NSDragOperation { draggingEntered(drag) }
+    override func draggingExited(_: NSDraggingInfo?) { over = nil }
+    override func performDragOperation(_ drag: NSDraggingInfo) -> Bool {
+        defer { dropped() }
+        return field(drag) == .airDrop ? AirDrop.take(drag.draggingPasteboard, send) : HeldFiles.take(drag.draggingPasteboard, caught)
+    }
+
+    override func draw(_: NSRect) {
+        NSColor.black.setFill()
+        NotchShelf.shape(bounds, 22).fill()
+        let fields = Self.fields(width: bounds.width, airDrop: airDrop)
+        let keep = draw(box: fields.keep, lit: over == .keep)
+        let words = text(over == .keep ? "Let go" : "Drop here to keep", keep, size: 13)
+        let icon = Icons.image("tray.and.arrow.down", size: 15, color: keep, solid: true)
+        let start = fields.keep.midX - (words.size().width + 24) / 2
+        if let icon { icon.draw(in: NSRect(x: start, y: fields.keep.midY - icon.size.height / 2, width: icon.size.width, height: icon.size.height)) }
+        words.draw(at: NSPoint(x: start + 24, y: fields.keep.midY - words.size().height / 2))
+        guard let box = fields.airDrop else { return }
+        let tint = draw(box: box, lit: over == .airDrop)
+        let name = text("AirDrop", tint, size: 11)
+        if let icon = Icons.image("dot.radiowaves.left.and.right", size: 15, color: tint, solid: true) {
+            icon.draw(in: NSRect(x: box.midX - icon.size.width / 2, y: box.midY + 8 - icon.size.height / 2, width: icon.size.width, height: icon.size.height))
+        }
+        name.draw(at: NSPoint(x: box.midX - name.size().width / 2, y: box.minY + 6))
+    }
+    /// A dashed box, and the colour for what stands in it.
+    private func draw(box rect: NSRect, lit: Bool) -> NSColor {
+        let box = NSBezierPath(roundedRect: rect, xRadius: 13, yRadius: 13)
+        NSColor.white.withAlphaComponent(lit ? 0.2 : 0.08).setFill()
+        box.fill()
+        box.lineWidth = 1
+        box.setLineDash([4, 4], count: 2, phase: 0)
+        NSColor.white.withAlphaComponent(lit ? 0.7 : 0.25).setStroke()
+        box.stroke()
+        return NSColor.white.withAlphaComponent(lit ? 1 : 0.75)
+    }
+    private func text(_ words: String, _ color: NSColor, size: CGFloat) -> NSAttributedString {
+        NSAttributedString(string: words, attributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium), .foregroundColor: color])
     }
 }
