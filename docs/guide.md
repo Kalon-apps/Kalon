@@ -5,7 +5,7 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 - **The bar** sits at any edge of the screen, and there can be several. What is on it, and how it looks, is up to you.
 - **Panels** open from it: sound, network, Bluetooth, battery, calendar, notifications, wallpapers and more.
 - **Colours** come from the wallpaper or from a palette. Your terminal, editor and other apps can follow them.
-- **Extensions** add to it: weather, a timer, a screen recorder, a to-do list, lyrics, world clock. You can write your own in Lua.
+- **Extensions** add to it: weather, a timer, screen capture, a to-do list, lyrics, world clock. You can write your own in Lua.
 
 ## Build and install
 
@@ -30,7 +30,7 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 | Permission | What for |
 | --- | --- |
 | Accessibility | other apps' menu bar icons, the volume and brightness keys, notifications |
-| Screen Recording | pictures of those menu bar icons, and screen recordings |
+| Screen Recording | pictures of those menu bar icons, screenshots and screen recordings |
 | Microphone | your voice in a screen recording, only when you choose it |
 | Bluetooth | the devices in the bar |
 | Location | the name of the Wi-Fi network, which macOS gives only with it |
@@ -81,17 +81,28 @@ calendar**, or File, **New Holiday Calendar** for another country. The next meet
 macOS gives the permission to the program that started Kalon: open it from Applications, or switch on **Start when you log in**,
 rather than with `run.sh`, where your terminal would be the one asking.
 
-## Screen recording
+## Screen capture
 
-Switch on **Screen recorder** in Kalon Settings, Extensions. Its button records the whole screen, one window or a part of it,
-and two switches there say whether your microphone and the sound of your Mac are recorded. A red dot and the time show while it
-does; a click on them opens a panel with **Stop**. Films go to the Desktop unless you choose another folder. Everything on the
-screen is in them, notifications too. In the finished film your voice and your Mac are one track of sound, so every player
-plays both. A smaller resolution makes a smaller file but does not spare the Mac, which then has to scale every picture.
+Switch on **Screen Capture** in Kalon Settings, Extensions. Its button in the bar opens a panel with two tabs, **Screenshot** and
+**Record**. Both take the full screen, one window or a region.
 
-While the recorder is on, any program on your Mac can start it with `kalon do record.screen` (the launcher's command does).
-Such a start never goes unnoticed: it counts down for at least three seconds with words on the screen, and a click on them
-cancels it. When no bar is in sight (hidden, or behind a full screen), a start of your own says so on the screen for a moment.
+**Screenshot.** A screenshot is copied to the clipboard and saved to a folder, or only one of the two: the switches **Copy to
+Clipboard** and **Save to Folder** say which. **Delay** waits 5 or 10 seconds first, for example to open a menu. The panel shows the
+last screenshot, with buttons to open it, show it in its folder or copy it. Screenshots are PNG files at full size, without the
+mouse pointer.
+
+**Record.** Two switches say whether your microphone and the sound of your Mac are recorded. A red dot and the time show while it
+records; a click on them opens a panel with **Stop**. Everything on the screen is in the recording, notifications too. Your voice
+and your Mac are one track of sound, so every player plays both. A smaller resolution makes a smaller file but does not spare the
+Mac, which then has to scale every picture.
+
+Both are saved to the Desktop unless you choose other folders in the settings of the extension.
+
+While Screen Capture is on, any program on your Mac can start it, for example with `kalon do shot.screen` or
+`kalon do record.screen` (the launcher's command does). Such a start never goes unnoticed: it counts down for at least three
+seconds with words on the screen, and a click on them cancels it. Only a screenshot of a window or a region needs none, because you
+choose it by hand. When no bar is in sight (hidden, or behind a full screen), a recording of your own says so on the screen for a
+moment.
 
 ## App colours
 
