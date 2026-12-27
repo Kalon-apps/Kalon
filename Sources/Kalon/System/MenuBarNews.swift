@@ -17,14 +17,15 @@ final class MenuBarNews {
     private let heard: (News) -> Void
     private let queue: DispatchQueue
     private var known: [UInt32: String] = [:]  // only touched on the queue
-    private var waiting = false, times = 0, before = Date.distantPast
-    /// Several icons often come together, so the bar waits a moment. One that shows the speed of the network changes every second: after ten
-    /// times the bar looks only every twenty seconds, until there was a quiet minute or somebody comes to look.
-    static let patience = 10
-    private let pause: Double, longPause: Double
+    private var waiting = false
+    /// Several icons often come together, so the bar waits a moment before it looks. One that shows the speed of the network changes every second,
+    /// which is why the bar may look at once only a few times. Each ten seconds it may once more.
+    static let patience = 12
+    private var left = Double(MenuBarNews.patience), before = Date()
+    private let pause: Double, refill: Double
 
-    init(on queue: DispatchQueue, icons: @escaping () -> [UInt32: String], pause: Double = 0.3, longPause: Double = 20, heard: @escaping (News) -> Void) {
-        (self.queue, self.icons, self.pause, self.longPause, self.heard) = (queue, icons, pause, longPause, heard)
+    init(on queue: DispatchQueue, icons: @escaping () -> [UInt32: String], pause: Double = 0.3, refill: Double = 10, heard: @escaping (News) -> Void) {
+        (self.queue, self.icons, self.pause, self.refill, self.heard) = (queue, icons, pause, refill, heard)
         Self.listener = self
         _ = Self.register?(Self.hear, Self.width, nil)
         queue.async { [weak self] in self?.known = icons() }
@@ -36,13 +37,14 @@ final class MenuBarNews {
         _ = Self.remove?(Self.hear, Self.width, nil)
     }
     /// Somebody looks, so everything counts again.
-    func patient() { times = 0 }
+    func patient() { left = Double(Self.patience) }
 
     func hear() {
         guard !waiting else { return }
-        if Date().timeIntervalSince(before) > 60 { times = 0 }
-        (waiting, before, times) = (true, Date(), times + 1)
-        DispatchQueue.main.asyncAfter(deadline: .now() + (times > Self.patience ? longPause : pause)) { [weak self] in self?.look() }
+        left = min(Double(Self.patience), left + Date().timeIntervalSince(before) / refill)
+        let wait = left >= 1 ? pause : (1 - left) * refill
+        (waiting, before, left) = (true, Date(), left - 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.look() }
     }
     private func look() {
         waiting = false

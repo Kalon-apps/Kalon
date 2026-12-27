@@ -174,7 +174,8 @@ final class MenuBarIconsSource: Source {
     private func hear(_ news: MenuBarNews.News) { read(news == .new ? nil : Set(icons.map(\.pid))) }
 
     /// Asks these apps, or all, and puts their answers in place of what was known about them.
-    private func read(_ some: Set<pid_t>? = nil, again: Bool = true) {
+    /// One that is busy is asked again after 1, 2 and 4 seconds, for an app is busiest when it just started.
+    private func read(_ some: Set<pid_t>? = nil, again: Double = 1) {
         guard running else { return }
         guard allowed else {
             shown = nil
@@ -209,7 +210,7 @@ final class MenuBarIconsSource: Source {
                 self.show((rest + found).sorted { ($0.middle ?? 0) < ($1.middle ?? 0) })
                 self.draw(missing)
                 let more = silent.union(lost)
-                if again, !more.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.read(more, again: false) } }
+                if again <= 4, !more.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + again) { self.read(more, again: again * 2) } }
             }
         }
     }

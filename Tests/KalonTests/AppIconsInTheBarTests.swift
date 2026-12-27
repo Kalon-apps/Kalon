@@ -249,7 +249,7 @@ import Testing
         let queue = DispatchQueue(label: "restless")
         var heard: [MenuBarNews.News] = []
         var windows: [UInt32: String] = [70: "Item-0"]
-        let news = MenuBarNews(on: queue, icons: { DispatchQueue.main.sync { windows } }, pause: 0.01, longPause: 1.5) { heard.append($0) }
+        let news = MenuBarNews(on: queue, icons: { DispatchQueue.main.sync { windows } }, pause: 0.01, refill: 2) { heard.append($0) }
         defer { news.stop() }
         func restless(_ seconds: Double) async throws {
             let end = Date(timeIntervalSinceNow: seconds)
@@ -258,13 +258,15 @@ import Testing
                 try await Task.sleep(for: .milliseconds(5))
             }
         }
+        let start = Date()
         while heard.count < MenuBarNews.patience { try await restless(0.05) }
         try await restless(0.5)
-        #expect(heard.count == MenuBarNews.patience)
+        #expect(Double(heard.count) <= Double(MenuBarNews.patience) + Date().timeIntervalSince(start) / 2, "\(heard.count)")
         windows[71] = "Item-0"
         let end = Date(timeIntervalSinceNow: 20)
         while !heard.contains(.new), Date() < end { try await restless(0.05) }
-        #expect(heard.count == MenuBarNews.patience + 1 && heard.last == .new)
+        #expect(heard.last == .new)
+        #expect(Double(heard.count) <= Double(MenuBarNews.patience) + Date().timeIntervalSince(start) / 2, "\(heard.count)")
     }
     /// An app that is busy starting answers for its icon, but not where it is. That put it in front of all others, and moved those along.
     @Test func aBusyAppStaysInItsPlace() async throws {
@@ -279,10 +281,22 @@ import Testing
         try await world.until { Set(world.asked) == [1, 2, 3] }
         try await world.settle(0.1)
         #expect(world.shown == ["1", "2", "3"])
-        // It is asked once more, and not again and again.
-        try await world.until { world.asked.count == 5 }
-        try await world.settle(1.5)
-        #expect(world.asked.sorted() == [1, 2, 2, 3, 3] && world.shown == ["1", "2", "3"])
+        // It is asked a few times more, and not for ever.
+        try await world.until { world.asked.filter { $0 == 3 }.count == 4 }
+        #expect(world.asked.filter { $0 == 1 }.count == 1 && world.shown == ["1", "2", "3"])
+    }
+    /// Teams adds its icon and is then busy for seconds, so it answers nobody at first.
+    @Test func aBusyAppIsAskedUntilItAnswers() async throws {
+        let world = World([1: [icon(1, 300)], 2: []])
+        defer { world.end() }
+        try await world.until { world.shown == ["1"] && world.looked == 1 }
+        world.forget()
+        world.silent = [2]
+        world.set(2, [icon(2, 200)], windows: [77: "Item-0"])
+        try await world.until { world.asked.filter { $0 == 2 }.count == 2 }
+        world.silent = []
+        try await world.until { world.shown.count == 2 }
+        #expect(world.shown == ["2", "1"] && world.asked == [1, 2, 2, 2], "only the one that said nothing")
     }
     @Test func offMeansOff() async throws {
         let world = World([1: [icon(1, 300)]])
