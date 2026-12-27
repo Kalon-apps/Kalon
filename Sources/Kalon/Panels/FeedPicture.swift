@@ -56,8 +56,8 @@ struct FeedPicture: View {
                 let size = CGSize(width: image.width, height: image.height)
                 let shape = RoundedRectangle(cornerRadius: 8)
                 Image(decorative: image, scale: 1).resizable().interpolation(.high).aspectRatio(size, contentMode: .fit)
-                    // As wide as there is room, but never blurred by making it larger, and at most 160 points high.
-                    .frame(maxWidth: min(size.width, 160 * size.width / size.height))
+                    // As wide as there is room, but never blurred by making it larger, and at most 180 points high, so that the screen of a Mac fills the width.
+                    .frame(maxWidth: min(size.width, 180 * size.width / size.height))
                     .clipShape(shape).overlay(shape.strokeBorder(ink("outline_variant"))).contentShape(shape)
             }
         }

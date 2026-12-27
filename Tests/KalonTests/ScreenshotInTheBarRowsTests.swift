@@ -191,9 +191,10 @@ private typealias Table = [String: Any]  // SwiftUI has a Table too
             #expect(button.accessibilityFrame().width <= 276)
             return button.accessibilityFrame().size
         }
-        let (wide, tall, small) = (try size(560, 200), try size(300, 900), try size(60, 40))
+        let (wide, tall, small, mac) = (try size(560, 200), try size(300, 900), try size(60, 40), try size(560, 364))
         #expect(abs(wide.width - 276) < 1 && abs(wide.height - 276 * 200 / 560) < 1.5, "\(wide)")
-        #expect(abs(tall.height - 160) < 1 && abs(tall.width - 160 / 3) < 1.5, "\(tall)")
+        #expect(abs(tall.height - 180) < 1 && abs(tall.width - 180 / 3) < 1.5, "\(tall)")
+        #expect(abs(mac.width - 276) < 1, "the screen of a MacBook fills it: \(mac)")
         #expect(abs(small.width - 60) < 1, "a small one is not blown up: \(small)")
     }
     @Test func aPressOnItDoesTheAction() throws {
