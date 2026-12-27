@@ -311,11 +311,13 @@ extension BarApp: Bridge {
         case .wallpaper: wallpapers.next()
         case .desktopBack: attempt { try SavedDesktops(file).goBack() }
         case .awake: AwakeSource.toggle()
-        case .recordToggle, .recordScreen, .recordRegion, .recordWindow, .recordStop, .recordOpen, .recordShow, .recordCopy, .recordShrink:
+        case .recordToggle, .recordScreen, .recordRegion, .recordWindow, .recordStop, .recordOpen, .recordShow, .recordCopy, .recordShrink,
+            .shotScreen, .shotRegion, .shotWindow, .shotOpen, .shotShow, .shotCopy:
             Recorder.shared.willStart = { [weak self] in self?.panels.close() }
             Recorder.shared.panels = { [weak self] in self?.panels.id }
             Recorder.shared.seen = { [weak self] name in self.map { $0.bars.filter($0.isInSight).contains { $0.shows(name) } } ?? true }
-            Recorder.shared.obey(String(order.rawValue.dropFirst("record".count)).lowercased(), config)
+            let shot = order.rawValue.hasPrefix("shot")
+            Recorder.shared.obey(order.rawValue.dropFirst(shot ? "shot".count : "record".count).lowercased(), config, shot: shot)
         case .lid:
             LidSource.shared.toggle()
             listen()  // it has to know the battery

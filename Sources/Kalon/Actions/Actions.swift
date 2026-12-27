@@ -66,15 +66,16 @@ enum Actions {
         Bridges.current.put(key, TomlEdit.literal(value), of: widget)
         return true
     }
+    private static let captures: Set = ["record.screen", "record.region", "record.window", "record.toggle", "shot.screen", "shot.region", "shot.window"]
     /// `false` when a stranger asked for something only the person may do.
     @discardableResult
     static func perform(_ given: String, by origin: Origin = .person, from view: NSView? = nil, widget: String? = nil, value: SentValue? = nil) -> Bool {
         let action = current(given)
         if action.isEmpty || action == "none" { return true }
-        // A click in an extension's panel: only one that was allowed to record may do anything with recordings. Another
-        // program (the launcher's command is one) may only start and stop, never copy or open a film. Anyone may stop.
-        if action.hasPrefix("record."), action != "record.stop", origin == .stranger,
-            !(widget.map(Extension.mayRecord) ?? ["record.screen", "record.region", "record.window", "record.toggle"].contains(action))
+        // A click in an extension's panel: only one that was allowed to record may do anything with recordings and screenshots. Another
+        // program (the launcher's command is one) may only start and stop, never copy or open one. Anyone may stop.
+        if action.hasPrefix("record.") || action.hasPrefix("shot."), action != "record.stop", origin == .stranger,
+            !(widget.map(Extension.mayRecord) ?? captures.contains(action))
         {
             NSLog("Kalon: refused “\(action)” from \(widget ?? "another program")")
             return false
@@ -205,6 +206,7 @@ enum SentValue: Codable, Equatable {
 enum BarOrder: String {
     case toggle, reload, config, quit, awake, lid, appleMenu, wmRoom, next, wallpaper, desktopBack
     case recordToggle, recordScreen, recordRegion, recordWindow, recordStop, recordOpen, recordShow, recordCopy, recordShrink
+    case shotScreen, shotRegion, shotWindow, shotOpen, shotShow, shotCopy
 }
 enum Bridges { static var current: Bridge = NoBridge() }
 

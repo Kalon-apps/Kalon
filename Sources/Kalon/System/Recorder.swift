@@ -1,14 +1,17 @@
 import AppKit
 import CoreAudio
 
-/// Starts and stops `kalon-record`, the program that records the screen, and knows how far it is. It is a program of its own,
-/// so nothing of recording is in the bar, and it is the bar that starts it, so macOS always asks for Kalon.
+/// Starts and stops `kalon-record`, the program that records the screen or takes one picture of it, and knows how far it is. It is a
+/// program of its own, so nothing of recording is in the bar, and it is the bar that starts it, so macOS always asks for Kalon.
 final class Recorder: Source {
     static let shared = Recorder()
     static var program = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/kalon-record")
     /// "idle", "starting" (choosing what, or counting down), "recording" or "saving".
     private(set) var phase = "idle"
     private(set) var last: URL?
+    /// What the phase is about, "film" or "shot", once there was one.
+    private var kind: String?
+    private var shot: LastShot?, coming = LastShot(), data: URL?
     private var count: Int?, began: Date?, problem: String?
     /// What is recorded, and what opens the place where a problem can be put right.
     private var what = "", fix: String?, microphone: [AudioListener] = []
@@ -27,19 +30,37 @@ final class Recorder: Source {
         defer { outside = false }
         ask()
     }
-    var told: (String) -> Void = { Notifications.shared.deliver(Note(app: "Kalon", title: "Screen recording", body: $0)) }
+    var told: (_ title: String, _ words: String) -> Void = { Notifications.shared.deliver(Note(app: "Kalon", title: $0, body: $1)) }
+    private func tell(_ words: String, shot: Bool = false) { told(shot ? "Screenshot" : "Screen recording", words) }
+    /// Where a screenshot is copied to.
+    var board = NSPasteboard.general
 
     /// What an extension with the "recording" permission hears.
     var message: Table {
         var message: Table = ["phase": phase]
         if let count { message["count"] = count }
         if let began { message["seconds"] = max(0, Date().timeIntervalSince(began)) }
-        if let last { message["file"] = last.lastPathComponent }
+        if let kind { message["kind"] = kind }
+        if let last {
+            message["file"] = last.lastPathComponent
+            message["picture"] = picture("last-film.png")
+        }
+        if let shot {
+            var told: Table = ["copied": shot.copied]
+            told["file"] = shot.file?.lastPathComponent
+            told["picture"] = picture("last-shot.png")
+            message["shot"] = told
+        }
         if let problem { message["problem"] = problem }
         if let fix { message["fix"] = fix }
         if !what.isEmpty { message["what"] = what }
         message["microphone"] = Self.microphoneName
         return message
+    }
+
+    /// A small picture the program left in the extension's folder, unless it could make none.
+    private func picture(_ name: String) -> String? {
+        data.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent(name).path) } == true ? name : nil
     }
 
     private static let chosen = AudioObject.Property(kAudioHardwarePropertyDefaultInputDevice)
@@ -49,14 +70,19 @@ final class Recorder: Source {
     override func start() { microphone = [AudioObject.system.listen(Self.chosen) { [weak self] in self?.changed() }] }
     override func stop() { microphone = [] }
 
-    /// "screen", "region", "window", "toggle", "stop", "open", "show", "copy" or "shrink".
-    func obey(_ word: String, _ config: Config) {
+    /// "screen", "region" or "window", and "open", "show" or "copy" for the last one, also about a screenshot. For a film "toggle" and
+    /// "shrink" as well. "stop" ends whichever there is.
+    func obey(_ word: String, _ config: Config, shot: Bool = false) {
         switch word {
+        case "screen" where shot, "region" where shot, "window" where shot:
+            guard phase == "idle" || kind == "shot" else { return tell("The screen is being recorded. Stop that first.", shot: true) }
+            begin(word, config, shot: true)
+        case _ where shot: use(word)
         case "screen", "region", "window": begin(word, config)
         case "toggle": phase == "idle" ? begin("screen", config) : finish()
         case "stop": finish()
         default:
-            guard let last, FileManager.default.fileExists(atPath: last.path) else { return told("There is no recording to do that with yet.") }
+            guard let last, FileManager.default.fileExists(atPath: last.path) else { return tell("There is no recording to do that with yet.") }
             guard !Rehearsal.quiet else { return }
             switch word {
             case "open": NSWorkspace.shared.open(last)
@@ -66,16 +92,33 @@ final class Recorder: Source {
                 NSPasteboard.general.writeObjects([last as NSURL])
             case "shrink":
                 let shrink = Self.program.deletingLastPathComponent().appendingPathComponent("kalon-shrink").path
-                guard !shrinking else { return told("Still making it smaller.") }
+                guard !shrinking else { return tell("Still making it smaller.") }
                 shrinking = true
-                told("Making it smaller…")
+                tell("Making it smaller…")
                 run(shrink, [last.path], limit: 900) { [weak self] in
                     self?.shrinking = false
                     let said = String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                    self?.told(said.isEmpty ? "It could not be made smaller." : said)
+                    self?.tell(said.isEmpty ? "It could not be made smaller." : said)
                 }
             default: break
             }
+        }
+    }
+
+    /// Something with the last screenshot, as long as it is where it was saved.
+    private func use(_ word: String) {
+        guard let file = shot?.file, FileManager.default.fileExists(atPath: file.path) else {
+            return tell("There is no saved screenshot to do that with.", shot: true)
+        }
+        guard !Rehearsal.quiet else { return }
+        switch word {
+        case "open": NSWorkspace.shared.open(file)
+        case "show": NSWorkspace.shared.activateFileViewerSelecting([file])
+        case "copy":
+            guard let picture = try? Data(contentsOf: file) else { return }
+            board.clearContents()
+            board.setData(picture, forType: .png)
+        default: break
         }
     }
 
@@ -88,24 +131,30 @@ final class Recorder: Source {
             .first { $0.permissions.contains("recording") && $0.missing == nil }
     }
 
-    private func begin(_ what: String, _ config: Config) {
+    private func begin(_ what: String, _ config: Config, shot: Bool = false) {
         guard phase == "idle" else { return }
         // The red dot and the way to stop are an extension's, so without one on a bar nothing is started. A bar that is hidden
         // or behind a full screen hides the dot with it; macOS shows its own mark for recording then.
         guard let ext = indicator(config) else {
-            return told("Switch on Screen recorder first: Kalon Settings, Extensions.")
+            return tell("Switch on Screen Capture first: Kalon Settings, Extensions.", shot: shot)
         }
         try? FileManager.default.createDirectory(at: ext.data, withIntermediateDirectories: true)
-        let settings = ext.settings.compactMap { s in (config.own(ext.id, s.key) ?? s.fallback).map { "\(s.key)=\($0)" } }
+        func value(_ setting: Setting) -> Any? { config.own(ext.id, setting.key) ?? setting.fallback }
+        var words =
+            shot
+            ? LastShot.words { key in ext.settings.first { $0.key == key }.flatMap(value) as? String }
+            : ext.settings.filter { !LastShot.settings.contains($0.key) }.compactMap { s in value(s).map { "\(s.key)=\($0)" } }
+        words.append("thumb=" + ext.data.appendingPathComponent(shot ? "last-shot.png" : "last-film.png").path)
         var more = panels().map { ["without=\($0)"] } ?? []
         if outside { more.append("announce=outside") } else if !seen(ext.id) { more.append("announce=unseen") }
         willStart()
         (buffer, problem, fix, count, began, self.what) = (Data(), nil, nil, nil, nil, what)
+        (kind, coming, data) = (shot ? "shot" : "film", LastShot(), ext.data)
         phase = "starting"
         dots = Set(config.inUse.filter { Extension.installed($0, config.dir)?.permissions.contains("recording") == true })
         Widget.mustShow.formUnion(dots)
         child = Child(
-            .init(program: Self.program.path, arguments: [what] + settings + more + ["remember=" + ext.data.appendingPathComponent("region").path]),
+            .init(program: Self.program.path, arguments: [what] + words + more + ["remember=" + ext.data.appendingPathComponent("region").path]),
             heard: { [weak self] in self?.hear($0) }
         ) { [weak self] in self?.ended($0) }
         if child == nil { ended(127) } else { changed() }
@@ -131,12 +180,14 @@ final class Recorder: Source {
             case "fix":
                 fix = rest
                 continue
+            case "copied": coming.copied = true
+            case "saved" where kind == "shot": coming.file = URL(fileURLWithPath: rest)
             case "saved":
                 last = URL(fileURLWithPath: rest)
-                told("Saved \(last!.lastPathComponent) in \((last!.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath).")
+                tell("Saved \(last!.lastPathComponent) in \((last!.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath).")
             case "problem":
                 problem = rest
-                told(rest)
+                tell(rest, shot: kind == "shot")
             default: continue
             }
             changed()
@@ -145,8 +196,12 @@ final class Recorder: Source {
     private func ended(_ status: Int32) {
         child = nil
         if status != 0, problem == nil {
-            problem = "The recorder stopped without a reason."
-            told(problem!)
+            problem = "The \(kind == "shot" ? "screenshot" : "recorder") stopped without a reason."
+            tell(problem!, shot: kind == "shot")
+        }
+        if coming.copied || coming.file != nil {
+            shot = coming
+            if problem == nil { tell(coming.news, shot: true) }  // one word for both, and none over a problem
         }
         (phase, began, count) = ("idle", nil, nil)
         Widget.mustShow.subtract(dots)

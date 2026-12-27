@@ -83,8 +83,10 @@ function kalon.after(seconds, f) local t = { at = __now() + seconds, f = f }; ti
 function kalon.cancel(t) t.off = true end
 --- Runs f when a panel button, a slider, a text field or a click sends this name. With the "music" or "system" permission,
 --- those names come by themselves: f gets the song, or how busy the Mac is.
---- With the "recording" permission, "recording" tells { phase="idle"|"starting"|"recording"|"saving", seconds=, count=, file=, problem= },
---- and buttons may use record.screen, record.region, record.window, record.stop, record.open, record.show, record.copy and record.shrink.
+--- With the "recording" permission, "recording" tells { phase="idle"|"starting"|"recording"|"saving", kind="film"|"shot", seconds=, count=, problem=,
+--- file=, picture=, shot={ file=, copied=, picture= } }: file and picture are the last film's, shot is the last screenshot. A picture is a
+--- name for a "picture" row. Buttons may use record.screen, record.region, record.window, record.stop, record.open, record.show, record.copy
+--- and record.shrink, and shot.screen, shot.region, shot.window, shot.open, shot.show and shot.copy.
 function kalon.on(name, f) handlers[name] = f end
 --- Runs a command and returns what it printed. Needs the "commands" permission.
 function kalon.run(command) local p = assert(io.popen(command)); local out = p:read("a"); p:close(); return out end

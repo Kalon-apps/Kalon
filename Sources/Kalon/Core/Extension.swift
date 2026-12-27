@@ -26,7 +26,7 @@ struct Extension: Identifiable {
     static func explain(_ p: String) -> String {
         [
             "network": "Use the internet", "commands": "Run other programs on your Mac", "files": "Read your files", "music": "See which song is playing",
-            "system": "See how busy your Mac is", "recording": "Record your screen when you click",
+            "system": "See how busy your Mac is", "recording": "Take screenshots and record your screen when you click",
         ][p] ?? p
     }
     static func symbol(_ permission: String) -> String {

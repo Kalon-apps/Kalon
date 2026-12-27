@@ -108,6 +108,12 @@ extension Actions {
         record(.recordShow, "record.show", "Show the last recording in its folder", listed: false, launcher: false),
         record(.recordCopy, "record.copy", "Copy the last recording", listed: false, launcher: false),
         record(.recordShrink, "record.shrink", "Make the last recording smaller", listed: false, launcher: false),
+        record(.shotScreen, "shot.screen", "Take a screenshot of the whole screen", "camera.viewfinder", "screen capture picture full screen grab"),
+        record(.shotRegion, "shot.region", "Take a screenshot of a part of the screen", "rectangle.dashed", "screen capture picture region area snip grab"),
+        record(.shotWindow, "shot.window", "Take a screenshot of a window", "macwindow", "screen capture picture grab"),
+        record(.shotOpen, "shot.open", "Open the last screenshot", listed: false, launcher: false),
+        record(.shotShow, "shot.show", "Show the last screenshot in its folder", listed: false, launcher: false),
+        record(.shotCopy, "shot.copy", "Copy the last screenshot", listed: false, launcher: false),
     ]
 
     static let notes = [
