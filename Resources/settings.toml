@@ -1029,6 +1029,29 @@ default = 0.5
 [[setting]]
 in = ["panel"]
 section = "How they open"
+key = "style"
+words = "animation movement spring smooth flow depth fade bounce curve"
+name = "Style"
+help = "How panels come, change and go. Click one to see it below."
+type = "style"
+options = ["lively", "smooth", "flow", "depth", "fade", "custom"]
+default = "lively"
+[[setting]]
+in = ["panel"]
+section = "How they open"
+key = "damping"
+words = "spring bounce swing custom"
+name = "Damping"
+help = "For Custom. 1 never passes its place, less swings past it first. Movement sets the speed."
+type = "number"
+min = 0.4
+max = 1
+step = 0.05
+default = 0.8
+needs = ["style", "custom"]
+[[setting]]
+in = ["panel"]
+section = "How they open"
 key = "distance"
 name = "Distance from the bar"
 type = "number"

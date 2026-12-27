@@ -26,7 +26,7 @@ private struct SettingLine: View, Equatable {
     let prefix: LauncherPrefix?, skin: Int
     static func == (a: Self, b: Self) -> Bool {
         // These show something from elsewhere as well.
-        !["action", "icons", "shown", "arrange"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.waits == b.waits && a.prefix == b.prefix
+        !["action", "icons", "shown", "arrange", "style"].contains(a.s.type) && a.t == b.t && a.s.key == b.s.key && a.s.name == b.s.name && a.waits == b.waits && a.prefix == b.prefix
             && a.skin == b.skin && text(a.own) == text(b.own) && text(a.value) == text(b.value)
     }
     private static func text(_ value: Any?) -> String? { value.map(TomlEdit.literal) }
@@ -41,6 +41,12 @@ private struct SettingLine: View, Equatable {
                     reset(own)
                 }
                 ArrangeControl(setting: s, value: (value as? [Any] ?? []).compactMap { $0 as? String }, folder: m.dir) { put($0 as [Any]) }
+            }.padding(14)
+        } else if s.type == "style" {
+            MovementRow(m: m, setting: s, value: value as? String ?? "", put: { put($0) }) {
+                label
+                Spacer()
+                reset(own)
             }.padding(14)
         } else {
             Beside {

@@ -16,7 +16,9 @@ final class Toasts: ObservableObject {
         Motion.use(Skin.config)
         ends[note.id] = Date().addingTimeInterval(Skin.config.num("notifications", "seconds"))
         if window == nil { open() }
-        withAnimation(Animation(.quickPlace)) { notes = Array(([note] + notes).prefix(5)) }
+        // A spring of the chosen style, or the usual curve.
+        let spring = PanelStyle.current.map { Animation.spring(response: $0.across * Motion.pace, dampingFraction: $0.damping) }
+        withAnimation(spring ?? Animation(.quickPlace)) { notes = Array(([note] + notes).prefix(5)) }
         if clock == nil { clock = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() } }
     }
     fileprivate func leave(_ id: String) {
@@ -77,7 +79,7 @@ final class Toasts: ObservableObject {
             let edge: Edge = spot.hasSuffix("left") ? .leading : spot.hasSuffix("right") ? .trailing : low ? .bottom : .top
             VStack(spacing: 8) {
                 ForEach(low ? model.notes.reversed() : model.notes) { note in
-                    Card(note: note, model: model).transition(.move(edge: edge).combined(with: .opacity))
+                    Card(note: note, model: model).transition(PanelStyle.current?.fades == true ? .opacity : .move(edge: edge).combined(with: .opacity))
                 }
             }
             .padding(10).fixedSize().onHover { model.hovered = $0 }

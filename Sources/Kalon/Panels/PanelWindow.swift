@@ -5,7 +5,7 @@ import SwiftUI
 /// The panel itself is a few layers whose outline changes. macOS moves those in its own program, so the movement stays smooth
 /// even while the content is still being made.
 final class PanelWindow: NSPanel {
-    private let stage: Stage
+    private let stage: PanelStage
     /// Whether another panel can take over from this one.
     let place: Place
     struct Place: Equatable {
@@ -21,7 +21,7 @@ final class PanelWindow: NSPanel {
         self.place = place
         let look = PanelLook(Skin.config, Skin.theme)
         let frame = Self.canvas(place, look)
-        stage = Stage(frame: NSRect(origin: .zero, size: frame.size), place, canvas: frame, look, outside)
+        stage = PanelStage(frame: NSRect(origin: .zero, size: frame.size), place, canvas: frame, look, outside)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         title = "Kalon panel"
         isOpaque = false
@@ -56,6 +56,13 @@ final class PanelWindow: NSPanel {
         stage.show(content, at: anchor)
         orderFrontRegardless()
     }
+    /// Takes a panel that is still on its way back into the bar. Only a spring can turn around without a jump.
+    func comesBack() -> Bool {
+        guard contentView != nil, PanelStyle.current != nil else { return false }
+        ignoresMouseEvents = false
+        Rehearsal.hide(self)
+        return true
+    }
     func leave() {
         ignoresMouseEvents = true
         stage.leave { [self] in
@@ -65,10 +72,20 @@ final class PanelWindow: NSPanel {
     }
 }
 
-private final class Stage: NSView {
-    private let place: PanelWindow.Place, canvas: NSRect, look: PanelLook, side: PanelShape.Side, outside: () -> Void
-    private let shade = CAShapeLayer(), body = CAShapeLayer(), rim = CAShapeLayer(), hole = CAShapeLayer(), inside = NSView()
-    private var glass: NSVisualEffectView?, host: Host?, anchor = CGRect.zero, shape: PanelShape?, changed = 0.0
+final class PanelStage: NSView {
+    private let place: PanelWindow.Place, outside: () -> Void
+    let canvas: NSRect, look: PanelLook, side: PanelShape.Side
+    let shade = CAShapeLayer(), body = CAShapeLayer(), rim = CAShapeLayer(), hole = CAShapeLayer()
+    private let inside = NSView()
+    private(set) var glass: NSVisualEffectView?, host: Host?, anchor = CGRect.zero
+    var shape: PanelShape?
+    private var changed = 0.0, arriving = false
+    /// For the styles that are springs: the way the shape is on and since when, the shape the content was laid out for, whether it is
+    /// still coming out of the bar, and content that follows behind.
+    var flight: PanelFlight?, began = 0.0, boxed: PanelShape?, emerging = false, followed: (host: Host, began: Double, style: PanelStyle)?
+    var clock: () -> CFTimeInterval = CACurrentMediaTime
+    /// Each arrival and leaving has a number, so that a panel that came back is not taken away.
+    private var turn = 0
 
     final class Host: NSHostingView<AnyView> {
         override func acceptsFirstMouse(for: NSEvent?) -> Bool { true }
@@ -137,11 +154,16 @@ private final class Stage: NSView {
         let size = new.fittingSize
         new.sizingOptions = []  // from here on this view decides
         let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side, clearOf: place.others)
-        if shape == nil { draw(next.folded, nil) }
+        if shape == nil, PanelStyle.current == nil { draw(next.folded, nil) }
         new.frame = next.box(on: side)
+        arriving = true
         new.layoutSubtreeIfNeeded()  // everything is ready before anything moves
+        arriving = false
+        turn += 1
+        if let style = PanelStyle.current { return spring(new, after: old, to: next, style) }
         let from = shape
         shape = next
+        boxed = next
         draw(next, .place)
         // It comes out of the bar, or from where the panel was.
         if let from, old != nil { slide(new, by: distance(from, next)) } else { slide(new, by: distance(next.folded, next, sliding: true)) }
@@ -154,25 +176,35 @@ private final class Stage: NSView {
     }
     /// The content became larger or smaller.
     private func fit(_ from: Host, _ size: CGSize) {
-        guard from === host, let shape, size.width > 1, size.height > 1 else { return }
+        // While content arrives it may say its size already. A spring would take that for a change of its own.
+        guard from === host, !(arriving && PanelStyle.current != nil), let shape, size.width > 1, size.height > 1 else { return }
         let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side, clearOf: place.others)
         guard next != shape else { return }
         // Something in it that grows by itself reports every step. Those are followed; a movement of a movement would lag behind.
         let now = CACurrentMediaTime()
         let steps = now - changed < 0.06
         changed = now
-        self.shape = next
         from.frame = next.box(on: side)
+        // A spring goes on towards a new goal without a jolt, also step by step.
+        if let style = PanelStyle.current, !steps || moving { return spring(from, resizedTo: next, style) }
+        self.shape = next
+        boxed = next
         draw(next, steps ? nil : .place)
         if !steps { slide(from, by: distance(shape, next)) }
     }
     func leave(_ done: @escaping () -> Void) {
         guard let shape, let host else { return done() }
-        let still = Motion.still
+        let still = Motion.still, style = PanelStyle.current
+        turn += 1
+        let mine = turn
         CATransaction.begin()
-        CATransaction.setCompletionBlock(done)
+        CATransaction.setCompletionBlock { [weak self] in if self?.turn == mine { done() } }
         if still {
             blend(self, from: 1, to: 0, .fade)
+        } else if let style, style.fades {
+            blend(self, from: 1, to: 0, Motion(x1: Motion.leave.x1, y1: Motion.leave.y1, x2: Motion.leave.x2, y2: Motion.leave.y2, time: 0.15))
+        } else if let style {
+            springAway(style)
         } else {
             draw(shape.folded, .leave)
             slide(host, by: .zero, to: distance(shape.folded, shape, sliding: true), .leave)
@@ -185,7 +217,7 @@ private final class Stage: NSView {
 
     // MARK: movement
     /// How far content that belongs to one shape is from its place in another.
-    private func distance(_ a: PanelShape, _ b: PanelShape, sliding: Bool = false) -> CGPoint {
+    func distance(_ a: PanelShape, _ b: PanelShape, sliding: Bool = false) -> CGPoint {
         let one = a.box(on: side)
         let two = b.box(on: side)
         // What slides out of the bar is held at its far end; what changes size, at the bar.
@@ -195,7 +227,8 @@ private final class Stage: NSView {
         let there = side.point(u, v)
         return CGPoint(x: there.x - zero.x, y: there.y - zero.y)
     }
-    private func draw(_ shape: PanelShape, _ motion: Motion?) {
+    func draw(_ shape: PanelShape, _ motion: Motion?) {
+        flight = nil
         let outline = shape.outline(on: side)
         let motion = Motion.still ? nil : motion
         for layer in [body, hole] { layer.glide("path", to: outline, motion) }
@@ -217,7 +250,7 @@ private final class Stage: NSView {
         move.toValue = to
         play(move, motion, on: layer, "slide")
     }
-    private func blend(_ view: NSView, from: Float, to: Float, _ motion: Motion) {
+    func blend(_ view: NSView, from: Float, to: Float, _ motion: Motion) {
         guard let layer = view.layer else { return }
         let start = layer.animation(forKey: "blend") == nil ? from : layer.presentation()?.opacity ?? from
         let move = CABasicAnimation(keyPath: "opacity")
@@ -237,9 +270,7 @@ private final class Stage: NSView {
 
     /// Blurred glass is no layer of ours: macOS cuts it with a picture that stretches between its corners.
     private func draw(_ glass: NSVisualEffectView, _ shape: PanelShape, _ motion: Motion?) {
-        let h = min(shape.hollow, shape.depth / 2)
-        let near = shape.hollow > 0 ? shape.overlap : shape.lift
-        let box = side.box(shape.start - h...shape.end + h, (shape.hollow > 0 ? 0 : near)...max(near + shape.depth, 1))
+        let box = glassBox(shape)
         if glass.maskImage == nil { glass.maskImage = cut(shape) }
         guard let motion else {
             glass.frame = box
@@ -251,7 +282,12 @@ private final class Stage: NSView {
             glass.animator().frame = box
         }
     }
-    private func cut(_ shape: PanelShape) -> NSImage {
+    func glassBox(_ shape: PanelShape) -> CGRect {
+        let h = min(shape.hollow, shape.depth / 2)
+        let near = shape.hollow > 0 ? shape.overlap : shape.lift
+        return side.box(shape.start - h...shape.end + h, (shape.hollow > 0 ? 0 : near)...max(near + shape.depth, 1))
+    }
+    func cut(_ shape: PanelShape) -> NSImage {
         let r = shape.radius
         let h = shape.hollow
         let long = 2 * (r + h) + 4

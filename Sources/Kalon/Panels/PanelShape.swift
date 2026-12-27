@@ -108,7 +108,9 @@ struct PanelShape: Equatable {
 
 /// How panels look: like a part of the bar, or as a card of their own beside it.
 struct PanelLook {
-    let attached: Bool, fill: NSColor, line: NSColor, lineWidth: CGFloat, blur: Bool, shadow: Bool, radius: CGFloat, distance: CGFloat, opacity: CGFloat
+    let attached: Bool, fill: NSColor, line: NSColor, lineWidth: CGFloat
+    var blur: Bool
+    let shadow: Bool, radius: CGFloat, distance: CGFloat, opacity: CGFloat
     /// Where along the bar its own round corners end.
     let barRadius: CGFloat
 
