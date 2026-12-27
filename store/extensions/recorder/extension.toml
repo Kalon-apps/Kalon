@@ -1,13 +1,43 @@
-name = "Screen recorder"
-version = "1.1.0"
+name = "Screen Capture"
+version = "1.2.0"
 author = "Kalon"
-description = "Record the whole screen, a part of it or one window. A red dot and the time while it runs."
-icon = "record.circle"
+description = "Take screenshots and record the screen: all of it, a window or a region. A red dot and the time while it records."
+icon = "camera.viewfinder"
 permissions = ["recording"]
+
+# The panel has these two itself, so the short menu of a right click does without them.
+[[setting]]
+key = "after"
+name = "After a screenshot"
+section = "Screenshots"
+type = "choice"
+options = ["copy and save", "copy", "save"]
+default = "copy and save"
+menu = false
+
+[[setting]]
+key = "delay"
+name = "Delay"
+section = "Screenshots"
+type = "choice"
+options = ["none", "5 seconds", "10 seconds"]
+default = "none"
+menu = false
+
+[[setting]]
+key = "shots"
+name = "Folder for screenshots"
+section = "Screenshots"
+type = "folder"
+default = "~/Desktop"
+needs = ["after", "copy and save", "save"]
+advanced = true
 
 [[setting]]
 key = "resolution"
-name = "Resolution (original is lightest, smaller makes smaller files)"
+name = "Resolution"
+help = "Original is lightest, smaller makes smaller files."
+section = "Recordings"
 type = "choice"
 options = ["original", "1440p", "1080p", "720p"]
 default = "original"
@@ -15,27 +45,34 @@ default = "original"
 [[setting]]
 key = "quality"
 name = "Quality"
+section = "Recordings"
 type = "choice"
 options = ["small", "good", "best"]
 default = "good"
 
 [[setting]]
 key = "frames"
-name = "Frames each second (30 is lighter)"
+name = "Frames per second"
+help = "30 is lighter."
+section = "Recordings"
 type = "choice"
 options = ["30", "60"]
 default = "30"
 
 [[setting]]
 key = "sound"
-name = "Sound (none is lightest)"
+name = "Sound"
+help = "None is lightest."
+section = "Recordings"
 type = "choice"
 options = ["none", "Mac", "microphone", "both"]
 default = "Mac"
 
 [[setting]]
 key = "format"
-name = "Format (H.264 plays everywhere, HEVC is smaller)"
+name = "Format"
+help = "H.264 plays everywhere, HEVC is smaller."
+section = "Recordings"
 type = "choice"
 options = ["H.264", "HEVC"]
 default = "H.264"
@@ -43,7 +80,9 @@ advanced = true
 
 [[setting]]
 key = "bitrate"
-name = "Exact bitrate in Mbit/s (0: by quality)"
+name = "Exact bitrate in Mbit/s"
+help = "With 0 the quality decides."
+section = "Recordings"
 type = "number"
 min = 0
 max = 100
@@ -54,13 +93,15 @@ advanced = true
 [[setting]]
 key = "folder"
 name = "Folder for recordings"
-type = "text"
+section = "Recordings"
+type = "folder"
 default = "~/Desktop"
 advanced = true
 
 [[setting]]
 key = "pointer"
 name = "Show the mouse pointer"
+section = "Recordings"
 type = "switch"
 default = true
 advanced = true
@@ -68,6 +109,7 @@ advanced = true
 [[setting]]
 key = "countdown"
 name = "Countdown in seconds"
+section = "Recordings"
 type = "number"
 min = 0
 max = 10

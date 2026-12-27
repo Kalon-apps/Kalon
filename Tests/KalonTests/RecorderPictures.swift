@@ -27,7 +27,7 @@ import Testing
             ("recording", #"{"icon":"record.circle.fill","color":"error","text":"1:05"}"#),
         ]
         // What the extension itself says.
-        func panel(_ told: String) throws -> [[String: Any]] { try #require(try TheRecorderInTheBar.shown([told]).last).panel }
+        func panel(_ told: String) throws -> [[String: Any]] { try #require(try ScreenCapture.shown([("recording", told)]).last).panel }
         let microphone = #""microphone":"MacBook Pro Microphone""#
         let menus = [
             ("rest", try panel("{\"phase\":\"idle\",\(microphone)}")),
