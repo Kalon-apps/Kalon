@@ -43,7 +43,8 @@ local function screenshot(rows)
   local last = state.shot
   if last then
     rows[#rows + 1] = { type = "text", text = "Last screenshot", strong = true, icon = "photo" }
-    if last.picture then rows[#rows + 1] = { type = "picture", name = last.picture, text = "Last screenshot", action = last.file and "shot.open" } end
+    if last.picture then rows[#rows + 1] = { type = "picture", name = last.picture, text = "Last screenshot", drag = "shot",
+      action = last.file and "shot.open" } end
     if last.file then
       rows[#rows + 1] = { type = "buttons", small = true, items = { item("Open", "arrow.up.forward.square", "shot.open"),
         item("Show in Folder", "folder", "shot.show"), item("Copy", "doc.on.doc", "shot.copy") } }
@@ -61,7 +62,8 @@ local function record(rows)
   rows[#rows + 1] = switch("System Sound", "speaker.wave.2", mac, setting(not mac, voice))
   if state.file then
     rows[#rows + 1] = { type = "text", text = "Last recording", strong = true, icon = "film" }
-    if state.picture then rows[#rows + 1] = { type = "picture", name = state.picture, text = "Last recording", action = "record.open" } end
+    if state.picture then rows[#rows + 1] = { type = "picture", name = state.picture, text = "Last recording", drag = "film",
+      action = "record.open" } end
     rows[#rows + 1] = { type = "note", text = state.file }
     rows[#rows + 1] = { type = "buttons", small = true, items = { item("Open", "play.fill", "record.open"), item("Show in Folder", "folder", "record.show"),
       item("Copy", "doc.on.doc", "record.copy"), item("Make Smaller", "arrow.down.right.and.arrow.up.left", "record.shrink") } }

@@ -91,6 +91,10 @@ Clipboard** and **Save to Folder** say which. **Delay** waits 5 or 10 seconds fi
 last screenshot, with buttons to open it, show it in its folder or copy it. Screenshots are PNG files at full size, without the
 mouse pointer.
 
+**Drag it out.** Drag the picture of the last screenshot, or of the last recording, into a chat, a mail, Finder or any other app. That
+gives a copy of the real file, and the file stays where it is. The panel stays open. A screenshot that is not saved to a folder is
+kept in `~/Library/Application Support/Kalon/recorder` for this, until you take the next one.
+
 **Record.** Two switches say whether your microphone and the sound of your Mac are recorded. A red dot and the time show while it
 records; a click on them opens a panel with **Stop**. Everything on the screen is in the recording, notifications too. Your voice
 and your Mac are one track of sound, so every player plays both. A smaller resolution makes a smaller file but does not spare the

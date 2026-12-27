@@ -89,6 +89,7 @@ extension Feed {
         let picture = saved.panel[head + 1]
         #expect(picture["type"] as? String == "picture" && picture["name"] as? String == "last-shot.png" && picture["action"] as? String == "shot.open")
         #expect((picture["text"] as? String)?.isEmpty == false, "words for VoiceOver")
+        #expect(picture["drag"] as? String == "shot", "the screenshot itself is dragged, not this small picture")
         #expect(saved.actions.suffix(3) == ["shot.open", "shot.show", "shot.copy"] && saved.panel.last?["small"] as? Bool == true)
         // Without a thumb the rest is still there, and a film's own things are not.
         let bare = try ScreenCapture.tab("shot", #"{"phase":"idle","file":"a.mov","picture":"last-film.png","shot":{"file":"b.png","copied":false}}"#)
@@ -99,7 +100,8 @@ extension Feed {
     @Test func oneThatWasOnlyCopied() throws {
         let copied = try ScreenCapture.tab("shot", #"{"phase":"idle","kind":"shot","shot":{"copied":true,"picture":"last-shot.png"}}"#)
         #expect(copied.types.contains("picture") && copied.row("Copied to Clipboard")?["align"] as? String == "center", "under a picture in the middle")
-        #expect(copied.panel.first { $0["type"] as? String == "picture" }?["action"] == nil)
+        let picture = copied.panel.first { $0["type"] as? String == "picture" }
+        #expect(picture?["action"] == nil && picture?["drag"] as? String == "shot")
         #expect(!copied.actions.contains { ["shot.open", "shot.show", "shot.copy"].contains($0) })
     }
     /// Each tab says only what went wrong with its own kind.
@@ -161,7 +163,7 @@ extension Feed {
             #expect((picture != nil) == (named && told.contains("a.mov")))
             if let picture {
                 #expect(rows[picture - 1]["text"] as? String == "Last recording" && rows[picture]["name"] as? String == "last-film.png")
-                #expect(rows.remove(at: picture)["action"] as? String == "record.open")
+                #expect(rows[picture]["drag"] as? String == "film" && rows.remove(at: picture)["action"] as? String == "record.open")
             }
             #expect(rows as NSArray == was.panel as NSArray, "\(told)")
             #expect(now.text == was.text && now.color == was.color && now.click == was.click && now.icon == (rests ? "camera.viewfinder" : was.icon))
@@ -190,7 +192,7 @@ extension Feed {
 
     @Test func itKeepsItsPlaceAndItsRight() throws {
         let ext = try ext()
-        #expect(ext.id == "recorder" && ext.permissions == ["recording"] && ext.name == "Screen Capture" && ext.version == "1.2.0" && ext.icon == "camera.viewfinder")
+        #expect(ext.id == "recorder" && ext.permissions == ["recording"] && ext.name == "Screen Capture" && ext.version == "1.3.0" && ext.icon == "camera.viewfinder")
         // What somebody has set for the recorder still counts.
         let was: Set = ["resolution", "quality", "frames", "sound", "format", "bitrate", "folder", "pointer", "countdown"]
         #expect(Set(ext.settings.map(\.key)) == was.union(["after", "delay", "shots"]))
