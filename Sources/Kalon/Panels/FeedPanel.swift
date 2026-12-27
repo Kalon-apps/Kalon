@@ -6,8 +6,11 @@ final class FeedModel: ObservableObject {
     @Published private(set) var rows: [Table] = []
     /// Whose rows these are, which decides what their buttons may do.
     private(set) var origin = Actions.Origin.stranger
-    func load(_ data: Data, trusted: Bool) {
+    /// The last screenshot and the last film, "shot" and "film", when its extension may record. The bar says where they are, never a row.
+    private(set) var files: [String: String] = [:]
+    func load(_ data: Data, trusted: Bool, files: [String: String] = [:]) {
         origin = trusted ? .person : .stranger
+        self.files = files
         rows = Array((try? JSONSerialization.jsonObject(with: data) as? [Table] ?? [])?.prefix(60) ?? [])
     }
 }
@@ -94,7 +97,9 @@ enum FeedPanel: PanelKind {
                 }
             case "picture":
                 if let file = FeedPicture.File(row["name"] as? String ?? "", of: widget) {
-                    FeedPicture(file: file, text: text, press: action.isEmpty ? nil : { Actions.perform(action, by: origin, widget: widget) })
+                    FeedPicture(
+                        file: file, text: text, press: action.isEmpty ? nil : { Actions.perform(action, by: origin, widget: widget) },
+                        real: FeedPicture.real(row["drag"] as? String, file, model.files))
                 }
             case "note":
                 Text(text).font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)

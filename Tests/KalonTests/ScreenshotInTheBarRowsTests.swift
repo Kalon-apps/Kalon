@@ -42,9 +42,9 @@ extension UsingTheHomeFolder {
             private static func listen(_ on: Bool) {
                 NSApplication.shared.perform(Selector(("accessibilitySetValue:forAttribute:")), with: on as NSNumber, with: "AXEnhancedUserInterface")
             }
-            static func load(_ rows: [Table]) { FeedModel.shared.load(JSON.data(rows)!, trusted: false) }
-            func show(_ rows: [Table]) {
-                Self.load(rows)
+            static func load(_ rows: [Table], _ files: [String: String] = [:]) { FeedModel.shared.load(JSON.data(rows)!, trusted: false, files: files) }
+            func show(_ rows: [Table], _ files: [String: String] = [:]) {
+                Self.load(rows, files)
                 settle()
             }
             func settle() {
@@ -238,6 +238,178 @@ extension UsingTheHomeFolder {
             try FileManager.default.setAttributes([.modificationDate: noon.addingTimeInterval(1)], ofItemAtPath: file.path)
             stand.show([row])
             #expect(!isRed(stand.middle))
+        }
+
+        // MARK: dragging the picture out
+        /// Presses on the middle of the picture, moves this far and lets go. What a drag would carry is kept, and none begins: a real one
+        /// would follow the pointer of whoever sits at this Mac.
+        private func drag(_ stand: Stand, by way: CGFloat = 40, _ then: (DragArea.Area, [NSDraggingItem]) -> Void = { _, _ in }) -> Bool {
+            var carried: (DragArea.Area, [NSDraggingItem])?
+            let real = DragArea.begin
+            DragArea.begin = { area, items, _ in carried = (area, items) }
+            defer { DragArea.begin = real }
+            let middle = NSPoint(x: stand.view.bounds.midX, y: stand.view.bounds.midY)
+            func event(_ kind: NSEvent.EventType, _ x: CGFloat) -> NSEvent {
+                NSEvent.mouseEvent(
+                    with: kind, location: stand.view.convert(NSPoint(x: middle.x + x, y: middle.y), to: nil), modifierFlags: [], timestamp: 0,
+                    windowNumber: stand.view.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            }
+            guard let below = stand.view.hitTest(stand.view.convert(middle, to: stand.view.superview)) as? DragArea.Area else { return false }
+            below.mouseDown(with: event(.leftMouseDown, 0))
+            below.mouseDragged(with: event(.leftMouseDragged, way))
+            if let (area, items) = carried {
+                then(area, items)
+                area.ended(.copy)
+            } else {
+                below.mouseUp(with: event(.leftMouseUp, way))
+            }
+            return carried != nil
+        }
+        /// What another program would find, on a clipboard of its own.
+        private func carried(_ items: [NSDraggingItem], _ look: (NSPasteboard) -> Void) {
+            let board = NSPasteboard(name: .init("kalon-test-\(UUID().uuidString)"))
+            defer { board.releaseGlobally() }
+            board.clearContents()
+            board.writeObjects(items.compactMap { $0.item as? NSPasteboardWriting })
+            look(board)
+        }
+        private func dragged(_ what: String, name: String = "last-shot.png") -> Table {
+            ["type": "picture", "name": name, "action": "send.big", "text": "Last screenshot", "drag": what]
+        }
+        /// The real one, somewhere else, larger than the small picture.
+        private func real(_ name: String = "Screenshot 2026-12-27 at 20.40.11.png") throws -> URL {
+            home.write("", to: "unused")
+            let file = home.folder.appendingPathComponent(name)
+            try picture(.blue, 1200, 700).write(to: file)
+            return file
+        }
+
+        @Test func aDragHandsOverTheRealFileAndOnlyToCopy() throws {
+            defer { try? FileManager.default.removeItem(at: data) }
+            try put(picture(.red))
+            let file = try real()
+            let stand = try Stand([], home, notes)
+            defer { stand.end() }
+            stand.show([dragged("shot")], ["shot": file.path])
+            let began = drag(stand) { area, items in
+                #expect(items.count == 1 && area.look.allowed == .copy, "Finder may not move it either")
+                #expect(DragArea.busy === area, "the panel stays")
+                carried(items) { board in
+                    #expect((board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) == [file])
+                    #expect(board.types?.contains(.png) == true && board.data(forType: .png) == (try? Data(contentsOf: file)), "for editors that take no files")
+                    #expect(!HeldFiles.canTake(board), "the shelf at the notch does not open")
+                }
+                let size = items.first?.draggingFrame.size ?? .zero
+                #expect(max(size.width, size.height) <= 160 && abs(size.width / size.height - 1.6) < 0.05, "the picture itself hangs at the pointer: \(size)")
+            }
+            #expect(began && notes.said.isEmpty, "and nothing is opened")
+            #expect(DragArea.busy == nil && FileManager.default.fileExists(atPath: file.path))
+        }
+        /// The picture is only read when somebody asks for it, so a drag of a large one is light.
+        @Test func thePictureIsReadWhenItIsAskedFor() throws {
+            defer { try? FileManager.default.removeItem(at: data) }
+            try put(picture(.red))
+            let file = try real()
+            let stand = try Stand([], home, notes)
+            defer { stand.end() }
+            stand.show([dragged("shot")], ["shot": file.path])
+            let began = drag(stand) { _, items in
+                carried(items) { board in
+                    try? Data("later".utf8).write(to: file)
+                    #expect(board.data(forType: .png) == Data("later".utf8))
+                }
+            }
+            #expect(began)
+        }
+        @Test func aClickStillOpensIt() throws {
+            defer { try? FileManager.default.removeItem(at: data) }
+            try put(picture(.red))
+            let stand = try Stand([], home, notes)
+            defer { stand.end() }
+            stand.show([dragged("shot")], ["shot": try real().path])
+            #expect(!drag(stand, by: 0) && notes.said == ["send big to test-shots"])
+            #expect(!drag(stand, by: 3) && notes.said.count == 2, "a hand that trembles clicks")
+            #expect(!drag(stand, by: 0) && stand.button("Last screenshot")?.accessibilityPerformPress() == true && notes.said.count == 4)
+        }
+        /// The panel must not go from under what is dragged out of it: closing waits, and Escape belongs to macOS meanwhile.
+        @Test func whatWaitsForTheDragIsDoneOnceAfterIt() throws {
+            defer { try? FileManager.default.removeItem(at: data) }
+            try put(picture(.red))
+            let stand = try Stand([], home, notes)
+            defer { stand.end() }
+            stand.show([dragged("shot")], ["shot": try real().path])
+            var heard: [Bool] = [], closed = 0
+            let before = DragArea.changed
+            DragArea.changed = { heard.append($0) }
+            defer { DragArea.changed = before }
+            let began = drag(stand) { _, _ in
+                stand.show([])  // the picture goes, and the drag is still known
+                DragArea.then = { closed += 1 }
+                #expect(DragArea.busy != nil && heard == [true] && closed == 0)
+            }
+            #expect(began && heard == [true, false] && closed == 1 && DragArea.then == nil)
+        }
+        @Test func aFilmIsAFileOnly() throws {
+            defer { try? FileManager.default.removeItem(at: data) }
+            try put(picture(.red), "last-film.png")
+            home.write("a film", to: "Recording 1.mov")
+            let film = home.folder.appendingPathComponent("Recording 1.mov")
+            let stand = try Stand([], home, notes)
+            defer { stand.end() }
+            stand.show([dragged("film", name: "last-film.png")], ["film": film.path, "shot": try real().path])
+            let began = drag(stand) { _, items in
+                carried(items) { board in
+                    #expect((board.readObjects(forClasses: [NSURL.self]) as? [URL]) == [film] && board.types?.contains(.png) == false)
+                }
+            }
+            #expect(began)
+        }
+        /// Then the small picture is not handed over in its place, and the panel says why nothing happens.
+        @Test func oneThatIsGoneIsSaidSo() throws {
+            defer { try? FileManager.default.removeItem(at: data) }
+            try put(picture(.red))
+            let file = try real()
+            let stand = try Stand([], home, notes)
+            defer { stand.end() }
+            stand.show([dragged("shot")], ["shot": file.path])
+            let words = "It was moved or deleted."
+            #expect(stand.find(words, .staticText) == nil)
+            let elsewhere = home.folder.appendingPathComponent("elsewhere.png")
+            try FileManager.default.moveItem(at: file, to: elsewhere)
+            #expect(!drag(stand) && DragArea.busy == nil)
+            stand.settle()
+            #expect(stand.find(words, .staticText) != nil && notes.said.isEmpty)
+            // An extension could put these in place of a file in its folder.
+            try FileManager.default.createSymbolicLink(at: file, withDestinationURL: elsewhere)
+            #expect(!drag(stand), "a link")
+            try FileManager.default.removeItem(at: file)
+            try FileManager.default.linkItem(at: elsewhere, to: file)
+            #expect(!drag(stand), "a second name")
+            try FileManager.default.removeItem(at: elsewhere)
+            #expect(drag(stand), "and when it is back it can be dragged")
+            stand.settle()
+            #expect(stand.find(words, .staticText) == nil)
+        }
+        /// A row says "shot", "film" or "picture", and never where a file is.
+        @Test func onlyWhatTheBarNamedOrThePictureItself() throws {
+            defer { try? FileManager.default.removeItem(at: data) }
+            try put(picture(.red))
+            let file = try real()
+            let stand = try Stand([], home, notes)
+            defer { stand.end() }
+            for what in ["shot", "film", file.path, "../" + file.lastPathComponent, ""] {
+                stand.show([dragged(what)])
+                #expect(!drag(stand), "\(what)")
+            }
+            stand.show([dragged(file.path)], ["shot": file.path])
+            #expect(!drag(stand))
+            stand.show([row], ["shot": file.path])
+            #expect(!drag(stand), "a row that says nothing of dragging is as before")
+            stand.show([dragged("picture")])
+            let began = drag(stand) { _, items in
+                carried(items) { #expect(($0.readObjects(forClasses: [NSURL.self]) as? [URL])?.first?.path == data.appendingPathComponent("last-shot.png").path) }
+            }
+            #expect(began)
         }
     }
 }

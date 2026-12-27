@@ -4,7 +4,7 @@ import Foundation
 enum PanelOrder: Codable {
     case open(PanelRequest)
     case close
-    case feed(widget: String, panel: Data, trusted: Bool)
+    case feed(widget: String, panel: Data, trusted: Bool, files: [String: String])
     case notes(NoteSource.State)
     case toast(Note, Place)
     case held([String])
@@ -54,6 +54,8 @@ struct PanelRequest: Codable {
     var menu: AppMenu?
     /// A script's or an extension's own panel, and whether its buttons may run commands.
     var feed: Data?, trusted = false
+    /// The last screenshot and film, when they may be dragged out of it.
+    var files: [String: String]?
     /// The last minute of the graphs, for the control center.
     var past: [LoadTrail.Moment]?
 

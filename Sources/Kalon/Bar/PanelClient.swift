@@ -36,6 +36,7 @@ final class PanelClient {
             guard let feed = FeedSource.shared.feeds[widget ?? ""], !feed.panel.isEmpty else { return }
             request.feed = JSON.data(feed.panel)
             request.trusted = feed.trusted
+            request.files = Recorder.shared.files(for: widget ?? "")
         }
         toggle(request, moving: view != nil)
     }
@@ -66,7 +67,8 @@ final class PanelClient {
     /// Keeps an open script panel up to date.
     func feed(_ widget: String, _ feed: Feed) {
         guard open?.kind == "script", open?.widget == widget, let data = JSON.data(feed.panel) else { return }
-        tell(.feed(widget: widget, panel: data, trusted: feed.trusted))  // anyone may have changed it since it opened
+        // Anyone may have changed it since it opened.
+        tell(.feed(widget: widget, panel: data, trusted: feed.trusted, files: Recorder.shared.files(for: widget)))
     }
 
     func held() { if open?.kind == "shelf" { tell(.held(HeldFiles.shared.paths)) } }

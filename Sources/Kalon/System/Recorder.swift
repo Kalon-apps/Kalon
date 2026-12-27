@@ -58,6 +58,12 @@ final class Recorder: Source {
         return message
     }
 
+    /// Where the last screenshot and the last film are, for a panel they can be dragged out of. Only for an extension that may record.
+    func files(for widget: String) -> [String: String] {
+        guard Extension.mayRecord(widget) else { return [:] }
+        return ["shot": shot?.file ?? shot?.kept, "film": last].compactMapValues { $0?.path }
+    }
+
     /// A small picture the program left in the extension's folder, unless it could make none.
     private func picture(_ name: String) -> String? {
         data.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent(name).path) } == true ? name : nil
@@ -144,6 +150,7 @@ final class Recorder: Source {
             shot
             ? LastShot.words { key in ext.settings.first { $0.key == key }.flatMap(value) as? String }
             : ext.settings.filter { !LastShot.settings.contains($0.key) }.compactMap { s in value(s).map { "\(s.key)=\($0)" } }
+        if shot { words.append("keep=" + ext.data.path) }
         words.append("thumb=" + ext.data.appendingPathComponent(shot ? "last-shot.png" : "last-film.png").path)
         var more = panels().map { ["without=\($0)"] } ?? []
         if outside { more.append("announce=outside") } else if !seen(ext.id) { more.append("announce=unseen") }
@@ -181,6 +188,7 @@ final class Recorder: Source {
                 fix = rest
                 continue
             case "copied": coming.copied = true
+            case "kept": coming.kept = URL(fileURLWithPath: rest)
             case "saved" where kind == "shot": coming.file = URL(fileURLWithPath: rest)
             case "saved":
                 last = URL(fileURLWithPath: rest)

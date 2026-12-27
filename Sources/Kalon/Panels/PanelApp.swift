@@ -24,6 +24,11 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             }
         }
         MusicSource.shared.artSize = 240
+        // While something is dragged Escape is left to macOS, where it ends the drag and not the panel.
+        DragArea.changed = { [weak self] dragging in
+            guard let self, isOpen else { return }
+            if dragging { escape = nil } else { listenForEscape() }
+        }
         use(settings)
         music = Keep([MusicSource.shared])  // the only source that needs a moment
         restSoon()
@@ -52,8 +57,9 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             buffer.removeSubrange(...end)
             switch Wire.read(PanelOrder.self, line) {
             case .open(let request): open(request)
-            case .close: close(tell: false)
-            case .feed(_, let panel, let trusted): FeedModel.shared.load(panel, trusted: trusted)
+            case .close:  // not from under something that is being dragged out
+                if DragArea.busy == nil { close(tell: false) } else { DragArea.then = { [weak self] in self?.close(tell: false) } }
+            case .feed(_, let panel, let trusted, let files): FeedModel.shared.load(panel, trusted: trusted, files: files)
             case .notes(let state): NoteSource.shared.load(state)
             case .toast(let note, let place): toast(note, place)
             case .held(let paths):
@@ -82,13 +88,14 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         let config = settings.bar(request.name) ?? settings  // a panel looks like the bar it is at
         Skin.use(config)
         use(config)
-        if let feed = request.feed { FeedModel.shared.load(feed, trusted: request.trusted) }
+        if let feed = request.feed { FeedModel.shared.load(feed, trusted: request.trusted, files: request.files ?? [:]) }
         if let past = request.past { SystemSource.shared.begin(with: past) }
         Motion.use(config)
+        DragArea.then = nil
         shows = request.kind
         menu = request.menu
         rest?.invalidate()
-        escape = EscapeKey { [weak self] in if let picker = self?.picker { picker.back() } else { self?.close() } }
+        listenForEscape()
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             // The bars decide about their own clicks. A hidden copy hears those meant for others.
@@ -97,6 +104,9 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         picker?.leave()
         picker = nil
         if request.kind == PanelRequest.wallpapers { openPicker(request, config) } else { openPanel(request, config) }
+    }
+    private func listenForEscape() {
+        escape = EscapeKey { [weak self] in if let picker = self?.picker { picker.back() } else { self?.close() } }
     }
     private func openPicker(_ request: PanelRequest, _ config: Config) {
         window?.leave()

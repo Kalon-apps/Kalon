@@ -35,14 +35,14 @@ import Testing
     @Test func messagesBetweenTheProgramsSurvive() throws {
         let request = PanelRequest(
             kind: "script", widget: "x", anchor: CGRect(x: 1, y: 2, width: 3, height: 4), bar: .zero, edge: "top", menu: .init(pid: 3, index: 1, name: "a\nb", count: 2, said: "c"),
-            feed: Data("[]".utf8), trusted: true)
+            feed: Data("[]".utf8), trusted: true, files: ["shot": "/a b.png"])
         let line = Wire.line(PanelOrder.open(request))
         #expect(!line.contains(10))
         guard case .open(let back)? = Wire.read(PanelOrder.self, line) else {
             Issue.record("lost")
             return
         }
-        #expect(back.identity == request.identity && back.menu == request.menu && back.trusted)
+        #expect(back.identity == request.identity && back.menu == request.menu && back.trusted && back.files == ["shot": "/a b.png"])
         #expect(Wire.read(PanelReply.self, Data("nonsense".utf8)) == nil)
     }
 }

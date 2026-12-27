@@ -4,20 +4,53 @@ import SwiftUI
 struct FeedPicture: View {
     /// Without something to do it is a picture and no button.
     let file: File, text: String, press: (() -> Void)?
+    /// The file that is dragged out with it, which for a screenshot or a film is not this small picture. nil: it stays where it is.
+    var real: String?
+    @State private var down = false
+    @State private var gone = false
     var body: some View {
-        Group {
-            if let press {
-                Button(action: press) { Sheet(file: file).equatable() }.buttonStyle(Pressed(depth: 0.98)).help(text)
-            } else {
-                Sheet(file: file).equatable().accessibilityElement().accessibilityAddTraits(.isImage)
+        VStack(spacing: 6) {
+            Group {
+                if let press {
+                    Button(action: press) { Sheet(file: file).equatable() }.buttonStyle(Pressed(depth: 0.98)).help(text)
+                } else {
+                    Sheet(file: file).equatable().accessibilityElement().accessibilityAddTraits(.isImage)
+                }
+            }.accessibilityLabel(text)
+            .scaleEffect(down && press != nil && !Motion.still ? 0.98 : 1).animation(Animation(.quickPlace), value: down)
+            .overlay {
+                if let real {
+                    DragArea(
+                        paths: {
+                            gone = !Self.isThere(real)
+                            return gone ? [] : [real]
+                        }, picture: { file.image.map { NSImage(cgImage: $0, size: .zero) } }, held: { down = $0 }, clicked: { _ in press?() }
+                    ).help(text)
+                }
             }
-        }.accessibilityLabel(text).frame(maxWidth: .infinity)
+            if gone { Text("It was moved or deleted.").font(face(11)).foregroundStyle(ink("on_surface_variant")) }
+        }.frame(maxWidth: .infinity).onChange(of: file) { gone = false }
+    }
+
+    /// What the row's word "drag" stands for: its own picture, or what the bar said is the last screenshot or film. Never a place the row names.
+    static func real(_ word: String?, _ file: File, _ files: [String: String]) -> String? {
+        switch word {
+        case "picture": file.path
+        case "shot", "film": word.flatMap { files[$0] }
+        default: nil
+        }
+    }
+    /// Moved or deleted since, or something else put in its place: a link, or a second name for a file somewhere else.
+    private static func isThere(_ path: String) -> Bool {
+        var facts = stat()
+        return lstat(path, &facts) == 0 && facts.st_mode & S_IFMT == S_IFREG && facts.st_nlink == 1
     }
 
     /// Which picture it is, and in which state. An extension may write into its folder, so nothing there is followed anywhere else:
     /// the file is opened by name, never through a link, and has to be a PNG of a sensible size.
     struct File: Equatable {
-        private let path: String, changed: timespec, bytes: Int64, number: UInt64
+        let path: String
+        private let changed: timespec, bytes: Int64, number: UInt64
         static func == (a: File, b: File) -> Bool {
             a.path == b.path && a.bytes == b.bytes && a.number == b.number && a.changed.tv_sec == b.changed.tv_sec && a.changed.tv_nsec == b.changed.tv_nsec
         }

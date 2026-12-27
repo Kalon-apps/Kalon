@@ -3,6 +3,8 @@ import AppKit
 /// The last screenshot, as `kalon-record` told of it: where it was saved, and whether it was copied.
 struct LastShot {
     var file: URL?, copied = false
+    /// Saved nowhere, it is kept here until the next one, so that it can be dragged out of the panel.
+    var kept: URL?
 
     /// What the person hears when it is done, or nil when there is none.
     var news: String? {

@@ -180,6 +180,35 @@ extension UsingTheHomeFolder.TheBarAndTheRecorder {
         recorder.obey("open", config, shot: true)
         #expect(told == ["There is no saved screenshot to do that with."])
     }
+    /// Where the files are is said to the panel, and only for an extension that may record. The extension itself hears a name at most.
+    @Test func thePanelHearsWhereTheLastOnesAre() async throws {
+        let config = try capture("after = \"copy\"")
+        defer { done() }
+        recorder.told = { _, _ in }
+        #expect(recorder.files(for: "test-recorder").isEmpty)
+        recorder.obey("screen", config)
+        #expect(await wait { recorder.phase == "recording" })
+        recorder.obey("stop", config)
+        #expect(await wait { recorder.phase == "idle" })
+        #expect(recorder.files(for: "test-recorder") == ["film": "/tmp/a b.mov"])
+        says("copied", "kept /tmp/own/Screenshot 1.png")
+        recorder.obey("screen", config, shot: true)
+        #expect(await wait { recorder.phase == "idle" })
+        #expect(words(home.text("asked")).contains { $0.hasPrefix("keep=") } && home.text("asked")?.contains("/Library/Application Support/Kalon/test-recorder ") == true)
+        #expect(recorder.files(for: "test-recorder") == ["film": "/tmp/a b.mov", "shot": "/tmp/own/Screenshot 1.png"])
+        #expect((recorder.message["shot"] as? Table)?["file"] == nil && !String(decoding: JSON.data(recorder.message)!, as: UTF8.self).contains("own"))
+        says("copied", "saved /tmp/Screenshot 2.png")
+        recorder.obey("screen", config, shot: true)
+        #expect(await wait { recorder.phase == "idle" })
+        #expect(recorder.files(for: "test-recorder")["shot"] == "/tmp/Screenshot 2.png")
+        says("copied")
+        recorder.obey("screen", config, shot: true)
+        #expect(await wait { recorder.phase == "idle" })
+        #expect(recorder.files(for: "test-recorder")["shot"] == nil, "one that could not be kept is not the one before")
+        _ = try install("[\"system\"]", id: "test-other")
+        #expect(recorder.files(for: "test-other").isEmpty && recorder.files(for: "nobody").isEmpty)
+        Extension.installed("test-other", home.folder)?.forgetApproval()
+    }
     @Test func thePermissionSaysBoth() {
         #expect(Extension.explain("recording") == "Take screenshots and record your screen when you click")
     }
