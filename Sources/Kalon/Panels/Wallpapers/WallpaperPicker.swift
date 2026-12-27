@@ -4,7 +4,7 @@ import AppKit
 /// that is looked at.
 final class WallpaperPicker: NSPanel {
     private let model: PickerModel, stage: PickerStage, wallpapers: Wallpapers, backdrop: Backdrop
-    private var leaving = false, shade: PickerShade?
+    private var leaving = false
 
     init(_ config: Config, at bar: CGRect, bars: [Standing], closed: @escaping () -> Void) {
         let screen = NSScreen.screens.first { $0.frame.intersects(bar) } ?? NSScreen.main
@@ -46,7 +46,6 @@ final class WallpaperPicker: NSPanel {
     func show() {
         alphaValue = 0
         Rehearsal.unseen ? orderFrontRegardless() : makeKeyAndOrderFront(nil)
-        if stage.casts { shade = PickerShade(stage.card.frame.offsetBy(dx: frame.minX, dy: frame.minY), radius: stage.radius, below: self) }
         backdrop.use(on: self)
         stage.arrive()
         PickerCheck.play(self)
@@ -55,16 +54,8 @@ final class WallpaperPicker: NSPanel {
         leaving = true
         ignoresMouseEvents = true
         model.end()
-        if let picture = stage.taken {
-            DesktopCover.show(picture, on: frame)
-            shade?.alphaValue = 0  // the large picture covers it now, and would let it through while it goes
-        }
+        if let picture = stage.taken { DesktopCover.show(picture, on: frame) }
         stage.depart { [self] in
-            if let shade {
-                removeChildWindow(shade)
-                shade.close()
-            }
-            shade = nil
             orderOut(nil)
             contentView = nil
             // Copies of pictures that are gone would lie around for ever. Light and dark may each have a folder.

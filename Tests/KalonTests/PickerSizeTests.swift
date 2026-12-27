@@ -11,10 +11,10 @@ import Testing
     private static let screens = [(1512, 982), (2560, 1440), (3440, 1440), (1080, 1920), (1024, 768)].map { CGSize(width: $0.0, height: $0.1) }
     private static let parts = [10, 14, 20, 35, 60, 90, 100] as [CGFloat]
 
-    private func card(_ width: CGFloat, _ height: CGFloat, _ screen: CGSize = screens[0]) -> PickerCard {
-        PickerCard(width: width, height: height, screen: screen, room: CGRect(x: 0, y: 0, width: screen.width, height: screen.height - 38))
+    private func card(_ width: CGFloat, _ height: CGFloat, _ screen: CGSize = screens[0]) -> PickerArea {
+        PickerArea(width: width, height: height, screen: screen, room: CGRect(x: 0, y: 0, width: screen.width, height: screen.height - 38))
     }
-    private func space(_ card: PickerCard, _ screen: CGSize, _ count: Int, _ wish: PickerWish) -> PickerSpace {
+    private func space(_ card: PickerArea, _ screen: CGSize, _ count: Int, _ wish: PickerWish) -> PickerSpace {
         PickerSpace(size: card.frame.size, count: count, ratio: screen.width / screen.height, radius: 16, wish: wish, whole: card.whole)
     }
     private func box(_ place: TilePlace, _ look: any PickerLook) -> CGRect {
@@ -46,7 +46,7 @@ import Testing
         for room in [CGRect(x: 0, y: 0, width: 1512, height: 940), CGRect(x: 0, y: 42, width: 1512, height: 940), CGRect(x: 60, y: 0, width: 1452, height: 982)] {
             for width in Self.parts {
                 for height in Self.parts where width < 100 || height < 100 {
-                    let frame = PickerCard(width: width, height: height, screen: screen, room: room).frame
+                    let frame = PickerArea(width: width, height: height, screen: screen, room: room).frame
                     #expect(room.insetBy(dx: 8, dy: 8).contains(frame), "\(width) \(height) \(room) \(frame)")
                 }
             }
@@ -55,8 +55,8 @@ import Testing
     @Test func whatIsOutOfRangeIsTheNearestThatWorks() {
         #expect(card(3, 0).frame == card(10, 10).frame && card(300, 100).isWhole)
         let config = Config(user: ["picker": ["width": 20.0, "height": 40.0]], dir: Project.store)
-        #expect(PickerCard(config, screen: Self.screens[0], room: CGRect(origin: .zero, size: Self.screens[0])).frame.width == card(20, 40).frame.width)
-        #expect(PickerCard(Config(user: [:], dir: Project.store), screen: Self.screens[0], room: CGRect(origin: .zero, size: Self.screens[0])).isWhole)
+        #expect(PickerArea(config, screen: Self.screens[0], room: CGRect(origin: .zero, size: Self.screens[0])).frame.width == card(20, 40).frame.width)
+        #expect(PickerArea(Config(user: [:], dir: Project.store), screen: Self.screens[0], room: CGRect(origin: .zero, size: Self.screens[0])).isWhole)
         for (key, wrong) in [("width", 101.0), ("height", -1.0)] {
             #expect(SettingsList.check(["picker": [key: wrong]], in: Project.store).problems.count == 1)
         }
@@ -193,15 +193,16 @@ import Testing
             }
         }
     }
-    /// The line of words is there only where it leaves enough for the pictures.
-    @Test func thePicturesComeFirst() {
+    /// Little is left free around them. On the whole screen the selected one stays clear of its edges too.
+    @Test func thePicturesHaveMostOfIt() {
         for width in Self.parts {
             for height in Self.parts {
                 let space = space(card(width, height), Self.screens[0], 50, PickerWish())
-                #expect(space.high > space.size.height * 0.7 && space.margin.line < space.margin.below, "\(width)x\(height)")
+                #expect(space.high > space.size.height * 0.7, "\(width)x\(height)")
             }
         }
-        #expect(space(card(10, 10), Self.screens[0], 9, PickerWish()).margin.line == 0 && space(card(20, 20), Self.screens[0], 9, PickerWish()).margin.line > 0)
+        let space = space(card(100, 100), Self.screens[0], 50, PickerWish(rows: 3, columns: 5)), look = Honeycomb(space)
+        #expect(box(look.place(0, chosen: 0, at: 0), look).minX > 10)
     }
     /// The whole screen is laid out as it always was: these numbers come from before there was a size.
     @Test func theWholeScreenStaysAsItWas() {

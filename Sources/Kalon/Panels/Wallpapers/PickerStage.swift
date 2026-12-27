@@ -3,12 +3,11 @@ import SwiftUI
 /// Everything in the picker's window: the small pictures over the person's screen, and one of them on the whole screen when it is looked at or taken.
 final class PickerStage: NSView {
     private let model: PickerModel, config: Config, room: CGRect, scale: CGFloat
-    /// What is behind the small pictures, and the line around it where the picker is a card.
-    private let veil = CALayer(), rim = CALayer()
-    /// How large the picker is, and how round a card is.
-    private(set) var card: PickerCard
+    /// What is behind the small pictures, on the whole screen.
+    private let veil = CALayer()
+    /// Where the small pictures are.
+    let area: PickerArea
     private let look: PanelLook
-    var radius: CGFloat { card.isWhole ? 0 : min(look.radius, card.frame.width / 4, card.frame.height / 4) }
     let big: BigPicture, reader: WallpaperReader
     private(set) var field: TileField?
     /// Where the last click was, for as long as it is being obeyed.
@@ -22,19 +21,14 @@ final class PickerStage: NSView {
 
     init(_ model: PickerModel, _ config: Config, screen: CGSize, room: CGRect, scale: CGFloat) {
         (self.model, self.config, self.room, self.scale) = (model, config, room, scale)
-        card = PickerCard(config, screen: screen, room: room)
+        area = PickerArea(config, screen: screen, room: room)
         look = PanelLook(config, Skin.theme)
         big = BigPicture(screen)
         reader = WallpaperReader(config, screen: CGSize(width: screen.width * scale, height: screen.height * scale))
         super.init(frame: CGRect(origin: .zero, size: screen))
         wantsLayer = true
-        veil.frame = card.isWhole ? bounds : card.frame
-        veil.cornerRadius = radius
+        veil.frame = bounds
         layer!.addSublayer(veil)
-        if stands {
-            (rim.frame, rim.cornerRadius, rim.borderWidth, rim.zPosition) = (card.frame, radius, look.lineWidth, 0.5)
-            layer!.addSublayer(rim)
-        }
         big.layer.zPosition = 1
         layer!.addSublayer(big.layer)
         paint(nil)
@@ -44,7 +38,7 @@ final class PickerStage: NSView {
         }
         model.screen = self
         layOut()
-        addLine(card.isWhole ? nil : [.tiles])
+        addLine()
         reader.shown = { [weak self] in self?.arrived($0, sharp: $1) }
         reader.colors = { [weak self] in self?.wear($0) }
         reader.failed = { [weak self] in self?.unreadable() }
@@ -53,20 +47,15 @@ final class PickerStage: NSView {
     required init?(coder: NSCoder) { nil }
 
     // MARK: what is there
-    /// A card that can be seen. With nothing behind the pictures they stand on the desktop by themselves.
-    var stands: Bool { !card.isWhole && Backdrop(config).kind != .nothing && !model.choice.pictures.isEmpty }
-    /// Whether it has a shadow, like the other panels.
-    var casts: Bool { look.shadow && (stands || !card.isWhole && model.choice.pictures.isEmpty) }
     private var space: PickerSpace {
         PickerSpace(
-            size: card.frame.size, count: model.choice.pictures.count, ratio: bounds.width / bounds.height, radius: look.radius, wish: PickerWish(config),
-            whole: card.whole)
+            size: area.frame.size, count: model.choice.pictures.count, ratio: bounds.width / bounds.height, radius: look.radius, wish: PickerWish(config),
+            whole: area.whole)
     }
     private func layOut() {
         let old = field
-        let new = TileField(PickerLooks.find(model.look).init(space), model.choice, size: card.frame.size, scale: scale)
-        new.layer.frame = card.frame
-        new.layer.cornerRadius = radius
+        let new = TileField(PickerLooks.find(model.look).init(space), model.choice, size: area.frame.size, scale: scale)
+        new.layer.frame = area.frame
         new.arrived = { Rehearsal.mark("tile") }
         new.paint(starred: model.choice.starred)
         new.fill()
@@ -80,16 +69,12 @@ final class PickerStage: NSView {
         old.layer.glide("opacity", to: Float(0), .fade)
         CATransaction.commit()
     }
-    /// At the bottom of the card, and only for these modes. Without them, at the bottom of the screen for all.
-    private func addLine(_ modes: [PickerModel.Mode]?) {
-        let isInCard = modes == [.tiles], margin = isInCard ? space.margin : PickerMargin(room.size, isWhole: true)
-        let line = Host(
-            rootView: AnyView(PickerLine(model: model, hints: config.flag("picker", "hints"), height: margin.line, modes: modes ?? [.tiles, .preview])))
+    /// At the bottom of the screen.
+    private func addLine() {
+        let line = Host(rootView: AnyView(PickerLine(model: model, hints: config.flag("picker", "hints"))))
         line.sizingOptions = []
-        let place = isInCard ? card.frame : room, high = (margin.line > 0 ? margin.line : 22) + 4
-        line.frame = CGRect(x: place.minX + 4, y: place.minY + margin.foot - 2, width: place.width - 8, height: high)
+        line.frame = CGRect(x: room.minX + 4, y: room.minY + 16, width: room.width - 8, height: 36)
         line.wantsLayer = true
-        lines.append(line)
         line.layer!.zPosition = 2
         addSubview(line)
     }
@@ -106,22 +91,15 @@ final class PickerStage: NSView {
         box.layer!.cornerRadius = look.radius
         box.layer!.backgroundColor = Skin.theme.color("surface").cgColor
         (box.layer!.borderColor, box.layer!.borderWidth) = (look.line.cgColor, look.lineWidth)
-        // A small picker is as large as these words then.
-        if !card.isWhole {
-            card = PickerCard(frame: box.frame, whole: room.size)
-            veil.frame = box.frame
-        }
         words.frame = box.bounds
         box.addSubview(words)
         addSubview(box)
     }
-    private var lines: [NSView] = []
     /// Words only. Clicks go to what is below.
     private final class Host: NSHostingView<AnyView> { override func hitTest(_: NSPoint) -> NSView? { nil } }
 
     private func paint(_ motion: Motion?) {
         veil.glide("backgroundColor", to: Skin.theme.color("surface/\(Backdrop(config).strength)").cgColor, motion)
-        if stands { rim.glide("borderColor", to: PanelLook(config, Skin.theme).line.cgColor, motion) }
         field?.paint(starred: model.choice.starred)
         model.objectWillChange.send()
     }
@@ -146,7 +124,7 @@ final class PickerStage: NSView {
     private func finish() { if isSharp, covered { model.finish() } }
     /// The tiles may move on while the picture is read, so this was asked for at the click.
     private var spotOfChosen: CGPoint {
-        spot ?? field.map { CGPoint(x: $0.middleOfChosen.x + card.frame.minX, y: $0.middleOfChosen.y + card.frame.minY) } ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        spot ?? field.map { CGPoint(x: $0.middleOfChosen.x + area.frame.minX, y: $0.middleOfChosen.y + area.frame.minY) } ?? CGPoint(x: bounds.midX, y: bounds.midY)
     }
     private func unreadable() {
         let name = model.choice.chosen?.lastPathComponent ?? ""
@@ -163,7 +141,6 @@ final class PickerStage: NSView {
     // MARK: coming and going
     func arrive() {
         fade(to: 1, .fade)
-        guard card.isWhole else { return swell(from: 0.9, to: 1, .quickPlace) }
         guard !Motion.still, let tiles = field?.layer else { return }
         let grow = CABasicAnimation(keyPath: "transform.scale")
         (grow.fromValue, grow.toValue, grow.duration, grow.timingFunction) = (0.94, 1, Motion.quickPlace.seconds, Motion.quickPlace.timing)
@@ -173,16 +150,7 @@ final class PickerStage: NSView {
     var taken: IOSurface? { covered ? big.image : nil }
     func depart(_ done: @escaping () -> Void) {
         reader.stop()
-        if !card.isWhole, taken == nil { swell(from: 1, to: 0.95, .leave) }
         fade(to: 0, .leave, done)
-    }
-    /// A card grows and shrinks as one thing, around its middle, and its shadow with it.
-    private func swell(from: CGFloat, to: CGFloat, _ motion: Motion) {
-        guard !Motion.still else { return }
-        for layer in [veil, rim, field?.layer].compactMap({ $0 }) + subviews.compactMap(\.layer) {
-            layer.swell(from: from, to: to, motion, around: CGPoint(x: card.frame.midX, y: card.frame.midY))
-        }
-        for case let shade as PickerShade in window?.childWindows ?? [] { shade.swell(from: from, to: to, motion) }
     }
     /// The whole window, because the blur behind it comes and goes only with that.
     private func fade(to alpha: CGFloat, _ motion: Motion, _ done: (() -> Void)? = nil) {
@@ -197,14 +165,12 @@ final class PickerStage: NSView {
     override func acceptsFirstMouse(for: NSEvent?) -> Bool { true }
     private func tile(at event: NSEvent) -> Int? {
         let spot = convert(event.locationInWindow, from: nil)
-        return card.frame.contains(spot) ? field?.tile(at: CGPoint(x: spot.x - card.frame.minX, y: spot.y - card.frame.minY)) : nil
+        return area.frame.contains(spot) ? field?.tile(at: CGPoint(x: spot.x - area.frame.minX, y: spot.y - area.frame.minY)) : nil
     }
-    /// Beside the pictures, but on the card. Who misses one by a little does not want to close it.
-    private func isOnCard(_ event: NSEvent) -> Bool { stands && card.frame.contains(convert(event.locationInWindow, from: nil)) }
     override func mouseDown(with event: NSEvent) {
         guard !event.modifierFlags.contains(.control) else { return rightMouseDown(with: event) }
         if model.mode == .preview { return model.obey(.use) }
-        guard let tile = tile(at: event) else { return model.choice.pictures.isEmpty ? left() : isOnCard(event) ? () : model.obey(.back) }
+        guard let tile = tile(at: event) else { return model.choice.pictures.isEmpty ? left() : model.obey(.back) }
         point { model.obey(.go(tile)) }
         spot = convert(event.locationInWindow, from: nil)
         model.obey(.use)
@@ -278,7 +244,6 @@ extension PickerStage: PickerScreen {
     func previewed() {
         field?.pointed = nil
         if model.mode == .preview, let url = model.choice.chosen {
-            if !card.isWhole, lines.count == 1 { addLine([.preview]) }  // what the keys do then stands at the bottom of the screen
             return reader.want(url)
         }
         reader.stop()

@@ -82,12 +82,11 @@ rows = 3
 columns = 4     # pictures in a row
 ```
 
-With 100 for both, which is the start value, it fills the screen. Anything less makes a card in the middle and leaves the rest of
-the screen as it is; a click beside it closes it. In the layouts honeycomb and wall, `rows` and `columns` are kept at any size, and
-the pictures get the size that fits. With `rows = 0` there are as many as fit at `tile_size`; with a number, `tile_size` does
-nothing there. In depth and slices, `beside` says how many stand on each side of the large one. The other pictures are reached by
-scrolling or with the arrow keys. Where a card is too small for the names of all keys, only the name of the picture is shown, and in
-a very small one nothing but pictures.
+With 100 for both, which is the start value, the pictures fill the screen. Anything less puts them in the middle, and the blur
+behind them still covers the whole screen; a click beside them closes it. In the layouts honeycomb and wall, `rows` and
+`columns` are kept at any size, and the pictures get the size that fits. With `rows = 0` there are as many as fit at
+`tile_size`; with a number, `tile_size` does nothing there. In depth and slices, `beside` says how many stand on each side of
+the large one. The other pictures are reached by scrolling or with the arrow keys.
 
 ## Icons of other apps
 

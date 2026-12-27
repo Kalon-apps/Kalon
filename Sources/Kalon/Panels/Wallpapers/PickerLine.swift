@@ -5,10 +5,7 @@ struct PickerLine: View {
     @ObservedObject var model: PickerModel
     /// Whether it says what the keys do.
     var hints = true
-    /// 0 where a small picker has no room for words. Then only what went wrong is said, over the pictures.
-    var height: CGFloat = 32
-    /// When it shows. The last picture is the desktop as it will be, and nothing else.
-    var modes: [PickerModel.Mode] = [.tiles, .preview]
+    private let size: CGFloat = 11
 
     var body: some View {
         let keys = hints ? keys : []
@@ -23,12 +20,10 @@ struct PickerLine: View {
                 line { name }
             }
         }.font(face(size)).foregroundStyle(ink("on_surface_variant")).lineLimit(1).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .opacity(modes.contains(model.mode) && (height > 0 || model.problem != nil) ? 1 : 0).animation(Animation(.fade), value: model.mode)
+            .opacity(model.mode == .taking ? 0 : 1).animation(Animation(.fade), value: model.mode)
     }
-    private var isSmall: Bool { height < 32 }
-    private var size: CGFloat { isSmall ? 10 : 11 }
     private func line(@ViewBuilder _ words: () -> some View) -> some View {
-        HStack(spacing: 6, content: words).padding(.horizontal, isSmall ? 10 : 16).frame(height: isSmall ? 22 : height)
+        HStack(spacing: 6, content: words).padding(.horizontal, 16).frame(height: 32)
             .background(ink("surface/0.92"), in: Capsule()).overlay(Capsule().strokeBorder(ink("outline_variant"), lineWidth: 1))
     }
     private var name: some View {

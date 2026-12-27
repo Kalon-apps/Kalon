@@ -24,7 +24,7 @@ struct ColorsPage: View {
         WallpaperCard(m: m)
     }
     @ViewBuilder private var picker: some View {
-        Text("The picker shows your wallpapers to choose from, over the whole screen or as a card in the middle of it.").font(.system(size: 12)).foregroundStyle(
+        Text("The picker shows your wallpapers to choose from, over the whole screen or in the middle of it.").font(.system(size: 12)).foregroundStyle(
             ink("on_surface_variant")
         ).padding(.leading, 4)
         SettingGroups(m: m, groups: m.groups(SettingsList.of("picker"), .picker), title: "Wallpaper picker")

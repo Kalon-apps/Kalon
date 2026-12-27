@@ -93,26 +93,9 @@ import Testing
             // The blur is macOS's own on the screen; here a filter stands in for it.
             let plain = try #require(CIImage(bitmapImageRep: try bits(ground)))
             let blurred = plain.clampedToExtent().applyingGaussianBlur(sigma: Double(Backdrop(config).radius) * plain.extent.width / screen.width).cropped(to: plain.extent)
-            let card = stage.card.frame, edge = NSBezierPath(roundedRect: card, xRadius: stage.radius, yRadius: stage.radius)
             let result = NSImage(size: screen, flipped: false) { box in
                 ground.draw(in: box)
-                NSGraphicsContext.saveGraphicsState()
-                if stage.casts {
-                    let around = NSBezierPath(rect: box)
-                    around.append(edge)
-                    around.windingRule = .evenOdd
-                    around.addClip()
-                    let shadow = NSShadow()
-                    (shadow.shadowColor, shadow.shadowBlurRadius, shadow.shadowOffset) = (NSColor(white: 0, alpha: 0.28), 32, CGSize(width: 0, height: -5))
-                    shadow.set()
-                    NSColor.black.setFill()
-                    edge.fill()
-                }
-                NSGraphicsContext.restoreGraphicsState()
-                NSGraphicsContext.saveGraphicsState()
-                edge.addClip()
                 if Backdrop(config).radius > 0 { NSCIImageRep(ciImage: blurred).draw(in: box) }
-                NSGraphicsContext.restoreGraphicsState()
                 NSImage(cgImage: seen.cgImage!, size: box.size).draw(in: box)
                 return true
             }

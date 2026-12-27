@@ -61,10 +61,12 @@ enum PickerLooks {
 struct PickerSpace {
     let size: CGSize, count: Int, ratio: CGFloat, radius: CGFloat
     var wish = PickerWish()
-    /// The free part of the screen, when the picker is a card that is smaller than that.
+    /// The free part of the screen, when the pictures get only a part of it.
     var whole: CGSize?
     /// What the tiles leave free above and below on a whole screen, the lower one for the line of words, and at both sides.
-    static let above: CGFloat = 28, below: CGFloat = 68, side: CGFloat = 24
+    static let above: CGFloat = 28, below: CGFloat = 68, side: CGFloat = 40
+    /// How far the line of words reaches up from below, with a little space above it.
+    static let words: CGFloat = 60
     var margin: PickerMargin { PickerMargin(size, isWhole: whole == nil) }
     /// How high tiles can be.
     var high: CGFloat { size.height - margin.above - margin.below }
@@ -72,7 +74,7 @@ struct PickerSpace {
     func height(_ part: CGFloat, _ across: CGFloat, most: CGFloat) -> CGFloat {
         min(min(size.height * part, size.width * across / ratio, most) * wish.size, high, size.width * 0.8 / ratio).rounded()
     }
-    /// The same in a card, and how many stand beside it: as many as a person wants, or else as many as fit, and always wholly.
+    /// The same in a part of the screen, and how many stand beside it: as many as a person wants, or else as many as fit, and always wholly.
     /// `reach` is how far the last of so many goes from the middle, when the large one is that high.
     func height(across: CGFloat, most: Int, _ reach: (Int, CGFloat) -> CGFloat) -> (height: CGFloat, beside: Int) {
         let half = size.width / 2 - margin.side, least = max(1, wish.beside)
@@ -80,9 +82,9 @@ struct PickerSpace {
         while height > 2, reach(least, height) > half { height -= Self.step(height) }
         return (height, wish.beside > 0 ? least : (1...most).last { reach($0, height) <= half } ?? 1)
     }
-    /// Pictures in a card are a little closer to each other, and never further apart than they are high.
+    /// Pictures in a part of the screen are a little closer to each other, and never further apart than they are high.
     func gap(_ height: CGFloat) -> CGFloat { min(wish.gap * shrink.squareRoot(), height) }
-    /// How much smaller than usual the pictures in a card are when nobody says how many there should be. In a fifth of the screen in both
+    /// How much smaller than usual the pictures in a part of the screen are when nobody says how many there should be. In a fifth of the screen in both
     /// directions they are a third as large: there are fewer of them, but not only one or two.
     var shrink: CGFloat { whole.map { pow(size.width * size.height / ($0.width * $0.height), 0.35) } ?? 1 }
 
@@ -126,7 +128,7 @@ struct TileGrid {
     struct Cell { let tile: CGSize, pitch: CGSize, stagger: CGFloat }
     let tile: CGSize, pitch: CGSize, columns: Int, ends: ClosedRange<CGFloat>
     private let space: PickerSpace, stagger: CGFloat, top: CGFloat, left: CGFloat, rows: Int
-    /// How many rows are in sight, where only whole ones are: in a card, and when a person asked for a number of rows. Otherwise halves show that there is more.
+    /// How many rows are in sight, where only whole ones are: in a part of the screen, and when a person asked for a number of rows. Otherwise halves show that there is more.
     private let whole: Int?
 
     /// `height` is that of a tile when a person wishes nothing else, and `cell` says what belongs to a tile of some height.
@@ -215,8 +217,8 @@ extension GridLook {
     func at(showing chosen: Int, from at: CGFloat) -> CGFloat { grid.at(showing: chosen, from: at) }
     func place(_ tile: Int, chosen: Int, at: CGFloat) -> TilePlace {
         let on = tile == chosen
-        // It grows into the space around all tiles and never over the edge of the screen. In a card a little of that space is left.
-        let margin = space.margin, part: CGFloat = space.whole == nil ? 2 : 1.4
+        // It grows into the space around all tiles and never up to the edge: a little of that space is left.
+        let margin = space.margin, part: CGFloat = 1.4
         let grown = 1 + min(growth, part * margin.side / grid.tile.width, part * margin.above / grid.tile.height)
         return TilePlace(
             middle: grid.middle(tile, at: at), size: grid.tile, scale: on ? grown : 1, light: on ? 1 : 1 - space.wish.dim, shown: grid.shown(tile, at: at),
