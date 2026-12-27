@@ -57,3 +57,12 @@ import Testing
         #expect(Motion.place.seconds == 0.5)
     }
 }
+
+/// macOS says that a pointer at the very top of the screen is at the first height above it.
+@Suite struct TheTopEdgeOfTheScreen {
+    private let bar = NSRect(x: 0, y: 1085, width: 1728, height: 32)
+    @Test func aClickThereIsInTheBar() {
+        #expect(bar.holds(pointer: NSPoint(x: 900, y: 1117)) && bar.holds(pointer: NSPoint(x: 0, y: 1100)))
+        #expect(!bar.holds(pointer: NSPoint(x: 900, y: 1085)) && !bar.holds(pointer: NSPoint(x: 1728, y: 1100)) && !bar.holds(pointer: NSPoint(x: 900, y: 1000)))
+    }
+}

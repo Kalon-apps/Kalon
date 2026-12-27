@@ -89,7 +89,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             // The bars decide about their own clicks. A hidden copy hears those meant for others.
-            if !([request.bar] + request.bars.map(\.frame)).contains(where: { $0.contains(NSEvent.mouseLocation) }), !Rehearsal.quiet { self?.close() }
+            if !([request.bar] + request.bars.map(\.frame)).contains(where: { $0.holds(pointer: NSEvent.mouseLocation) }), !Rehearsal.quiet { self?.close() }
         }
         picker?.leave()
         picker = nil

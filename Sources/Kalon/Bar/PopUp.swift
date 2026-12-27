@@ -152,7 +152,7 @@ private final class PopUpWindow: NSPanel {
     func show(_ content: PopUpContent, bars: [Standing]) {
         look.content = content
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+        let screen = NSScreen.screens.first { $0.frame.holds(pointer: mouse) } ?? NSScreen.main
         let all = screen?.frame ?? .zero
         let size = look.wanted
         let away = config.num("panel", "distance")

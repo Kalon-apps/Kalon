@@ -224,7 +224,7 @@ final class Bar: NSView, NSWindowDelegate {
         slide?.invalidate()
         slide = .scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             guard let self else { return }
-            if !on, BarApp.shared.panels.isOpen || companions.contains(where: { $0.panel.frame.contains(NSEvent.mouseLocation) }) {
+            if !on, BarApp.shared.panels.isOpen || companions.contains(where: { $0.panel.frame.holds(pointer: NSEvent.mouseLocation) }) {
                 show(false, after: 0.5)
                 return
             }

@@ -16,7 +16,7 @@ enum MenuBarPeek {
     static var allowed: Bool {
         guard !Rehearsal.quiet, show != nil, AppleMenuBar.canFade, CGPreflightScreenCaptureAccess(), let screen = NSScreen.screens.first else { return false }
         let pointer = NSEvent.mouseLocation
-        let near = screen.frame.contains(pointer) && pointer.y > screen.frame.maxY - 70
+        let near = screen.frame.holds(pointer: pointer) && pointer.y > screen.frame.maxY - 70
         let covered = Spaces.fullScreen || WorkspaceSource.shared.covered.contains(CGMainDisplayID())
         return !near && NSEvent.pressedMouseButtons == 0 && !covered && MenuBarArt.windows().isEmpty
     }
