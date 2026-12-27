@@ -3,119 +3,122 @@ import Testing
 
 @testable import Kalon
 
-/// The bar's side of the recorder, with a program that only pretends: nothing looks at the screen.
-@Suite(.serialized) @MainActor struct TheBarAndTheRecorder {
-    let home = Home()
-    let recorder = Recorder()
+/// An extension's data folder is in the home folder, so these take turns with the tests that move it.
+extension UsingTheHomeFolder {
+    /// The bar's side of the recorder, with a program that only pretends: nothing looks at the screen.
+    @Suite(.serialized) @MainActor struct TheBarAndTheRecorder {
+        let home = Home()
+        let recorder = Recorder()
 
-    init() throws {
-        _ = Project.ready
-        home.write(
-            """
-            #!/bin/sh
-            echo "$@" > '\(home.folder.path)/asked'
-            echo 'fix microphone.access'
-            echo 'count 2'
-            echo 'recording /tmp/a b.mov'
-            while read line; do echo "$line" >> '\(home.folder.path)/heard'; [ "$line" = stop ] && break; done
-            echo 'saved /tmp/a b.mov'
-            """, to: "record")
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.folder.appendingPathComponent("record").path)
-        Recorder.program = home.folder.appendingPathComponent("record")
-    }
-    func install(_ permissions: String = "[\"recording\"]", id: String = "test-recorder", approve: Bool = true) throws -> Config {
-        home.write(
-            "name = \"Rec\"\npermissions = \(permissions)\n[[setting]]\nkey = \"resolution\"\nname = \"R\"\ntype = \"choice\"\noptions = [\"original\", \"720p\"]\ndefault = \"original\"\n[[setting]]\nkey = \"pointer\"\nname = \"P\"\ntype = \"switch\"\ndefault = true\n",
-            to: "extensions/\(id)/extension.toml")
-        home.write("", to: "extensions/\(id)/main.lua")
-        let ext = try #require(Extension.installed(id, home.folder))
-        if approve { ext.approve() } else { ext.forgetApproval() }
-        return try home.config("[bar]\nright=[\"\(id)\"]\n[widget.\(id)]\nresolution = \"720p\"\n")
-    }
-
-    @Test func itStartsWithTheSettingsAndStops() async throws {
-        let config = try install()
-        defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
-        var told: [String] = []
-        recorder.told = { told.append($1) }
-        recorder.obey("toggle", config)
-        #expect(await wait { recorder.phase == "recording" })
-        let asked = try #require(home.text("asked"))
-        #expect(asked.hasPrefix("screen ") && asked.contains("resolution=720p") && asked.contains("pointer=true") && asked.contains("remember="))
-        #expect(recorder.message["phase"] as? String == "recording" && recorder.message["file"] == nil)
-        #expect(recorder.message["what"] as? String == "screen" && recorder.message["fix"] as? String == "microphone.access")
-        #expect(Widget.mustShow == ["test-recorder"])
-        #expect((recorder.message["seconds"] as? Double ?? -1) >= 0)
-        recorder.obey("window", config)  // one at a time
-        recorder.obey("toggle", config)
-        #expect(await wait { recorder.phase == "idle" })
-        #expect(recorder.message["file"] as? String == "a b.mov")
-        #expect(home.text("heard") == "stop\n" && recorder.last?.path == "/tmp/a b.mov" && home.text("asked") == asked)
-        #expect(told == ["Saved a b.mov in /tmp."] && Widget.mustShow.isEmpty)
-    }
-    /// What the recorder was started with.
-    private func start(_ config: Config, _ how: (() -> Void) -> Void = { $0() }) async -> String {
-        try? FileManager.default.removeItem(at: home.folder.appendingPathComponent("asked"))
-        how { recorder.obey("screen", config) }
-        #expect(await wait { recorder.phase == "recording" })
-        let asked = home.text("asked") ?? ""
-        recorder.obey("stop", config)
-        #expect(await wait { recorder.phase == "idle" })
-        return asked
-    }
-    @Test func whatNobodyWouldSeeIsAnnounced() async throws {
-        let config = try install()
-        defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
-        recorder.told = { _, _ in }
-        let outside = await start(config) { recorder.fromOutside($0) }
-        #expect(outside.contains(" announce=outside ") && !outside.contains("without="))
-        let own = await start(config)
-        #expect(own.hasPrefix("screen ") && !own.contains("announce="))  // the start after it is its own again
-        recorder.panels = { 4321 }
-        var asked: [String] = []
-        recorder.seen = {
-            asked.append($0)
-            return false
+        init() throws {
+            _ = Project.ready
+            home.write(
+                """
+                #!/bin/sh
+                echo "$@" > '\(home.folder.path)/asked'
+                echo 'fix microphone.access'
+                echo 'count 2'
+                echo 'recording /tmp/a b.mov'
+                while read line; do echo "$line" >> '\(home.folder.path)/heard'; [ "$line" = stop ] && break; done
+                echo 'saved /tmp/a b.mov'
+                """, to: "record")
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.folder.appendingPathComponent("record").path)
+            Recorder.program = home.folder.appendingPathComponent("record")
         }
-        let hidden = await start(config)
-        #expect(hidden.contains(" announce=unseen ") && hidden.contains(" without=4321 ") && asked == ["test-recorder"])
-    }
-    @Test func takingItOffTheBarStopsTheRecording() async throws {
-        let config = try install()
-        defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
-        recorder.told = { _, _ in }
-        recorder.obey("screen", config)
-        #expect(await wait { recorder.phase == "recording" })
-        recorder.follow(config)
-        #expect(recorder.phase == "recording")
-        recorder.follow(try home.config("[bar]\nright=[]\n"))
-        #expect(await wait { recorder.phase == "idle" })
-        #expect(home.text("heard") == "stop\n")
-    }
-    /// The red dot and the way to stop it are the extension's. Without one nothing is recorded.
-    @Test(arguments: ["off", "not allowed", "other"]) func nothingIsRecordedUnseen(_ why: String) async throws {
-        var config = try install(why == "other" ? "[]" : "[\"recording\"]", approve: why != "not allowed")
-        if why == "off" { config = try home.config("[bar]\nright=[]\n") }
-        defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
-        var told: [String] = []
-        recorder.told = { told.append($1) }
-        recorder.obey("screen", config)
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(recorder.phase == "idle" && home.text("asked") == nil && told.count == 1 && told[0].contains("Screen Capture"))
-    }
-    @Test func whatGoesWrongIsSaid() async throws {
-        let config = try install()
-        defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
-        home.write("#!/bin/sh\necho 'problem Allow Kalon first.'\nexit 1\n", to: "record")
-        var told: [String] = []
-        recorder.told = { told.append($1) }
-        recorder.obey("screen", config)
-        #expect(await wait { recorder.phase == "idle" && !told.isEmpty })
-        #expect(told == ["Allow Kalon first."] && recorder.message["problem"] as? String == "Allow Kalon first.")
-        // And one that just dies.
-        home.write("#!/bin/sh\nexit 9\n", to: "record")
-        recorder.obey("screen", config)
-        #expect(await wait { recorder.phase == "idle" && told.count == 2 })
+        func install(_ permissions: String = "[\"recording\"]", id: String = "test-recorder", approve: Bool = true) throws -> Config {
+            home.write(
+                "name = \"Rec\"\npermissions = \(permissions)\n[[setting]]\nkey = \"resolution\"\nname = \"R\"\ntype = \"choice\"\noptions = [\"original\", \"720p\"]\ndefault = \"original\"\n[[setting]]\nkey = \"pointer\"\nname = \"P\"\ntype = \"switch\"\ndefault = true\n",
+                to: "extensions/\(id)/extension.toml")
+            home.write("", to: "extensions/\(id)/main.lua")
+            let ext = try #require(Extension.installed(id, home.folder))
+            if approve { ext.approve() } else { ext.forgetApproval() }
+            return try home.config("[bar]\nright=[\"\(id)\"]\n[widget.\(id)]\nresolution = \"720p\"\n")
+        }
+
+        @Test func itStartsWithTheSettingsAndStops() async throws {
+            let config = try install()
+            defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+            var told: [String] = []
+            recorder.told = { told.append($1) }
+            recorder.obey("toggle", config)
+            #expect(await wait { recorder.phase == "recording" })
+            let asked = try #require(home.text("asked"))
+            #expect(asked.hasPrefix("screen ") && asked.contains("resolution=720p") && asked.contains("pointer=true") && asked.contains("remember="))
+            #expect(recorder.message["phase"] as? String == "recording" && recorder.message["file"] == nil)
+            #expect(recorder.message["what"] as? String == "screen" && recorder.message["fix"] as? String == "microphone.access")
+            #expect(Widget.mustShow == ["test-recorder"])
+            #expect((recorder.message["seconds"] as? Double ?? -1) >= 0)
+            recorder.obey("window", config)  // one at a time
+            recorder.obey("toggle", config)
+            #expect(await wait { recorder.phase == "idle" })
+            #expect(recorder.message["file"] as? String == "a b.mov")
+            #expect(home.text("heard") == "stop\n" && recorder.last?.path == "/tmp/a b.mov" && home.text("asked") == asked)
+            #expect(told == ["Saved a b.mov in /tmp."] && Widget.mustShow.isEmpty)
+        }
+        /// What the recorder was started with.
+        private func start(_ config: Config, _ how: (() -> Void) -> Void = { $0() }) async -> String {
+            try? FileManager.default.removeItem(at: home.folder.appendingPathComponent("asked"))
+            how { recorder.obey("screen", config) }
+            #expect(await wait { recorder.phase == "recording" })
+            let asked = home.text("asked") ?? ""
+            recorder.obey("stop", config)
+            #expect(await wait { recorder.phase == "idle" })
+            return asked
+        }
+        @Test func whatNobodyWouldSeeIsAnnounced() async throws {
+            let config = try install()
+            defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+            recorder.told = { _, _ in }
+            let outside = await start(config) { recorder.fromOutside($0) }
+            #expect(outside.contains(" announce=outside ") && !outside.contains("without="))
+            let own = await start(config)
+            #expect(own.hasPrefix("screen ") && !own.contains("announce="))  // the start after it is its own again
+            recorder.panels = { 4321 }
+            var asked: [String] = []
+            recorder.seen = {
+                asked.append($0)
+                return false
+            }
+            let hidden = await start(config)
+            #expect(hidden.contains(" announce=unseen ") && hidden.contains(" without=4321 ") && asked == ["test-recorder"])
+        }
+        @Test func takingItOffTheBarStopsTheRecording() async throws {
+            let config = try install()
+            defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+            recorder.told = { _, _ in }
+            recorder.obey("screen", config)
+            #expect(await wait { recorder.phase == "recording" })
+            recorder.follow(config)
+            #expect(recorder.phase == "recording")
+            recorder.follow(try home.config("[bar]\nright=[]\n"))
+            #expect(await wait { recorder.phase == "idle" })
+            #expect(home.text("heard") == "stop\n")
+        }
+        /// The red dot and the way to stop it are the extension's. Without one nothing is recorded.
+        @Test(arguments: ["off", "not allowed", "other"]) func nothingIsRecordedUnseen(_ why: String) async throws {
+            var config = try install(why == "other" ? "[]" : "[\"recording\"]", approve: why != "not allowed")
+            if why == "off" { config = try home.config("[bar]\nright=[]\n") }
+            defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+            var told: [String] = []
+            recorder.told = { told.append($1) }
+            recorder.obey("screen", config)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(recorder.phase == "idle" && home.text("asked") == nil && told.count == 1 && told[0].contains("Screen Capture"))
+        }
+        @Test func whatGoesWrongIsSaid() async throws {
+            let config = try install()
+            defer { Extension.installed("test-recorder", home.folder)?.forgetApproval() }
+            home.write("#!/bin/sh\necho 'problem Allow Kalon first.'\nexit 1\n", to: "record")
+            var told: [String] = []
+            recorder.told = { told.append($1) }
+            recorder.obey("screen", config)
+            #expect(await wait { recorder.phase == "idle" && !told.isEmpty })
+            #expect(told == ["Allow Kalon first."] && recorder.message["problem"] as? String == "Allow Kalon first.")
+            // And one that just dies.
+            home.write("#!/bin/sh\nexit 9\n", to: "record")
+            recorder.obey("screen", config)
+            #expect(await wait { recorder.phase == "idle" && told.count == 2 })
+        }
     }
 }
 

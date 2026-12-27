@@ -4,7 +4,7 @@ import Testing
 @testable import Kalon
 
 /// Screenshots, with the same pretend program: nothing looks at the screen. In that suite, because the two would get in each other's way.
-extension TheBarAndTheRecorder {
+extension UsingTheHomeFolder.TheBarAndTheRecorder {
     private static let shotSettings = """
 
         [[setting]]
