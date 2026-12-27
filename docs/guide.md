@@ -5,7 +5,7 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 - **The bar** sits at any edge of the screen, and there can be several. What is on it, and how it looks, is up to you. With “Curve into the screen edge” it flows into that edge with hollow corners, as large as “Rounded corners”; a floating bar has none.
 - **Panels** open from it: sound, network, Bluetooth, battery, calendar, notifications, wallpapers and more.
 - **Colours** come from the wallpaper or from a palette. Your terminal, editor and other apps can follow them.
-- **Extensions** add to it: weather, air quality (AQI), a timer, screen capture, a to-do list, lyrics, world clock. You can write your own in Lua.
+- **Extensions** add to it: weather, air quality (AQI), a Pomodoro timer, screen capture, a to-do list, lyrics, world clock. You can write your own in Lua.
 
 ## Build and install
 
@@ -66,7 +66,7 @@ small = ["dark_mode"]     # those of them with only their icon
 ```
 
 An extension that is only in the control center does not run while that is closed, apart from the 45 seconds after. One that is in
-the middle of something goes on, and shows in the bar until it is done: the red dot while you record, or a timer that counts. The
+the middle of something goes on, and shows in the bar until it is done: the red dot while you record, or a Pomodoro round. The
 settings stay as they are.
 
 ## Wallpaper picker
