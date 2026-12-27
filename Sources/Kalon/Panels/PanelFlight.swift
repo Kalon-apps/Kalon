@@ -21,8 +21,8 @@ struct PanelFlight {
             spring(from.depth, speed.depth, goal.depth, style.away), spring(from.lift, speed.lift, goal.lift, style.away),
         ]
         self.springs = springs
-        // What leaves fades away meanwhile, so its last points are not waited for.
-        let near = leaving ? 3.0 : 0.5
+        // What leaves goes into the bar, where the last point of it is not seen.
+        let near = leaving ? 1.0 : 0.5
         var frames = 1
         while frames < Int(2.5 * Self.rate), !springs.allSatisfy({ $0.rests(Double(frames) / Self.rate, within: near) }) { frames += 1 }
         seconds = Double(frames) / Self.rate

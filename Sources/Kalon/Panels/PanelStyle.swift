@@ -3,7 +3,7 @@ import AppKit
 /// The styles of movement besides the usual one, "lively", each a line of numbers. A new one is a new line here and its name in settings.toml.
 struct PanelStyle {
     /// The spring along the bar and the one away from it: the seconds of one swing. Then the same for leaving.
-    var across = 0.36, away = 0.36, leaving = 0.24
+    var across = 0.36, away = 0.36, leaving = 0.22
     /// 1 never passes its goal.
     var damping = 1.0
     /// How much of its width it has when it comes out of the bar.

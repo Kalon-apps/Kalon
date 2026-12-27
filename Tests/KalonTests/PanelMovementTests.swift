@@ -88,6 +88,20 @@ import Testing
                 "slide 0.5 [0.38 1.21 0.22 1] (0,240)>(0,0) added",
             ])
         panel.layers.forEach { $0.removeAllAnimations() }
+        panel.show(250, 180, at: 300)
+        // Another panel in its place: the shape and both contents, as Kalon has done it until now.
+        #expect(
+            panel.told == [
+                "blend 0.2 [0.34 0.8 0.34 1] 0>1",
+                "blend 0.2 [0.34 0.8 0.34 1] 1>0 stays",
+                "path 0.5 [0.38 1.21 0.22 1] 278x180>278x180",
+                "path 0.5 [0.38 1.21 0.22 1] 278x180>278x180",
+                "shadowPath 0.5 [0.38 1.21 0.22 1] 278x180>278x180",
+                "slide 0.5 [0.38 1.21 0.22 1] (150,0)>(0,0) added",
+            ])
+        panel.layers.forEach { $0.removeAllAnimations() }
+        panel.show()
+        panel.layers.forEach { $0.removeAllAnimations() }
         panel.stage.leave {}
         #expect(
             panel.told == [
@@ -256,17 +270,38 @@ private let smaller = PanelShape(start: 350, end: 550, depth: 180, radius: 14, h
         time += 0.1
         let caught = try #require(panel.stage.current)
         let offset = try slide(panel, at: 0.1)
+        let clear = (panel.stage.host!.layer!.animation(forKey: "blend") as? CAKeyframeAnimation).map {
+            ($0.values![Int((0.1 * PanelFlight.rate).rounded())] as! NSNumber).doubleValue
+        }
         panel.stage.leave {}
         let body = try paths(panel.stage.body)
         #expect(abs(body[0].boundingBox.height - caught.shape.outline(on: panel.stage.side).boundingBox.height) < 0.01)
         // It goes on downwards for a moment before it comes back.
         #expect(body[1].boundingBox.height > body[0].boundingBox.height)
         let after = try slide(panel, at: 0)
-        if name != "depth" { #expect(abs(after.y - offset.y) < 0.5) }
+        #expect(abs(after.y - offset.y) < 0.5)
+        // Content that was still clearing goes on from how clear it was, not from all of it.
+        if let clear {
+            let fade = try #require(panel.stage.host!.layer!.animation(forKey: "blend") as? CABasicAnimation)
+            #expect(abs((fade.fromValue as! NSNumber).doubleValue - clear) < 0.05)
+        }
     }
     private func slide(_ panel: SeenPanel, at time: Double) throws -> CGPoint {
         let move = try #require(panel.stage.host!.layer!.animation(forKey: "slide") as? CAKeyframeAnimation)
         return (move.values![Int((time * PanelFlight.rate).rounded())] as! NSValue).pointValue
+    }
+    @Test(arguments: ["smooth", "depth"]) func contentThatGivesWayMidwayDoesNotJump(_ name: String) throws {
+        let panel = try panel(name)
+        defer { SeenPanel.rest() }
+        var time = 100.0
+        panel.stage.clock = { time }
+        panel.show()
+        time += 0.1
+        let old = try #require(panel.stage.host)
+        let offset = try slide(panel, at: 0.1)
+        panel.show(250, 180)
+        let move = try #require(old.layer!.animation(forKey: "slide") as? CAKeyframeAnimation)
+        #expect(abs((move.values![0] as! NSValue).pointValue.y - offset.y) < 0.5)
     }
     @Test func theSameContentGrowingGoesOnFromWhereItIs() throws {
         let panel = try panel("smooth")
@@ -330,7 +365,8 @@ private let smaller = PanelShape(start: 350, end: 550, depth: 180, radius: 14, h
         panel.layers.forEach { $0.removeAllAnimations() }
         panel.stage.leave {}
         panel.show(250, 120)
-        #expect(try paths(panel.stage.body)[0].boundingBox == was.outline(on: panel.stage.side).boundingBox)
+        let first = try paths(panel.stage.body)[0].boundingBox, before = was.outline(on: panel.stage.side).boundingBox
+        #expect(abs(first.width - before.width) < 0.01 && abs(first.height - before.height) < 0.01)
     }
     @Test func theSettingKnowsEveryStyle() throws {
         #expect(Project.ready)

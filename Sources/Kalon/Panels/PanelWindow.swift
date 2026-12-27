@@ -79,7 +79,7 @@ final class PanelStage: NSView {
     private let inside = NSView()
     private(set) var glass: NSVisualEffectView?, host: Host?, anchor = CGRect.zero
     var shape: PanelShape?
-    private var changed = 0.0
+    private var changed = 0.0, arriving = false
     /// For the styles that are springs: the way the shape is on and since when, the shape the content was laid out for, whether it is
     /// still coming out of the bar, and content that follows behind.
     var flight: PanelFlight?, began = 0.0, boxed: PanelShape?, emerging = false, followed: (host: Host, began: Double, style: PanelStyle)?
@@ -156,7 +156,9 @@ final class PanelStage: NSView {
         let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side, clearOf: place.others)
         if shape == nil, PanelStyle.current == nil { draw(next.folded, nil) }
         new.frame = next.box(on: side)
+        arriving = true
         new.layoutSubtreeIfNeeded()  // everything is ready before anything moves
+        arriving = false
         turn += 1
         if let style = PanelStyle.current { return spring(new, after: old, to: next, style) }
         let from = shape
@@ -174,7 +176,8 @@ final class PanelStage: NSView {
     }
     /// The content became larger or smaller.
     private func fit(_ from: Host, _ size: CGSize) {
-        guard from === host, let shape, size.width > 1, size.height > 1 else { return }
+        // While content arrives it may say its size already. A spring would take that for a change of its own.
+        guard from === host, !(arriving && PanelStyle.current != nil), let shape, size.width > 1, size.height > 1 else { return }
         let next = look.shape(size, anchor: anchor, bar: place.bar, canvas: canvas, side: side, clearOf: place.others)
         guard next != shape else { return }
         // Something in it that grows by itself reports every step. Those are followed; a movement of a movement would lag behind.

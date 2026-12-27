@@ -31,11 +31,12 @@ extension PanelStage {
         if layer?.animation(forKey: "blend") != nil { blend(self, from: 1, to: 1, .fade) }
         shape = next
         boxed = next
+        let trailing = followed
         followed = style.lag > 0 ? (new, clock(), style) : nil
         fly(start, to: next, style)
         carry(new, in: next)
         if let old, let before {
-            carry(old, in: before, stays: true)
+            carry(old, in: before, stays: true, trailing: trailing)
             blend(old, from: 1, to: 0, .fade)
             DispatchQueue.main.asyncAfter(deadline: .now() + Motion.fade.seconds) { old.removeFromSuperview() }
         }
@@ -55,12 +56,17 @@ extension PanelStage {
     func springAway(_ style: PanelStyle) {
         guard let start = current, let shape, let host, let box = boxed else { return }
         emerging = true
-        followed = nil
+        // Content that was still on its way forward goes on so, while it fades from as clear as it had got.
+        var clear: Float = 1
+        if let followed, followed.host === host {
+            let time = clock() - followed.began - followed.style.lag * Motion.pace
+            clear = time > 0 ? Float(min(1, Self.follow(followed.style).at(time).value)) : 0
+        }
         fly(start, to: hidden(shape, style), style, leaving: true)
         carry(host, in: box, stays: true)
         let time = (flight?.seconds ?? 0) / Motion.pace
         let fade = Motion(x1: Motion.leave.x1, y1: Motion.leave.y1, x2: Motion.leave.x2, y2: Motion.leave.y2, time: time)
-        blend(host, from: 1, to: 0, fade)
+        blend(host, from: clear, to: 0, fade)
         if shape.hollow == 0 { blend(self, from: 1, to: 0, fade) }
     }
 
@@ -77,25 +83,25 @@ extension PanelStage {
         if let glass { move(glass, through: shapes, new.seconds) }
     }
     /// The content is held by the shape: at its far end while it comes out of the bar, at the bar while it changes.
-    private func carry(_ host: Host, in box: PanelShape, stays: Bool = false) {
+    private func carry(_ host: Host, in box: PanelShape, stays: Bool = false, trailing: (host: Host, began: Double, style: PanelStyle)? = nil) {
         guard let flight, let layer = host.layer else { return }
         var back = CGPoint.zero
         var follow: Spring?
         var since = 0.0
-        if let followed, followed.host === host {
+        if let followed = trailing ?? followed, followed.host === host {
             let there = side.point(0, -followed.style.behind), zero = side.point(0, 0)
             back = CGPoint(x: there.x - zero.x, y: there.y - zero.y)
             follow = Self.follow(followed.style)
             since = clock() - followed.began - followed.style.lag * Motion.pace
         }
         var seconds = flight.seconds
-        if let follow { while seconds < 2.5, !follow.rests(seconds + since, within: 0.01) { seconds += 1 / PanelFlight.rate } }
+        if let follow, !stays { while seconds < 2.5, !follow.rests(seconds + since, within: 0.01) { seconds += 1 / PanelFlight.rate } }
         let count = Int((seconds * PanelFlight.rate).rounded())
         let offsets = (0...count).map { frame -> CGPoint in
             let time = Double(frame) / PanelFlight.rate
             let shape = time >= flight.seconds || frame == count ? flight.goal : flight.at(time).shape
             var offset = distance(shape, box, sliding: emerging)
-            if let follow, frame < count {
+            if let follow, stays || frame < count {
                 let rest = 1 - (time + since > 0 ? follow.at(time + since).value : 0)
                 offset.x += back.x * rest
                 offset.y += back.y * rest
