@@ -7,51 +7,109 @@ struct Wifi: Equatable { var on = false, connected = false, name: String?, signa
 struct WifiNetwork: Identifiable, Equatable {
     let name: String, signal: Int, locked: Bool, known: Bool
     var id: String { name }
+
+    /// The best eight of all that was heard: known ones first, then by strength.
+    static func list(_ heard: [WifiSender], known: Set<String>) -> [WifiNetwork] {
+        let best = heard.reduce(into: [String: WifiSender]()) { all, sender in
+            if let name = sender.name, !name.isEmpty, sender.signal > all[name]?.signal ?? -200 { all[name] = sender }
+        }
+        let all = best.map { WifiNetwork(name: $0, signal: $1.signal, locked: $1.locked, known: known.contains($0)) }
+        return Array(all.sorted { ($0.known ? 0 : 1, -$0.signal) < ($1.known ? 0 : 1, -$1.signal) }.prefix(8))
+    }
+}
+
+/// One sender the radio heard. Several may belong to the same network, and macOS may keep the name to itself.
+struct WifiSender { let name: String?, signal: Int, locked: Bool }
+
+/// The Wi-Fi radio of this Mac. Tests have a made-up one.
+struct WifiRadio {
+    private static var device: CWInterface? { CWWiFiClient.shared().interface() }
+    /// Tells this one about every change, or nobody.
+    var tell: (CWEventDelegate?) -> Void = { ear in
+        let client = CWWiFiClient.shared()
+        client.delegate = ear
+        guard ear != nil else {
+            try? client.stopMonitoringAllEvents()
+            return
+        }
+        for event: CWEventType in [.powerDidChange, .ssidDidChange, .linkDidChange, .linkQualityDidChange] { try? client.startMonitoringEvent(with: event) }
+    }
+    var now: () -> Wifi? = {
+        guard let device else { return nil }
+        let on = device.powerOn()
+        let speed = on ? device.transmitRate() : 0
+        return Wifi(on: on, connected: speed > 0, name: device.ssid(), signal: device.rssiValue(), speed: speed)
+    }
+    /// The names of the networks this Mac has joined before.
+    var known: () -> Set<String> = { Set(device?.configuration()?.networkProfiles.compactMap { ($0 as? CWNetworkProfile)?.ssid } ?? []) }
+    /// What macOS still knows from its last search. It answers at once, also during a search.
+    var remembered: () -> [WifiSender] = { device?.cachedScanResults()?.map(WifiSender.init) ?? [] }
+    /// Takes a few seconds, because the radio listens on each channel in turn. `nil` when it fails.
+    var search: () -> [WifiSender]? = { try? device?.scanForNetworks(withName: nil).map(WifiSender.init) }
+}
+extension WifiSender {
+    init(_ heard: CWNetwork) { self.init(name: heard.ssid, signal: heard.rssiValue, locked: !heard.supportsSecurity(.none)) }
 }
 
 final class WifiSource: Source {
     static let shared = WifiSource()
     @Published private(set) var wifi = Wifi()
-    /// Networks within reach, strongest first. Empty until `look` is called, and while macOS keeps their names to itself.
+    /// The best networks within reach. Empty until `look` is called, and while macOS keeps their names to itself.
     @Published private(set) var around: [WifiNetwork] = []
     @Published private(set) var looking = false
     /// What went wrong while joining.
     @Published private(set) var trouble: String?
     private lazy var ear = Ear { [weak self] in self?.read() }
     private let client = CWWiFiClient.shared()
+    var radio = WifiRadio()
 
     /// The first question takes a while, whichever it is.
     static func wake() { _ = CWWiFiClient.shared().interface()?.powerOn() }
 
     override func start() {
-        client.delegate = ear
-        for event: CWEventType in [.powerDidChange, .ssidDidChange, .linkDidChange, .linkQualityDidChange] { try? client.startMonitoringEvent(with: event) }
+        radio.tell(ear)
         read()
     }
     override func stop() {
-        try? client.stopMonitoringAllEvents()
-        client.delegate = nil
+        radio.tell(nil)
+        around = []
     }
 
     func toggle() { if let wifi = client.interface() { try? wifi.setPower(!wifi.powerOn()) } }
-    /// Takes a few seconds, because the radio listens on each channel in turn.
+    /// Shows what macOS still knows from its last search, and searches again behind it.
     func look() {
-        guard !looking, wifi.on, let radio = client.interface() else { return }
-        looking = true
-        DispatchQueue.global().async {
-            let found = (try? radio.scanForNetworks(withName: nil)) ?? []
-            let known = Set(radio.configuration()?.networkProfiles.compactMap { ($0 as? CWNetworkProfile)?.ssid } ?? [])
-            let best = found.reduce(into: [String: CWNetwork]()) { all, network in
-                if let name = network.ssid, !name.isEmpty, network.rssiValue > all[name]?.rssiValue ?? -200 { all[name] = network }
-            }
-            let list = best.values.map {
-                WifiNetwork(name: $0.ssid ?? "", signal: $0.rssiValue, locked: !$0.supportsSecurity(.none), known: known.contains($0.ssid ?? ""))
-            }.sorted { ($0.known ? 0 : 1, -$0.signal) < ($1.known ? 0 : 1, -$1.signal) }
-            DispatchQueue.main.async {
-                self.around = list
-                self.looking = false
+        guard wifi.on else { return }
+        if around.isEmpty {
+            ask {
+                $0.remembered()
+            } then: {
+                // The search may have been faster.
+                if self.around.isEmpty { self.show($0) }
             }
         }
+        guard !looking else { return }
+        looking = true
+        ask {
+            $0.search()
+        } then: {
+            self.show($0)
+            self.looking = false
+        }
+    }
+    private func ask(_ question: @escaping (WifiRadio) -> [WifiSender]?, then: @escaping ([WifiNetwork]?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async { [radio] in
+            let list = question(radio).map { WifiNetwork.list($0, known: radio.known()) }
+            DispatchQueue.main.async { then(list) }
+        }
+    }
+    /// Those already shown keep their order, so that a little more or less signal moves nothing under the pointer.
+    /// A search that failed changes nothing.
+    private func show(_ list: [WifiNetwork]?) {
+        guard running, let list else { return }
+        let stay = around.compactMap { old in list.first { $0.id == old.id } }
+        var next = stay.makeIterator()
+        let new = list.map { one in stay.contains { $0.id == one.id } ? next.next()! : one }
+        if new != around { around = new }
     }
     /// Without a password, macOS uses the one it remembers.
     func join(_ name: String, password: String?) {
@@ -85,10 +143,7 @@ final class WifiSource: Source {
     var mayKnowNames: Bool { ear.allowed }
 
     private func read() {
-        guard let now = client.interface() else { return }
-        let on = now.powerOn()
-        let speed = on ? now.transmitRate() : 0
-        let new = Wifi(on: on, connected: speed > 0, name: now.ssid(), signal: now.rssiValue(), speed: speed)
+        guard let new = radio.now() else { return }
         guard new != wifi else { return }
         wifi = new
         changed()
