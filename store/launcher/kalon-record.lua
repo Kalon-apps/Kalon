@@ -5,6 +5,6 @@ symbol = "record.circle"
 output = "silent"
 timeout = 30
 ]]
--- The same command starts and stops. The bar records, with the settings of its Screen recorder extension, which has to be on.
+-- The same command starts and stops. The bar records, with the settings of its Screen Capture extension, which has to be on.
 local said, why = @LAUNCHER@.exec({"@KALON@", "do", "record.toggle"})
 return why
