@@ -46,3 +46,43 @@ import Testing
         #expect(gone?.errorDescription == "The screenshot cannot be saved in /dev/null/x.")
     }
 }
+
+/// Choosing what a screenshot is of, as if the mouse and keys did it. Nothing is shown.
+@MainActor @Suite struct ScreenshotProgramChoosing {
+    /// Without a window, a place in it is the place in the view.
+    private func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+        NSEvent.mouseEvent(
+            with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    }
+    private func drag(_ view: PickView, to x: CGFloat, _ y: CGFloat) {
+        view.mouseDown(with: mouse(.leftMouseDown, 100, 100))
+        view.mouseDragged(with: mouse(.leftMouseDragged, x, y))
+        view.mouseUp(with: mouse(.leftMouseUp, x, y))
+    }
+    @Test func lettingGoTakesTheRegion() {
+        let view = PickView(.region, shot: true, frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        var got: [CGRect?] = []
+        view.picked = { box, window in if window == nil { got.append(box) } }
+        view.mouseUp(with: mouse(.leftMouseUp, 5, 5))
+        drag(view, to: 105, 104)
+        #expect(got.isEmpty && view.box == nil, "a click, or a frame too small to see")
+        drag(view, to: 400, 300)
+        #expect(got == [CGRect(x: 100, y: 100, width: 300, height: 200)])
+    }
+    @Test func aFilmStillWaitsForReturn() {
+        let view = PickView(.region, frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        var got = 0
+        view.picked = { _, _ in got += 1 }
+        drag(view, to: 400, 300)
+        #expect(got == 0 && view.box == CGRect(x: 100, y: 100, width: 300, height: 200))
+        #expect(view.words == "300 × 200   Return to record   Esc to leave")
+    }
+    @Test func theWordsFit() {
+        let region = PickView(.region, shot: true, frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        #expect(region.words == "Drag a frame.   Esc to leave")
+        region.box = CGRect(x: 0, y: 0, width: 300, height: 200)
+        #expect(region.words == "300 × 200   Release to take a screenshot   Esc to leave")
+        #expect(PickView(.window, shot: true, frame: .zero).words == "Click a window to take a screenshot of it.   Esc to leave")
+        #expect(PickView(.window, frame: .zero).words == "Click a window to record it.   Esc to leave")
+    }
+}

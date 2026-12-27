@@ -4,6 +4,8 @@ import AppKit
 final class PickView: NSView {
     enum Mode { case region, window }
     let mode: Mode
+    /// For a screenshot: letting go of the mouse takes the region at once.
+    let shot: Bool
     /// The region, or the window under the pointer, in this view.
     var box: CGRect? { didSet { needsDisplay = true } }
     var accent = NSColor.controlAccentColor
@@ -14,8 +16,8 @@ final class PickView: NSView {
     var began: () -> Void = {}
     private var from: CGPoint?, window_: CGWindowID?
 
-    init(_ mode: Mode, frame: CGRect) {
-        self.mode = mode
+    init(_ mode: Mode, shot: Bool = false, frame: CGRect) {
+        (self.mode, self.shot) = (mode, shot)
         super.init(frame: frame)
     }
     required init?(coder _: NSCoder) { nil }
@@ -57,9 +59,12 @@ final class PickView: NSView {
         box = CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y)).intersection(bounds).integral
     }
     override func mouseUp(with _: NSEvent) {
+        let drawn = from != nil
         from = nil
         if mode == .window, let window_ { picked(box, window_) }
-        if mode == .region { box = box.flatMap(Self.usable) }  // a click, not a frame
+        guard mode == .region else { return }
+        box = box.flatMap(Self.usable)  // a click, not a frame
+        if shot, drawn, let box { picked(box, nil) }
     }
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
@@ -90,14 +95,16 @@ final class PickView: NSView {
         }
         label()
     }
-    /// What to do, in words, and how large the frame is. Below the frame, or inside it when there is no room below.
-    private func label() {
-        let words: String
+    /// What to do, and how large the frame is.
+    var words: String {
         switch (mode, box) {
-        case (.window, _): words = "Click a window to record it.   Esc to leave"
-        case (_, nil): words = "Drag a frame.   Esc to leave"
-        case (_, let box?): words = "\(Int(box.width)) × \(Int(box.height))   Return to record   Esc to leave"
+        case (.window, _): "Click a window to \(shot ? "take a screenshot of" : "record") it.   Esc to leave"
+        case (_, nil): "Drag a frame.   Esc to leave"
+        case (_, let box?): "\(Int(box.width)) × \(Int(box.height))   \(shot ? "Release to take a screenshot" : "Return to record")   Esc to leave"
         }
+    }
+    /// Those words, below the frame, or inside it when there is no room below.
+    private func label() {
         let text = NSAttributedString(
             string: words, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white])
         let size = text.size()
@@ -140,13 +147,13 @@ final class Picker {
     private var panels: [NSPanel] = []
     private var done: ((Target?) -> Void)?
 
-    func show(_ mode: PickView.Mode, remember: String?, _ done: @escaping (Target?) -> Void) {
+    func show(_ mode: PickView.Mode, shot: Bool = false, remember: String?, _ done: @escaping (Target?) -> Void) {
         self.done = done
         let last = LastRegion.read(remember)
         var views: [PickView] = []
         for screen in NSScreen.screens {
             guard let display = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID else { continue }
-            let view = PickView(mode, frame: CGRect(origin: .zero, size: screen.frame.size))
+            let view = PickView(mode, shot: shot, frame: CGRect(origin: .zero, size: screen.frame.size))
             if mode == .region, let last, last.0 == display { view.restore(last.1) }
             view.under = { Self.window(at: $0, on: display, height: screen.frame.height) }
             view.began = { views.forEach { $0.box = nil } }
