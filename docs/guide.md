@@ -41,6 +41,26 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
 uses the Accessibility and Screen Recording permissions of your terminal.
 
+## Wallpaper picker
+
+**Pick a wallpaper** in the launcher, or `kalon do wallpaper.pick`, shows your wallpapers to choose from. Its settings are in Kalon
+Settings, Colours, **Picker** (a comma in the picker opens them), and in the file under `[picker]`:
+
+```toml
+[picker]
+width = 20      # percent of the screen, 10 to 100
+height = 20
+rows = 3
+columns = 4     # pictures in a row
+```
+
+With 100 for both, which is the start value, it fills the screen. Anything less makes a card in the middle and leaves the rest of
+the screen as it is; a click beside it closes it. In the layouts honeycomb and wall, `rows` and `columns` are kept at any size, and
+the pictures get the size that fits. With `rows = 0` there are as many as fit at `tile_size`; with a number, `tile_size` does
+nothing there. In depth and slices, `beside` says how many stand on each side of the large one. The other pictures are reached by
+scrolling or with the arrow keys. Where a card is too small for the names of all keys, only the name of the picture is shown, and in
+a very small one nothing but pictures.
+
 ## Meetings and holidays
 
 Click the clock and choose **Show my events**. Kalon reads the calendars macOS has, so add Google, iCloud or Exchange under System
