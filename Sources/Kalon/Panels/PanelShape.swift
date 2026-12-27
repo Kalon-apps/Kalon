@@ -128,7 +128,7 @@ struct PanelLook {
         radius = config.num("panel", "radius")
         distance = config.num("panel", "distance")
         opacity = attached ? config.num("bar", "opacity") : 1
-        barRadius = config.num("bar", "radius")
+        barRadius = EdgeCurve.rounding(config)
     }
 
     /// Where a panel of this size goes: at the widget that asked, but never past the ends of the bar or the screen,

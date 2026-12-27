@@ -10,18 +10,22 @@ final class Bar: NSView, NSWindowDelegate {
     let home: NSRect
     private let away: NSRect
     private var slide: Timer?, warm: Timer?
+    /// The hollow corners into the screen edge, and the window that shows them. Neither is there while the switch is off.
+    private let curve: EdgeCurve?
+    private var corners: CurveWindow?
 
     override var isFlipped: Bool { true }
 
     var name: String { look.config.name }
 
     /// `config` is what applies to this bar. Without a place it stands alone. The one that stood here before, if any, is taken away.
-    init(screen: NSScreen, config: Config, theme: Theme, problem: String?, at spot: (home: NSRect, away: NSRect)? = nil, after old: Bar? = nil) {
+    init(screen: NSScreen, config: Config, theme: Theme, problem: String?, at spot: (home: NSRect, away: NSRect)? = nil, after old: Bar? = nil, beside: [CGRect] = []) {
         self.screen = screen
         position = config.str("bar", "position")
         let wish = BarPlaces.Wish(config)
         let spot = spot ?? BarPlaces([wish], on: screen.frame, notch: screen.safeAreaInsets.top).place(0) ?? (.zero, .zero)
         (home, away) = spot
+        curve = EdgeCurve(config, bar: home, screen: screen.frame, beside: beside)
         look = Look(config: config, theme: theme, vertical: wish.isUpright, thickness: wish.isUpright ? home.width : home.height)
         let look = look
         if let problem { ProblemKind.problem = problem }
@@ -41,6 +45,7 @@ final class Bar: NSView, NSWindowDelegate {
         place(animated: false)
         if hidesItself { panel.setFrame(away, display: false) }
         panel.orderFrontRegardless()
+        addCorners()
         if let last, let before { goOn(from: last, before) }
         old?.remove()
     }
@@ -71,6 +76,22 @@ final class Bar: NSView, NSWindowDelegate {
     }
     /// Other programs can move any window. This one goes back.
     func windowDidMove(_: Notification) { if !hidesItself, panel.frame != home { panel.setFrame(home, display: true) } }
+    private func addCorners() {
+        guard let curve else { return }
+        let window = CurveWindow(curve, look)
+        window.alphaValue = hidesItself ? 0 : panel.alphaValue
+        window.collectionBehavior = panel.collectionBehavior
+        panel.addChildWindow(window, ordered: .above)  // over the bar's shadow, and it moves with the bar
+        window.level = panel.level
+        Rehearsal.hide(window)
+        corners = window
+    }
+    private func dropCorners() {
+        guard let corners else { return }
+        corners.parent?.removeChildWindow(corners)
+        corners.orderOut(nil)
+        self.corners = nil
+    }
     private func addBackground() {
         let config = look.config
         let radius = config.num("bar", "radius")
@@ -80,8 +101,8 @@ final class Bar: NSView, NSWindowDelegate {
             view.autoresizingMask = [.width, .height]
             view.wantsLayer = true
             addSubview(view)
-            view.layer!.cornerRadius = radius
-            view.layer!.maskedCorners = Theme.corners(corners, flipped: view.isFlipped)
+            view.layer!.cornerRadius = curve?.rounded ?? radius
+            view.layer!.maskedCorners = curve?.mask(flipped: view.isFlipped) ?? Theme.corners(corners, flipped: view.isFlipped)
             return view.layer!
         }
         if config.flag("bar", "blur") {
@@ -93,7 +114,7 @@ final class Bar: NSView, NSWindowDelegate {
         let back = layered(NSView())
         let edge = look.theme.color(config.str("bar", "border"))
         back.backgroundColor = look.theme.color(config.str("bar", "background"), config.num("bar", "background_opacity")).cgColor
-        if edge.alphaComponent > 0 {
+        if edge.alphaComponent > 0, curve == nil {  // else the line goes around the curves too
             back.borderColor = edge.cgColor
             back.borderWidth = config.num("bar", "border_width")
         }
@@ -101,11 +122,13 @@ final class Bar: NSView, NSWindowDelegate {
     func remove() {
         slide?.invalidate()
         warm?.invalidate()
-        guard panel.contentView === self else { return }  // the next one has the window now
+        guard panel.contentView === self else { return dropCorners() }  // the next one has the window now
         NSAnimationContext.runAnimationGroup({
             $0.duration = 0.25
             panel.animator().alphaValue = 0
-        }) { [panel] in
+            corners?.animator().alphaValue = 0
+        }) { [self, panel] in
+            dropCorners()
             panel.orderOut(nil)
             panel.contentView = nil
         }
@@ -232,6 +255,7 @@ final class Bar: NSView, NSWindowDelegate {
                 $0.duration = Double(self.look.config.num("bar", "animation"))
                 $0.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 self.panel.animator().setFrame(on ? self.home : self.away, display: true)
+                self.corners?.animator().alphaValue = on ? self.panel.alphaValue : 0  // nothing of them stays in sight
             }
         }
     }
@@ -266,11 +290,12 @@ extension Bar {
         return screens.enumerated().flatMap { number, screen -> [Bar] in
             let here = wanted.filter { $0.isOn(screen: screen.localizedName, isMain: number == 0) }
             let places = BarPlaces(here.map(BarPlaces.Wish.init), on: screen.frame, notch: screen.safeAreaInsets.top)
+            let standing = here.indices.filter { !here[$0].flag("bar", "auto_hide") }.compactMap { places.place($0)?.home }
             let teller = teller(of: here.indices.filter { places.place($0) != nil }.map { here[$0] }, hidden)
             return here.enumerated().compactMap { index, own in
                 guard let place = places.place(index) else { return nil }  // no room for it
                 let last = old.firstIndex { $0.name == own.name && $0.screen.frame == screen.frame }.map { old.remove(at: $0) }
-                return Bar(screen: screen, config: own, theme: theme, problem: own.name == teller ? problem : nil, at: place, after: last)
+                return Bar(screen: screen, config: own, theme: theme, problem: own.name == teller ? problem : nil, at: place, after: last, beside: standing.filter { $0 != place.home })
             }
         }
     }

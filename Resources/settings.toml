@@ -230,6 +230,16 @@ max = 30
 default = 0
 [[setting]]
 in = ["bar", "bars"]
+section = "Size and shape"
+key = "curve_into_edge"
+words = "concave hollow round corners notch flare screen"
+name = "Curve into the screen edge"
+help = "Hollow corners, as large as “Rounded corners”, or 12 while that is 0."
+type = "switch"
+default = false
+needs = ["margin", "0"]
+[[setting]]
+in = ["bar", "bars"]
 key = "corners"
 words = "round radius surface"
 name = "Round which corners"
