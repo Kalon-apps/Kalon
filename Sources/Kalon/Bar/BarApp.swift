@@ -203,17 +203,27 @@ final class BarApp: NSObject, NSApplicationDelegate {
         bars.forEach { if !isInSight($0) { $0.panel.orderOut(nil) } }
         bars.filter(isInSight).forEach { $0.panel.orderFrontRegardless() }
     }
-    /// Galene is only listened to while it runs, when no widget asks for its workspaces.
-    private var galene: AppWatch?
+    /// Galene is only listened to while it runs, when no widget asks for its workspaces. When it ends, it is opened again if it wants that.
+    private var galene: AppWatch?, keeper: GaleneKeeper?, leaving: WorkspaceWatch?
     private func watchGalene() {
         guard WindowManager.known.contains(where: { WindowManager.isGalene($0.app) && $0.isHere }) else { return }
+        if !Rehearsal.quiet {
+            let keeper = GaleneKeeper()
+            keeper.began(NSWorkspace.shared.runningApplications)
+            leaving = WorkspaceWatch(NSWorkspace.willPowerOffNotification) { _ in keeper.leaving = Date() }
+            self.keeper = keeper
+        }
         galene = AppWatch(
             started: { [weak self] in
+                self?.keeper?.began($0)
                 guard $0.contains(where: { WindowManager.isGalene($0.bundleIdentifier) }) else { return }
                 WorkspaceSource.shared.listenAgain()
                 self?.listen()
             },
-            ended: { [weak self] in if $0.contains(where: { WindowManager.isGalene($0.bundleIdentifier) }) { self?.listen() } })
+            ended: { [weak self] in
+                self?.keeper?.ended($0)
+                if $0.contains(where: { WindowManager.isGalene($0.bundleIdentifier) }) { self?.listen() }
+            })
     }
     /// Only the sources that something on show needs are running.
     private var running: [Source] = []
