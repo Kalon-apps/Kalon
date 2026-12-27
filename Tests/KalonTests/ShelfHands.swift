@@ -37,11 +37,18 @@ final class MadeDrag: NSObject, NSDraggingInfo {
 /// The shelf's panel in a window nobody sees.
 @MainActor struct ShownShelf {
     let view: NSHostingView<AnyView>, window: NSWindow
-    init(_ config: Config) {
+    /// `dressed` as the panel program shows it, for pictures.
+    init(_ config: Config, dressed: Bool = false) {
         Rehearsal.unseen = true
         Skin.use(config)
         let request = PanelRequest(kind: "shelf", anchor: .zero, bar: .zero, edge: "top")
-        view = NSHostingView(rootView: AnyView(ShelfPanel.view(request)))
+        let bare = AnyView(ShelfPanel.view(request))
+        view = NSHostingView(
+            rootView: dressed
+                ? AnyView(
+                    bare.font(face(13)).foregroundStyle(ink("on_surface")).padding(config.num("panel", "padding"))
+                        .background(ink("surface")).environment(\.colorScheme, Skin.theme.dark ? .dark : .light))
+                : bare)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         Rehearsal.hide(window)
