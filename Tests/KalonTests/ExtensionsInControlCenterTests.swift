@@ -95,113 +95,116 @@ extension Home {
     }
 }
 
-/// When the process of an extension that only has a button runs. Each one here says how often it was started.
-@Suite(.serialized) @MainActor struct VisitingExtensions {
-    let home = Home()
-    let feeders = Feeders()
-    /// Names of this test's own: what one of the last test still saves while it ends must not count here.
-    private let id = "test-visit-" + UUID().uuidString.prefix(8).lowercased()
-    private var other: String { id + "-too" }
-    init() {
-        #expect(Project.ready)
-        ExtensionFeeder.host = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
-        for id in [id, other] {
-            home.add(
-                id, code: """
-                    local data = kalon.load(); data.starts = (data.starts or 0) + 1; kalon.save(data)
-                    local function show(running) kalon.show { text = "start " .. data.starts, running = running } end
-                    kalon.on("go", function() show(true) end)
-                    kalon.on("done", function() show(false) end)
-                    show(false)
-                    """)
+extension UsingTheHomeFolder {
+    /// When the process of an extension that only has a button runs. Each one here says how often it was started, which it keeps
+    /// in the home folder, so they take turns with those that move that.
+    @Suite(.serialized) @MainActor struct VisitingExtensions {
+        let home = Home()
+        let feeders = Feeders()
+        /// Names of this test's own: what one of the last test still saves while it ends must not count here.
+        private let id = "test-visit-" + UUID().uuidString.prefix(8).lowercased()
+        private var other: String { id + "-too" }
+        init() {
+            #expect(Project.ready)
+            ExtensionFeeder.host = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
+            for id in [id, other] {
+                home.add(
+                    id, code: """
+                        local data = kalon.load(); data.starts = (data.starts or 0) + 1; kalon.save(data)
+                        local function show(running) kalon.show { text = "start " .. data.starts, running = running } end
+                        kalon.on("go", function() show(true) end)
+                        kalon.on("done", function() show(false) end)
+                        show(false)
+                        """)
+            }
         }
-    }
-    private func leave() {
-        feeders.stop()
-        for id in [id, other] {
-            FeedSource.shared.forget(id)
-            try? FileManager.default.removeItem(at: Extension.data(of: id))
+        private func leave() {
+            feeders.stop()
+            for id in [id, other] {
+                FeedSource.shared.forget(id)
+                try? FileManager.default.removeItem(at: Extension.data(of: id))
+            }
         }
-    }
-    private func said(_ name: String? = nil) -> String? { FeedSource.shared.feeds[name ?? id]?.text }
-    private func runs(_ name: String? = nil) -> Bool {
-        let look = Process(), pipe = Pipe()
-        look.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
-        look.arguments = ["-f", "kalon-lua.*\(home.folder.lastPathComponent)/extensions/\(name ?? id)/main.lua"]
-        look.standardOutput = pipe
-        try! look.run()
-        look.waitUntilExit()
-        return !pipe.fileHandleForReading.readDataToEndOfFile().isEmpty
-    }
-    private var button: String { "[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"wifi\", \"\(id)\"]\n" }
+        private func said(_ name: String? = nil) -> String? { FeedSource.shared.feeds[name ?? id]?.text }
+        private func runs(_ name: String? = nil) -> Bool {
+            let look = Process(), pipe = Pipe()
+            look.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+            look.arguments = ["-f", "kalon-lua.*\(home.folder.lastPathComponent)/extensions/\(name ?? id)/main.lua"]
+            look.standardOutput = pipe
+            try! look.run()
+            look.waitUntilExit()
+            return !pipe.fileHandleForReading.readDataToEndOfFile().isEmpty
+        }
+        private var button: String { "[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"wifi\", \"\(id)\"]\n" }
 
-    @Test func itRunsOnlyWhileTheControlCenterMayBeOpen() async throws {
-        defer { leave() }
-        let config = try home.config(button)
-        feeders.use(config)
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(!runs() && said() == nil, "at rest there is no process")
-        #expect(feeders.buttons == [id] && feeders.visitors == [id])
-        feeders.visited = true
-        feeders.use(config)
-        #expect(await wait(20) { said() == "start 1" } && runs())
-        feeders.visited = false
-        feeders.use(config)
-        #expect(await wait { !runs() } && said() == "start 1", "its last word stays, so that its button has something to say at once")
-        // Taken out of the control center too, nothing of it is left.
-        feeders.use(try home.config("[bar]\nright = [\"control\"]\n"))
-        #expect(said() == nil && feeders.buttons.isEmpty)
-    }
-    @Test func inBothPlacesItIsOneProcess() async throws {
-        defer { leave() }
-        let config = try home.config("[bar]\nright = [\"\(id)\"]\n[control]\nshortcuts = [\"\(id)\"]\n")
-        feeders.use(config)
-        #expect(await wait(20) { said() == "start 1" })
-        #expect(feeders.buttons == [id] && feeders.visitors.isEmpty)
-        for on in [true, false, true] {
-            feeders.visited = on
+        @Test func itRunsOnlyWhileTheControlCenterMayBeOpen() async throws {
+            defer { leave() }
+            let config = try home.config(button)
             feeders.use(config)
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(!runs() && said() == nil, "at rest there is no process")
+            #expect(feeders.buttons == [id] && feeders.visitors == [id])
+            feeders.visited = true
+            feeders.use(config)
+            #expect(await wait(20) { said() == "start 1" } && runs())
+            feeders.visited = false
+            feeders.use(config)
+            #expect(await wait { !runs() } && said() == "start 1", "its last word stays, so that its button has something to say at once")
+            // Taken out of the control center too, nothing of it is left.
+            feeders.use(try home.config("[bar]\nright = [\"control\"]\n"))
+            #expect(said() == nil && feeders.buttons.isEmpty)
         }
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(runs() && said() == "start 1")
-    }
-    /// A countdown goes on when the control center closes, and is over when it says so.
-    @Test func oneThatIsBusyGoesOn() async throws {
-        defer { leave() }
-        let config = try home.config("[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"\(id)\", \"\(other)\"]\n")
-        feeders.visited = true
-        feeders.use(config)
-        #expect(await wait(20) { said() != nil && said(other) != nil })
-        #expect(feeders.busy(config).isEmpty)
-        feeders.send(id, "go", nil)
-        #expect(await wait { feeders.busy(config) == [id] })
-        feeders.visited = false
-        feeders.use(config)
-        #expect(await wait { !runs(other) } && runs() && said() == "start 1")
-        feeders.send(id, "done", nil)
-        #expect(await wait { feeders.busy(config).isEmpty })
-        feeders.use(config)
-        #expect(await wait { !runs() })
-    }
-    /// One in a bar is nobody's guest, whatever it says.
-    @Test func whatIsInABarIsNoGuest() throws {
-        defer { leave() }
-        FeedSource.shared.accept(Feed(Data(#"{"text":"x","running":true}"#.utf8)), for: id)
-        #expect(feeders.busy(try home.config(button)) == [id])
-        #expect(feeders.busy(try home.config("[bar]\nleft = [\"\(id)\"]\n[control]\nshortcuts = [\"\(id)\"]\n")).isEmpty)
-        #expect(feeders.busy(try home.config("[bar]\nleft = []\n[control]\nshortcuts = []\n")).isEmpty)
-    }
-    /// What it wants to hear about runs with it, and no longer.
-    @Test func itsSourcesRunWithIt() throws {
-        home.add(id, "permissions = [\"system\"]\n")
-        let ext = try #require(Extension.installed(id, home.folder))
-        ext.approve()
-        defer { ext.forgetApproval() }
-        let config = try home.config(button)
-        #expect(feeders.needs(config).isEmpty)
-        feeders.visited = true
-        #expect(feeders.needs(config).contains { $0 === SystemSource.shared })
-        #expect(feeders.wanted(config).last == id)
+        @Test func inBothPlacesItIsOneProcess() async throws {
+            defer { leave() }
+            let config = try home.config("[bar]\nright = [\"\(id)\"]\n[control]\nshortcuts = [\"\(id)\"]\n")
+            feeders.use(config)
+            #expect(await wait(20) { said() == "start 1" })
+            #expect(feeders.buttons == [id] && feeders.visitors.isEmpty)
+            for on in [true, false, true] {
+                feeders.visited = on
+                feeders.use(config)
+            }
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(runs() && said() == "start 1")
+        }
+        /// A countdown goes on when the control center closes, and is over when it says so.
+        @Test func oneThatIsBusyGoesOn() async throws {
+            defer { leave() }
+            let config = try home.config("[bar]\nright = [\"control\"]\n[control]\nshortcuts = [\"\(id)\", \"\(other)\"]\n")
+            feeders.visited = true
+            feeders.use(config)
+            #expect(await wait(20) { said() != nil && said(other) != nil })
+            #expect(feeders.busy(config).isEmpty)
+            feeders.send(id, "go", nil)
+            #expect(await wait { feeders.busy(config) == [id] })
+            feeders.visited = false
+            feeders.use(config)
+            #expect(await wait { !runs(other) } && runs() && said() == "start 1")
+            feeders.send(id, "done", nil)
+            #expect(await wait { feeders.busy(config).isEmpty })
+            feeders.use(config)
+            #expect(await wait { !runs() })
+        }
+        /// One in a bar is nobody's guest, whatever it says.
+        @Test func whatIsInABarIsNoGuest() throws {
+            defer { leave() }
+            FeedSource.shared.accept(Feed(Data(#"{"text":"x","running":true}"#.utf8)), for: id)
+            #expect(feeders.busy(try home.config(button)) == [id])
+            #expect(feeders.busy(try home.config("[bar]\nleft = [\"\(id)\"]\n[control]\nshortcuts = [\"\(id)\"]\n")).isEmpty)
+            #expect(feeders.busy(try home.config("[bar]\nleft = []\n[control]\nshortcuts = []\n")).isEmpty)
+        }
+        /// What it wants to hear about runs with it, and no longer.
+        @Test func itsSourcesRunWithIt() throws {
+            home.add(id, "permissions = [\"system\"]\n")
+            let ext = try #require(Extension.installed(id, home.folder))
+            ext.approve()
+            defer { ext.forgetApproval() }
+            let config = try home.config(button)
+            #expect(feeders.needs(config).isEmpty)
+            feeders.visited = true
+            #expect(feeders.needs(config).contains { $0 === SystemSource.shared })
+            #expect(feeders.wanted(config).last == id)
+        }
     }
 }
 
