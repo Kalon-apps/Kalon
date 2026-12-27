@@ -40,6 +40,7 @@ final class TileField {
         // Those that left are needed until they are out of sight.
         CATransaction.setCompletionBlock { [weak self] in self?.sweep() }
         for (index, tile) in tiles { put(tile, index, motion) }
+        placeMark(motion)
         CATransaction.commit()
         sharpen()
     }
@@ -50,8 +51,31 @@ final class TileField {
             tiles[index] = nil
         }
     }
+    /// A finger let go, or what macOS adds to its movement is over. Until then each call puts it off.
+    func settle(soon: Bool) {
+        stop?.invalidate()
+        guard soon, look.rest(at) != at else { return }
+        stop = .scheduledTimer(withTimeInterval: 0.08, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            move(to: look.rest(at), chosen: chosen, .quickPlace)
+        }
+    }
+    private var stop: Timer?
+
+    /// The small mark at the side, where whole rows give no sign that there are more.
+    private let mark = CALayer()
+    private func placeMark(_ motion: Motion?) {
+        guard let place = look.mark(at) else { return }
+        if mark.superlayer == nil {
+            (mark.cornerRadius, mark.zPosition) = (place.width / 2, 2)
+            layer.addSublayer(mark)
+        }
+        mark.glide("bounds", to: CGRect(origin: .zero, size: place.size), nil)
+        mark.glide("position", to: CGPoint(x: place.midX, y: place.midY), motion)
+    }
     /// The first ones, those nearest to the chosen one before the others.
     func fill() {
+        placeMark(nil)
         for tile in look.near(at).sorted(by: { abs($0 - chosen) < abs($1 - chosen) }) { add(tile) }
         sharpen()
     }
@@ -118,6 +142,7 @@ final class TileField {
         self.starred = starred
         starPicture = Self.star(Skin.theme, scale)
         blank = look.drifts ? nil : shape(Skin.theme.color("surface"))
+        mark.glide("backgroundColor", to: Skin.theme.color("on_surface/0.4").cgColor, nil)
         for (index, tile) in tiles { paint(tile, index) }
     }
     private func paint(_ tile: Tile, _ index: Int) {
@@ -154,13 +179,14 @@ private final class Tile {
     let layer = CALayer()
     var job: Operation?, sharpJob: Operation?
     /// The window has the shape of the tile. Where the picture moves inside, it cuts it; otherwise the picture is cut already.
-    private let window = CALayer(), picture = CALayer(), star = CALayer()
-    private var edge: CAShapeLayer?, place: TilePlace?, wasChosen = false, line: CGColor?, small: IOSurface?
+    private let window = CALayer(), picture = CALayer(), star = CALayer(), small: CGFloat
+    private var edge: CAShapeLayer?, place: TilePlace?, wasChosen = false, line: CGColor?, usual: IOSurface?
     private(set) var isSharp = false
 
     init(_ look: any PickerLook) {
+        small = min(1, look.picture.height / 72)
         picture.bounds = CGRect(origin: .zero, size: look.picture)
-        star.bounds = CGRect(x: 0, y: 0, width: Self.star, height: Self.star)
+        star.bounds = CGRect(x: 0, y: 0, width: Self.star * small, height: Self.star * small)
         window.masksToBounds = look.drifts
         window.addSublayer(picture)
         for one in [window, star] { layer.addSublayer(one) }
@@ -187,14 +213,14 @@ private final class Tile {
         if old?.size != new.size {
             window.glide("bounds", to: CGRect(x: -new.size.width / 2, y: -new.size.height / 2, width: new.size.width, height: new.size.height), motion)
             if look.drifts { window.glide("cornerRadius", to: look.radius(new.size), nil) }
-            star.glide("position", to: CGPoint(x: 0, y: new.size.height / 2 - 25), nil)
+            star.glide("position", to: CGPoint(x: 0, y: new.size.height / 2 - 25 * small), nil)
             edge?.glide("path", to: look.outline(new.size), motion)
         }
         guard chosen != wasChosen else { return }
         wasChosen = chosen
         if chosen, edge == nil {
             let new = CAShapeLayer()
-            (new.fillColor, new.strokeColor, new.lineWidth, new.opacity) = (nil, line, 3, 0)
+            (new.fillColor, new.strokeColor, new.lineWidth, new.opacity) = (nil, line, max(1.5, 3 * small), 0)
             new.path = look.outline(old?.size ?? place!.size)
             layer.insertSublayer(new, below: star)
             edge = new
@@ -212,7 +238,7 @@ private final class Tile {
 
     // MARK: its picture
     func show(_ image: IOSurface) {
-        small = image
+        usual = image
         guard !isSharp else { return }
         picture.glide("contents", to: image, nil)
         guard let light = place?.light else { return }
@@ -228,7 +254,7 @@ private final class Tile {
         sharpJob?.cancel()
         guard isSharp else { return }
         isSharp = false
-        picture.glide("contents", to: small, nil)
+        picture.glide("contents", to: usual, nil)
     }
 }
 

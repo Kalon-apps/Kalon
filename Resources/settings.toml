@@ -1208,13 +1208,108 @@ default = []
 hidden = true
 [[setting]]
 in = ["picker"]
+key = "width"
+words = "picker size smaller larger small whole screen part percent"
+name = "Width"
+help = "In percent of the screen. 100 for both is the whole screen, anything less is a card in the middle of it."
+type = "number"
+min = 10
+max = 100
+most = 100
+step = 5
+default = 100
+[[setting]]
+in = ["picker"]
+key = "height"
+words = "picker size smaller larger small whole screen part percent"
+name = "Height"
+help = "In percent of the screen."
+type = "number"
+min = 10
+max = 100
+most = 100
+step = 5
+default = 100
+[[setting]]
+in = ["picker"]
 key = "look"
 words = "picker layout honeycomb hexagon parallax depth slices grid wall tiles style"
 name = "How it looks"
-help = "Honeycomb and wall show many small pictures at once. Depth and slices show one large, with the others beside it. Tab in the picker changes it too."
+help = "Honeycomb and wall show many pictures at once. Depth and slices show one large, with the others beside it. Tab in the picker changes it too."
 type = "choice"
 options = ["honeycomb", "depth", "slices", "wall"]
 default = "honeycomb"
+[[setting]]
+in = ["picker"]
+key = "rows"
+words = "picker how many hexagons tiles grid count"
+name = "Rows"
+help = "For honeycomb and wall. The pictures get the size that fits so many. 0 is as many as fit at the picture size below."
+type = "number"
+min = 0
+max = 12
+step = 1
+default = 0
+needs = ["look", "honeycomb", "wall"]
+[[setting]]
+in = ["picker"]
+key = "columns"
+words = "picker how many hexagons tiles columns grid count"
+name = "Pictures in a row"
+help = "For honeycomb and wall. The pictures get smaller where so many do not fit. 0 is as many as look good."
+type = "number"
+min = 0
+max = 20
+step = 1
+default = 0
+needs = ["look", "honeycomb", "wall"]
+[[setting]]
+in = ["picker"]
+key = "beside"
+words = "picker how many cards neighbours count"
+name = "Pictures on each side"
+help = "For depth and slices. 0 is as many as look good."
+type = "number"
+min = 0
+max = 8
+step = 1
+default = 0
+needs = ["look", "depth", "slices"]
+[[setting]]
+in = ["picker"]
+key = "tile_size"
+words = "picker tiles hexagons larger smaller big grid zoom"
+name = "Picture size"
+help = "In percent of the usual size, as far as they fit."
+type = "number"
+min = 50
+max = 200
+step = 5
+default = 100
+[[setting]]
+in = ["picker"]
+key = "tile_gap"
+words = "picker distance gap spacing tiles hexagons"
+name = "Space between the pictures"
+help = "For honeycomb, wall and slices. A small picker makes it a little less."
+type = "number"
+min = 0
+max = 40
+step = 1
+default = 8
+needs = ["look", "honeycomb", "wall", "slices"]
+[[setting]]
+in = ["picker"]
+key = "dim"
+words = "picker brightness dark light tiles"
+name = "How dark the others are"
+help = "0 is as bright as the chosen one."
+type = "number"
+min = 0
+max = 0.9
+most = 1
+step = 0.05
+default = 0.45
 [[setting]]
 in = ["picker"]
 key = "hints"
@@ -1258,77 +1353,6 @@ step = 0.05
 default = 0.25
 section = "Behind the pictures"
 needs = ["background", "blur"]
-[[setting]]
-in = ["picker"]
-key = "tile_size"
-words = "picker tiles hexagons larger smaller big grid zoom"
-name = "Picture size"
-help = "In percent. With a number of rows below, that decides the size."
-type = "number"
-min = 50
-max = 200
-step = 5
-default = 100
-[[setting]]
-in = ["picker"]
-key = "rows"
-words = "picker how many hexagons tiles grid count"
-name = "Rows"
-help = "For honeycomb and wall. 0 is as many as fit, any other number fills the height."
-type = "number"
-min = 0
-max = 12
-step = 1
-default = 0
-needs = ["look", "honeycomb", "wall"]
-[[setting]]
-in = ["picker"]
-key = "columns"
-words = "picker how many hexagons tiles columns grid count"
-name = "Pictures in a row"
-help = "For honeycomb and wall. 0 is as many as look good."
-type = "number"
-min = 0
-max = 20
-step = 1
-default = 0
-needs = ["look", "honeycomb", "wall"]
-[[setting]]
-in = ["picker"]
-key = "beside"
-words = "picker how many cards neighbours count"
-name = "Pictures on each side"
-help = "For depth and slices. 0 is as many as look good."
-type = "number"
-min = 0
-max = 8
-step = 1
-default = 0
-needs = ["look", "depth", "slices"]
-[[setting]]
-in = ["picker"]
-key = "tile_gap"
-words = "picker distance gap spacing tiles hexagons"
-name = "Space between the pictures"
-help = "For honeycomb, wall and slices."
-type = "number"
-min = 0
-max = 40
-step = 1
-default = 8
-needs = ["look", "honeycomb", "wall", "slices"]
-[[setting]]
-in = ["picker"]
-key = "dim"
-words = "picker brightness dark light tiles"
-name = "How dark the others are"
-help = "0 is as bright as the chosen one."
-type = "number"
-min = 0
-max = 0.9
-most = 1
-step = 0.05
-default = 0.45
 
 [[setting]]
 in = ["widget.battery"]

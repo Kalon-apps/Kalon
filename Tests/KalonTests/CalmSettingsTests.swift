@@ -227,7 +227,7 @@ import Testing
         let quiet = model("[notifications]\nenabled = false\n[popups]\nshow = []\n[picker]\nlook = \"depth\"\nbackground = \"nothing\"")
         #expect(all(quiet.groups(SettingsList.of("notifications"), .notifications)) == ["enabled"])
         #expect(all(quiet.groups(SettingsList.of("popups"), .popups)) == ["show"])
-        #expect(all(quiet.groups(SettingsList.of("picker"), .picker)) == ["look", "hints", "background", "tile_size", "beside", "dim"])
+        #expect(all(quiet.groups(SettingsList.of("picker"), .picker)) == ["width", "height", "look", "hints", "background", "tile_size", "beside", "dim"])
     }
     /// The command for the next wallpaper follows the order too, also while the bar changes nothing by itself.
     @Test func theOrderOfWallpapersAlwaysCounts() { #expect(all(model().groups(SettingsList.of("wallpaper"), .wallpaper)).contains("order")) }

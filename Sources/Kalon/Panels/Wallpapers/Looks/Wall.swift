@@ -7,9 +7,8 @@ struct Wall: GridLook {
 
     init(_ space: PickerSpace) {
         self.space = space
-        let gap = space.wish.gap
-        grid = TileGrid(space, height: max(96, min(170, space.size.height * 0.155))) { height in
-            let width = (height * space.ratio).rounded()
+        grid = TileGrid(space, height: max(96, min(170, (space.whole ?? space.size).height * 0.155)) * space.shrink) { height in
+            let width = PickerSpace.even(height * space.ratio), gap = space.gap(height)
             return .init(tile: CGSize(width: width, height: height), pitch: CGSize(width: width + gap, height: height + gap), stagger: 0)
         }
     }

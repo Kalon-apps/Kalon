@@ -268,6 +268,119 @@ import Testing
         for (x, y) in [(140, 100), (260, 100), (160, 140), (240, 60), (200, 160)] { #expect(at(x, y)?.alphaComponent == 0, "\(x) \(y)") }
     }
 
+    // MARK: a small one
+    private static let small = "[picker]\nwidth = 30\nheight = 40\nrows = 2\ncolumns = 3\n"
+    /// Around it nothing at all is drawn, so the desktop stays as it is and takes its own clicks.
+    @Test func aroundASmallOneThereIsNothing() async throws {
+        try twoPictures()
+        let shown = try open(Self.small + "background = \"colour\"")
+        defer { shown.close() }
+        let card = shown.stage.card.frame
+        #expect(card == CGRect(x: 420, y: 240, width: 360, height: 320))
+        let image = NSBitmapImageRep(cgImage: try picture(shown.stage, scale: 1))
+        func alpha(_ x: CGFloat, _ y: CGFloat) -> CGFloat { image.colorAt(x: Int(x), y: 799 - Int(y))?.alphaComponent ?? -1 }
+        for (x, y) in [(5, 5), (600, 780), (600, card.maxY + 2), (card.minX - 3, 400), (card.minX + 1, card.maxY - 2)] { #expect(alpha(x, y) == 0, "\(x) \(y)") }
+        #expect(alpha(card.midX, card.maxY - 8) > 0.9 && alpha(card.minX + 8, card.midY) > 0.9)
+    }
+    @Test func aClickOutsideClosesItAndOneBesideAPictureDoesNot() throws {
+        try twoPictures()
+        for (behind, closes) in [("blur", false), ("colour", false), ("nothing", true)] {
+            let shown = try open(Self.small + "background = \"\(behind)\"")
+            defer { shown.close() }
+            let card = shown.stage.card.frame
+            shown.mouse(.leftMouseDown, CGPoint(x: card.minX + 4, y: card.midY))
+            #expect((shown.left == 1) == closes, "\(behind): without a card to be seen, the desktop begins right beside the pictures")
+            guard !closes else { continue }
+            shown.mouse(.leftMouseDown, CGPoint(x: card.minX - 40, y: card.midY))
+            #expect(shown.left == 1 && shown.used.isEmpty)
+        }
+    }
+    /// The change itself is as large as ever.
+    @Test(arguments: PickerLooks.all.map { $0.name }) func whatIsTakenFromASmallOneCoversTheScreen(_ look: String) async throws {
+        try twoPictures()
+        let shown = try open(Self.small + "look = \"\(look)\"", start: "a.png")
+        defer { shown.close() }
+        shown.mouse(.leftMouseDown, try shown.spot(1))
+        #expect(await wait(20) { shown.left == 1 })
+        #expect(shown.used == ["b.png"] && shown.stage.taken?.width == 2400)
+        for spot in [CGPoint(x: 5, y: 795), CGPoint(x: 1195, y: 5), CGPoint(x: 600, y: 400)] { #expect(isBlue(try color(shown, spot))) }
+    }
+    /// A wheel goes on by whole rows, and a finger may stop anywhere: a moment later whole rows are there again.
+    @Test func scrollingEndsAtWholeRows() async throws {
+        try twoPictures()
+        for index in 0..<40 {
+            try FileManager.default.copyItem(at: home.folder.appendingPathComponent("all/a.png"), to: home.folder.appendingPathComponent("all/c\(index).png"))
+        }
+        let shown = try open(Self.small)
+        defer { shown.close() }
+        let field = try #require(shown.stage.field), row = field.look.notch
+        let wheel = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -1, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)))
+        shown.stage.scrollWheel(with: wheel)
+        #expect(field.at > 0 && field.look.rest(field.at) == field.at)
+        field.move(to: row * 2.4, chosen: field.chosen, nil)
+        field.settle(soon: false)
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(field.at == row * 2.4, "the finger is still there")
+        field.settle(soon: true)
+        #expect(await wait(5) { field.at == field.look.rest(row * 2.4) })
+    }
+    /// All words stand on the card, and in a very small one there are none.
+    @Test func theLineOfWordsIsOnTheCard() throws {
+        try twoPictures()
+        for (width, height) in [(20, 20), (60, 20), (50, 60), (14, 90)] {
+            let shown = try open("[picker]\nwidth = \(width)\nheight = \(height)")
+            defer { shown.close() }
+            let line = try #require(shown.stage.subviews.first)
+            #expect(shown.stage.subviews.count == 1 && shown.stage.card.frame.contains(line.frame), "\(width) \(height)")
+            shown.model.obey(.look)
+            #expect(shown.stage.subviews.count == 2 && shown.stage.subviews[1].frame.minY < 40, "while one fills the screen they are at the bottom of the screen")
+        }
+    }
+    @Test func anEmptyFolderSaysSoWhole() throws {
+        try FileManager.default.createDirectory(at: home.folder.appendingPathComponent("all"), withIntermediateDirectories: true)
+        let shown = try open("[picker]\nwidth = 10\nheight = 10")
+        defer { shown.close() }
+        let box = try #require(shown.stage.subviews.first).frame
+        #expect(box.width > 200 && box == shown.stage.card.frame && shown.stage.bounds.contains(box))
+        #expect(try color(shown, CGPoint(x: box.minX - 5, y: box.midY)).alphaComponent == 0)
+        shown.mouse(.leftMouseDown, CGPoint(x: 5, y: 5))
+        #expect(shown.left == 1)
+    }
+    /// Everything on the card grows around the same point: halfway, each part is where the whole card would be.
+    @Test func itGrowsAsOneThing() throws {
+        let (outer, inner) = (CALayer(), CALayer())
+        outer.frame = CGRect(x: 100, y: 100, width: 200, height: 100)
+        inner.anchorPoint = .zero  // as macOS does with the layers of views
+        inner.frame = CGRect(x: 120, y: 110, width: 160, height: 20)
+        let corners = try [outer, inner].map { layer -> CGPoint in
+            layer.swell(from: 0.5, to: 1, .quickPlace, around: CGPoint(x: 200, y: 150))
+            let move = try #require(layer.animation(forKey: "swell") as? CABasicAnimation)
+            layer.transform = try #require((move.fromValue as? NSValue)?.caTransform3DValue)
+            return layer.frame.origin
+        }
+        #expect(corners == [CGPoint(x: 150, y: 125), CGPoint(x: 160, y: 130)])
+    }
+    @Test func itsShadowIsAroundItAndNotBehindIt() throws {
+        try twoPictures()
+        let window = NSWindow(contentRect: CGRect(x: -9000, y: -9000, width: 800, height: 600), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        let shade = PickerShade(CGRect(x: -8800, y: -8800, width: 300, height: 200), radius: 14, below: window)
+        #expect(shade.isVisible)
+        #expect(window.childWindows == [shade] && shade.ignoresMouseEvents && shade.alphaValue == 0)
+        let view = try #require(shade.contentView), host = CALayer()
+        shade.contentView = nil
+        host.frame = view.bounds
+        host.addSublayer(try #require(view.layer))
+        let image = try Projector(host, view.bounds.size).picture()
+        func alpha(_ x: Int, _ y: Int) -> CGFloat { image.colorAt(x: x, y: image.pixelsHigh - 1 - y)?.alphaComponent ?? -1 }
+        #expect(alpha(194, 144) == 0 && alpha(60, 60) == 0 && alpha(194, 38) > 0.05 && alpha(1, 1) < 0.02)
+        window.removeChildWindow(shade)
+        shade.close()
+        window.close()
+    }
+
     // MARK: the bar, and the end
     @Test(arguments: PickerLooks.all.map { $0.name }) func noTileLiesUnderTheBar(_ look: String) async throws {
         try twoPictures()
@@ -318,7 +431,7 @@ import Testing
 
     // MARK: to look at
     /// Shows layers the way macOS does on the screen, but into a picture: with their heights, and in the middle of a movement.
-    @MainActor private final class Projector {
+    @MainActor final class Projector {
         private let texture: MTLTexture, renderer: CARenderer, size: CGSize
         init(_ layer: CALayer, _ size: CGSize) throws {
             self.size = size

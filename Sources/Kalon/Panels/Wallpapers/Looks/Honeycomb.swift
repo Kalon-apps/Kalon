@@ -7,15 +7,14 @@ struct Honeycomb: GridLook {
 
     init(_ space: PickerSpace) {
         self.space = space
-        let gap = space.wish.gap
-        grid = TileGrid(space, height: max(130, min(230, space.size.height * 0.215))) { height in
-            let width = (height * 3.0.squareRoot() / 2).rounded()
+        grid = TileGrid(space, height: max(130, min(230, (space.whole ?? space.size).height * 0.215)) * space.shrink) { height in
+            let width = PickerSpace.even(height * 3.0.squareRoot() / 2), gap = space.gap(height)
             return .init(
                 tile: CGSize(width: width, height: height), pitch: CGSize(width: width + gap, height: height * 0.75 + gap * 3.0.squareRoot() / 2),
                 stagger: (width + gap) / 2)
         }
     }
-    func radius(_: CGSize) -> CGFloat { min(9, space.radius) }
+    func radius(_ size: CGSize) -> CGFloat { min(9, space.radius, size.height / 8) }
     func outline(_ size: CGSize) -> CGPath {
         let (x, y) = (size.width / 2, size.height / 2)
         let corners = [(0, y), (x, y / 2), (x, -y / 2), (0, -y), (-x, -y / 2), (-x, y / 2)].map { CGPoint(x: $0.0, y: $0.1) }

@@ -3,17 +3,28 @@ import CoreGraphics
 /// Narrow slanted cards, the chosen one opened wide. The picture inside each stays upright and moves a little.
 struct Slices: RowLook {
     static let name = "slices"
-    let space: PickerSpace, side: Int, lean: CGFloat = 0.16
+    let space: PickerSpace, side: Int, limit: Int?, lean: CGFloat = 0.16
     private let height: CGFloat, wide: CGFloat, narrow: CGFloat, gap: CGFloat
     private var most: CGFloat { narrow * 0.35 }
 
     init(_ space: PickerSpace) {
         self.space = space
-        height = space.height(0.5, 0.46, most: 640)
-        gap = space.wish.gap
-        wide = (height * space.ratio).rounded()
-        narrow = (height * 0.23).rounded()
-        side = space.wish.beside > 0 ? space.wish.beside : Int(((space.size.width - wide) / 2 / (narrow + gap)).rounded(.up))
+        let lean = lean
+        var (height, beside) = (space.height(0.5, 0.46, most: 640), space.wish.beside)
+        if space.whole != nil {
+            (height, beside) = space.height(across: 0.4, most: 40) { count, height in
+                let sizes = Self.sizes(height, space)
+                return sizes.wide / 2 + CGFloat(count) * (sizes.narrow + sizes.gap) + lean * height / 2
+            }
+        }
+        self.height = height
+        (wide, narrow, gap) = Self.sizes(height, space)
+        limit = beside > 0 ? beside : nil
+        side = beside > 0 ? beside : Int(((space.size.width - wide) / 2 / (narrow + gap)).rounded(.up))
+    }
+    private static func sizes(_ height: CGFloat, _ space: PickerSpace) -> (wide: CGFloat, narrow: CGFloat, gap: CGFloat) {
+        let narrow = PickerSpace.even(height * 0.23)
+        return (PickerSpace.even(height * space.ratio), narrow, space.whole == nil ? space.wish.gap : space.gap(narrow))
     }
     var picture: CGSize { CGSize(width: wide + lean * height + 2 * most, height: height) }
     var step: CGFloat { narrow + gap }
