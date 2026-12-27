@@ -48,23 +48,25 @@ final class AirDrop: NSObject, NSSharingServiceDelegate {
     }
 
     // MARK: the window, in the panel program
-    private var sending: NSSharingService?, ended: () -> Void = {}, round = 0
-    var busy: Bool { sending != nil }
+    /// Counts the windows that are open: a second send can begin while the first is still there.
+    private var open = 0, ended: () -> Void = {}, round = 0
+    var busy: Bool { open > 0 }
     func send(_ paths: [String], ended: @escaping () -> Void) {
         let files = paths.map { URL(fileURLWithPath: $0) }
         guard Self.can(files), let service = Self.service else { return ended() }
-        (sending, self.ended) = (service, ended)
+        open += 1
+        self.ended = ended
         service.delegate = self
         Self.front()
         Self.perform(service, files)
         round += 1
         // Should macOS never say that the window is gone, the program still ends one day.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3600) { [weak self, round] in if self?.round == round { self?.finish() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3600) { [weak self, round] in if self?.round == round { self?.finish(all: true) } }
     }
-    private func finish() {
+    private func finish(all: Bool = false) {
         guard busy else { return }
-        sending = nil
-        ended()
+        open = all ? 0 : open - 1
+        if !busy { ended() }
     }
     func sharingService(_: NSSharingService, didShareItems _: [Any]) { finish() }
     func sharingService(_: NSSharingService, didFailToShareItems _: [Any], error _: any Error) { finish() }
