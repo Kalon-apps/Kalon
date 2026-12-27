@@ -3,7 +3,7 @@ import AppKit
 /// The bar as a program: reads the settings, keeps the bars on each screen, and starts again when something changed.
 final class BarApp: NSObject, NSApplicationDelegate {
     static var shared: BarApp!
-    let file: SettingsFile, panels = PanelClient(), themer = Themer(), wallpapers = WallpaperTurn(), shelf = NotchShelf(), trail = LoadTrail()
+    let file: SettingsFile, panels = PanelClient(), themer = Themer(), wallpapers = WallpaperTurn(), shelf = NotchShelf(), trail = LoadTrail(), zoom = Zoom(), hotKeys = HotKeys()
     var bars: [Bar] = []
     private(set) var problem: String?
     private(set) var theme: Theme
@@ -72,6 +72,7 @@ final class BarApp: NSObject, NSApplicationDelegate {
         }
     }
     func applicationWillTerminate(_: Notification) {
+        zoom.stop()
         panels.quit()
         LidSource.shared.release()
         AppleMenuBar.use(false)
@@ -139,6 +140,8 @@ final class BarApp: NSObject, NSApplicationDelegate {
         wallpapers.use(config, file.url)
         shelf.use(config, theme)
         trail.use(config)
+        zoom.use(config, restart: restart)
+        hotKeys.use(Zoom.shortcuts(config))
         LoginItem.use(config.flag("bar", "start_at_login"))
         AppleMenuBar.use(config.flag("bar", "hide_apple_menu"))
         WindowRoom.shared.use(
@@ -346,6 +349,10 @@ extension BarApp: Bridge {
         case .wallpaper: wallpapers.next()
         case .desktopBack: attempt { try SavedDesktops(file).goBack() }
         case .awake: AwakeSource.toggle()
+        case .zoomIn: zoom.obey(.in)
+        case .zoomOut: zoom.obey(.out)
+        case .zoomReset: zoom.obey(.reset)
+        case .zoomToggle: zoom.obey(.toggle)
         case .recordToggle, .recordScreen, .recordRegion, .recordWindow, .recordStop, .recordOpen, .recordShow, .recordCopy, .recordShrink,
             .shotScreen, .shotRegion, .shotWindow, .shotOpen, .shotShow, .shotCopy:
             Recorder.shared.willStart = { [weak self] in self?.panels.close() }

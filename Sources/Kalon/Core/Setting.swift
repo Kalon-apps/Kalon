@@ -135,7 +135,7 @@ enum SettingsList {
                 ("state", "[widget.workspaces.focused]   # also .occupied and .empty"), ("panel", "[panel]"), ("control", "[control]"),
                 ("calendar", "[calendar]"), ("weather", "[weather]"), ("notifications", "[notifications]"), ("popups", "[popups]"), ("shelf", "[shelf]"), ("picker", "[picker]"),
                 ("theme", "[theme]"),
-                ("wallpaper", "[wallpaper]"), ("launcher", "[launcher]"),
+                ("wallpaper", "[wallpaper]"), ("zoom", "[zoom]"), ("launcher", "[launcher]"),
             ]
         for (place, title) in titles {
             out += "\n\(title)\n"
@@ -145,7 +145,7 @@ enum SettingsList {
                     s.fallback
                     ?? (["number", "spacing"].contains(s.type)
                         ? s.min
-                        : s.type == "switch" ? false : ["list", "layout", "arrange"].contains(s.type) ? [Any]() as Any : (s.options.first ?? "") as Any)
+                        : s.type == "switch" ? false : ["list", "layout", "arrange", "numbers"].contains(s.type) ? [Any]() as Any : (s.options.first ?? "") as Any)
                 let line = "\(s.key) = \(TomlEdit.literal(sample))"
                 let notes = [s.name == s.key ? "" : s.name, s.options.isEmpty ? "" : s.options.joined(separator: ", ") + (s.extensions ? ", and the names of your extensions" : ""), s.help].filter { !$0.isEmpty }.joined(
                     separator: ". ")

@@ -1827,3 +1827,78 @@ key = "left_out"
 type = "list"
 default = []
 hidden = true
+[[setting]]
+in = ["zoom"]
+key = "steps"
+words = "zoom level factor magnification times 2x 3x 5x"
+name = "Steps"
+help = "How many times larger, with commas between. Each press goes to the next one. The largest is 20."
+type = "numbers"
+min = 1.01
+most = 20
+default = [2, 3, 5]
+[[setting]]
+in = ["zoom"]
+key = "animation"
+words = "speed duration time instant"
+name = "Animation time"
+help = "In seconds. 0 zooms at once."
+type = "number"
+max = 0.5
+step = 0.05
+most = 1
+default = 0.15
+[[setting]]
+in = ["zoom"]
+key = "follow"
+words = "move pan pointer mouse edge view"
+name = "The view moves"
+help = "Pointer: with the pointer, all the time. Edge: when you push the pointer against the edge of the screen. Still: not at all."
+type = "choice"
+options = ["pointer", "edge", "still"]
+default = "pointer"
+[[setting]]
+in = ["zoom"]
+key = "pixels"
+words = "smooth sharp blurry blur interpolation"
+name = "Pixels"
+help = "Smooth is easier to read. Sharp shows each pixel as a square."
+type = "choice"
+options = ["smooth", "sharp"]
+default = "smooth"
+[[setting]]
+in = ["zoom"]
+section = "Keyboard shortcuts"
+key = "zoom_in"
+words = "shortcut hotkey keys keyboard larger"
+name = "Zoom in"
+help = "The next step."
+type = "shortcut"
+default = "ctrl+cmd+="
+[[setting]]
+in = ["zoom"]
+section = "Keyboard shortcuts"
+key = "zoom_out"
+words = "shortcut hotkey keys keyboard smaller"
+name = "Zoom out"
+help = "One step back."
+type = "shortcut"
+default = "ctrl+cmd+-"
+[[setting]]
+in = ["zoom"]
+section = "Keyboard shortcuts"
+key = "reset"
+words = "shortcut hotkey keys keyboard reset zoom actual size"
+name = "Back to normal"
+help = "From any step."
+type = "shortcut"
+default = "ctrl+cmd+0"
+[[setting]]
+in = ["zoom"]
+section = "Keyboard shortcuts"
+key = "toggle"
+words = "shortcut hotkey keys keyboard toggle zoom switch"
+name = "On or off"
+help = "Between normal and the first step."
+type = "shortcut"
+default = "ctrl+cmd+8"

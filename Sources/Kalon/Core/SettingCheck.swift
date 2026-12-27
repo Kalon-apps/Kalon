@@ -21,6 +21,13 @@ extension Setting {
             return value is Double || (value as? String)?.range(of: #"^\d+(\.\d+)?[smh]?$"#, options: .regularExpression) != nil
                 ? nil : "needs a time such as \"10s\", \"5m\" or \"1h\""
         case "list": return (value as? [Any])?.allSatisfy { $0 is String } == true ? nil : "needs a list of names"
+        case "numbers":
+            let all = (value as? [Any] ?? []).map { $0 as? Double }
+            return !all.isEmpty && all.allSatisfy { $0.map((min...(most ?? max)).contains) ?? false }
+                ? nil : "needs a list of numbers between \(TomlEdit.literal(min)) and \(TomlEdit.literal(most ?? max)), such as [2, 3]"
+        case "shortcut":
+            return (value as? String).map { $0.isEmpty || Keys.split($0) != nil } == true
+                ? nil : "needs keys such as \"ctrl+cmd+z\", or \"\" for none"
         case "arrange":
             guard let names = value as? [Any] else { return "needs a list of names" }
             return names.first { !isKnown($0, in: folder) }.map {
@@ -50,6 +57,13 @@ extension Setting {
     func shown(_ text: String) -> String { type == "format" ? text.replacingOccurrences(of: "\n", with: "\\n") : text }
     func typed(_ text: String) -> String { type == "format" ? text.replacingOccurrences(of: "\\n", with: "\n") : text }
 
+    /// "5, 2x" as a list of numbers, each once and in order. What is too small to count is left out, and nothing is larger than allowed.
+    func numbers(_ text: String) -> [Double]? {
+        let all = text.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: CharacterSet(charactersIn: " x×"))) }
+        let good = Set(all.filter { $0 >= min }.map { Swift.min($0, most ?? max) }).sorted()
+        return good.isEmpty ? nil : good
+    }
+
     /// The sliders stay in the sensible range. The file may go well past it, but not so far that nothing can be drawn.
     private var limit: ClosedRange<Double> {
         let least = Swift.min(min, 0) * 4
@@ -66,7 +80,7 @@ extension Setting {
 }
 
 extension SettingsList {
-    static let sections = ["bar", "style", "panel", "control", "calendar", "weather", "notifications", "popups", "shelf", "picker", "theme", "wallpaper", "launcher"]
+    static let sections = ["bar", "style", "panel", "control", "calendar", "weather", "notifications", "popups", "shelf", "picker", "theme", "wallpaper", "zoom", "launcher"]
 
     /// Everything the bar understands, and what is wrong with the rest, the closest real name included.
     static func check(_ user: Table, in folder: URL) -> (good: Table, problems: [String]) {
