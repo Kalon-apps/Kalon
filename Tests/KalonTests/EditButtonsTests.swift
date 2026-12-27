@@ -80,7 +80,7 @@ import Testing
     init() throws {
         #expect(Project.ready)
         home.add("test-other", name: "Other")
-        Skin.use(try config())
+        if Skin.config == nil { Skin.use(try config()) }  // others may be drawing with theirs
         buttons.load(try config(), editing: true)
     }
     private func config() throws -> Config { try home.config("[control]\nshortcuts = [\"wifi\", \"lock\", \"awake\"]\n") }
