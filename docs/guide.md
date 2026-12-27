@@ -138,6 +138,34 @@ seconds with words on the screen, and a click on them cancels it. Only a screens
 choose it by hand. When no bar is in sight (hidden, or behind a full screen), a recording of your own says so on the screen for a
 moment.
 
+## Notch shelf
+
+Drag a file towards the notch, let go on **Drop here to keep**, and it waits there. A dot under the notch stands for each file. Click the
+notch to open the shelf, then drag the files to where they belong. They are not moved or copied while they wait: only a note of where each
+one is gets kept. What arrives in another app leaves the shelf, unless you set it to stay. A file you let go on the shelf again stays.
+
+**By keyboard.** Open the shelf with a click or with the command **Open the file shelf**.
+
+| Key | What it does |
+| --- | --- |
+| Arrow keys | Choose a file |
+| Return | Open it |
+| Delete | Take it off the shelf. The file itself stays where it is |
+| Cmd + A | Select all |
+| Cmd + C | Copy, to paste into a chat or a folder. The files stay on the shelf |
+| Cmd + V | Put copied files on the shelf |
+| Escape | Close |
+
+The command **Put copied files on the shelf** does what Cmd + V does without opening the shelf: copy files in any file manager, then run
+it from the launcher.
+
+**AirDrop.** While you drag a file, a smaller field **AirDrop** shows beside the shelf's. Let go on it and the AirDrop window of macOS
+opens with those files. Nothing is sent until you choose who gets it, and they are not put on the shelf. **AirDrop beside the shelf** in
+the settings switches the field off.
+
+If something cannot be kept or sent, such as a mail attachment that does not arrive, a notification says so. With **Do not disturb** on
+it waits among the notifications.
+
 ## App colours
 
 Switch an app on in **Kalon Settings**, page **Apps**. Everywhere the theme has one name: **Kalon Light** and **Kalon Dark**
