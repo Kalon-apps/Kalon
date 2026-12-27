@@ -23,6 +23,7 @@ final class ClockSource: Source {
 
     private func tick() {
         changed()
+        MenuBarIconsSource.shared.awake()
         timer?.invalidate()
         let step = showsSeconds ? 1.0 : 60.0
         let next = (floor(Date().timeIntervalSince1970 / step) + 1) * step

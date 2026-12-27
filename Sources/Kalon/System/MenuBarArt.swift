@@ -16,6 +16,7 @@ enum MenuBarArt {
     static func picture(id: String, bundle: String) -> NSImage? { saved(file("\(id).copy")) ?? saved(file(bundle)) }
     /// When each of its saved pictures was made.
     static func dates(of icon: MenuBarIcon) -> [String] { [copy(icon), file(icon.bundle)].map { "\(date($0, .contentModificationDateKey)?.timeIntervalSince1970 ?? 0)" } }
+    static func copyDate(_ icon: MenuBarIcon) -> Date? { date(copy(icon), .contentModificationDateKey) }
     /// Whether there is a copy from after the app's last update.
     static func copied(_ icon: MenuBarIcon) -> Bool { isGood(date(copy(icon), .contentModificationDateKey), for: icon.updated) }
     static func isGood(_ copied: Date?, for updated: Date?) -> Bool { copied.map { $0 >= updated ?? .distantPast } ?? false }
@@ -31,11 +32,11 @@ enum MenuBarArt {
         return NSImage(cgImage: picture, size: NSSize(width: picture.width / 2, height: picture.height / 2))
     }
     /// Apps without a saved picture, or updated since it was saved. An empty file means: looked, found nothing.
-    static func missing(_ icons: [MenuBarIcon], among apps: [NSRunningApplication]) -> [URL] {
+    static func missing(_ icons: [MenuBarIcon], among apps: [MenuBarApp]) -> [URL] {
         let wanted = Set(icons.filter { $0.picture == nil }.map(\.bundle))
         return apps.compactMap { app in
-            guard let id = app.bundleIdentifier, wanted.contains(id), let url = app.bundleURL else { return nil }
-            return isGood(date(file(id), .contentModificationDateKey), for: updated(url)) ? nil : url
+            guard wanted.contains(app.bundle), let url = app.url() else { return nil }
+            return isGood(date(file(app.bundle), .contentModificationDateKey), for: updated(url)) ? nil : url
         }
     }
     static func draw(_ apps: [URL], done: @escaping () -> Void) {

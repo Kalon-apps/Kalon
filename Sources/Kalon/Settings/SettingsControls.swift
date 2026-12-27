@@ -11,9 +11,10 @@ struct SettingRow: View {
     }
 }
 extension SettingRow {
-    /// "top_right" becomes "Top right".
+    /// "top_right" becomes "Top right", and macOS stays as it is.
     static func spoken(_ name: String) -> String {
         let words = name.replacingOccurrences(of: "_", with: " ")
+        if words == "macOS" { return words }
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 }
@@ -250,7 +251,7 @@ struct Segments: View {
                     put(o)
                 } label: {
                     HStack(spacing: 5) {
-                        Text(o.prefix(1).uppercased() + o.dropFirst()).font(.system(size: 12, weight: .medium))
+                        Text(SettingRow.spoken(o)).font(.system(size: 12, weight: .medium))
                         if marked.contains(o) { Circle().fill(ink(o == value ? "on_primary" : "primary")).frame(width: 5, height: 5).accessibilityLabel("Changed") }
                     }.padding(.horizontal, 12).frame(height: 24)
                         .contentShape(Rectangle())

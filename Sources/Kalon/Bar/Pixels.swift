@@ -18,6 +18,32 @@ final class Pixels {
         context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
     }
     func alpha(_ x: Int, _ y: Int) -> UInt8 { data[(y * width + x) * 4 + 3] }
+    func alpha(_ at: Int) -> UInt8 { data[at * 4 + 3] }
+    var image: CGImage? { context.makeImage() }
+    /// Whether it is more than black, white or grey. What is almost see-through is too weak to tell.
+    func isColored(_ at: Int) -> Bool {
+        let alpha = Int(data[at * 4 + 3])
+        guard alpha > 60 else { return false }
+        let parts = [data[at * 4], data[at * 4 + 1], data[at * 4 + 2]].map(Int.init)
+        return (parts.max()! - parts.min()!) * 255 / alpha > 44
+    }
+    /// Takes these away, and the soft edge around them as well.
+    func clear(_ pixels: [Int], andFaintBeside: Bool) {
+        func empty(_ at: Int) { for part in 0..<4 { data[at * 4 + part] = 0 } }
+        for at in pixels {
+            empty(at)
+            for beside in [at - 1, at + 1, at - width, at + width] where andFaintBeside && beside >= 0 && beside < width * height && alpha(beside) < 160 { empty(beside) }
+        }
+    }
+    /// Everything in one colour, as strong as it was.
+    func tint(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
+        for at in stride(from: 0, to: width * height * 4, by: 4) {
+            let strength = CGFloat(data[at + 3]) * alpha
+            (data[at], data[at + 1], data[at + 2], data[at + 3]) = (UInt8(red * strength), UInt8(green * strength), UInt8(blue * strength), UInt8(strength))
+        }
+    }
+    func put(_ pixels: [Int], from other: Pixels) { for at in pixels { for part in 0..<4 { data[at * 4 + part] = other.data[at * 4 + part] } } }
+
     /// How bright this pixel is, from 0 to 1, whatever its opacity.
     private func light(_ at: Int) -> Double {
         let alpha = Double(data[at + 3])
@@ -74,12 +100,6 @@ final class Pixels {
         }
         return parts
     }
-    /// Black, white or grey: such an icon takes the colour of the bar it is in.
-    var isColourless: Bool {
-        for at in stride(from: 0, to: width * height * 4, by: 4) where data[at + 3] > 60 {
-            let parts = [data[at], data[at + 1], data[at + 2]]
-            if Int(parts.max()!) - Int(parts.min()!) > 28 { return false }
-        }
-        return true
-    }
+    /// Black, white or grey, all of it.
+    var isColourless: Bool { !(0..<width * height).contains(where: isColored) }
 }
