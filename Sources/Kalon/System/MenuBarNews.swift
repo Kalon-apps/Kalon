@@ -60,9 +60,13 @@ final class MenuBarNews {
             DispatchQueue.main.async { self.heard(news) }
         }
     }
-    /// Without the Screen Recording permission there are no names, and then all count.
+    /// The names Control Center gives its own, of which some come and go all day, such as the one while a microphone is used. "Timer" is left out,
+    /// for an app may call its icon that. Without the Screen Recording permission there are no names, and then all count.
     static func isApples(_ name: String) -> Bool { apples.contains(name) || name.hasPrefix("BentoBox-") }
-    private static let apples: Set = ["Recording", "NowPlaying", "Clock", "Battery", "WiFi", "Sound", "Display"]
+    private static let apples: Set = [
+        "AccessibilityShortcuts", "AirDrop", "AudioVideoModule", "Battery", "Bluetooth", "Clock", "Display", "FaceTime", "FocusModes", "Hearing",
+        "KeyboardBrightness", "MusicRecognition", "NowPlaying", "Recording", "ScreenMirroring", "Sound", "StageManager", "UserSwitcher", "WiFi",
+    ]
 
     // MARK: the window server
     /// "The icons of the menu bar have this width now."

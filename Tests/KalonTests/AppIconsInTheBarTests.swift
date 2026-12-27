@@ -237,7 +237,7 @@ import Testing
         world.forget()
         try await world.settle(1)
         #expect(world.looked == 1)
-        world.set(1, [icon(1, 300)], windows: [70: "Item-0", 80: "Clock", 81: "Recording"])
+        world.set(1, [icon(1, 300)], windows: [70: "Item-0", 80: "Clock", 81: "Recording", 82: "AudioVideoModule"])
         try await world.until { world.looked == 2 }
         world.set(1, [icon(1, 300)], windows: [70: "Item-0", 80: "Clock"])
         try await world.until { world.looked == 3 }
