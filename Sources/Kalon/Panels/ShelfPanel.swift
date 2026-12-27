@@ -34,12 +34,32 @@ enum ShelfPanel: PanelKind {
                 }
             }
             .overlay { if over { RoundedRectangle(cornerRadius: 10).strokeBorder(ink("primary"), style: .init(lineWidth: 2, dash: [5])) } }
-            .dropDestination(for: URL.self) { urls, _ in
-                Bridges.current.held(.add(urls.filter(\.isFileURL).map(\.path)))
-                return true
-            } isTargeted: {
-                over = $0
+            .onDrop(of: [.fileURL], delegate: Keeper(over: $over))
+        }
+    }
+    /// Takes files that are let go on the panel. Those lifted off the shelf itself are there already: they are turned down, so the drag
+    /// has not arrived anywhere and they stay.
+    private struct Keeper: DropDelegate {
+        @Binding var over: Bool
+        func validateDrop(info _: DropInfo) -> Bool { DragArea.busy == nil }
+        func dropEntered(info _: DropInfo) { over = true }
+        func dropExited(info _: DropInfo) { over = false }
+        func performDrop(info: DropInfo) -> Bool {
+            over = false
+            let files = info.itemProviders(for: [.fileURL])
+            var paths = [String?](repeating: nil, count: files.count)
+            let all = DispatchGroup()
+            for (index, file) in files.enumerated() {
+                all.enter()
+                _ = file.loadObject(ofClass: URL.self) { url, _ in
+                    DispatchQueue.main.async {
+                        paths[index] = url.flatMap { $0.isFileURL ? $0.path : nil }
+                        all.leave()
+                    }
+                }
             }
+            all.notify(queue: .main) { Bridges.current.held(.add(paths.compactMap { $0 })) }
+            return !files.isEmpty
         }
     }
     private struct Tile: View {
