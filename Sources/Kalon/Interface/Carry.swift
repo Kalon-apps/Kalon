@@ -125,6 +125,44 @@ struct CarryArea<Content: View, Held: View>: View {
         page.autoscroll(with: event)
     }
 }
+/// A list whose things change places by being dragged. The order is only told when one is let go.
+struct Arranging<Held: View, Content: View>: View {
+    let list: [String], put: ([String]) -> Void
+    @ViewBuilder let held: (String) -> Held
+    /// The list as it stands now, with each thing in its `slot`.
+    @ViewBuilder let content: ([String], Carry) -> Content
+    @StateObject private var carry = Carry()
+    @State private var order: [String]?
+    var body: some View {
+        let shown = order ?? list
+        CarryArea(carry: carry) {
+            shown
+        } over: { item, spot in
+            let new = Carry.moved(item, to: spot, in: shown, carry.frames)
+            if new != shown { withAnimation(.snappy(duration: Motion.still ? 0 : 0.22)) { order = new } }
+        } drop: {
+            if let order, order != list { put(order) }
+            return nil
+        } held: {
+            held($0)
+        } content: {
+            content(shown, carry)
+        }
+        .onChange(of: carry.item) { if carry.item == nil { order = nil } }
+    }
+}
+extension Carry {
+    /// The list with one thing where the pointer is: in front of the first one whose middle comes after it, reading line by line.
+    static func moved(_ item: String, to spot: CGPoint, in list: [String], _ frames: [String: CGRect]) -> [String] {
+        var new = list.filter { $0 != item }
+        let next = new.firstIndex { name in
+            guard let box = frames[name] else { return false }
+            return spot.y < box.minY || (spot.y <= box.maxY && spot.x < box.midX)
+        }
+        new.insert(item, at: next ?? new.count)
+        return new
+    }
+}
 private struct InHand<Content: View>: View {
     @ObservedObject var hand: Carry.Hand
     @ViewBuilder let content: Content

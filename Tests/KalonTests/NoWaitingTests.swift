@@ -90,7 +90,7 @@ import Testing
             "a": CGRect(x: 0, y: 0, width: 50, height: 30), "b": CGRect(x: 57, y: 0, width: 80, height: 30), "c": CGRect(x: 0, y: 37, width: 60, height: 30),
             "d": CGRect(x: 67, y: 37, width: 40, height: 30),
         ]
-        func moved(_ item: String, _ x: CGFloat, _ y: CGFloat) -> String { ArrangeControl.moved(item, to: CGPoint(x: x, y: y), in: list, frames).joined() }
+        func moved(_ item: String, _ x: CGFloat, _ y: CGFloat) -> String { Carry.moved(item, to: CGPoint(x: x, y: y), in: list, frames).joined() }
         #expect(moved("a", 110, 10) == "bacd" && moved("d", 60, 10) == "adbc" && moved("a", 300, 90) == "bcda" && moved("b", 60, 10) == "abcd")
         #expect(moved("a", 10, 34) == "bacd", "between two lines")
     }

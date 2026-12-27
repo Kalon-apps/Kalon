@@ -532,37 +532,15 @@ struct ArrangeControl: View {
     /// Where the extensions are, for the lists that take them.
     let folder: URL
     let put: ([String]) -> Void
-    @StateObject private var carry = Carry()
-    @State private var order: [String]?
     var body: some View {
-        let shown = order ?? value
-        CarryArea(carry: carry) {
-            shown
-        } over: { item, spot in
-            let new = Self.moved(item, to: spot, in: shown, carry.frames)
-            if new != shown { withAnimation(.snappy(duration: Motion.still ? 0 : 0.22)) { order = new } }
-        } drop: {
-            if let order, order != value { put(order) }
-            return nil
-        } held: { name in
+        Arranging(list: value, put: put) { name in
             chip(name, on: true).background(ink("surface_container_high"), in: Capsule())
-        } content: {
+        } content: { shown, carry in
             Flow(spacing: 7) {
                 ForEach(shown, id: \.self) { chip($0, on: true).slot($0, in: carry, radius: 15) }
                 ForEach((setting.extensions ? Shortcut.offered(folder) : setting.options).filter { !shown.contains($0) }, id: \.self) { chip($0, on: false) }
             }
         }
-        .onChange(of: carry.item) { if carry.item == nil { order = nil } }
-    }
-    /// The list with one thing where the pointer is: in front of the first one whose middle comes after it, reading line by line.
-    static func moved(_ item: String, to spot: CGPoint, in list: [String], _ frames: [String: CGRect]) -> [String] {
-        var new = list.filter { $0 != item }
-        let next = new.firstIndex { name in
-            guard let box = frames[name] else { return false }
-            return spot.y < box.minY || (spot.y <= box.maxY && spot.x < box.midX)
-        }
-        new.insert(item, at: next ?? new.count)
-        return new
     }
     private func chip(_ name: String, on: Bool) -> some View {
         let about = Self.about(setting, name, in: folder)
