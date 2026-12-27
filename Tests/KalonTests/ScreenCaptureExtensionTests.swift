@@ -192,7 +192,7 @@ extension Feed {
 
     @Test func itKeepsItsPlaceAndItsRight() throws {
         let ext = try ext()
-        #expect(ext.id == "recorder" && ext.permissions == ["recording"] && ext.name == "Screen Capture" && ext.version == "1.3.0" && ext.icon == "camera.viewfinder")
+        #expect(ext.id == "recorder" && ext.permissions == ["recording"] && ext.name == "Screen Capture" && ext.version == "1.4.0" && ext.icon == "camera.viewfinder")
         // What somebody has set for the recorder still counts.
         let was: Set = ["resolution", "quality", "frames", "sound", "format", "bitrate", "folder", "pointer", "countdown"]
         #expect(Set(ext.settings.map(\.key)) == was.union(["after", "delay", "shots"]))

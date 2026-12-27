@@ -18,6 +18,8 @@ struct Setting: Identifiable {
     let yields: String
     /// The only kinds of widgets that make use of it, when it says so, and those that make none.
     let only: [String], idle: [String]
+    /// Its list takes the names of installed extensions as well.
+    let extensions: Bool
     /// What it is when nobody sets it.
     var fallback: Any?
     var id: String { places.joined() + key }
@@ -41,6 +43,7 @@ struct Setting: Identifiable {
         most = t["most"] as? Double
         step = t["step"] as? Double ?? 1
         fallback = t["default"]
+        extensions = t["extensions"] as? Bool ?? false
         hidden = t["hidden"] as? Bool ?? false
         advanced = t["advanced"] as? Bool ?? false
         inMenu = !hidden && !advanced && t["menu"] as? Bool ?? true
@@ -57,6 +60,8 @@ enum SettingsList {
         }
     }()
     static func of(_ place: String) -> [Setting] { all.filter { $0.places.contains(place) } }
+    /// The buttons of the control center that are Kalon's own.
+    static let buttons = Set(of("control").first { $0.key == "shortcuts" }?.options ?? [])
     /// How the bar looks and how it behaves are on different pages.
     static let look = of("bar").filter { !behaviours.contains($0.section) }
     static let behaviour = of("bar").filter { behaviours.contains($0.section) }

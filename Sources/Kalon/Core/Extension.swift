@@ -6,6 +6,9 @@ struct Extension: Identifiable {
     /// The version of the "kalon" table it was written for.
     let needs: Int
     static let interface = 1
+    /// Where it goes when somebody switches it on, as its author suggests. After that it is where the person puts it.
+    let place: Place
+    enum Place: String { case bar, control }
     init?(_ dir: URL) {
         guard let s = try? String(contentsOf: dir.appendingPathComponent("extension.toml"), encoding: .utf8), let t = try? Toml.parse(s) else { return nil }
         self.dir = dir
@@ -17,6 +20,7 @@ struct Extension: Identifiable {
         icon = t["icon"] as? String ?? "puzzlepiece.extension"
         permissions = (t["permissions"] as? [Any] ?? []).compactMap { $0 as? String }
         needs = Int(min(max(t["needs"] as? Double ?? 1, 0), 1e9))  // any number may stand there, and Int() ends the program for some
+        place = (t["place"] as? String).flatMap(Place.init) ?? .bar
         settings = (t["setting"] as? [Table] ?? []).map(Setting.init)
     }
     static func installed(_ id: String, _ dir: URL) -> Extension? { Shelf.safe(id) == nil ? nil : Extension(dir.appendingPathComponent("extensions/\(id)")) }

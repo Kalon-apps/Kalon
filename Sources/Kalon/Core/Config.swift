@@ -14,6 +14,8 @@ struct Config {
     private(set) var name = Config.main
     let names: [String]
     private let mainBar: Table
+    /// Widgets that are in no bar and show in this one for now.
+    private var guests: (bar: String, widgets: [String])?
 
     init(file: SettingsFile) throws { self.init(user: try Toml(file.read()), dir: file.url.deletingLastPathComponent()) }
     init(user file: Toml, dir: URL) { self.init(user: file.root, dir: dir, order: file.names(in: "bars")) }
@@ -55,6 +57,7 @@ struct Config {
         guard let text = try? SettingsFile(lookFile(name, dir)).read(), let table = try? Toml.parse(text) else { return [:] }
         return SettingsList.appearance(table, in: dir)
     }
+    func list(_ t: String, _ k: String) -> [String] { (root.get([t, k]) as? [Any] ?? []).compactMap { $0 as? String } }
     func num(_ t: String, _ k: String) -> CGFloat { CGFloat(root.get([t, k]) as? Double ?? 0) }
     func str(_ t: String, _ k: String) -> String { root.get([t, k]) as? String ?? "" }
     func flag(_ t: String, _ k: String) -> Bool { root.get([t, k]) as? Bool ?? false }
@@ -125,6 +128,26 @@ struct Config {
 
     /// Each entry is a widget, the name of a [group.x], or a list of widgets in brackets (a group without a name).
     func groups(_ side: String) -> [(name: String?, widgets: [String])] {
+        guard let guests, guests.bar == name else { return ownGroups(side) }
+        // Beside the control center, where they come from. Never in its group, which may be folded.
+        func hasControl(_ group: (name: String?, widgets: [String])) -> Bool { group.widgets.contains("control") }
+        let place = ["left", "center", "right"].first { ownGroups($0).contains(where: hasControl) } ?? "right"
+        var groups = ownGroups(side)
+        if side == place {
+            let new = guests.widgets.map { (name: String?.none, widgets: [$0]) }
+            groups.insert(contentsOf: new, at: groups.firstIndex(where: hasControl).map { $0 + 1 } ?? groups.count)
+        }
+        return groups
+    }
+    /// The same settings, with these widgets in the bar for now: the first with a control center, or the first there is.
+    func hosting(_ guests: [String]) -> Config {
+        guard !guests.isEmpty, let bar = barsOn.first(where: { $0.widgets.contains("control") }) ?? barsOn.first else { return self }
+        var new = self
+        new.guests = (bar.name, guests)
+        new.findGroups()
+        return new
+    }
+    private func ownGroups(_ side: String) -> [(name: String?, widgets: [String])] {
         (root.get(["bar", side]) as? [Any] ?? []).map {
             if let l = $0 as? [Any] { return (nil, l.compactMap { $0 as? String }) }
             let n = $0 as? String ?? ""
@@ -132,6 +155,9 @@ struct Config {
             return (nil, [n])
         }
     }
+    /// The extensions with a button in the control center, in its order. A button of Kalon's own comes before an extension of the same name.
+    var inControl: [Extension] { list("control", "shortcuts").filter { !SettingsList.buttons.contains($0) }.compactMap { Extension.installed($0, dir) } }
+
     /// Those of this bar.
     var widgets: [String] { ["left", "center", "right"].flatMap { groups($0).flatMap(\.widgets) } }
     private(set) var groupOf: [String: String] = [:]

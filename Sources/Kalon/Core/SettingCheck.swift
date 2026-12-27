@@ -2,7 +2,8 @@ import Foundation
 
 extension Setting {
     /// What is wrong with this value, or nil. A wrong value is left out, so the bar uses the usual one instead of breaking.
-    func problem(_ value: Any) -> String? {
+    /// `folder` is where the extensions are.
+    func problem(_ value: Any, in folder: URL? = nil) -> String? {
         switch type {
         case "switch": return value is Bool ? nil : "needs true or false"
         case "number": return Self.fits(value, limit) ? nil : value is Double ? outside : "needs a number without quotes"
@@ -22,7 +23,9 @@ extension Setting {
         case "list": return (value as? [Any])?.allSatisfy { $0 is String } == true ? nil : "needs a list of names"
         case "arrange":
             guard let names = value as? [Any] else { return "needs a list of names" }
-            return names.first { !(($0 as? String).map(options.contains) ?? false) }.map { "has no “\($0)”. It can hold " + options.joined(separator: ", ") }
+            return names.first { !isKnown($0, in: folder) }.map {
+                "has no “\($0)”. It can hold " + options.joined(separator: ", ") + (extensions ? " and the names of your extensions" : "")
+            }
         case "layout":
             return (value as? [Any])?.allSatisfy { $0 is String || ($0 as? [Any])?.allSatisfy { $0 is String } == true || $0 is Table } == true
                 ? nil : "needs a list of widget names"
@@ -33,6 +36,15 @@ extension Setting {
                 ? nil : "is not something Kalon can do. Commands of your own need a path or a space, such as \"open -a Notes\""
         default: return value is String ? nil : "needs text in quotes"
         }
+    }
+    private func isKnown(_ name: Any, in folder: URL?) -> Bool {
+        guard let name = name as? String else { return false }
+        return options.contains(name) || extensions && folder.flatMap { Extension.installed(name, $0) } != nil
+    }
+    /// What is left of a list without the names nobody knows. One wrong name is no reason to lose the others. nil when nothing is left.
+    func rest(of value: Any, in folder: URL) -> [Any]? {
+        guard type == "arrange", let known = (value as? [Any])?.filter({ isKnown($0, in: folder) }), !known.isEmpty else { return nil }
+        return known
     }
     /// How a text stands in its field. Only a format may hold line breaks, written as \\n; in a command those two signs mean something else.
     func shown(_ text: String) -> String { type == "format" ? text.replacingOccurrences(of: "\n", with: "\\n") : text }
@@ -78,7 +90,12 @@ extension SettingsList {
                         "“\(item.key)” in [\(place)] is not a setting" + (near.flatMap { distance(item.key, $0) <= 3 ? ". Did you mean “\($0)”?" : nil } ?? ""))
                     return
                 }
-                if let wrong = setting.problem(item.value) { problems.append("“\(item.key)” in [\(place)] \(wrong)") } else { good[item.key] = item.value }
+                if let wrong = setting.problem(item.value, in: folder) {
+                    problems.append("“\(item.key)” in [\(place)] \(wrong)")
+                    good[item.key] = setting.rest(of: item.value, in: folder)
+                } else {
+                    good[item.key] = item.value
+                }
             }
         }
         /// The sections that have a name of their own each.

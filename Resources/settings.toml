@@ -1552,6 +1552,7 @@ name = "Buttons"
 help = "The arrow on one, or a right click, opens its page."
 type = "arrange"
 options = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "lid", "microphone", "sound", "music", "quiet", "screenshot", "lock", "session", "launcher", "settings"]
+extensions = true
 default = ["wifi", "bluetooth", "dark_mode", "night_light", "awake", "microphone"]
 [[setting]]
 in = ["control"]

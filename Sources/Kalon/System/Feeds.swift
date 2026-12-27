@@ -16,6 +16,11 @@ struct Feed {
     var wave: Bool?
     /// What a click on the widget does, in place of opening its panel.
     var click: String?
+    /// Its button in the control center is lit, like that of anything that is switched on.
+    var active = false
+    /// It is in the middle of something, such as counting down. An extension with only a button in the control center goes on when that
+    /// closes, and shows in the bar until it is done.
+    var running = false
     /// Only a command the person wrote into their own settings may have buttons that run commands.
     var trusted = false
 
@@ -25,8 +30,8 @@ struct Feed {
         self.color = color
         self.panel = panel
     }
-    /// Plain text, or JSON: { "text", "icon", "color", "click", "seconds", "wave", "panel": [{ "type": "text | note | button | buttons | check | switch | choice | picture | input |
-    /// slider | progress", ... }] }
+    /// Plain text, or JSON: { "text", "icon", "color", "click", "seconds", "wave", "active", "running", "panel": [{ "type": "text | note | button | buttons |
+    /// check | switch | choice | picture | input | slider | progress", ... }] }
     init(_ data: Data, trusted: Bool = false, links: Bool = true) {
         self.trusted = trusted
         let whole = try? JSONSerialization.jsonObject(with: data)
@@ -40,6 +45,8 @@ struct Feed {
         icon = json["icon"] as? String
         seconds = (json["seconds"] as? Double).flatMap { $0 > 0 && $0 < 3600 ? $0 : nil }
         wave = json["wave"] as? Bool
+        active = json["active"] as? Bool ?? false
+        running = json["running"] as? Bool ?? false
         click = (json["click"] as? String).flatMap { $0.isEmpty || $0.count > 200 || (!links && $0.hasPrefix("link.")) ? nil : $0 }
         color = (json["color"] as? String).flatMap { Theme.isColor($0) ? $0 : nil }
         panel = Array((json["panel"] as? [Table] ?? []).prefix(60)).filter(JSONSerialization.isValidJSONObject)

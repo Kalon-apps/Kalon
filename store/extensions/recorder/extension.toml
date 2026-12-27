@@ -1,9 +1,10 @@
 name = "Screen Capture"
-version = "1.3.0"
+version = "1.4.0"
 author = "Kalon"
 description = "Take screenshots and record the screen: all of it, a window or a region."
 icon = "camera.viewfinder"
 permissions = ["recording"]
+place = "control"           # where it goes when it is switched on: "bar" or "control"
 
 # The panel has these two itself, so the short menu of a right click does without them.
 [[setting]]
