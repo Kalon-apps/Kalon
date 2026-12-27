@@ -86,3 +86,99 @@ import Testing
         #expect(PickView(.window, frame: .zero).words == "Click a window to record it.   Esc to leave")
     }
 }
+
+/// Copying, saving and the small picture, with a made-up picture, a folder and a clipboard of its own.
+@Suite final class ScreenshotProgramKeeping {
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kalon-shot-\(UUID().uuidString)")
+    private let board = NSPasteboard(name: .init("kalon-test-\(UUID().uuidString)"))
+    private var said: [String] = []
+    private var thumb: URL { folder.appendingPathComponent("last-shot.png") }
+    init() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+    deinit {
+        board.releaseGlobally()
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Red, in the colors of a newer display, with a see-through corner at the top left.
+    private func picture(_ width: Int, _ height: Int, space: CFString = CGColorSpace.displayP3) throws -> Still {
+        let page = try #require(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: space)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+        page.setFillColor(CGColor(colorSpace: CGColorSpace(name: space)!, components: [1, 0, 0, 1])!)
+        page.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        page.clear(CGRect(x: 0, y: height * 9 / 10, width: width / 10, height: height / 10))
+        return Still(try #require(page.makeImage()), scale: 2)
+    }
+    private func plan(_ words: String...) -> Plan { Plan(["screen", "shot=yes", "folder=\(folder.path)", "thumb=\(thumb.path)"] + words) }
+    private func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
+
+    @Test func everyDotItsColorAndTheClearCornerAreKept() throws {
+        let data = try #require(try picture(800, 500).png())
+        let back = try #require(NSBitmapImageRep(data: data))
+        #expect(back.pixelsWide == 800 && back.pixelsHigh == 500)
+        #expect(back.size == NSSize(width: 400, height: 250), "as large as it was on the screen")
+        #expect(back.cgImage?.colorSpace?.name == CGColorSpace.displayP3)
+        #expect(back.colorAt(x: 5, y: 5)?.alphaComponent == 0 && back.colorAt(x: 400, y: 250)?.alphaComponent == 1)
+        #expect(back.colorAt(x: 400, y: 250)?.redComponent == 1)
+    }
+    @Test func copiedThenSavedAndTheSmallPictureBeforeBoth() throws {
+        var seen: [Bool] = []
+        try Screenshot.keep(picture(800, 500), plan(), on: board) {
+            said.append($0)
+            seen.append(FileManager.default.fileExists(atPath: thumb.path))
+        }
+        let name = try #require(try files().first { $0.hasPrefix("Screenshot ") })
+        #expect(said == ["copied", "saved \(folder.path)/\(name)"] && seen == [true, true])
+        #expect(try board.data(forType: .png) == Data(contentsOf: folder.appendingPathComponent(name)))
+        #expect(NSImage(pasteboard: board)?.size == NSSize(width: 400, height: 250))
+    }
+    @Test func onlyWhatWasAskedForIsDone() throws {
+        board.clearContents()
+        board.setString("before", forType: .string)
+        try Screenshot.keep(picture(100, 100), plan("copy=no"), on: board) { said.append($0) }
+        #expect(said.count == 1 && said[0].hasPrefix("saved ") && board.string(forType: .string) == "before")
+        said = []
+        let before = try files()
+        try Screenshot.keep(picture(100, 100), plan("save=no"), on: board) { said.append($0) }
+        #expect(try said == ["copied"] && files() == before && board.string(forType: .string) == nil)
+    }
+    @Test func aFolderThatCannotBeWrittenStillLeavesACopy() throws {
+        let shut = folder.appendingPathComponent("shut")
+        try FileManager.default.createDirectory(at: shut, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o555])
+        let problem = #expect(throws: Problem.self) {
+            try Screenshot.keep(picture(100, 100), plan("folder=\(shut.path)"), on: board) { said.append($0) }
+        }
+        #expect(problem?.errorDescription == "The screenshot cannot be saved in \(shut.path).")
+        #expect(said == ["copied"] && board.data(forType: .png) != nil)
+    }
+    @Test func twoInOneSecondAreTwoFiles() throws {
+        for _ in 0..<3 { try Screenshot.keep(picture(60, 60), plan("copy=no"), on: board) { said.append($0) } }
+        #expect(Set(said).count == 3)
+        #expect(try files().filter { $0.hasPrefix("Screenshot ") }.count == 3)
+    }
+
+    @Test func theSmallPictureIsAtMostAsWideAsThePanelNeeds() throws {
+        for (width, height, small) in [(2800, 1750, (560, 350)), (3024, 1964, (560, 364)), (300, 200, (300, 200)), (560, 4000, (560, 4000)), (5000, 1, (560, 1))] {
+            Still.thumb(of: try picture(width, height), to: thumb.path)
+            let made = try #require(NSBitmapImageRep(data: Data(contentsOf: thumb)))
+            #expect((made.pixelsWide, made.pixelsHigh) == small, "\(width) × \(height)")
+        }
+        Still.thumb(of: try picture(1120, 700), to: thumb.path)
+        let made = try #require(NSBitmapImageRep(data: Data(contentsOf: thumb)))
+        #expect(made.colorAt(x: 3, y: 3)?.alphaComponent == 0 && made.colorAt(x: 280, y: 175)?.redComponent ?? 0 > 0.98)
+    }
+    /// The panel would show the wrong one.
+    @Test func anOldSmallPictureNeverStandsForANewOne() throws {
+        try Data("old".utf8).write(to: thumb)
+        Still.thumb(of: nil, to: thumb.path)
+        #expect(try files().isEmpty)
+        Still.thumb(of: try picture(10, 10), to: nil)
+        Still.thumb(of: try picture(10, 10), to: "/dev/null/x.png")  // no word, no crash
+    }
+    @Test func aSmallPictureThatFailsIsNoProblem() throws {
+        try Screenshot.keep(picture(100, 100), plan("thumb=/dev/null/x.png"), on: board) { said.append($0) }
+        #expect(said.count == 2)
+    }
+}

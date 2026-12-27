@@ -56,6 +56,9 @@ final class Film {
         guard writer.startWriting() else { throw writer.error ?? Problem("The film could not be begun.") }
     }
 
+    /// What was filmed last. It is still at hand, so nothing has to be read back from the film.
+    var lastPicture: Still? { last.flatMap(CMSampleBufferGetImageBuffer).flatMap(Still.init) }
+
     var problem: Error? { writer.status == .failed ? writer.error ?? Problem("The film could not be written.") : nil }
 
     func picture(_ sample: CMSampleBuffer) {
