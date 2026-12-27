@@ -28,6 +28,11 @@ final class PanelClient {
     func prepare() { program.start() }
 
     func toggle(_ kind: String, from view: NSView?, widget: String?, at bar: Bar? = nil) {
+        // One that is in no bar has its page in the control center.
+        if widget == nil, Feeders.shared.visitors.contains(kind) {
+            toggle("control." + ControlExtension.page(kind), from: view, widget: nil, at: bar)
+            return
+        }
         // "panel.lyrics" opens what the widget of that name would show.
         if widget == nil, FeedSource.shared.feeds[kind] != nil {
             toggle("script", from: view ?? bar?.widget(kind) ?? BarApp.shared.bar(opening: kind, kind)?.widget(kind), widget: kind, at: bar)
@@ -68,10 +73,13 @@ final class PanelClient {
 
     /// Keeps an open script panel up to date.
     func feed(_ widget: String, _ feed: Feed) {
+        if open?.kind.hasPrefix("control") == true, Feeders.shared.buttons.contains(widget) { button(widget, feed) }
         guard open?.kind == "script", open?.widget == widget, let data = JSON.data(feed.panel) else { return }
         // Anyone may have changed it since it opened.
         tell(.feed(widget: widget, panel: data, trusted: feed.trusted, files: Recorder.shared.files(for: widget)))
     }
+
+    private func button(_ id: String, _ feed: Feed) { tell(.button(.init(id, feed, files: Recorder.shared.files(for: id)))) }
 
     func held() { if open?.kind == "shelf" { tell(.held(HeldFiles.shared.paths)) } }
     func notes() { if open?.kind.hasPrefix("control") == true { tell(.notes(NoteSource.shared.state)) } }
@@ -93,12 +101,16 @@ final class PanelClient {
         if request.kind.hasPrefix("control") {
             tell(.notes(NoteSource.shared.state))
             request.past = BarApp.shared.trail.past
+            // Their last words, so that they have something to say at once.
+            for id in Feeders.shared.buttons { button(id, FeedSource.shared.feeds[id] ?? Feed()) }
         }
         if request.kind == "shelf" {
             HeldFiles.shared.load(HeldFiles.shared.paths)
             tell(.held(HeldFiles.shared.paths))
         }
         tell(.open(request))
+        // What the bar does not run by itself runs from now on, until the panel program ends. After the panel, which does not wait for it.
+        if request.kind.hasPrefix("control") || Feeders.shared.visitors.contains(request.widget) { BarApp.shared.visit(true) }
     }
     /// Without a view, the panel appears where the last one was, or in the middle of its bar. Without any bar it hangs below the notch.
     private func request(_ kind: String, _ widget: String?, _ view: NSView?, _ box: NSRect?, at place: Bar? = nil) -> PanelRequest {
@@ -115,7 +127,10 @@ final class PanelClient {
         let program = LineProcess(recipe(), restarts: false) { [weak self] in
             if let reply = Wire.read(PanelReply.self, $0) { self?.hear(reply) }
         }
-        program.finished = { [weak self] in self?.open = nil }
+        program.finished = { [weak self] in
+            self?.open = nil
+            BarApp.shared?.visit(false)
+        }
         return program
     }
     private func hear(_ reply: PanelReply) {

@@ -60,6 +60,7 @@ final class PanelApp: NSObject, NSApplicationDelegate {
             case .close:  // not from under something that is being dragged out
                 if DragArea.busy == nil { close(tell: false) } else { DragArea.then = { [weak self] in self?.close(tell: false) } }
             case .feed(_, let panel, let trusted, let files): FeedModel.shared.load(panel, trusted: trusted, files: files)
+            case .button(let news): ControlExtension.load(news)
             case .notes(let state): NoteSource.shared.load(state)
             case .toast(let note, let place): toast(note, place)
             case .held(let paths):

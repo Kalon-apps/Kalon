@@ -9,8 +9,14 @@ struct Shortcut: Identifiable {
     /// What a switch says when it is on and when it is off. nil for a button that only does something.
     var words: (on: String, off: String)?
     let state: () -> (icon: String, detail: String, on: Bool)
+    /// Of its icon, and of all of it while it is on.
+    var color: () -> String? = { nil }
+    /// In place of the action.
+    var press: ((ControlPage.Go) -> Void)?
 
     static func find(_ name: String) -> Shortcut? { all.first { $0.id == name } }
+    /// One of Kalon's own, or an extension's.
+    static func find(_ name: String, in folder: URL) -> Shortcut? { find(name) ?? Extension.installed(name, folder).map(Shortcut.init) }
     static let all = [
         Shortcut(id: "wifi", title: "Wi-Fi", action: "wifi.toggle", page: "wifi", needs: [WifiSource.shared], words: ("On", "Off")) {
             let now = WifiSource.shared.wifi
@@ -72,7 +78,7 @@ private struct ShortcutButton: View {
                 tile((now.icon, on == now.on ? now.detail : on ? words.on : words.off, on), press)
             }
         } else {
-            tile(now) { Actions.perform(item.action) }
+            tile(now) { if let press = item.press { press(go) } else { Actions.perform(item.action) } }
         }
     }
     private func tile(_ now: (icon: String, detail: String, on: Bool), _ press: @escaping () -> Void) -> some View {
@@ -80,32 +86,36 @@ private struct ShortcutButton: View {
             press()
         } label: {
             HStack(spacing: 9) {
-                Symbol(name: now.icon, size: 16).frame(width: labels ? 22 : nil)
+                FeedPanel.Picture(name: now.icon, widget: item.id, size: 16).frame(width: labels ? 22 : nil)
+                    .foregroundStyle(ink(now.on ? front : item.color() ?? "on_surface"))
                 if labels {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.85)
-                        Text(now.detail).font(face(11)).opacity(0.88).lineLimit(1)
+                        Text(item.title).fontWeight(.semibold).lineLimit(now.detail.isEmpty ? 2 : 1).minimumScaleFactor(0.85)
+                        if !now.detail.isEmpty { Text(now.detail).font(face(11)).monospacedDigit().opacity(0.88).lineLimit(1) }
                     }
                     Spacer(minLength: 0)
                 }
             }.padding(.horizontal, labels ? 11 : 0).frame(maxWidth: .infinity).frame(height: 58).contentShape(Rectangle())
-                .foregroundStyle(ink(now.on ? "on_primary" : "on_surface"))
-                .background(ink(now.on ? "primary" : over ? "on_surface/0.12" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: Measure.card))
+                .foregroundStyle(ink(now.on ? front : "on_surface"))
+                .background(
+                    ink(now.on ? item.color() ?? "primary" : over ? "on_surface/0.12" : "on_surface/0.07"), in: RoundedRectangle(cornerRadius: Measure.card))
         }.buttonStyle(Pressed()).onHover { over = $0 }.animation(Animation(.fade), value: over).animation(Animation(.fade), value: now.on)
             .overlay { if let page = item.page { RightClick { go(page) } } }
             .overlay(alignment: .topTrailing) { if labels, let page = item.page { more(page, now.on) } }
-            .help(labels ? "" : "\(item.title): \(now.detail)").accessibilityLabel(item.title).accessibilityValue(now.detail).accessibilityAddTraits(
+            .help(labels ? "" : now.detail.isEmpty ? item.title : "\(item.title): \(now.detail)").accessibilityLabel(item.title).accessibilityValue(now.detail).accessibilityAddTraits(
                 now.on ? .isSelected : [])
     }
+    /// What is on it while it is on. A colour of an extension's choice is as strong as the main one, or as "error".
+    private var front: String { item.color() == nil ? "on_primary" : "surface" }
     /// The way to the tile's own page, for those who do not know about the right click.
     private func more(_ page: String, _ on: Bool) -> some View {
         Button {
             go(page)
         } label: {
             Symbol(name: "chevron.right", size: 9).frame(width: 22, height: 22).background(
-                ink(overMore ? (on ? "on_primary/0.2" : "on_surface/0.12") : "none"), in: Circle()
+                ink(overMore ? (on ? front + "/0.2" : "on_surface/0.12") : "none"), in: Circle()
             )
-            .foregroundStyle(ink(on ? "on_primary" : "on_surface")).opacity(overMore ? 1 : over ? 0.8 : 0.45).contentShape(Circle())
+            .foregroundStyle(ink(on ? front : "on_surface")).opacity(overMore ? 1 : over ? 0.8 : 0.45).contentShape(Circle())
         }.buttonStyle(Pressed(depth: 0.85)).padding(4).onHover { overMore = $0 }.help("More about \(item.title)").accessibilityLabel("More about \(item.title)")
     }
 }

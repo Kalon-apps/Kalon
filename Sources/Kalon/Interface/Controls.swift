@@ -33,6 +33,9 @@ func ink(_ r: String) -> Color { Color(nsColor: Skin.theme.color(r)) }
 struct Symbol: View {
     let name: String
     var size: CGFloat = 14
+    static func exists(_ name: String) -> Bool {
+        name == "bluetooth" || name == OwnPicture.word || NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    }
     var body: some View {
         if name == "bluetooth" {
             Image(nsImage: Icons.bluetooth(size, .black)).renderingMode(.template)

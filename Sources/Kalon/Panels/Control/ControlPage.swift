@@ -6,6 +6,8 @@ struct ControlPage: Identifiable {
     let id: String, title: String, icon: String
     /// The page of System Settings about the same thing.
     var settings: String?
+    /// Where Kalon Settings has the options of an extension.
+    var options: String?
     var needs: [Source] = []
     /// Some only make sense on some Macs.
     var exists: () -> Bool = { true }
@@ -13,6 +15,21 @@ struct ControlPage: Identifiable {
     func view(_ choice: ControlPanel.Choice, _ go: @escaping Go) -> some View { Live(needs) { content(choice, go) } }
 
     static func find(_ name: String) -> ControlPage? { all.first { $0.id == name } }
+    /// One of Kalon's own, or that of an extension with a button.
+    static func find(_ name: String, in config: Config) -> ControlPage? {
+        find(name) ?? config.inControl.first { ControlExtension.page($0.id) == name }.map(ControlPage.init)
+    }
+    private init(_ ext: Extension) {
+        self.init(id: ControlExtension.page(ext.id), title: ext.name, icon: ext.icon, options: "settings.extensions.bar.\(ext.id)") { _, _ in
+            AnyView(ExtensionPage(id: ext.id, rows: ControlExtension.of(ext.id).rows))
+        }
+    }
+    private init(
+        id: String, title: String, icon: String, settings: String? = nil, options: String? = nil, needs: [Source] = [], exists: @escaping () -> Bool = { true },
+        content: @escaping (ControlPanel.Choice, @escaping Go) -> AnyView
+    ) {
+        (self.id, self.title, self.icon, self.settings, self.options, self.needs, self.exists, self.content) = (id, title, icon, settings, options, needs, exists, content)
+    }
     static let home = page("home", "Home", "house.fill") { HomePage(choice: $0, go: $1) }
     static let all = [
         home,
@@ -44,6 +61,21 @@ struct ControlPage: Identifiable {
         @ViewBuilder _ view: @escaping (ControlPanel.Choice, @escaping Go) -> some View
     ) -> ControlPage {
         ControlPage(id: id, title: title, icon: icon, settings: settings, needs: needs, exists: exists) { AnyView(view($0, $1)) }
+    }
+}
+
+/// The same rows as in the panel it has at the bar.
+struct ExtensionPage: View {
+    let id: String
+    @ObservedObject var rows: FeedModel
+    var body: some View {
+        PanelCard {
+            if rows.rows.isEmpty {
+                Text("Nothing to show yet").foregroundStyle(ink("on_surface_variant"))
+            } else {
+                FeedPanel.Details(widget: id, model: rows)
+            }
+        }
     }
 }
 

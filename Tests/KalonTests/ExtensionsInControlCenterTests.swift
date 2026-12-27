@@ -270,3 +270,77 @@ extension UsingTheHomeFolder.TheBarAndTheRecorder {
         #expect(seen == [true, true, true])
     }
 }
+
+/// The button of an extension in the control center, and its page.
+@Suite(.serialized) @MainActor struct TheButtonOfAnExtension {
+    private let home = Home(), notes = Notebook()
+    private var bridge: Bridge
+    init() throws {
+        #expect(Project.ready)
+        bridge = Bridges.current
+        home.add("test-button", name: "Test Button")
+        home.add("weather", name: "My weather")
+        Skin.use(try home.config("[control]\nshortcuts = [\"wifi\", \"test-button\"]\n"))
+        ControlExtension.load(ExtensionNews("test-button", Feed()))
+    }
+    private func say(_ json: String) { ControlExtension.load(ExtensionNews("test-button", Feed(Data(json.utf8), links: false))) }
+    private func button() throws -> Shortcut { try #require(Shortcut.find("test-button", in: home.folder)) }
+
+    /// Its name is what the person agreed to, and nothing it says changes that.
+    @Test func itsNameIsFromItsDescription() throws {
+        let button = try button()
+        #expect(button.title == "Test Button" && button.id == "test-button" && button.words == nil)
+        #expect(button.state() == ("star", "", false), "there at once, before it has said anything")
+        say(#"{"text":"two\nlines","icon":"timer","color":"error","active":true,"title":"Wi-Fi","name":"Wi-Fi","id":"wifi","widget":"wifi"}"#)
+        #expect(button.title == "Test Button" && button.state() == ("timer", "two lines", true) && button.color() == "error")
+        // An icon there is not, or one from somewhere else on this Mac, and its own is back.
+        for wrong in ["no.such.symbol", "../two/logo.svg", "/etc/logo.png"] {
+            say("{\"icon\":\"\(wrong)\"}")
+            #expect(button.state().icon == "star", "\(wrong)")
+        }
+        home.write("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"/>", to: "extensions/test-button/logo.svg")
+        say(#"{"icon":"logo.svg"}"#)
+        #expect(button.state().icon == "logo.svg")
+        #expect(Shortcut.find("gone", in: home.folder) == nil && Shortcut.find("../test-button", in: home.folder) == nil)
+        #expect(Shortcut.find("wifi", in: home.folder)?.title == "Wi-Fi")
+    }
+    @Test func aPressOpensItsPageOrDoesWhatItAsksFor() throws {
+        Bridges.current = notes
+        defer { Bridges.current = bridge }
+        let press = try #require(try button().press)
+        var pages: [String] = []
+        press { pages.append($0) }
+        #expect(pages == ["extension.test-button"] && notes.said.isEmpty)
+        say(#"{"click":"send.stop"}"#)
+        press { pages.append($0) }
+        #expect(notes.said == ["send stop to test-button"])
+        // The same few things as anywhere else, and never a command or what needs a permission it does not have.
+        for refused in ["touch /tmp/x", "record.screen", "shot.screen", "session.shutdown", "keys.return"] {
+            say("{\"click\":\"\(refused)\"}")
+            press { pages.append($0) }
+        }
+        #expect(notes.said.count == 1 && pages.count == 1)
+    }
+    @Test func itsPageHasNoOtherPagesName() throws {
+        let config = Skin.config!
+        #expect(ControlPage.find("extension.test-button", in: config)?.title == "Test Button")
+        #expect(ControlPage.find("weather", in: config)?.title == "Weather" && ControlPage.find("extension.weather", in: config) == nil, "it has no button")
+        #expect(ControlPage.find("extension.test-button", in: config)?.options == "settings.extensions.bar.test-button")
+        #expect(PanelKinds.find("control.extension.test-button")?.name == "control")
+        #expect(PanelRequest(kind: "control.extension.test-button", anchor: .zero, bar: .zero, edge: "top").page == "extension.test-button")
+    }
+    /// Rows that ask for a command stay a stranger's, whatever the message says.
+    @Test func itsRowsAreAStrangers() throws {
+        var feed = Feed(Data(#"{"panel":[{"type":"button","text":"Go","action":"send.go"}]}"#.utf8))
+        feed.trusted = true
+        let line = Wire.line(PanelOrder.button(ExtensionNews("test-button", feed, files: ["shot": "/x.png"])))
+        guard case .button(let news) = Wire.read(PanelOrder.self, line) else {
+            Issue.record("it did not arrive")
+            return
+        }
+        ControlExtension.load(news)
+        let rows = ControlExtension.of("test-button").rows
+        #expect(rows.rows.count == 1 && rows.origin == .stranger && rows.files == ["shot": "/x.png"])
+        #expect(ControlExtension.of("wifi").rows.rows.isEmpty)
+    }
+}

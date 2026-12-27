@@ -13,7 +13,7 @@ enum ControlPanel: PanelKind {
         init(_ config: Config) {
             func list(_ key: String) -> [String] { (config.root.get(["control", key]) as? [Any] ?? []).compactMap { $0 as? String } }
             pages = list("pages").compactMap(ControlPage.find).filter { $0.exists() }
-            shortcuts = list("shortcuts").compactMap(Shortcut.find)
+            shortcuts = list("shortcuts").compactMap { Shortcut.find($0, in: config.dir) }
             cards = list("cards").compactMap(HomeCard.init)
             sidebar = config.str("control", "sidebar")
             width = config.num("control", "width")
@@ -26,11 +26,12 @@ enum ControlPanel: PanelKind {
         private let choice = Choice(Skin.config)
         var body: some View {
             let pages = [ControlPage.home] + choice.pages
-            let now = pages.first { $0.id == page } ?? ControlPage.find(page) ?? pages[0]
+            let now = pages.first { $0.id == page } ?? ControlPage.find(page, in: Skin.config) ?? pages[0]
+            let listed = choice.sidebar != "none" && pages.contains { $0.id == now.id }
             HStack(alignment: .top, spacing: Measure.gap + 2) {
                 if choice.sidebar != "none" { column(pages, now) }
                 VStack(alignment: .leading, spacing: Measure.gap) {
-                    if now.id != "home" { title(now) }
+                    if now.id != "home" { title(now, back: !listed) }
                     now.view(self.choice) { page = $0 }.id(now.id).modifier(Arriving())
                 }.frame(width: choice.width, alignment: .topLeading)
             }
@@ -41,7 +42,8 @@ enum ControlPanel: PanelKind {
             let space = CGFloat(3)
             let place = pages.firstIndex { $0.id == now.id } ?? 0
             return VStack(alignment: .leading, spacing: space) {
-                ForEach(pages) { item in PageButton(page: item, on: item.id == now.id, wide: choice.sidebar == "full", height: row) { page = item.id } }
+                // A page that is not in the column is one of a button on the first page.
+                ForEach(pages) { item in PageButton(page: item, on: item.id == pages[place].id, wide: choice.sidebar == "full", height: row) { page = item.id } }
             }
             .background(alignment: .top) {
                 // One highlight that travels, not one that goes out here and lights up there.
@@ -50,12 +52,13 @@ enum ControlPanel: PanelKind {
             }
             .padding(5).frame(maxHeight: .infinity, alignment: .top).background(ink("on_surface/0.05"), in: RoundedRectangle(cornerRadius: Measure.card))
         }
-        private func title(_ page: ControlPage) -> some View {
+        private func title(_ page: ControlPage, back: Bool) -> some View {
             HStack(spacing: 8) {
-                if choice.sidebar == "none" { IconButton("chevron.left", "Back") { self.page = "home" } }
+                if back { IconButton("chevron.left", "Back") { self.page = "home" } }
                 Text(page.title).font(face(17, .bold))
                 Spacer()
                 if let settings = page.settings { IconButton("arrow.up.forward.app", "Open in System Settings", size: 12) { Actions.perform(settings) } }
+                if let options = page.options { IconButton("gearshape.fill", "Options of \(page.title)") { Actions.perform(options) } }
             }.frame(minHeight: 32)
         }
     }

@@ -118,13 +118,14 @@ enum FeedPanel: PanelKind {
         }
     }
     /// One of Apple's symbols, or a picture the extension brought along, such as "logo.svg", in the colour of the text.
-    private struct Picture: View {
+    struct Picture: View {
         let name: String, widget: String
+        var size: CGFloat = 13
         var body: some View {
             if let own = FeedPanel.picture(name, of: widget, in: Skin.config.dir) {
-                Image(nsImage: own).renderingMode(.template).resizable().scaledToFit().frame(width: 16, height: 16)
+                Image(nsImage: own).renderingMode(.template).resizable().scaledToFit().frame(width: size + 3, height: size + 3)
             } else {
-                Symbol(name: name, size: 13)
+                Symbol(name: name, size: size)
             }
         }
     }

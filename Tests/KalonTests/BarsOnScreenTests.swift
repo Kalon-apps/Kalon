@@ -295,6 +295,53 @@ import Testing
         #expect(places() == ["main: clock", "side: clock music"] && !Widget.mustShow.contains("test-guest"))
         #expect(home.text() == text, "the settings know nothing of it")
     }
+    /// The control center is asked for first and filled in after, and what only has a button there ends with the panel program.
+    @Test func theControlCenterBringsItsExtensions() async throws {
+        ExtensionFeeder.host = Project.folder.appendingPathComponent(".build/debug/kalon-lua")
+        home.add("test-guest", code: "kalon.show { text = 'here', panel = { { type = 'text', text = 'row' } } }")
+        let text = home.text()! + "[control]\nshortcuts = [\"wifi\", \"test-guest\"]\n"
+        home.write(text)
+        let app = BarApp.shared!
+        app.config = try home.config(text)
+        Feeders.shared.use(app.config)
+        let log = home.folder.appendingPathComponent("orders")
+        let panels = PanelClient { .init(program: "/bin/sh", arguments: ["-c", "exec cat > '\(log.path)'"]) }
+        FeedSource.shared.heard = { panels.feed($0, $1) }
+        defer {
+            leave()
+            panels.quit()
+            FeedSource.shared.heard = { _, _ in }
+            Feeders.shared.visited = false
+            Feeders.shared.stop()
+            FeedSource.shared.forget("test-guest")
+            try? FileManager.default.removeItem(at: Extension.data(of: "test-guest"))
+        }
+        func orders() -> [String] {
+            (home.text("orders") ?? "").split(separator: "\n").compactMap { Wire.read(PanelOrder.self, Data($0.utf8)) }.map {
+                switch $0 {
+                case .open(let request): "open \(request.kind)"
+                case .button(let news): "\(news.id): \(news.text)"
+                case .close: "close"
+                default: "other"
+                }
+            }.filter { $0 != "other" }
+        }
+        panels.toggle("clock", from: bars[0].widgets[0], widget: "clock")
+        #expect(!Feeders.shared.visited && FeedSource.shared.feeds["test-guest"] == nil, "another panel is no reason to run it")
+        // By its name it opens at its own page.
+        panels.toggle("test-guest", from: nil, widget: nil)
+        #expect(panels.open?.kind == "control.extension.test-guest" && Feeders.shared.visited)
+        #expect(await wait { orders().last == "test-guest: here" })
+        #expect(orders() == ["open clock", "test-guest: ", "open control.extension.test-guest", "test-guest: here"])
+        // Closed, it says nothing more there. The next time its last word comes first.
+        panels.close()
+        FeedSource.shared.accept(Feed(text: "later"), for: "test-guest")
+        panels.toggle("control", from: nil, widget: nil)
+        #expect(await wait { orders().last == "open control" })
+        #expect(Array(orders().suffix(3)) == ["close", "test-guest: later", "open control"])
+        app.visit(false)
+        #expect(!Feeders.shared.visited && FeedSource.shared.feeds["test-guest"]?.text == "later")
+    }
     /// "Open calendar" in the menu of the clock at the side: its menu is closed by then, and the main bar has a clock as well.
     @Test func whatAMenuOpensStaysAtItsBar() async throws {
         defer { leave() }

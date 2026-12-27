@@ -5,6 +5,8 @@ enum PanelOrder: Codable {
     case open(PanelRequest)
     case close
     case feed(widget: String, panel: Data, trusted: Bool, files: [String: String])
+    /// What an extension with a button in the control center shows now.
+    case button(ExtensionNews)
     case notes(NoteSource.State)
     case toast(Note, Place)
     case held([String])
