@@ -148,7 +148,7 @@ extension SettingsModel {
         for n in names("looks", "toml") { jump(n.capitalized, "paintbrush", "look", "look style") }
         for n in names("palettes", "json") { jump(n.replacingOccurrences(of: "-", with: " ").capitalized, "circle.lefthalf.filled", "colors", "palette theme") }
         for one in addOns { jump(one.name, one.icon, "extensions." + one.id, "extension " + one.words) }
-        for one in moreAddOns { jump(one.name, one.icon, "extensions", "extension install") }
+        for one in moreAddOns { jump(one.name, one.icon, "extensions", "extension install " + one.words) }
         if LauncherApp.installed {
             for c in launcher.commands where c.owner != Launcher.yours { jump(c.name, "command", "launcher.commands", c.id + " command launcher") }
         }

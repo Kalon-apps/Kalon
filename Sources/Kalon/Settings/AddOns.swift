@@ -18,7 +18,7 @@ struct AddOn: Identifiable {
     let id: String, kind: Kind, name: String, icon: String, about: String
     var words = ""
     init(_ ext: Extension) {
-        self.init(id: "bar." + ext.id, kind: .bar(ext), name: ext.name, icon: ext.icon, about: ext.about)
+        self.init(id: "bar." + ext.id, kind: .bar(ext), name: ext.name, icon: ext.icon, about: ext.about, words: ext.words)
     }
     fileprivate init(id: String, kind: Kind, name: String, icon: String, about: String, words: String = "") {
         self.id = id
