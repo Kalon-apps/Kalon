@@ -63,7 +63,8 @@ enum FeedPanel: PanelKind {
             switch row["type"] as? String {
             case "button": LinkRow(text) { Actions.perform(action, by: origin, widget: widget) }
             case "progress":
-                Heading(text, row["detail"] as? String ?? "\(Int(value * 100))%", strong: row["detail"] == nil)
+                let detail = row["detail"] as? String ?? "\(Int(value * 100))%"
+                if !text.isEmpty || !detail.isEmpty { Heading(text, detail, strong: row["detail"] == nil) }
                 Slide(value: value, color: row["color"] as? String ?? "primary") { _ in }.allowsHitTesting(false)
             case "slider":
                 Heading(text, "")
@@ -94,7 +95,7 @@ enum FeedPanel: PanelKind {
                         Text(text).lineLimit(1)
                         Spacer(minLength: 6)
                     }
-                    FeedChoice(text: text, items: FeedChoice.items(row), value: row["value"] as? String ?? "") {
+                    FeedChoice(text: text, items: FeedChoice.items(row), value: row["value"] as? String ?? "", other: FeedChoice.other(row)) {
                         Actions.perform(action, by: origin, widget: widget, value: .text($0))
                     }
                 }
@@ -108,7 +109,8 @@ enum FeedPanel: PanelKind {
                 Text(text).font(face(11)).foregroundStyle(ink("on_surface_variant")).fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(centered ? .center : .leading).frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
             case "text" where centered:
-                Text(text).fontWeight(row["strong"] as? Bool == true ? .semibold : .regular).multilineTextAlignment(.center)
+                Text(text).font(FeedPanel.font(row["size"] as? String)).monospacedDigit()
+                    .fontWeight(row["strong"] as? Bool == true ? .semibold : .regular).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             default:
                 HStack(spacing: 9) {

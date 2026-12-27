@@ -58,12 +58,18 @@ enum Actions {
         guard let url = URL(string: address), url.scheme == "https", url.host()?.isEmpty == false else { return false }
         return Rehearsal.quiet || NSWorkspace.shared.open(url)
     }
-    /// A choice in an extension's panel: one of its own settings, and only a value that Settings offers as well.
+    /// A choice or a typed number in an extension's panel: one of its own settings, and only a value that Settings offers as well.
     private static func change(_ key: String, to value: SentValue, of widget: String) -> Bool {
         guard case .text(let value) = value, let dir = Skin.config?.dir,
-            let setting = Extension.installed(widget, dir)?.settings.first(where: { $0.key == key }), setting.type == "choice", setting.options.contains(value)
+            let setting = Extension.installed(widget, dir)?.settings.first(where: { $0.key == key })
         else { return false }
-        Bridges.current.put(key, TomlEdit.literal(value), of: widget)
+        switch setting.type {
+        case "choice" where setting.options.contains(value): Bridges.current.put(key, TomlEdit.literal(value), of: widget)
+        case "number":
+            guard let number = Double(value), (setting.min...setting.max).contains(number), setting.step < 1 || number == number.rounded() else { return false }
+            Bridges.current.put(key, TomlEdit.literal(number), of: widget)
+        default: return false
+        }
         return true
     }
     private static let captures: Set = ["record.screen", "record.region", "record.window", "record.toggle", "shot.screen", "shot.region", "shot.window"]

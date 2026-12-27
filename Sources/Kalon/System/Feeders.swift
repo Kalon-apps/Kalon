@@ -234,9 +234,23 @@ final class ExtensionFeeder: Feeder {
             environment: environment)
         // An address can carry away whatever the extension read, so links count as using the internet.
         let links = !Set(ext.permissions).isDisjoint(with: ["network", "commands"])
-        let process = LineProcess(recipe, log: ext.log) { FeedSource.shared.accept($0, trusted: false, links: links, for: id) }
+        var told = Date.distantPast
+        let process = LineProcess(recipe, log: ext.log) { [name = ext.name] line in
+            guard line.starts(with: Data(#"{"notify":"#.utf8)) else { return FeedSource.shared.accept(line, trusted: false, links: links, for: id) }
+            // One a second, so that a broken one cannot bury the screen.
+            guard Date().timeIntervalSince(told) >= 1, let note = Self.note(line, from: name) else { return }
+            told = Date()
+            Notifications.shared.deliver(note)
+        }
         process.failed = { [ext] in FeedSource.shared.accept(Self.apology(ext), for: id) }
         return process
+    }
+    /// kalon.notify(), as a notification under the extension's name.
+    private static func note(_ line: Data, from name: String) -> Note? {
+        guard let words = ((try? JSONSerialization.jsonObject(with: line)) as? Table)?["notify"] as? Table, let title = words["title"] as? String else {
+            return nil
+        }
+        return Note(app: name, title: String(title.prefix(200)), body: String((words["text"] as? String ?? "").prefix(500)))
     }
     /// A broken extension says so in its own place, with the reason and a way to try again.
     private static func apology(_ ext: Extension) -> Feed {
