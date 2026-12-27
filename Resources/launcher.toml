@@ -510,6 +510,12 @@ icon = "plus.forwardslash.minus"
 about = "Answers sums as you type them."
 words = "math arithmetic"
 [[extension]]
+id = "cleaner"
+name = "Storage cleaner"
+icon = "trash"
+about = "Shows what caches, logs, builds and old downloads take, and removes what you choose."
+words = "clean up disk space"
+[[extension]]
 id = "clipboard"
 name = "Clipboard history"
 icon = "doc.on.clipboard"
