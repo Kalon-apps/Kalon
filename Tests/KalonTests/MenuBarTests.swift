@@ -187,6 +187,9 @@ import Testing
         #expect(ActivityLog.read(line) { $0 } == ["cam": ["us.zoom.xos"], "mic": ["us.zoom.xos", "com.obs"]])
         #expect(ActivityLog.read(Data(#"{"eventMessage":"Active activity attributions changed to [\"cam:a.b\"] (now)"}"#.utf8)) { $0 } == ["cam": ["a.b"]])
         #expect(ActivityLog.read(Data(#"{"eventMessage":"Active activity attributions changed to []"}"#.utf8)) == [:])
+        // Kalon copies the icons of the menu bar for a moment, and its own recordings have the red dot. The person is warned of others.
+        let own = Data(#"{"eventMessage":"Active activity attributions changed to [\"scr:dev.kalon.Kalon\", \"scr:com.obs\", \"cam:dev.kalon.Kalon\"]"}"#.utf8)
+        #expect(ActivityLog.read(own) { $0 } == ["scr": ["com.obs"], "cam": ["dev.kalon.Kalon"]])
         #expect(ActivityLog.read(Data(#"{"count":0,"finished":1}"#.utf8)) == nil && ActivityLog.read(Data("Filtering".utf8)) == nil)
     }
     @Test func kalonsOwnHelpersAreNotSpies() { #expect(AppName.isOurs(getpid()) && !AppName.isOurs(getppid()) && !AppName.isOurs(1)) }

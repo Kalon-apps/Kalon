@@ -137,7 +137,8 @@ enum ActivityLog {
         else { return nil }
         return list.reduce(into: [:]) { found, item in
             let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
-            guard parts.count == 2 else { return }
+            // Kalon looks at the screen only for a copy of the icons in the menu bar, or for a recording, which has its own red dot.
+            guard parts.count == 2, parts != ["scr", AppName.kalon] else { return }
             let app = name(parts[1])
             if !found[parts[0], default: []].contains(app) { found[parts[0], default: []].append(app) }
         }
@@ -146,6 +147,7 @@ enum ActivityLog {
 
 /// What people call an app. A helper inside an app is named after the app.
 enum AppName {
+    static let kalon = "dev.kalon.Kalon"
     static func of(_ pid: pid_t) -> String { program(pid).map(of(path:)) ?? "" }
     private static func program(_ pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))

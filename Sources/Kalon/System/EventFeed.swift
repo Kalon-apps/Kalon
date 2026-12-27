@@ -25,7 +25,7 @@ final class NoEvents: EventProvider {
 
 enum Events {
     /// Only the installed kind of app, and never a test, a rehearsal or a picture, gets the real one.
-    static func mayUseTheMac(bundle: String?, rehearsal: Bool) -> Bool { bundle == "dev.kalon.Kalon" && !rehearsal }
+    static func mayUseTheMac(bundle: String?, rehearsal: Bool) -> Bool { bundle == AppName.kalon && !rehearsal }
     static var provider: EventProvider = mayUseTheMac(bundle: Bundle.main.bundleIdentifier, rehearsal: Rehearsal.quiet) ? MacEvents() : NoEvents()
 
     /// Whether switching events on is the moment to ask macOS. It is not when Kalon starts, and not when the panel does the asking.
