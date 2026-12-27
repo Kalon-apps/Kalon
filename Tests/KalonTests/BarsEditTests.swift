@@ -302,6 +302,7 @@ import Testing
         model = SettingsModel(file: home.file)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: VStack(alignment: .leading, spacing: 20) { BarPage(m: model) }.frame(width: 800, height: 900, alignment: .top))
+        Rehearsal.unseen = true
         Rehearsal.hide(window)
         window.orderFrontRegardless()
         try await Task.sleep(for: .milliseconds(400))

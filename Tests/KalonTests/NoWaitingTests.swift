@@ -118,6 +118,7 @@ import Testing
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view)
+        Rehearsal.unseen = true
         Rehearsal.hide(window)
         window.orderFrontRegardless()
         defer { window.close() }
@@ -146,6 +147,7 @@ import Testing
         window.isReleasedWhenClosed = false
         let host = EagerHost(rootView: ScrollView { Color.blue.frame(width: 200, height: 300).onTapGesture {} })
         window.contentView = host
+        Rehearsal.unseen = true
         Rehearsal.hide(window)
         window.orderFrontRegardless()
         defer { window.close() }
@@ -173,6 +175,7 @@ import Testing
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: List(shown: shown))
+        Rehearsal.unseen = true
         Rehearsal.hide(window)
         defer { window.close() }
         for rows in [30, 40] {
@@ -267,6 +270,7 @@ import Testing
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 20, height: 20), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: Stand(radio: radio))
+        Rehearsal.unseen = true
         Rehearsal.hide(window)
         window.orderFrontRegardless()
         defer { window.close() }

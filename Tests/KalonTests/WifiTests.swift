@@ -122,6 +122,7 @@ import Testing
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: VStack { WifiPage(source) }.frame(width: 300, height: 700, alignment: .top))
+        Rehearsal.unseen = true
         Rehearsal.hide(window)
         window.orderFrontRegardless()
         return window
