@@ -1,7 +1,7 @@
 name = "Screen Capture"
 version = "1.2.0"
 author = "Kalon"
-description = "Take screenshots and record the screen: all of it, a window or a region. A red dot and the time while it records."
+description = "Take screenshots and record the screen: all of it, a window or a region."
 icon = "camera.viewfinder"
 permissions = ["recording"]
 
