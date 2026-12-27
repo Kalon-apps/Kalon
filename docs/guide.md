@@ -41,6 +41,29 @@ also edit by hand: it is applied when you save it. `all-settings.toml` beside it
 macOS asks when you first use one of them. Kalon works without; what needs a permission stays off. A bar that `run.sh` started
 uses the Accessibility and Screen Recording permissions of your terminal.
 
+## Movement of panels
+
+**Style**, under Look, Panels, "How they open", chooses how panels come, change and go. Click one to see it on a small panel.
+
+| Style | What you see |
+| --- | --- |
+| Lively | The usual one: quick, and it settles with a little too much. |
+| Smooth | A soft start and a soft stop, never past its place. |
+| Flow | It comes out of the widget narrow and widens as it pours down. |
+| Depth | The shape leads, and its content follows from a little behind. |
+| Fade | It appears where it belongs and fades away. |
+| Custom | A spring with your own **Damping**: 1 stops at its place, less swings past it first. |
+
+**Movement** sets the speed of every style, and 0 turns movement off, as macOS's "Reduce motion" does. All but Lively are springs
+that keep their speed when you turn them round halfway. Notifications arrive in the chosen style too; buttons, the wallpaper
+picker and the notch shelf move as always.
+
+```toml
+[panel]
+style = "flow"
+animation = 0.45
+```
+
 ## Control center
 
 The button with the two switches in the bar opens it: a first page with buttons, volume, brightness and music, and a page each for

@@ -23,7 +23,8 @@ extension PanelStage {
 
     /// Puts new content in, coming out of the bar or taking over from what is there.
     func spring(_ new: Host, after old: Host?, to next: PanelShape, _ style: PanelStyle) {
-        let start = current ?? (style.fades ? next : hidden(next, style), .init())
+        // One that only fades and is called back fades back in as it was, and then changes.
+        let start = current ?? (style.fades ? boxed ?? next : hidden(next, style), .init())
         let before = boxed
         emerging = !style.fades && (shape == nil || emerging && moving)
         // Back before it had gone.
@@ -38,7 +39,7 @@ extension PanelStage {
             blend(old, from: 1, to: 0, .fade)
             DispatchQueue.main.asyncAfter(deadline: .now() + Motion.fade.seconds) { old.removeFromSuperview() }
         }
-        if style.fades, start.shape == next, old == nil { blend(self, from: 0, to: 1, .fade) }
+        if style.fades, old == nil { blend(self, from: 0, to: 1, .fade) }
         if followed == nil { blend(new, from: 0, to: 1, .fade) } else { comeForward(new) }
     }
     /// The same content, larger or smaller.

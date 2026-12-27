@@ -322,6 +322,16 @@ private let smaller = PanelShape(start: 350, end: 550, depth: 180, radius: 14, h
         #expect(worst < 60)
         #expect(abs(panel.stage.glass!.frame.height - panel.stage.glassBox(panel.stage.shape!).height) < 0.5)
     }
+    @Test func oneThatFadedAwayComesBackWithoutAJump() throws {
+        let panel = try panel("fade")
+        defer { SeenPanel.rest() }
+        panel.show()
+        let was = panel.stage.shape!
+        panel.layers.forEach { $0.removeAllAnimations() }
+        panel.stage.leave {}
+        panel.show(250, 120)
+        #expect(try paths(panel.stage.body)[0].boundingBox == was.outline(on: panel.stage.side).boundingBox)
+    }
     @Test func theSettingKnowsEveryStyle() throws {
         #expect(Project.ready)
         let setting = try #require(SettingsList.of("panel").first { $0.key == "style" })
