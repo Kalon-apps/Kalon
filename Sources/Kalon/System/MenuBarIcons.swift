@@ -53,12 +53,13 @@ struct MenuBarApps {
     var running: (Set<pid_t>?) -> [MenuBarApp] = { some in
         (some.map { $0.compactMap(NSRunningApplication.init) } ?? NSWorkspace.shared.runningApplications).compactMap(MenuBarApp.init)
     }
-    var called: (String) -> [pid_t] = { NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier) }
     /// `nil` when the app is too busy to answer.
     var icons: (MenuBarApp) -> [MenuBarIcon]? = MenuBarIconsSource.icons
     var badges: (Set<pid_t>) -> [pid_t: AppBadge] = AppBadge.of
     /// Another number than last time means that a badge may be new.
     var seed: () -> UInt32? = AppBadge.seed
+    /// The windows of the icons in the menu bar, by their numbers.
+    var windows: () -> [UInt32: String] = MenuBarNews.windows
     var middle: (MenuBarIcon) -> CGFloat? = { $0.element.answers(["AXPosition", "AXSize"])?.middle }
 }
 extension MenuBarApp {
@@ -82,7 +83,7 @@ final class MenuBarIconsSource: Source {
     private(set) var badges: [pid_t: AppBadge] = [:]
     var counts = true { didSet { if counts != oldValue { count(anyway: true) } } }
     private var seed: UInt32?
-    var apps = MenuBarApps(), server = MenuBarNews.Server()
+    var apps = MenuBarApps()
     private(set) var news: MenuBarNews?
     private var watch: AppWatch?, peeking: DispatchWorkItem?, peeked = Date.distantPast, tries = 0, uncopied: Set<String> = []
     /// Icons whose words change. Those are shown, because a picture of them is old at once.
@@ -106,7 +107,7 @@ final class MenuBarIconsSource: Source {
         watch = AppWatch(
             started: { [weak self] in $0.map(\.processIdentifier).forEach { self?.follow($0) } },
             ended: { [weak self] in self?.drop($0.map(\.processIdentifier)) })
-        news = MenuBarNews(server) { [weak self] in self?.hear($0, $1) }
+        news = MenuBarNews(on: queue, icons: apps.windows) { [weak self] in self?.hear($0) }
         read()
     }
     override func stop() {
@@ -159,23 +160,18 @@ final class MenuBarIconsSource: Source {
             renew(1, Self.believed)
         }
     }
-    /// Many apps add their icon late, some only once they are signed in. The window server tells about it; these few looks are for when it does not.
+    /// Many apps add their icon late, some only once they are signed in, or a second one. The window server tells about it. That is no promise of
+    /// macOS, so an app that just started is also asked a few times.
     static let looks = [0.5, 1.5, 3, 6, 12, 25, 50]
     func follow(_ app: pid_t) {
         for delay in Self.looks {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                if let self, delay < 5 || !icons.contains(where: { $0.pid == app }) { read([app]) }
+                self?.read([app])
             }
         }
     }
     private func drop(_ gone: [pid_t]) { if icons.contains(where: { gone.contains($0.pid) }) { take(icons.filter { !gone.contains($0.pid) }) } }
-    /// Without a name it may be any app: with a new icon all are asked, with a change only those that have one.
-    private func hear(_ kind: MenuBarNews.Kind, _ app: String?) {
-        let own = app.map(apps.called)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            if let self { read(own.map(Set.init) ?? (kind == .came ? nil : Set(icons.map(\.pid)))) }
-        }
-    }
+    private func hear(_ news: MenuBarNews.News) { read(news == .new ? nil : Set(icons.map(\.pid))) }
 
     /// Asks these apps, or all, and puts their answers in place of what was known about them.
     private func read(_ some: Set<pid_t>? = nil, again: Bool = true) {

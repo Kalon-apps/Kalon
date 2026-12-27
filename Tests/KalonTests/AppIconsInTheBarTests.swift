@@ -127,11 +127,10 @@ import Testing
 @MainActor @Suite(.serialized) struct IconsAppearByThemselves {
     final class World {
         let source = MenuBarIconsSource()
-        var icons: [pid_t: [MenuBarIcon]] = [:], silent: Set<pid_t> = [], names: [UInt32: String] = [:], levels: [UInt32: Int] = [:]
+        var icons: [pid_t: [MenuBarIcon]] = [:], silent: Set<pid_t> = [], windows: [UInt32: String] = [:]
         var badges: [pid_t: AppBadge] = [:], seed: UInt32 = 1
         private(set) var counted = 0
-        private(set) var asked: [pid_t] = [], followed: [[UInt32]] = []
-        private var news: MenuBarNews?
+        private(set) var asked: [pid_t] = [], looked = 0
         init(_ icons: [pid_t: [MenuBarIcon]]) {
             #expect(Project.ready)
             Rehearsal.unseen = true
@@ -140,7 +139,6 @@ import Testing
             func app(_ pid: pid_t) -> MenuBarApp { MenuBarApp(pid: pid, bundle: "test.\(pid)", name: { "\(pid)" }, url: { nil }, started: { nil }) }
             source.apps = MenuBarApps(
                 allowed: { true }, running: { [unowned self] some in self.icons.keys.filter { some?.contains($0) ?? true }.sorted().map(app) },
-                called: { name in pid_t(name.dropFirst(5)).map { [$0] } ?? [] },
                 icons: { [unowned self] app in
                     DispatchQueue.main.sync {
                         asked.append(app.pid)
@@ -152,17 +150,20 @@ import Testing
                         counted += 1
                         return badges.filter { apps.contains($0.key) }
                     }
-                }, seed: { [unowned self] in seed }, middle: { $0.middle })
-            source.server = MenuBarNews.Server(
-                level: { [unowned self] in levels[$0] ?? 0 }, name: { [unowned self] in names[$0] ?? "" }, icons: { [:] },
-                follow: { [unowned self] in followed.append($0) })
+                }, seed: { [unowned self] in seed },
+                windows: { [unowned self] in
+                    DispatchQueue.main.sync {
+                        looked += 1
+                        return windows
+                    }
+                }, middle: { $0.middle })
             source.turn(on: true)
         }
-        /// What the window server says. Only one listener has its ear at a time, so the test speaks to the source's own.
-        func say(_ kind: MenuBarNews.Kind, _ window: UInt32) { source.news?.hear(kind, window) }
-        func new(_ window: UInt32, _ name: String, level: Int = MenuBarNews.level) {
-            (names[window], levels[window]) = (name, level)
-            for _ in 0..<10 { say(.came, window) }  // once for every space
+        /// What the window server says: the icons have another width now, and not whose.
+        func tell() { source.news?.hear() }
+        func set(_ pid: pid_t, _ new: [MenuBarIcon], windows: [UInt32: String]) {
+            (icons[pid], self.windows) = (new, windows)
+            tell()
         }
         var shown: [String] { source.icons.map(\.name) }
         func settle(_ seconds: Double = 0.6) async throws { try await Task.sleep(for: .seconds(seconds)) }
@@ -184,92 +185,104 @@ import Testing
     @Test func oneThatComesLateIsThereWithinASecond() async throws {
         let world = World([1: [icon(1, 300)], 2: [], 3: []])
         defer { world.end() }
-        try await world.until { world.shown == ["1"] }
+        try await world.until { world.shown == ["1"] && world.looked == 1 }
         #expect(world.shown == ["1"] && Set(world.asked) == [1, 2, 3])
         world.forget()
-        world.icons[2] = [icon(2, 200)]
-        world.new(77, "test.2")
+        world.set(2, [icon(2, 200)], windows: [77: "Item-0"])
         try await world.until { world.shown.count == 2 }
         #expect(world.shown == ["2", "1"], "in the order of the menu bar")
-        #expect(world.asked == [2], "nobody else had to answer")
+        #expect(world.asked == [1, 2, 3], "macOS does not say whose it is, so each has to answer once")
     }
-    @Test func oneThatGoesOrSaysSomethingElseIsHeardToo() async throws {
+    /// The bar asked an app that had an icon no more, and so never saw its second one.
+    @Test func aSecondOneOfTheSameAppComesAndGoes() async throws {
         let world = World([1: [icon(1, 300)], 2: []])
         defer { world.end() }
-        try await world.until { world.shown == ["1"] }
-        world.icons[2] = [icon(2, 200, said: "40°")]
-        world.new(77, "test.2")
+        world.windows = [70: "Item-0"]
+        try await world.until { world.shown == ["1"] && world.looked == 1 }
+        let two = [MadeUp.icon("1", pid: 1, 0, of: 2, middle: 300), MadeUp.icon("1", pid: 1, 1, of: 2, middle: 200)]
+        world.set(1, two, windows: [70: "Item-0", 71: "Item-1"])
         try await world.until { world.shown.count == 2 }
+        #expect(world.shown.count == 2)
         world.forget()
-        world.icons[2] = [icon(2, 190, said: "104°")]
-        world.say(.resized, 77)
+        world.set(1, [icon(1, 300)], windows: [70: "Item-0"])
+        try await world.until { world.shown.count == 1 }
+        #expect(world.shown == ["1"] && world.asked == [1], "only apps with an icon can lose one")
+    }
+    @Test func oneThatSaysSomethingElseIsHeardToo() async throws {
+        let world = World([1: [icon(1, 300, said: "40°")], 2: []])
+        defer { world.end() }
+        world.windows = [70: ""]
+        try await world.until { world.shown == ["1"] && world.looked == 1 }
+        world.forget()
+        world.set(1, [icon(1, 290, said: "104°")], windows: [70: ""])
         try await world.until { world.source.icons.first?.said == "104°" }
-        #expect(world.source.icons.first?.said == "104°" && world.asked == [2])
-        world.icons[2] = []
-        world.say(.went, 77)
-        try await world.until { world.shown == ["1"] }
-        #expect(world.shown == ["1"] && world.asked == [2, 2])
+        #expect(world.source.icons.first?.said == "104°" && world.asked == [1])
     }
-    @Test func withoutANameTheAppsAreAskedOnce() async throws {
+    /// It works without the window server too, for as long as an app usually takes to start.
+    @Test func anAppThatStartedIsAskedAFewTimesEvenWithAnIcon() async throws {
         let world = World([1: [icon(1, 300)], 2: []])
         defer { world.end() }
         try await world.until { world.shown == ["1"] }
         world.forget()
-        world.icons[2] = [icon(2, 200)]
-        world.new(77, "Item-0")
-        try await world.until { world.shown.count == 2 }
-        #expect(world.shown == ["2", "1"] && world.asked == [1, 2])
+        world.source.follow(1)
+        try await world.until { world.asked.count == 4 }
+        #expect(world.asked == [1, 1, 1, 1] && MenuBarIconsSource.looks[3] > 5)
     }
-    /// What the bar must not cost: ordinary windows, and what macOS itself has in the menu bar, ask nobody.
-    @Test func otherWindowsAskNobody() async throws {
+    /// What the bar must not cost: what macOS itself puts there asks nobody, and as long as nothing is heard nobody looks at all.
+    @Test func whatIsApplesAsksNobody() async throws {
         let world = World([1: [icon(1, 300)]])
         defer { world.end() }
-        try await world.until { world.shown == ["1"] }
+        world.windows = [70: "Item-0", 80: "Clock"]
+        try await world.until { world.shown == ["1"] && world.looked == 1 }
         world.forget()
-        for window in UInt32(100)..<200 { world.new(window, "a window", level: 0) }
-        world.new(300, "Clock")
-        world.say(.resized, 300)
-        world.say(.went, 100)
+        try await world.settle(1)
+        #expect(world.looked == 1)
+        world.set(1, [icon(1, 300)], windows: [70: "Item-0", 80: "Clock", 81: "Recording"])
+        try await world.until { world.looked == 2 }
+        world.set(1, [icon(1, 300)], windows: [70: "Item-0", 80: "Clock"])
+        try await world.until { world.looked == 3 }
         try await world.settle()
-        #expect(world.asked.isEmpty && world.followed.allSatisfy(\.isEmpty))
+        #expect(world.asked.isEmpty && world.looked == 3)
     }
-    /// The speed of the network changes every second. After a few times such an icon waits for somebody to look.
-    @Test func aRestlessIconIsLeftAlone() async throws {
-        let world = World([1: [icon(1, 300)]])
-        defer { world.end() }
-        try await world.until { world.shown == ["1"] }
-        world.new(77, "test.1")
-        try await world.settle()
-        for _ in 0..<50 { world.say(.resized, 77) }
-        #expect(world.followed.last == [], "the window server need not tell any more")
-        try await world.settle()
-        world.forget()
-        world.say(.resized, 77)
-        try await world.settle()
-        #expect(world.asked.isEmpty)
-        world.source.look()
-        #expect(world.followed.last == [77])
+    /// The speed of the network changes every second. Then the bar takes its time, but still sees who comes.
+    @Test func aRestlessIconSlowsTheBarDown() async throws {
+        let queue = DispatchQueue(label: "restless")
+        var heard: [MenuBarNews.News] = []
+        var windows: [UInt32: String] = [70: "Item-0"]
+        let news = MenuBarNews(on: queue, icons: { DispatchQueue.main.sync { windows } }, pause: 0.01, longPause: 1.5) { heard.append($0) }
+        defer { news.stop() }
+        func restless(_ seconds: Double) async throws {
+            let end = Date(timeIntervalSinceNow: seconds)
+            while Date() < end {
+                news.hear()
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        while heard.count < MenuBarNews.patience { try await restless(0.05) }
+        try await restless(0.5)
+        #expect(heard.count == MenuBarNews.patience)
+        windows[71] = "Item-0"
+        let end = Date(timeIntervalSinceNow: 20)
+        while !heard.contains(.new), Date() < end { try await restless(0.05) }
+        #expect(heard.count == MenuBarNews.patience + 1 && heard.last == .new)
     }
     /// An app that is busy starting answers for its icon, but not where it is. That put it in front of all others, and moved those along.
     @Test func aBusyAppStaysInItsPlace() async throws {
         let world = World([1: [icon(1, 300)], 2: [icon(2, 400)], 3: [icon(3, 500)]])
         defer { world.end() }
         try await world.until { world.shown.count == 3 }
-        world.new(77, "test.2")
-        world.new(78, "test.3")
-        try await world.settle()
+        try await world.until { world.looked == 1 }
         world.icons[2] = [icon(2, nil)]
         world.silent = [3]
         world.forget()
-        world.say(.resized, 77)
-        world.say(.resized, 78)
-        try await world.until { Set(world.asked) == [2, 3] }
+        world.tell()
+        try await world.until { Set(world.asked) == [1, 2, 3] }
         try await world.settle(0.1)
         #expect(world.shown == ["1", "2", "3"])
         // It is asked once more, and not again and again.
-        try await world.until { world.asked.count == 4 }
+        try await world.until { world.asked.count == 5 }
         try await world.settle(1.5)
-        #expect(world.asked.sorted() == [2, 2, 3, 3] && world.shown == ["1", "2", "3"])
+        #expect(world.asked.sorted() == [1, 2, 2, 3, 3] && world.shown == ["1", "2", "3"])
     }
     @Test func offMeansOff() async throws {
         let world = World([1: [icon(1, 300)]])
@@ -532,7 +545,7 @@ import Testing
     }
     @Test func aNewWordEndsItAndIsAReasonToLook() throws {
         try with(.status) { source, wishes in
-            source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, called: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
+            source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
             source.take([teams(said: "Available")])
             try copy(teams(), age: 0)
             source.saw(source.icons)
@@ -551,7 +564,7 @@ import Testing
         for (colors, hidden, expected) in [(IconColors.one, Set<String>(), 0), (.status, ["Teams"], 0), (.status, [], 1), (.macOS, [], 1)] {
             try with(colors) { source, wishes in
                 source.hidden = hidden
-                source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, called: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
+                source.apps = MenuBarApps(allowed: { true }, running: { _ in [] }, icons: { _ in [] }, badges: { _ in [:] }, seed: { 1 })
                 try copy(teams(), age: 7200)
                 source.take([teams()])
                 let before = wishes()
