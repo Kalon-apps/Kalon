@@ -21,11 +21,12 @@ A status bar for the Mac that takes its colours from your wallpaper. *Kalon* (κ
 - **Control center:** Wi-Fi, Bluetooth, Night Shift, Do Not Disturb, sound output, per-app volume, media controls
 - **Calendar** with your events and holidays
 - **Notifications** with reply and actions
-- **Notch shelf** for drag and drop
+- **Notch shelf** for drag and drop, with AirDrop
 - **Extensions:** AI usage, GitHub, lyrics, weather, air quality (AQI), Pomodoro timer, to-do, screenshots, screen recording, system monitor, network speed, VPN, world clock, exchange rates and more
 - **Lua API** for your own widgets
 - **Auto-hide**, and hides the macOS menu bar
-- **Animations** with adjustable speed
+- **Concave corners** where the bar meets the screen edge
+- **Panel animations** in six styles, with adjustable speed
 - **Screen zoom** in steps of your own, around the pointer, with keyboard shortcuts
 - **Keep awake**, also with the lid closed
 - **Window manager integration** with Galene, and gaps that follow the bar
