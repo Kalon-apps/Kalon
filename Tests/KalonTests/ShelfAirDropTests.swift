@@ -41,6 +41,22 @@ extension UsingTheHomeFolder.FilesAtTheNotch {
         #expect(!drop.busy && ends == 1)
     }
 
+    /// macOS holds on to its delegate only weakly, and nobody says that it keeps the service itself. One that is gone never says that it is done.
+    @Test func theOneThatIsOpenIsKept() {
+        let air = MadeAirDrop()
+        defer {
+            air.restore()
+            done()
+        }
+        weak var service: NSSharingService?
+        AirDrop.perform = { made, _ in service = made }
+        let drop = AirDrop()
+        autoreleasepool { drop.send([home.file.path]) {} }
+        #expect(service != nil && drop.busy)
+        autoreleasepool { if let service { drop.sharingService(service, didShareItems: []) } }
+        #expect(service == nil && !drop.busy)
+    }
+
     @Test func theFieldIsThereOnlyForWhatAirDropCanTake() throws {
         let air = MadeAirDrop()
         defer {
