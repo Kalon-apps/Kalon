@@ -72,6 +72,15 @@ private func running(_ mark: String) -> Int {
         #expect(await wait { done })
         #expect(await wait { running("sleep 61.234") == 0 })
     }
+    /// A widget whose command is changed stops the old one: that one's time running out must not bring its half answer.
+    @Test func aStoppedCommandSaysNothingAfterwards() async {
+        var said = 0
+        let child = run("/bin/sh", ["-c", "echo part; sleep 5"], limit: 0.4) { _ in said += 1 }
+        try? await Task.sleep(for: .milliseconds(150))
+        child?.stop()
+        try? await Task.sleep(for: .milliseconds(600))
+        #expect(said == 0)
+    }
     @Test func aProgramLeftInTheBackgroundIsNotWaitedFor() async {
         var done = false
         let start = Date()
@@ -183,6 +192,20 @@ private func running(_ mark: String) -> Int {
             "kalon.on('go', function(v) kalon.show { text = 'got ' .. v } end)\nkalon.show { text = 'ready' }", until: { $0.text.hasPrefix("got") }
         ) { $0.send("go", 0.5) }
         #expect(heard?.text == "got 0.5")
+    }
+    /// A program an extension runs has its input from nowhere, or one that reads it would take the presses that come meanwhile.
+    @Test(arguments: ["commands", "network"])
+    func aPressIsNotTakenByAProgramThatRuns(permission: String) async {
+        let code = """
+            kalon.on('ask', function() kalon.show { text = 'asking' }; kalon.run('sleep 0.3; read line; echo') end)
+            kalon.on('go', function() kalon.show { text = 'heard' } end)
+            kalon.show { text = 'ready' }
+            """
+        let heard = await show(code, permissions: [permission], until: { $0.text == "heard" }) { feeder in
+            feeder.send("ask", nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { feeder.send("go", nil) }
+        }
+        #expect(heard?.text == "heard")
     }
     @Test func aTimerMadeInATimerFires() async {
         #expect(await show("kalon.after(0.1, function() kalon.after(0.1, function() kalon.show { text = 'inner' } end) end)")?.text == "inner")
@@ -576,6 +599,13 @@ private func running(_ mark: String) -> Int {
         let feed = try await store("github", answers)
         #expect(feed.text == "2" && feed.panel.compactMap { $0["action"] as? String }.contains("link.https://github.com/a/b/pull/7"))
         #expect(words(try await store("github", "kalon.run = function() return '' end")).contains("gh auth login"))
+        // A sign-in that has run out: gh prints what GitHub said, which is a table too.
+        let refused = #"kalon.run = function() return '{"message":"Bad credentials","status":"401"}' end"#
+        #expect(words(try await store("github", refused)).contains("gh auth login"))
+        // The website has no page under a release's number.
+        let release =
+            #"kalon.run = function(c) if c:find('notifications') then return '[{"subject":{"title":"1.0","type":"Release","url":"https://api.github.com/repos/a/b/releases/5"},"repository":{"name":"b","html_url":"https://github.com/a/b"}}]' end return '[]' end"#
+        #expect(try await store("github", release).panel.compactMap { $0["action"] as? String }.contains("link.https://github.com/a/b/releases"))
     }
     @Test func tokensAreCountedOnce() async throws {
         let logs = Home()

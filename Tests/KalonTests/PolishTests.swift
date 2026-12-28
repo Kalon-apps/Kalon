@@ -44,6 +44,24 @@ import Testing
         #expect(ShortcutControl.combo(event) == "alt+" + name)
         #expect(Keys.code(name, typed: { _ in nil }) == CGKeyCode(code))
     }
+    /// "+" joins the keys of a shortcut, and F13 and up type nothing that can be written: each has a name, shown and pressed by it.
+    @Test(arguments: [
+        (UInt16(30), "+", "plus", "+", CGKeyCode(24)), (69, "+", "padplus", "Pad +", 69), (76, "\u{3}", "padenter", "Pad ↩", 76),
+        (105, "\u{F710}", "f13", "F13", 105), (80, "\u{F716}", "f19", "F19", 80),
+    ])
+    func keysThatCannotBeWrittenAsTheyType(code: UInt16, typed: String, name: String, sign: String, pressed: CGKeyCode) throws {
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil, characters: typed,
+                charactersIgnoringModifiers: typed, isARepeat: false, keyCode: code))
+        // Which character a key code types is the keyboard layout's say; only the named ones are the same everywhere.
+        if name != "plus" { #expect(ShortcutControl.combo(event) == "cmd+" + name) }
+        #expect(ShortcutControl.name(code, typing: typed) == name)
+        #expect(ShortcutControl.show("cmd+" + name) == "⌘ " + sign)
+        #expect(Keys.split("cmd+" + name)?.key == name)
+        #expect(Keys.code(name, typed: { _ in nil }) == pressed)
+    }
+    @Test func thePlusKeyIsTheOneThatTypesIt() { #expect(Keys.code("plus", typed: { $0 == 30 ? "+" : nil }) == 30) }
     @Test(arguments: [("enter", CGKeyCode(36)), ("esc", 53), ("backspace", 51)])
     func otherNamesOfTheSameKeys(name: String, code: CGKeyCode) { #expect(Keys.code(name, typed: { _ in nil }) == code) }
 }

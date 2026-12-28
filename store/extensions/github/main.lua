@@ -6,9 +6,15 @@ local function gh(words)
 end
 local function page(url) return (url or ""):gsub("^https://api%.github%.com/repos/", "https://github.com/"):gsub("/pulls/", "/pull/") end
 
+local function address(note)
+  local home = note.repository.html_url
+  if note.subject.type == "Release" then return home and home .. "/releases" end  -- its address has a number, which the website has no page for
+  return note.subject.url and page(note.subject.url) or home
+end
+
 local function show()
   local notes = gh("api 'notifications?per_page=30'")
-  if not notes then
+  if not notes or notes.message then                          -- a refusal is a table with a message, not a list
     kalon.show { icon = "bell.slash", panel = { { type = "text", text = "GitHub did not answer" }, { type = "note", text = "This needs GitHub's gh command. Install it with: brew install gh. Then sign in with: gh auth login" }, { type = "button", text = "Try again", action = "send.look" } } }
     return
   end
@@ -19,7 +25,7 @@ local function show()
   if #notes > 0 then panel[#panel + 1] = { type = "text", text = "Notifications", detail = tostring(#notes), strong = true } end
   for i, note in ipairs(notes) do
     if i > 15 then break end
-    panel[#panel + 1] = { type = "button", text = note.subject.title .. "  ·  " .. note.repository.name, action = "link." .. (note.subject.url and page(note.subject.url) or note.repository.html_url or "https://github.com/notifications") }
+    panel[#panel + 1] = { type = "button", text = note.subject.title .. "  ·  " .. note.repository.name, action = "link." .. (address(note) or "https://github.com/notifications") }
   end
   if #panel == 0 then panel[1] = { type = "note", text = "Nothing waits for you." } end
   panel[#panel + 1] = { type = "button", text = "Open GitHub", action = "link.https://github.com/notifications" }

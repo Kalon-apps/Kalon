@@ -1,5 +1,5 @@
 name = "GitHub"
-version = "1.0.0"
+version = "1.0.1"
 author = "Kalon"
 description = "Your notifications and the reviews people wait for."
 icon = "bell.badge"

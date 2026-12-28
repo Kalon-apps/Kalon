@@ -22,6 +22,25 @@ extension UsingTheHomeFolder.FilesAtTheNotch {
         board { $0.setData(Data(), forType: .init(NSFilePromiseReceiver.readableDraggedTypes[0])) }
     }
 
+    /// The panel program ends when AirDrop is not busy, which would take a window that is still open with it.
+    @Test func aSecondWindowKeepsItBusyWhenTheFirstIsDone() throws {
+        let air = MadeAirDrop()
+        var services: [NSSharingService] = [], ends = 0
+        AirDrop.perform = { service, _ in services.append(service) }
+        defer {
+            air.restore()
+            done()
+        }
+        let drop = AirDrop()
+        drop.send([home.file.path]) { ends += 1 }
+        drop.send([home.file.path]) { ends += 1 }
+        try #require(services.count == 2)
+        drop.sharingService(services[0], didShareItems: [])
+        #expect(drop.busy && ends == 0)
+        drop.sharingService(services[1], didFailToShareItems: [], error: CocoaError(.userCancelled))
+        #expect(!drop.busy && ends == 1)
+    }
+
     @Test func theFieldIsThereOnlyForWhatAirDropCanTake() throws {
         let air = MadeAirDrop()
         defer {

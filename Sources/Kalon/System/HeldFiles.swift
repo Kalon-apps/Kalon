@@ -119,7 +119,7 @@ final class HeldFiles: Source {
         }
     }
     private static func save(_ data: Data, _ name: String, _ kind: String, _ what: String, _ done: ([String]) -> Void) -> Bool {
-        let base = Palette.title(name)
+        let base = name.contains(where: { $0.isLetter || $0.isNumber }) ? Palette.title(name) : what.capitalized
         var url = folder.appendingPathComponent("\(base).\(kind)")
         var number = 2
         while FileManager.default.fileExists(atPath: url.path) {
